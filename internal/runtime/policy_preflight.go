@@ -101,7 +101,7 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, options 
 	if len(faults) > 0 {
 		return policyPreparation{}, policyFailure(definition.ID, faults)
 	}
-	launch, err := launchPlans(definition, report)
+	launch, err := launchPlans(definition, report, roots)
 	if err != nil {
 		return policyPreparation{}, err
 	}
@@ -242,6 +242,10 @@ func scopeRoot(node graph.NodeDefinition, reported permissions.NodeReport, paths
 	if escapingRule(paths, root, rules) {
 		fault = rootFault(true, "a paths.write pattern leaves its scope root through a symbolic link")
 	}
+	if fault == nil && heldByKernel(reported) && linkedRule(paths, root, rules) {
+		fault = &permissions.Fault{Code: permissions.CodeUnenforceable, Message: "a paths.write pattern goes through a symbolic link, and a Shell step cannot be held to one",
+			Suggestion: "name the directory the link leads to, or use audit mode, which records the request and does not block"}
+	}
 	if kind == events.PolicyRootWorktree {
 		return kind, policyScopeRootUnavailable, fault
 	}
@@ -272,6 +276,29 @@ func escapingRule(paths PathResolver, root string, rules []string) bool {
 		}
 		resolved, err := paths.Resolve(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil || !within(root, resolved) {
+			return true
+		}
+	}
+	return false
+}
+
+// heldByKernel reports whether the run confines the node's own writes.
+func heldByKernel(reported permissions.NodeReport) bool {
+	for _, p := range reported.Permissions {
+		if p.Name == events.PolicyPermissionPathsWrite {
+			return p.Applied && p.State == events.PolicyStatePrevented
+		}
+	}
+	return false
+}
+
+// linkedRule reports whether a rule that stays inside root goes through a
+// symbolic link. The launcher follows none, so such a node would only be
+// blocked after its neighbours ran.
+func linkedRule(paths PathResolver, root string, rules []string) bool {
+	for _, rule := range rules {
+		direct := filepath.Join(root, filepath.FromSlash(rule))
+		if resolved, err := paths.Resolve(direct); err != nil || resolved != direct {
 			return true
 		}
 	}

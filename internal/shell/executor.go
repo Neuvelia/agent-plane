@@ -143,9 +143,10 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 	stdout := &logWriter{limit: e.limit(), stream: "stdout", observe: request.Observe}
 	stderr := &logWriter{limit: e.limit(), stream: "stderr", observe: request.Observe}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	confined, err := e.confineWrites(cmd, cfg, request.Launch.Writes)
-	if err != nil {
-		return result, &ExecutionError{NodeID: nodeID, Kind: FailurePolicy, Result: result, Cause: err}
+	confined, launchErr := e.confineWrites(cmd, request.Launch)
+	if launchErr != nil {
+		launchErr.NodeID, launchErr.Result = nodeID, result
+		return result, launchErr
 	}
 	defer closeConfined(confined, stderr)
 	tree, err := proctree.StartRecorded(cmd, nil, e.recorderFor(nodeID))

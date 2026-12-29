@@ -1,10 +1,12 @@
 package confine
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,9 +20,11 @@ const selfExecutable = "/proc/self/exe"
 
 // Confine rewrites command, which has not started, so that it starts confined to
 // the directories below root and to a private scratch directory its TMPDIR
-// names. A directory that does not exist is created, since the kernel can only
-// grant what exists. A symbolic link below root is refused: it could have been
-// placed there after the preflight looked. The binary's main must call RunHelper.
+// names. root is the command's directory as the preflight resolved it: it must
+// still be that directory and hold no symbolic link, or a neighbour could have
+// moved the grant elsewhere. A directory that does not exist is created, since
+// the kernel can only grant what exists; a symbolic link below root is refused.
+// The binary's main must call RunHelper.
 func Confine(command *exec.Cmd, root string, directories []string) (*Start, error) {
 	if err := Available(); err != nil {
 		return nil, err
@@ -45,12 +49,12 @@ func (s *Start) prepare(command *exec.Cmd, root string, directories []string) er
 	if err := s.openPipes(); err != nil {
 		return err
 	}
-	if err := s.openDirectories(root, directories); err != nil {
+	if err := s.openDirectories(command.Dir, root, directories); err != nil {
 		return err
 	}
 	request, err := json.Marshal(launch{
-		Path: command.Path, Args: command.Args, Grants: len(s.child) - (firstGrantFD - launchFD),
-		Env: withVariable(command.Environ(), "TMPDIR", filepath.Join(s.base, "scratch")),
+		Path: []byte(command.Path), Args: toBytes(command.Args), Grants: len(s.child) - (firstGrantFD - launchFD),
+		Env: toBytes(withVariable(command.Environ(), "TMPDIR", filepath.Join(s.base, "scratch"))),
 	})
 	if err != nil {
 		return errors.New("encode the launch request")
@@ -76,44 +80,84 @@ func (s *Start) openPipes() error {
 }
 
 // openDirectories opens, in the helper's order, the closed directory, the
-// scratch directory and every granted directory.
-func (s *Start) openDirectories(root string, directories []string) error {
+// scratch directory and every granted directory. Nothing is created below root
+// until every directory that exists has been accepted.
+func (s *Start) openDirectories(cwd, root string, directories []string) error {
 	base, err := os.MkdirTemp("", "tarmind-node-")
 	if err != nil {
 		return fmt.Errorf("create the scratch directory: %w", err)
 	}
 	s.base = base
-	for _, own := range []string{"closed", "scratch"} {
-		if err := s.add(base, own); err != nil {
-			return err
-		}
+	own, err := unix.Open(base, directoryFlags|unix.O_NOFOLLOW, 0)
+	if err != nil {
+		return fmt.Errorf("open the scratch directory: %w", err)
 	}
-	absolute, err := filepath.Abs(root)
+	defer func() { _ = unix.Close(own) }()
+	if err := s.grant(own, []string{"closed", "scratch"}); err != nil {
+		return err
+	}
+	resolved, err := openRoot(cwd, root)
 	if err != nil {
 		return err
 	}
+	defer func() { _ = unix.Close(resolved) }()
 	for _, directory := range directories {
-		if err := s.add(absolute, directory); err != nil {
+		if err := checkBelow(resolved, directory); err != nil {
 			return err
 		}
 	}
-	return nil
+	return s.grant(resolved, directories)
 }
 
-func (s *Start) add(root, directory string) error {
-	fd, err := openBelow(root, directory)
-	if err != nil {
-		return err
+func (s *Start) grant(root int, directories []string) error {
+	for _, directory := range directories {
+		fd, err := openBelow(root, directory, true)
+		if err != nil {
+			return err
+		}
+		s.child = append(s.child, os.NewFile(uintptr(fd), "granted directory"))
 	}
-	s.child = append(s.child, os.NewFile(uintptr(fd), "granted directory"))
 	return nil
 }
 
-// openBelow opens root/directory one element at a time, creating what is
-// missing and following no symbolic link below root.
-func openBelow(root, directory string) (int, error) {
-	const flags = unix.O_PATH | unix.O_DIRECTORY | unix.O_CLOEXEC
-	current, err := unix.Open(root, flags, 0)
+const directoryFlags = unix.O_PATH | unix.O_DIRECTORY | unix.O_CLOEXEC
+
+// openRoot opens root without following a symbolic link anywhere in it and
+// checks that cwd still leads to the same directory.
+func openRoot(cwd, root string) (int, error) {
+	if !filepath.IsAbs(root) {
+		return -1, errors.New("the node's directory was not resolved")
+	}
+	fd, err := unix.Openat2(unix.AT_FDCWD, root, &unix.OpenHow{Flags: directoryFlags, Resolve: unix.RESOLVE_NO_SYMLINKS})
+	if err != nil {
+		return -1, fmt.Errorf("open the node's directory: %w", err)
+	}
+	var opened, current unix.Stat_t
+	err = errors.Join(unix.Fstat(fd, &opened), unix.Stat(cmp.Or(cwd, "."), &current))
+	if err != nil || opened.Dev != current.Dev || opened.Ino != current.Ino {
+		_ = unix.Close(fd)
+		return -1, errors.New("the node's directory changed after the run was checked")
+	}
+	return fd, nil
+}
+
+// checkBelow refuses a directory that openBelow would refuse for what exists
+// now, and creates nothing.
+func checkBelow(root int, directory string) error {
+	fd, err := openBelow(root, directory, false)
+	if errors.Is(err, unix.ENOENT) {
+		return nil
+	}
+	if err == nil {
+		_ = unix.Close(fd)
+	}
+	return err
+}
+
+// openBelow opens directory below root one element at a time and follows no
+// symbolic link. With create it makes what is missing.
+func openBelow(root int, directory string, create bool) (int, error) {
+	current, err := unix.Openat(root, ".", directoryFlags, 0)
 	if err != nil {
 		return -1, fmt.Errorf("open the node's directory: %w", err)
 	}
@@ -121,22 +165,30 @@ func openBelow(root, directory string) (int, error) {
 		if element == "." {
 			continue
 		}
-		if element == ".." || element == "" {
-			_ = unix.Close(current)
-			return -1, errors.New("a granted directory leaves the node's directory")
-		}
-		if err := unix.Mkdirat(current, element, 0o777); err != nil && !errors.Is(err, unix.EEXIST) {
-			_ = unix.Close(current)
-			return -1, fmt.Errorf("create a granted directory: %w", err)
-		}
-		next, err := unix.Openat(current, element, flags|unix.O_NOFOLLOW, 0)
+		next, err := openElement(current, element, create)
 		_ = unix.Close(current)
 		if err != nil {
-			return -1, fmt.Errorf("a granted directory is not a plain directory: %w", err)
+			return -1, err
 		}
 		current = next
 	}
 	return current, nil
+}
+
+func openElement(parent int, element string, create bool) (int, error) {
+	if element == ".." || element == "" {
+		return -1, errors.New("a granted directory leaves the node's directory")
+	}
+	if create {
+		if err := unix.Mkdirat(parent, element, 0o777); err != nil && !errors.Is(err, unix.EEXIST) {
+			return -1, fmt.Errorf("create a granted directory: %w", err)
+		}
+	}
+	fd, err := unix.Openat(parent, element, directoryFlags|unix.O_NOFOLLOW, 0)
+	if err != nil {
+		return -1, fmt.Errorf("a granted directory is not a plain directory: %w", err)
+	}
+	return fd, nil
 }
 
 // withVariable returns environment with name set to value and no other entry
@@ -169,17 +221,39 @@ func (s *Start) Await() (confined bool, err error) {
 	return parseStatus(string(status))
 }
 
-// Close releases what is still open and removes the scratch directory. A file
-// the command made undeletable stays, and the error says so.
+// Close releases what is still open and removes the scratch directory. What
+// cannot be removed stays, and the error says so.
 func (s *Start) Close() error {
 	closeAll(append(s.child, s.launch, s.status))
 	if s.base == "" {
 		return nil
 	}
+	if os.RemoveAll(s.base) == nil {
+		return nil
+	}
+	makeRemovable(s.base)
 	if err := os.RemoveAll(s.base); err != nil {
 		return fmt.Errorf("remove the scratch directory: %w", err)
 	}
 	return nil
+}
+
+// makeRemovable gives every directory below base its write permission back; a
+// Go module cache, for one, is read-only. It works through os.Root, so a link
+// that a leftover process puts there cannot lead outside. What it cannot change
+// stays for RemoveAll to report.
+func makeRemovable(base string) {
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return
+	}
+	defer func() { _ = root.Close() }()
+	_ = fs.WalkDir(root.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && entry.IsDir() {
+			_ = root.Chmod(path, 0o700)
+		}
+		return nil
+	})
 }
 
 // closeAll closes files; closing one twice or a nil one is harmless.

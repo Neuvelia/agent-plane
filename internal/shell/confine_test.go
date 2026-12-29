@@ -100,3 +100,14 @@ func TestConfinedCommandThatCannotBeExecutedIsAStartFailure(t *testing.T) {
 		t.Fatalf("err = %v, closed %d", err, confiner.closed)
 	}
 }
+
+// A cwd that is missing is the node's ordinary start failure, not a lost
+// mechanism.
+func TestMissingDirectoryIsAStartFailureNotARefusal(t *testing.T) {
+	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "/bin/true", "cwd": t.TempDir() + "/missing"}}
+	_, err := (Executor{Confiner: &fakeConfiner{}}).Run(context.Background(), Request{NodeID: "make", Node: node, Launch: heldTo("out/")})
+	var failure *ExecutionError
+	if !errors.As(err, &failure) || failure.Kind == FailurePolicy {
+		t.Fatalf("err = %v, want no policy refusal", err)
+	}
+}

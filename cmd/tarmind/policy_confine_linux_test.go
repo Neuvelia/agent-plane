@@ -83,6 +83,43 @@ func TestLandlockConfinesShellWrites(t *testing.T) {
 	}
 }
 
+// Two nodes, each held to its own directory, cannot together write outside: the
+// first replaces the second's directory with a link, and the second is refused
+// instead of being granted what the link leads to.
+//
+// roadmap: F3.9-AC1
+func TestNeighbourCannotMoveTheGrantOfAConfinedNode(t *testing.T) {
+	requireLandlock(t)
+	base := t.TempDir()
+	for _, name := range []string{"ws/build", "victim"} {
+		if err := os.MkdirAll(filepath.Join(base, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	workspace := filepath.Join(base, "ws")
+	const policy = `, policy: {paths: {write: ["./"]}}}` + "\n"
+	text := corpusHead + "inputs: {}\nnodes:\n" +
+		"  a:\n    type: shell\n    config: {command: /bin/sh, args: [-c, 'rmdir build && ln -s ../victim build && echo done'], cwd: " + quote(workspace) + policy +
+		"    outputs: {stdout: {type: string, required: true}}\n" +
+		"  b:\n    type: shell\n    config: {command: /bin/sh, args: [-c, 'echo x > owned.txt'], cwd: " + quote(filepath.Join(workspace, "build")) + policy +
+		"    inputs: {after: {type: string, required: true}}\n" +
+		"edges:\n  - {from: a.outputs.stdout, to: b.inputs.after}\noutputs: {}\n"
+	code, stdout, stderr := invoke(t, context.Background(), "run", writeGraph(t, text), "--policy-mode", "enforce", "--json")
+	if code != exitRun {
+		t.Fatalf("exit = %d, want %d: %s", code, exitRun, stderr)
+	}
+	document := runDocument(t, stdout)
+	if document.Failure == nil || document.Failure.Kind != run.FailurePolicyBlocked {
+		t.Errorf("failure = %+v, want policy_blocked", document.Failure)
+	}
+	if got := violations(document); len(got) != 1 || got[0].Reason != events.PolicyReasonEnforcementUnavailable {
+		t.Errorf("violations = %+v, want one enforcement_unavailable", got)
+	}
+	if _, err := os.Stat(filepath.Join(base, "victim", "owned.txt")); err == nil {
+		t.Error("the node wrote outside its directory")
+	}
+}
+
 // Audit mode confines nothing, also where the kernel could.
 //
 // roadmap: F3.9-AC6
@@ -108,7 +145,14 @@ func TestEnforceRefusesWritesItCannotHoldExactly(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "checked")
 	const policy = "{paths: {write: [\"out/**\"]}}"
+	if err := os.MkdirAll(filepath.Join(dir, "inside"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("inside", filepath.Join(dir, "alias")); err != nil {
+		t.Fatal(err)
+	}
 	for name, text := range map[string]string{
+		"a link inside":        strings.Replace(confinedGraphText(dir, "true"), "out/**", "alias/**", 1),
 		"a single file":        strings.Replace(confinedGraphText(dir, "true"), "out/**", "out/a.txt", 1),
 		"a test_command check": strings.Replace(launchGateGraphText(dir, marker, false), "{commands: [/bin/echo]}", policy, 1),
 	} {

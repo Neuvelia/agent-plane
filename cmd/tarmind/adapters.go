@@ -49,7 +49,7 @@ func (gateLauncher) Launch(ctx context.Context, command, cwd string, restriction
 // refusal comes back as an error whose *shell.LaunchRefusal the runtime reads
 // through runtime.LaunchViolation.
 func enforcedLaunch(restrictions runtime.LaunchRestrictions) shell.LaunchPolicy {
-	return shell.LaunchPolicy{Shell: restrictions.Enforce.Shell, Commands: restrictions.Enforce.Commands, Writes: restrictions.Enforce.Writes}
+	return shell.LaunchPolicy{Shell: restrictions.Enforce.Shell, Commands: restrictions.Enforce.Commands, Writes: restrictions.Enforce.Writes, WritesRoot: restrictions.Enforce.WritesRoot}
 }
 
 // auditedLaunch hands the launcher the rules an audit run only records.

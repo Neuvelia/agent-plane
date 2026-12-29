@@ -23,6 +23,9 @@ type LaunchRules struct {
 	// Writes holds a Shell command to its paths.write directories. It is only
 	// ever enforced: audit mode reads the written files afterwards instead.
 	Writes graph.PathSet
+	// WritesRoot is the node's scope root as preflight resolved it. The launcher
+	// grants from it, so nothing that changes later can move the grant.
+	WritesRoot string
 }
 
 // restricts reports whether the rules can refuse a launch.
@@ -109,7 +112,7 @@ type LaunchViolation interface {
 // or commands permission that the launcher prevents is enforced when the run
 // applies it and recorded otherwise (audit mode). Values come from the
 // definition, never from the report, whose values may be scrubbed for display.
-func launchPlans(definition *graph.Definition, report permissions.Report) (map[string]LaunchRestrictions, error) {
+func launchPlans(definition *graph.Definition, report permissions.Report, roots map[string]nodeScopeRoot) (map[string]LaunchRestrictions, error) {
 	plans := map[string]LaunchRestrictions{}
 	for _, node := range report.Nodes {
 		shellNode := node.Type == nodeTypeShell
@@ -123,6 +126,9 @@ func launchPlans(definition *graph.Definition, report permissions.Report) (map[s
 		plan := nodeLaunchPlan(node.Permissions, effective)
 		if !shellNode {
 			plan = gateRecordPlan(node.Permissions, effective)
+		}
+		if plan.Enforce.Writes.Declared {
+			plan.Enforce.WritesRoot = roots[node.ID].path
 		}
 		if !plan.Empty() {
 			plans[node.ID] = plan

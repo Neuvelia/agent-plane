@@ -26,16 +26,20 @@ Requirement 13 left open what "held" means for a pattern that names one file, fo
      requirement 13;
    - the node has `isolation: worktree`: its patterns start at a worktree that exists only once the node runs;
    - its loop has a `test_command` Gate, whose process nothing confines yet (F3.9f);
+   - a pattern goes through a symbolic link, also one that stays inside the `cwd`: the launcher follows none;
    - the kernel has no Landlock, or one older than version 3 (Linux 6.2), which cannot refuse to truncate a file.
 3. **How it starts.** The runner starts its own binary with a fixed argv. Open directories, the command and its
-   environment go over inherited descriptors, never over argv or the helper's environment, so no path is resolved
-   again and no secret value is visible there. The helper restricts itself, gives up new privileges, tries one allowed
+   environment go over inherited descriptors, never over argv or the helper's environment, so the helper resolves no
+   path and no secret value is visible there. Every other open file is kept from the command, because the kernel does
+   not restrict what is already open. The helper restricts itself, gives up new privileges, tries one allowed
    and one refused write, and only then becomes the command. The process ID, argv, environment (except `TMPDIR`),
    working directory and exit code of the command are what they were.
 4. **Fail closed.** If any step fails, the command does not start and the node ends `policy_blocked` with
    `enforcement_unavailable`. A command that cannot be executed stays a start failure, as without a policy.
-5. **Directories.** A named directory that does not exist is created before the start, because the kernel can only
-   grant what exists. A symbolic link below the node's `cwd` is not followed.
+5. **Directories.** The grant starts at the `cwd` that preflight resolved and recorded. At the start that path must
+   hold no symbolic link and must still be the directory the command starts in; a neighbour that replaced it gets the
+   node blocked, not the grant moved. A named directory that does not exist is created first, because the kernel can
+   only grant what exists. A `cwd` that is missing is a start failure, as without a policy.
 6. **Audit mode confines nothing** and keeps recording out-of-scope writes from the Git comparison, so its state is
    `detected` or `unobserved`, never `prevented`.
 
@@ -68,10 +72,14 @@ Cons: not available on every distribution, and a much larger change of what the 
 
 ### Negative / trade-offs
 
-- It is not a sandbox. Reading, the network, file mode, owner and times, and a service outside the node's processes
+- It is not a sandbox. Reading, the network, file mode, owner, times and extended attributes, and a service outside the node's processes
   that writes on request are not covered. Hard links that already exist inside an allowed directory lead to their file.
 - Tools that write to a cache in the home directory need that cache moved, for example with `GOCACHE` in `env`.
-- The temporary directory is removed when the node ends; a background process that outlives the node loses it.
+- The temporary directory is removed when the node ends; a background process that outlives the node loses it. A runner
+  that is killed leaves it in the system's temporary directory (`tarmind-node-*`), readable by the user only; nothing
+  scans or removes it later.
+- `/dev/shm` and `/dev/tty` are refused, so for example the locks of Python's `multiprocessing` fail.
+- The command cannot gain privileges, so `sudo` and other setuid programs do not work in it.
 - If the runner's own temporary directory lies inside an allowed directory, the refusal cannot be shown and the node
   does not start.
 

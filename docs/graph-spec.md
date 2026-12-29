@@ -803,13 +803,15 @@ permission is recorded `unenforceable`.
 
 **`paths.write` of a Shell node (F3.9b T8, ADR-0094).** In enforce mode the
 command and everything it starts can write only below the directories the
-patterns name (`src/**`, `./**`), to a private temporary directory in `TMPDIR`
+patterns name (`src/**`, or `./` for the whole `cwd`), to a private temporary directory in `TMPDIR`
 that is removed when the node ends, and to `/dev/null`, `/dev/zero` and
 `/dev/full`. A missing directory is created first. A write elsewhere fails with a
 permission error, like any other failure of the command. This needs Linux 6.2 or
-newer with Landlock. A pattern that names one file, `isolation: worktree` on the
+newer with Landlock. A pattern that names one file or goes through a symbolic link, `isolation: worktree` on the
 Shell node and a loop with a `test_command` Gate are refused with
-`policy_unenforceable`. Reading, the network and file mode, owner and times are not limited. A tool with
+`policy_unenforceable`. Reading, the network and file mode, owner, times
+and extended attributes are not limited. `sudo` and other setuid programs gain no
+privileges, and shared memory in `/dev/shm` cannot be written. A tool with
 a cache in the home directory needs it moved, for example `GOCACHE` in `env`.
 In audit mode nothing is confined.
 

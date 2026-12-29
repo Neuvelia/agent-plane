@@ -3,11 +3,11 @@ package shell
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
-	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Write confinement (F3.9 requirement 13, F3.9b T8). The launcher asks the
@@ -17,6 +17,8 @@ import (
 // WriteConfiner makes a command that has not started start confined: it and its
 // descendants can write only below the given directories of root, slash-separated
 // and relative ("." is root itself), and in a scratch directory of their own.
+// root is the command's directory as preflight resolved it; Confine fails when
+// the command's directory is another one by now.
 type WriteConfiner interface {
 	Confine(command *exec.Cmd, root string, directories []string) (ConfinedStart, error)
 }
@@ -36,28 +38,38 @@ type ConfinedStart interface {
 var errNoConfiner = errors.New("this runner cannot limit where a command writes")
 
 // confineWrites prepares command for the policy's paths.write. It returns nil
-// when the policy does not hold the node to one, and a refusal when it does and
-// the command could not be confined.
-func (e Executor) confineWrites(command *exec.Cmd, cfg config, writes graph.PathSet) (ConfinedStart, error) {
-	if !writes.Declared {
+// when the policy does not hold the node to one. A directory the command could
+// not start in is a start failure, as without a policy; anything else that
+// keeps the command from being confined is a refusal.
+func (e Executor) confineWrites(command *exec.Cmd, policy LaunchPolicy) (ConfinedStart, *ExecutionError) {
+	if !policy.Writes.Declared {
 		return nil, nil
 	}
-	if e.Confiner == nil {
-		return nil, unconfined(errNoConfiner)
+	if command.Dir != "" {
+		if _, err := os.Stat(command.Dir); err != nil {
+			return nil, &ExecutionError{Kind: FailureStart, Cause: err}
+		}
 	}
-	directories := make([]string, 0, len(writes.Rules))
-	for _, rule := range writes.Rules {
+	start, err := e.confinedStart(command, policy)
+	if err != nil {
+		return nil, &ExecutionError{Kind: FailurePolicy, Cause: unconfined(err)}
+	}
+	return start, nil
+}
+
+func (e Executor) confinedStart(command *exec.Cmd, policy LaunchPolicy) (ConfinedStart, error) {
+	if e.Confiner == nil {
+		return nil, errNoConfiner
+	}
+	directories := make([]string, 0, len(policy.Writes.Rules))
+	for _, rule := range policy.Writes.Rules {
 		directory, isDirectory := strings.CutSuffix(rule, "/")
 		if !isDirectory {
-			return nil, unconfined(errors.New("only directories can be granted"))
+			return nil, errors.New("only directories can be granted")
 		}
 		directories = append(directories, directory)
 	}
-	start, err := e.Confiner.Confine(command, cfg.cwd, directories)
-	if err != nil {
-		return nil, unconfined(err)
-	}
-	return start, nil
+	return e.Confiner.Confine(command, policy.WritesRoot, directories)
 }
 
 // unconfined is the refusal of a launch that could not be confined.

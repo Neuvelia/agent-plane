@@ -3,6 +3,7 @@ package confine
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"slices"
@@ -36,7 +37,11 @@ func runHelper(argv []string) error {
 		if !isPipe(fd) {
 			return errors.New("this command is started by tarmind only")
 		}
-		unix.CloseOnExec(fd)
+	}
+	// The kernel does not restrict a file that is already open, so the command
+	// gets no descriptor beyond its standard streams, whoever left it open.
+	if err := unix.CloseRange(launchFD, math.MaxUint32, unix.CLOSE_RANGE_CLOEXEC); err != nil {
+		return fmt.Errorf("keep open files from the command: %w", err)
 	}
 	status := os.NewFile(statusFD, "status")
 	err := becomeCommand(status)
@@ -65,7 +70,7 @@ func becomeCommand(status *os.File) error {
 	if _, err := status.WriteString(statusConfined); err != nil {
 		return err
 	}
-	err = unix.Exec(request.Path, request.Args, request.Env)
+	err = unix.Exec(string(request.Path), toStrings(request.Args), toStrings(request.Env))
 	return errors.New(statusExec + err.Error())
 }
 
@@ -74,8 +79,7 @@ func isPipe(fd int) bool {
 	return unix.Fstat(fd, &stat) == nil && stat.Mode&unix.S_IFMT == unix.S_IFIFO
 }
 
-// inheritedDirectories returns the granted directories and keeps every
-// directory the runner passed from reaching the command.
+// inheritedDirectories returns the granted directories.
 func inheritedDirectories(count int) ([]int, error) {
 	grants := make([]int, 0, min(count, 64))
 	for fd := closedFD; fd < firstGrantFD+count; fd++ {
@@ -83,7 +87,6 @@ func inheritedDirectories(count int) ([]int, error) {
 		if unix.Fstat(fd, &stat) != nil || stat.Mode&unix.S_IFMT != unix.S_IFDIR {
 			return nil, errors.New("a granted directory is missing")
 		}
-		unix.CloseOnExec(fd)
 		if fd >= firstGrantFD {
 			grants = append(grants, fd)
 		}

@@ -33,6 +33,8 @@ type LaunchPolicy struct {
 	// Writes, when declared, holds the command to these directories
 	// (Executor.Confiner); every rule names a directory.
 	Writes graph.PathSet
+	// WritesRoot is the node's cwd as preflight resolved it: Writes starts there.
+	WritesRoot string
 	// Mechanism, when set, is asked just before launch whether the enforcement
 	// the preflight counted on is still available (spec A5). Nil means the
 	// checks need nothing beyond this launcher.

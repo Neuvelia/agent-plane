@@ -3,11 +3,14 @@ package confine
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
@@ -42,7 +45,7 @@ func runConfined(t *testing.T, root string, directories []string, environment []
 	command.Dir, command.Env = root, environment
 	var output bytes.Buffer
 	command.Stdout, command.Stderr = &output, &output
-	start, err := Confine(command, root, directories)
+	start, err := Confine(command, resolvedPath(t, root), directories)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +60,15 @@ func runConfined(t *testing.T, root string, directories []string, environment []
 		t.Fatal(err)
 	}
 	return result
+}
+
+func resolvedPath(t *testing.T, path string) string {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
 }
 
 func exists(path string) bool {
@@ -128,11 +140,7 @@ func TestConfinedCommandIsOtherwiseUnchanged(t *testing.T) {
 	if got.await != nil || !errors.As(got.err, &exit) || exit.ExitCode() != 7 {
 		t.Fatalf("await %v, run %v, output %s", got.await, got.err, got.output)
 	}
-	resolved, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "zero|one two|a b|" + resolved + "|1\n0 1 2 NoNewPrivs:\t1\n0\n"
+	want := "zero|one two|a b|" + resolvedPath(t, root) + "|1\n0 1 2 NoNewPrivs:\t1\n0\n"
 	if got.output != want {
 		t.Fatalf("output = %q, want %q", got.output, want)
 	}
@@ -153,18 +161,94 @@ func TestCommandThatCannotBeExecutedIsAStartFailure(t *testing.T) {
 
 func TestSymbolicLinkBelowTheRootIsNotGranted(t *testing.T) {
 	requireLandlock(t)
-	root, outside := t.TempDir(), t.TempDir()
+	root, outside := resolvedPath(t, t.TempDir()), t.TempDir()
 	if err := os.Symlink(outside, filepath.Join(root, "out")); err != nil {
 		t.Fatal(err)
 	}
 	for _, directory := range []string{"out", "out/deep", "../elsewhere"} {
-		if start, err := Confine(exec.Command("/bin/true"), root, []string{directory}); err == nil {
-			start.Close()
-			t.Errorf("%s was granted", directory)
-		}
+		requireRefused(t, root, root, "fresh/a", directory)
 	}
-	if exists(filepath.Join(outside, "deep")) {
-		t.Error("a directory was created behind the link")
+	if exists(filepath.Join(outside, "deep")) || exists(filepath.Join(root, "fresh")) {
+		t.Error("a refused launch created a directory")
+	}
+}
+
+func requireRefused(t *testing.T, cwd, root string, directories ...string) {
+	t.Helper()
+	command := exec.Command("/bin/true")
+	command.Dir = cwd
+	if start, err := Confine(command, root, directories); err == nil {
+		_ = start.Close()
+		t.Errorf("%v of %s was granted for a command in %s", directories, root, cwd)
+	}
+}
+
+// A neighbour can replace the node's own directory between the preflight and
+// the start; the grant never follows it.
+func TestReplacedRootIsNotGranted(t *testing.T) {
+	requireLandlock(t)
+	base, victim := resolvedPath(t, t.TempDir()), t.TempDir()
+	root := filepath.Join(base, "build")
+	if err := os.Symlink(victim, root); err != nil {
+		t.Fatal(err)
+	}
+	requireRefused(t, root, root, ".")
+	requireRefused(t, victim, base, ".")
+	requireRefused(t, base, "", ".")
+	requireRefused(t, base, filepath.Join(base, "missing"), ".")
+}
+
+// A file the runner itself had open is not restricted by the kernel, so it
+// must not reach the command.
+func TestOpenFilesOfTheRunnerDoNotReachTheCommand(t *testing.T) {
+	requireLandlock(t)
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	file, err := os.Create(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	inherited, err := unix.FcntlInt(file.Fd(), unix.F_DUPFD, 40) // without close-on-exec
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(inherited)
+	got := runConfined(t, t.TempDir(), []string{"."}, nil, "sh", "-c", fmt.Sprintf("test ! -e /proc/self/fd/%d", inherited))
+	if got.await != nil || got.err != nil {
+		t.Fatalf("await %v, run %v, output %s", got.await, got.err, got.output)
+	}
+}
+
+func TestTextThatIsNotUTF8ArrivesUnchanged(t *testing.T) {
+	requireLandlock(t)
+	got := runConfined(t, t.TempDir(), nil, []string{"LATIN=caf\xe9"}, "sh", "-c", `printf %s "$LATIN$1"`, "zero", "\xff")
+	if got.await != nil || got.err != nil || got.output != "caf\xe9\xff" {
+		t.Fatalf("await %v, run %v, output %q", got.await, got.err, got.output)
+	}
+}
+
+// The helper's own argv and environment are readable by the user's other
+// processes for longer than needed, so they hold nothing of the node.
+func TestHelperIsStartedWithoutTheNodesValues(t *testing.T) {
+	requireLandlock(t)
+	root := resolvedPath(t, t.TempDir())
+	command := exec.Command("/bin/true", "argument-value")
+	command.Dir, command.Env = root, []string{"TOKEN=secret-value"}
+	start, err := Confine(command, root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer start.Close()
+	if shown := strings.Join(append(command.Args, command.Env...), " "); shown != helperName+" "+helperProtocol {
+		t.Fatalf("the helper is started with %q", shown)
+	}
+}
+
+func TestReadOnlyScratchDirectoryIsRemoved(t *testing.T) {
+	requireLandlock(t)
+	got := runConfined(t, t.TempDir(), nil, []string{"PATH=" + os.Getenv("PATH")}, "sh", "-c", `mkdir -p "$TMPDIR/a/b" && echo x > "$TMPDIR/a/b/c" && chmod 500 "$TMPDIR/a/b" "$TMPDIR/a"`)
+	if got.err != nil || exists(got.base) {
+		t.Fatalf("run %v, left behind: %v, output %s", got.err, exists(got.base), got.output)
 	}
 }
 
@@ -209,12 +293,12 @@ func TestLandlockHelperRejectsTamperedArgv(t *testing.T) {
 func TestLandlockHelperRejectsATamperedRequest(t *testing.T) {
 	for name, text := range map[string]string{
 		"empty":         ``,
-		"truncated":     `{"path":"/bin/true","args":["true"]`,
-		"unknown field": `{"path":"/bin/true","args":["true"],"env":[],"grants":1,"allow":"/"}`,
-		"relative path": `{"path":"true","args":["true"],"env":[],"grants":1}`,
-		"no arguments":  `{"path":"/bin/true","args":[],"env":[],"grants":1}`,
-		"no scratch":    `{"path":"/bin/true","args":["true"],"env":[],"grants":0}`,
-		"two requests":  `{"path":"/bin/true","args":["true"],"env":[],"grants":1}{}`,
+		"truncated":     `{"path":"L2Jpbi90cnVl","args":["dHJ1ZQ=="]`,
+		"unknown field": `{"path":"L2Jpbi90cnVl","args":["dHJ1ZQ=="],"env":[],"grants":1,"allow":"/"}`,
+		"relative path": `{"path":"dHJ1ZQ==","args":["dHJ1ZQ=="],"env":[],"grants":1}`,
+		"no arguments":  `{"path":"L2Jpbi90cnVl","args":[],"env":[],"grants":1}`,
+		"no scratch":    `{"path":"L2Jpbi90cnVl","args":["dHJ1ZQ=="],"env":[],"grants":0}`,
+		"two requests":  `{"path":"L2Jpbi90cnVl","args":["dHJ1ZQ=="],"env":[],"grants":1}{}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if request, err := readLaunch(strings.NewReader(text)); err == nil {

@@ -35,15 +35,32 @@ const (
 
 // launch is the command the helper becomes. Env can hold secret values: it goes
 // through the pipe only, never into argv, the helper's environment or an error.
+// The texts are bytes because JSON strings cannot carry what is not UTF-8.
 type launch struct {
-	Path   string   `json:"path"`
-	Args   []string `json:"args"`
-	Env    []string `json:"env"`
+	Path   []byte   `json:"path"`
+	Args   [][]byte `json:"args"`
+	Env    [][]byte `json:"env"`
 	Grants int      `json:"grants"`
 }
 
+func toBytes(texts []string) [][]byte {
+	out := make([][]byte, len(texts))
+	for i, text := range texts {
+		out[i] = []byte(text)
+	}
+	return out
+}
+
+func toStrings(texts [][]byte) []string {
+	out := make([]string, len(texts))
+	for i, text := range texts {
+		out[i] = string(text)
+	}
+	return out
+}
+
 func (l launch) validate() error {
-	if !filepath.IsAbs(l.Path) || len(l.Args) == 0 || l.Grants < 1 {
+	if !filepath.IsAbs(string(l.Path)) || len(l.Args) == 0 || l.Grants < 1 {
 		return errors.New("incomplete launch request")
 	}
 	return nil
