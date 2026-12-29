@@ -31,6 +31,17 @@ every AppImage.
    The profile gives `/opt/Tarmind/tarmind-desktop` the right to create user namespaces.
 5. Where an AppImage cannot start, the documented answer is the `.deb`. No instruction
    tells a person to turn a protection of the system off.
+6. A packaged app refuses to start when the environment asks for no sandbox
+   (`ELECTRON_DISABLE_SANDBOX` is set, with any value, and the person did not pass
+   `--no-sandbox` at that start). Electron's main process shows an error that names the
+   variable and exits, before it opens a window or starts the engine. This holds for every
+   packaged platform, macOS included: the variable is Electron's, not Linux's, and an app
+   started there inherits it in the same way. A checkout is not affected.
+7. The app blocks neither `--no-sandbox` nor `--remote-debugging-port`. Both are typed by
+   the person, who can also run or change any file of the app; a block would stop nobody
+   and would take away the only way to run in some containers, and the start test reads
+   the app through the debugging port, on loopback.
+8. An AppImage is not published until the license notice of its runtime exists.
 
 ## Alternatives considered
 
@@ -49,12 +60,14 @@ Cons:
 
 Pros:
 
-- Covers every launcher.
+- The app would never run without its sandbox.
 
 Cons:
 
-- The process is already running without its sandbox when the check runs, and it would
-  also overrule a person's own choice. The launcher is where the switch comes from.
+- It overrules what a person asked for at that start (decision 7). The environment
+  variable is different (decision 6): it is inherited, and nobody asked at that start.
+  The check for it runs in main, where no renderer exists yet; the main process of
+  Chromium is not sandboxed in any case.
 
 ### An AppArmor profile for the AppImage
 
@@ -83,7 +96,8 @@ Cons:
 
 ### Positive
 
-- A package never runs the renderer unsandboxed without the person asking for it.
+- No package switches the sandbox off, and a packaged app refuses to start when the
+  environment asks for no sandbox. A person who passes `--no-sandbox` turns it off.
 - The AppImage holds only the app, Electron and the runtime.
 
 ### Negative / trade-offs
@@ -95,8 +109,11 @@ Cons:
 - Building the AppImage calls an internal function of the pinned `electron-builder` to get
   its toolset; an upgrade may need a change (a test loads it).
 - The AppImage runtime (AppImage/type2-runtime 20251108) is third-party code inside the
-  published file, and no notice of this repository covers it yet. This must be settled
-  before an AppImage is published (REL1 requirement 1).
+  published file, and no notice of this repository covers it yet (REL1 requirement 1;
+  decision 8). Open owner choice: a notice with the license texts in the AppImage, or only
+  the `.deb` in the first alpha.
+- While the sandbox is off because a person asked, the window does not say so.
+- The arm64 packages were built and inspected, never started.
 
 ## Compatibility and migration
 
@@ -104,7 +121,8 @@ No graph, event, store or API change. The macOS package is unchanged.
 
 ## Validation
 
-`desktop/test/package-config.test.ts` and `package-linux.test.ts`, the content check
+`desktop/test/package-config.test.ts`, `package-linux.test.ts` and
+`sandbox-refusal.test.ts`, the content check
 `desktop/e2e/package-contents.cjs`, the start test `desktop/e2e/package-smoke.cjs` and
 `desktop/e2e/without-userns.sh`, which shows that a packaged app stops where no user
 namespace can be created.

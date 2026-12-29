@@ -45,6 +45,9 @@ spec before changing an IPC or API boundary.
   a second start waits about 20 s, then kills the app that did not answer. Do
   not release the lock during shutdown: a start made then waits and takes over,
   and an earlier release would let two apps open one Chromium profile.
+- A packaged app refuses to start when the environment asks for no sandbox
+  (`sandboxRefusal.cjs`, ADR-0098). Only the spellchecker rule and the single
+  instance claim run before that check.
 
 - Electron main owns the `tarmind serve` process and its loopback port and
   bearer token. The renderer uses the preload bridge; do not expose the token,

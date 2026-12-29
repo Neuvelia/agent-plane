@@ -12,6 +12,8 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 - The product, command and Go module are named Tarmind / `tarmind` (ADR-0092). Old names have no
   aliases.
 - On Linux, `make desktop-package-linux` builds a local, unsigned AppImage and `.deb` of the desktop app for
-  amd64 or arm64. The app never runs without the Chromium sandbox. Nothing is published.
+  amd64 or arm64; arm64 was built and inspected, never started. No package switches the Chromium sandbox
+  off. A person who passes `--no-sandbox` turns it off. Nothing is published.
+- A packaged desktop app refuses to start when the environment asks for no sandbox.
 - A local, unsigned `.dmg` of the desktop app can be built on an Apple silicon Mac with
   `make desktop-package`.

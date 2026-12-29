@@ -448,8 +448,11 @@ decisions.
   repository's three license files in `resources/` and Electron's two beside the executable.
   The executable is `tarmind-desktop`, so it does not take the place of the CLI `tarmind`.
   The `.deb` installs to `/opt/Tarmind` and recommends Git.
-- **Sandbox.** No package passes a switch that weakens the Chromium sandbox. Where the
-  system does not allow the sandbox, the app stops. On Ubuntu 24.04 the installed `.deb`
+- **Sandbox.** No package passes a switch that weakens the Chromium sandbox, and a packaged
+  app (every platform) refuses to start when the environment asks for no sandbox: main shows
+  an error and exits with code 1 before any window or engine. A person who passes
+  `--no-sandbox` turns the sandbox off; the app blocks neither that switch nor
+  `--remote-debugging-port`. Where the system does not allow the sandbox, the app stops. On Ubuntu 24.04 the installed `.deb`
   has an AppArmor profile for it; the AppImage does not start there, and the answer is the
   `.deb`.
 - **Maintainer scripts** (they run as root): electron-builder's own, read on 2026-12-29 and
@@ -486,7 +489,11 @@ link, which the unpacking of `electron-builder` leaves out with a warning it doe
 (`node-tar` 8.1.12, and 7.5.24 too). The build does not use them; the other entries of the
 three toolsets unpack as listed.
 
-**Not done.** No package has run on arm64, on another distribution than Ubuntu 24.04 under
+**AppImage and publishing.** An AppImage is not published until the license notice of its
+runtime exists (ADR-0098). Open owner choice: that notice with its license texts, or only the
+`.deb` in the first alpha.
+
+**Not done.** The arm64 packages were built and inspected, but never started. No package has run on another distribution than Ubuntu 24.04 under
 WSL2 (which does not restrict user namespaces) or on a real desktop session; the `.deb` has
 not been installed, so its scripts have not run. The CI and release jobs need a change under
 `.github/workflows`. The AppImage runtime has no license notice yet (ADR-0098).

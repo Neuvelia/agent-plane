@@ -1,6 +1,8 @@
 'use strict'
 // Smoke test of a built Linux package (REL1-AC19), without root:
 //   xvfb-run -a node e2e/package-smoke.cjs PACKAGE [--version=X.Y.Z]
+// It starts the app twice: as a person does, and with an environment that asks
+// for no sandbox, which the app must refuse (ADR-0098).
 // PACKAGE is a .deb (unpacked with dpkg-deb), an .AppImage (unpacked with
 // --appimage-extract; add --mount to run the file itself, which needs FUSE) or
 // the directory of an installed app, such as /opt/Tarmind.
@@ -18,6 +20,10 @@ const proc = require('./linux-proc.cjs')
 
 const STARTUP_MS = 60_000
 const QUIT_MS = 20_000
+const REFUSAL_MS = 30_000
+// A refused start has no further event, so what must be absent is looked for after this.
+const ABSENCE_MS = 3_000
+const REFUSAL = /does not start without the Chromium sandbox.*ELECTRON_DISABLE_SANDBOX/
 // Switches that take the sandbox from a process. Chromium's own --no-zygote-sandbox
 // is not one: it only names the helper that starts processes with their own sandbox.
 const SANDBOX_OFF = /^--(no-sandbox|disable-(setuid-|namespace-|seccomp-filter-|gpu-)?sandbox)(=|$)/
@@ -113,6 +119,33 @@ function checkProcesses(rootPid, appDir, devtoolsPort) {
   return { tree, exe, address: listening[0] }
 }
 
+// The second start: the environment asks for no sandbox, so the app shows why
+// and opens no window, starts no renderer and no engine. Closing its native
+// dialog is left to the unit test, which shows that the app then exits with 1.
+async function checkRefusal(launch, work) {
+  const dir = path.join(work, 'refusal')
+  fs.mkdirSync(dir)
+  const { env } = freshEnv(dir)
+  env.ELECTRON_DISABLE_SANDBOX = '1'
+  const app = start(launch, env, dir)
+  let browser
+  try {
+    browser = await chromium.connectOverCDP(await app.endpoint)
+    await until('the refusal of an environment that asks for no sandbox', () => REFUSAL.test(app.output()), REFUSAL_MS)
+    await new Promise((resolve) => setTimeout(resolve, ABSENCE_MS))
+    assert.deepEqual(browser.contexts().flatMap((c) => c.pages()).map((p) => p.url()), [], 'a refused start opens no window')
+    const started = proc.tree(app.child.pid).filter((p) => p.args.includes('serve') || p.args.includes('--type=renderer'))
+    assert.deepEqual(started.map((p) => p.args.join(' ')), [], 'a refused start runs no engine and no renderer')
+    assert.ok(!fs.existsSync(env.TARMIND_STORE_DIR), 'a refused start writes no run store')
+  } catch (err) {
+    console.error(app.output())
+    throw err
+  } finally {
+    await browser?.close().catch(() => {})
+    proc.killGroup(app.child.pid)
+  }
+}
+
 async function smoke({ packagePath, mount, version }) {
   assert.equal(process.platform, 'linux', 'this smoke test reads /proc')
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'tarmind-package-smoke-'))
@@ -134,7 +167,8 @@ async function smoke({ packagePath, mount, version }) {
     // Closing the window is how a person quits: the app and its engine must go.
     await seen.page.evaluate(() => window.close()).catch(() => {})
     await until('the app and its engine to exit', () => running.tree.every((p) => !proc.alive(p.pid)), QUIT_MS)
-    console.log(`package smoke: OK - ${path.basename(packagePath)}: version ${seen.appVersion}, engine ${running.exe} on ${running.address.host}:${running.address.port}, ${running.tree.length} processes gone after quitting`)
+    await checkRefusal(launch, work)
+    console.log(`package smoke: OK - ${path.basename(packagePath)}: version ${seen.appVersion}, engine ${running.exe} on ${running.address.host}:${running.address.port}, ${running.tree.length} processes gone after quitting; a start that asks for no sandbox was refused`)
   } catch (err) {
     if (app) console.error(app.output())
     throw err

@@ -63,11 +63,21 @@ The first build downloads Electron and electron-builder's packaging tools from G
 list and how each is checked are in
 [REL1](features/REL1-release-engineering.md), "Linux packages". The checks need `dpkg-deb`,
 `unsquashfs` and `xvfb-run`. The packages are in `desktop/release/`; nothing is uploaded.
+The amd64 packages pass these checks locally. The arm64 packages were built and inspected, but
+never started.
 
 The AppImage needs `fusermount` to mount itself (or `--appimage-extract-and-run`). On a system
 that restricts unprivileged user namespaces, such as Ubuntu 24.04, the AppImage stops at
 start because it cannot make its sandbox: use the `.deb`, which installs an AppArmor profile
 for the app. Do not turn the sandbox or the restriction off.
+
+No package switches the sandbox off, and a packaged app (on Linux and on macOS) refuses to
+start when the environment asks for no sandbox. A person who passes `--no-sandbox` turns it
+off.
+
+An AppImage is not published until the license notice of its runtime exists (ADR-0098). The
+owner chooses before the first alpha: add that notice, with the license texts, to the
+AppImage, or publish only the `.deb`.
 
 After a change of dependencies, regenerate the third-party notices and commit the file:
 
@@ -156,7 +166,8 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
 - A first run of the release workflow (REL1-AC15).
 - Desktop packages in the release: macOS arm64 and amd64 `.dmg`, and the CI and release jobs for the Linux
   `AppImage` and `.deb`, which build and pass their checks locally on amd64 (REL1-AC17 to AC21).
-- A license notice for the AppImage runtime, before an AppImage is published.
+- A license notice for the AppImage runtime. An AppImage is not published until it exists; the owner's
+  choice is that notice with its license texts, or only the `.deb` in the first alpha (ADR-0098).
 - A `.dmg` built and started with the raised build tooling (REL1 spec, "Build tooling"). The advisory macOS job
   builds and checks one, but it is skipped for a draft pull request and does not turn a run red, so read its result.
 - The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
