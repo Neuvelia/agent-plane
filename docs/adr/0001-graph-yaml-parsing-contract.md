@@ -144,10 +144,11 @@ merging.
 **Why.** The limit on values does not count how long they are. The YAML library decodes some repeated text
 again at every use, so the memory for reading a file could grow far beyond its size.
 
-**Decision.** The same check also adds up the text of all scalar values, with every alias expanded, as it is
-written in the file (binary data counts in its Base64 form). The total may be at most 8 MB plus two
+**Decision.** The same check also adds up the text of all scalar values and written tags, with every alias
+expanded (binary data counts in its Base64 form, a tag in its full form). The total may be at most 8 MB plus two
 bytes per input byte. The second part covers all text that is written out, also escapes that are longer as text
-than as written, so a document without aliases never reaches this limit. The limit is not configurable.
+than as written, so values written out never reach this limit. A second YAML document is refused without expanding
+its aliases. The limit is not configurable.
 
 **Consequence.** A file that was accepted before is refused when its aliases repeat more than about 8 MB of
 text, also plain text, which costs little memory today: one rule that does not depend on the library is easier

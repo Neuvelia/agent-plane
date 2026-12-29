@@ -296,7 +296,7 @@ func decodeOneDocument(data []byte, target any, knownFields bool) error {
 		return err
 	}
 
-	var extra any
+	var extra yaml.Node // a node does not expand aliases
 	err := decoder.Decode(&extra)
 	if err == nil {
 		return ErrMultipleDocuments

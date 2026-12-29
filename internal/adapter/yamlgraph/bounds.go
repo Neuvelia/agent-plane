@@ -67,8 +67,17 @@ func (m *measurer) measure(n *yaml.Node) (extent, error) {
 	return total, err
 }
 
+// textLength counts the text of a scalar and a tag that is written in the file.
+// The library fills in the other tags itself; they are short and not repeated.
+func textLength(n *yaml.Node) int {
+	if n.Style&yaml.TaggedStyle != 0 {
+		return len(n.Value) + len(n.Tag)
+	}
+	return len(n.Value)
+}
+
 func (m *measurer) sum(n *yaml.Node) (extent, error) {
-	total := extent{size: 1, bytes: len(n.Value), depth: 1}
+	total := extent{size: 1, bytes: textLength(n), depth: 1}
 	for _, child := range n.Content {
 		e, err := m.measure(child)
 		if err != nil {
