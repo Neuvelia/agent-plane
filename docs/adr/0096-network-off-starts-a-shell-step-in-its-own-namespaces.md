@@ -84,7 +84,8 @@ Cons: it has to know every way to make a socket on every architecture; not used 
   that checks the owner of a system file, such as `ssh` for its configuration, may refuse it.
 - A root runner's step has no capabilities: it can use only what the owner and mode of a file allow to root itself.
 - Each preflight and permissions preview of a graph that asks for `network: off` starts one short child process.
-- On a distribution that restricts unprivileged user namespaces, enforce mode keeps refusing `network: off`.
+- Where an ordinary user cannot create these namespaces, enforce mode keeps refusing `network: off`. Some restrictions of
+  distributions make it refuse; Ubuntu 24.04's AppArmor rule does not (GitHub-hosted runner, 2026-12-29).
 
 ## Compatibility and migration
 

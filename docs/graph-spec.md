@@ -830,8 +830,8 @@ other error of the command. Unix sockets with a file path, and sockets outside
 network namespaces (vsock), are not limited. The user and group IDs are unchanged,
 so files the step creates keep their owner. It runs without capabilities, so
 `sudo` and other setuid programs gain nothing, and it has no terminal. This needs
-Linux that lets an ordinary user create user and network namespaces; some
-distributions restrict that. A loop with a `test_command` Gate is refused with
+Linux that lets an ordinary user create user and network namespaces; where it
+does not, as under some restrictions of distributions, the step is refused. A loop with a `test_command` Gate is refused with
 `policy_unenforceable`. `network: on` and audit mode take nothing away.
 
 **`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
