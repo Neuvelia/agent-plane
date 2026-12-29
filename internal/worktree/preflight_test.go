@@ -125,7 +125,7 @@ func TestPreflightRejectsUnsafeWorktreeRoots(t *testing.T) {
 	src := newSource(t)
 	_, err := Preflight(context.Background(), src, "relative/root")
 	wantCode(t, err, CodeWorktreeRoot)
-	_, err = Preflight(context.Background(), src, filepath.Join(src, ".agentplane", "worktrees"))
+	_, err = Preflight(context.Background(), src, filepath.Join(src, ".tarmind", "worktrees"))
 	wantCode(t, err, CodeWorktreeRoot)
 	_, err = Preflight(context.Background(), src, src)
 	wantCode(t, err, CodeWorktreeRoot)

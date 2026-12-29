@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // allowedTools and excludedTools are the tool boundary written into the system

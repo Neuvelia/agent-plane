@@ -21,8 +21,8 @@ it does not execute graphs or define event payloads.
 | Read-only run IDs, lock probe and status for the process reports (ADR-0083) | `process_scan.go` |
 | The record held under the run lock for `runs orphans --terminate`: `LockProcessRecord`, `Segments`, `Resolve` (ADR-0083 decision 5) | `process_resolve.go` |
 | Resumable runs (F3.3 T1, ADR-0070): value files `values/<sha256>.json`, launch manifest `resume.json`, their readers | `value_file.go`: `KeepValue`, `ReadValue`; `manifest.go`: `NewResumableWriter`, `ReadManifest` |
-| Store preflight and CLI `run`/`runs list/show` behavior | `cmd/agentplane/cli.go`, `cmd/agentplane/runs.go` |
-| Served-run persistence and client-visible failure handling | `cmd/agentplane/serve.go`, `internal/api/server.go` |
+| Store preflight and CLI `run`/`runs list/show` behavior | `cmd/tarmind/cli.go`, `cmd/tarmind/runs.go` |
+| Served-run persistence and client-visible failure handling | `cmd/tarmind/serve.go`, `internal/api/server.go` |
 | Event schema, retention and sequence assignment | `internal/events/AGENTS.md`, `internal/events/emitter.go` |
 
 ## Preserve these contracts
@@ -81,7 +81,7 @@ it does not execute graphs or define event payloads.
   `DeferredWriter`: nothing changes before the first event, `KeepValue` is an
   error until then, and `Close` without an event leaves the log as it was.
 - CLI `run` stores history only with `--store-dir`; `runs list/show` and
-  `serve` default to `.agentplane/runs`, and the server stores every run.
+  `serve` default to `.tarmind/runs`, and the server stores every run.
   `Check` probes writability before execution. The writer latches the first
   write/sync failure and stops further writes; `Close` flushes and closes an
   opened log. The caller owns error policy: CLI `run` still presents the
@@ -125,7 +125,7 @@ it does not execute graphs or define event payloads.
   status from it. Only `Writer.RecordProcesses` creates one. A record without
   entries says that the run started nothing, so whoever switches it on passes it
   every Shell, agent CLI and command Gate process of the run
-  (`cmd/agentplane/processrecord.go`); mutating Git helpers of worktree isolation included.
+  (`cmd/tarmind/processrecord.go`); mutating Git helpers of worktree isolation included.
   Rules:
   - A line is written only under the run lock. `Writer.fail` ends the record
     (`incomplete`) before it releases the lock; after that `Close` takes the lock
@@ -184,22 +184,22 @@ the root policy.
   and failure handling: `prune_test.go`; a log held open on Windows (a real
   sharing violation, `//go:build windows`): `prune_windows_test.go`.
 - Opt-in history, CLI replay, killed runs, secret refusal and persistence
-  errors: `cmd/agentplane/store_test.go`. Real `kill -9` across processes and
-  the run lock as seen by another process: `cmd/agentplane/crash_test.go`.
+  errors: `cmd/tarmind/store_test.go`. Real `kill -9` across processes and
+  the run lock as seen by another process: `cmd/tarmind/crash_test.go`.
 - Served-run persistence, corrupt lists and storage failure delivery:
-  `cmd/agentplane/serve_test.go`, `internal/api/server_test.go`.
+  `cmd/tarmind/serve_test.go`, `internal/api/server_test.go`.
 - Owned-process record: `process_record_test.go` (lines, failures, cap, content),
   `process_close_test.go` (run lock, removal, `closed`, prune), `process_read_test.go`
   (untrusted input), `process_windows_test.go`; every write of the fixture in
   `process_fixture_test.go` fails the test if the run lock is free. Export:
-  `cmd/agentplane/export_process_record_test.go`. Locked record and `resolved`
+  `cmd/tarmind/export_process_record_test.go`. Locked record and `resolved`
   lines: `process_resolve_test.go`. A resumed run's record:
   `process_reopen_test.go`.
 - Value files (types, corruption, links, modes) and manifest (round trip, refusals,
   creation order, prune): `value_file_test.go`, `manifest_test.go`.
 - Artifact listing states and lookup by id: `artifact_list_test.go`.
 - Reopen, refusals, torn tail, reopened writer and resume count:
-  `reopen_test.go`, `cmd/agentplane/runs_resume_count_test.go`. A resume during a
+  `reopen_test.go`, `cmd/tarmind/runs_resume_count_test.go`. A resume during a
   read: `read_log_test.go`.
 - Artifact layout, caps, dedupe, read states, symlink refusal and prune with
   artifacts: `artifact_test.go`; a Windows junction in place of `artifacts/`:

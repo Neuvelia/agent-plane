@@ -1,8 +1,8 @@
 {
-  "name": "agentplane-desktop",
+  "name": "tarmind-desktop",
   "private": true,
   "version": "0.0.0",
-  "description": "AgentPlane desktop shell: Electron main + React renderer over the local agentplane sidecar",
+  "description": "Tarmind desktop shell: Electron main + React renderer over the local tarmind sidecar",
   "main": "electron/main.cjs",
   "scripts": {
     "build": "vite build",

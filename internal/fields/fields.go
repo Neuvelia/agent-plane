@@ -36,7 +36,7 @@ const (
 	FormatAbsolutePath      Format = "absolute_path"       // an absolute local path
 	FormatCleanAbsolutePath Format = "clean_absolute_path" // absolute and already clean
 	// FormatEnvName is a variable name: not empty, without "=" or NUL, and not
-	// the runtime's reserved AGENTPLANE_ATTEMPT in any letter case.
+	// the runtime's reserved TARMIND_ATTEMPT in any letter case.
 	FormatEnvName      Format = "env_name"
 	FormatRelativePath Format = "relative_path" // a portable path inside the workspace
 	FormatJSONScalar   Format = "json_scalar"   // the text of one JSON string, number, boolean or null

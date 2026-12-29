@@ -3,8 +3,8 @@ package graph
 import (
 	"errors"
 
-	"agentplane/internal/domain/blastradius"
-	"agentplane/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
 )
 
 // Execution policy surface (F3.9a T1, ADR-0029). A graph may declare a

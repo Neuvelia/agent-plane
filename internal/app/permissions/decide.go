@@ -8,8 +8,8 @@ package permissions
 import (
 	"context"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Facts are what the machine can do, as reported by a Prober. The zero value

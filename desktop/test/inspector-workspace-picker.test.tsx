@@ -50,7 +50,7 @@ const g = {
 } as unknown as GraphDocument
 
 function setBridge(items: RepositoryEntry[]) {
-  ;(window as unknown as { agentplane: unknown }).agentplane = {
+  ;(window as unknown as { tarmind: unknown }).tarmind = {
     repositories: async (...args: unknown[]) => {
       calls.push(args)
       return { items, notice: null }
@@ -179,7 +179,7 @@ describe('Agent workspace repository choice [F2.13-AC7]', () => {
 
   it('[F2.13-AC7] a failed reload keeps the last good list', async () => {
     await show('work')
-    ;(window as unknown as { agentplane: unknown }).agentplane = { repositories: async () => Promise.reject(new Error('engine down')) }
+    ;(window as unknown as { tarmind: unknown }).tarmind = { repositories: async () => Promise.reject(new Error('engine down')) }
     await act(async () => {
       window.dispatchEvent(new Event('focus'))
     })
@@ -193,7 +193,7 @@ describe('Agent workspace repository choice [F2.13-AC7]', () => {
       new Promise<{ items: RepositoryEntry[]; notice: null }>((r) => (releaseStale = r)),
       Promise.resolve({ items: [entries[2]!], notice: null }),
     ]
-    ;(window as unknown as { agentplane: unknown }).agentplane = { repositories: () => answers.shift()! }
+    ;(window as unknown as { tarmind: unknown }).tarmind = { repositories: () => answers.shift()! }
     await act(async () => {
       window.dispatchEvent(new Event('focus'))
       window.dispatchEvent(new Event('focus'))

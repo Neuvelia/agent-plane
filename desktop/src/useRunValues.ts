@@ -57,7 +57,7 @@ export function useRunValues(runId: string | undefined): RunValuesStream {
       if (batch.length === 0) return
       setHeld((h) => (h.runId === runId && h.values ? { ...h, load: h.load === 'loading' ? 'ready' : h.load, values: batch.reduce(reduceValues, h.values) } : h))
     }
-    const stop = window.agentplane.subscribe(
+    const stop = window.tarmind.subscribe(
       runId,
       (e) => {
         pending.push(e)

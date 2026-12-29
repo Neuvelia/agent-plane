@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 func isolationOptions(w runtime.WorkspaceManager) runtime.Options {
@@ -413,7 +413,7 @@ func TestIsolationEventOrder(t *testing.T) {
 	if integrated.AttemptID != finished.AttemptID || integrated.AttemptID != nodeResult(result, "work").AcceptedAttemptID {
 		t.Fatalf("workspace_integrated must carry the accepted attempt: %+v", integrated)
 	}
-	if payload.UnitRef != "refs/agentplane/fake/units/work" || payload.IntegratedRef != "refs/agentplane/fake/integrated" ||
+	if payload.UnitRef != "refs/tarmind/fake/units/work" || payload.IntegratedRef != "refs/tarmind/fake/integrated" ||
 		payload.UnitCommit != fakeCommit(1) || payload.IntegratedCommit != fakeCommit(101) || payload.ChangedPaths != 1 {
 		t.Fatalf("payload %+v", payload)
 	}
@@ -443,7 +443,7 @@ func TestIsolationIntegratesInSortedNodeOrderWhateverFinishesFirst(t *testing.T)
 	if err != nil || result.State != run.RunSucceeded {
 		t.Fatalf("err=%v state=%s", err, result.State)
 	}
-	if fmt.Sprint(w.snapshots) != "[refs/agentplane/fake/units/a refs/agentplane/fake/units/b]" {
+	if fmt.Sprint(w.snapshots) != "[refs/tarmind/fake/units/a refs/tarmind/fake/units/b]" {
 		t.Fatalf("snapshot order %v", w.snapshots)
 	}
 	if fmt.Sprint(w.integrated) != fmt.Sprint([]string{fakeCommit(1), fakeCommit(2)}) {
@@ -737,10 +737,10 @@ func TestIsolationResultReportsRefsCommitsAndRetainedPaths(t *testing.T) {
 	got := *result.Isolation
 	tip := firstEvent(t, result, events.WorkspaceIntegrated).Payload.(events.WorkspaceIntegratedPayload).IntegratedCommit
 	want := run.IsolationResult{
-		BaseSHA: fakeBaseSHA, IntegratedRef: "refs/agentplane/fake/integrated", IntegratedCommit: tip,
+		BaseSHA: fakeBaseSHA, IntegratedRef: "refs/tarmind/fake/integrated", IntegratedCommit: tip,
 		Units: []run.IsolatedUnit{
-			{NodeID: "conflict", Ref: "refs/agentplane/fake/units/conflict", Commit: fakeCommit(1)},
-			{NodeID: "ok", Ref: "refs/agentplane/fake/units/ok", Commit: fakeCommit(2), Integrated: true},
+			{NodeID: "conflict", Ref: "refs/tarmind/fake/units/conflict", Commit: fakeCommit(1)},
+			{NodeID: "ok", Ref: "refs/tarmind/fake/units/ok", Commit: fakeCommit(2), Integrated: true},
 		},
 		Retained: []run.RetainedWorkspace{
 			{NodeID: "conflict", Path: w.created[indexOfCreated(t, w, result, "conflict")], Reason: "conflict"},

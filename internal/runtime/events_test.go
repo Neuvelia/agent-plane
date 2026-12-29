@@ -1,19 +1,19 @@
 package runtime
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/run"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"strings"
 	"sync"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 type streamingExecutorFunc func(context.Context, string, graph.NodeDefinition, map[string]graph.Value, func(string, []byte)) (map[string]graph.Value, error)

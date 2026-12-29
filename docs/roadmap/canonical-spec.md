@@ -19,24 +19,24 @@ contradict this file. Changing anything here needs an ADR.
 
 ## 1. CLI
 
-The binary is **`agentplane`** (ADR-0032). The architecture plan's `agentctl`
+The binary is **`tarmind`** (ADR-0092, which replaces the name in ADR-0032). The architecture plan's `agentctl`
 is superseded.
 
 ```text
-agentplane graph validate PATH [--json]
-agentplane graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
-agentplane graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
-agentplane run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--watch | --json] ...  # --run-timeout only shortens the graph's limit, --cancel-grace is the time before a forced kill (F3.4, ADR-0028); --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
-agentplane serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--cancel-grace D] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
-agentplane adapters [--json]                # the adapter table as names only (ADR-0062)
-agentplane runs list|show|prune ...
-agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
-agentplane diagnostics [--output FILE] [--store-dir DIR] [--json]  # allowlisted health report as one JSON file, diagnostics_version 1; read-only, local only (F3.11, ADR-0076)
-agentplane self-check                       # runs the embedded check graph, writes nothing (F2.11)
-agentplane version
+tarmind graph validate PATH [--json]
+tarmind graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
+tarmind graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
+tarmind run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--watch | --json] ...  # --run-timeout only shortens the graph's limit, --cancel-grace is the time before a forced kill (F3.4, ADR-0028); --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
+tarmind serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--cancel-grace D] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
+tarmind adapters [--json]                # the adapter table as names only (ADR-0062)
+tarmind runs list|show|prune ...
+tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
+tarmind diagnostics [--output FILE] [--store-dir DIR] [--json]  # allowlisted health report as one JSON file, diagnostics_version 1; read-only, local only (F3.11, ADR-0076)
+tarmind self-check                       # runs the embedded check graph, writes nothing (F2.11)
+tarmind version
 ```
 
-`cmd/agentplane/cli.go` holds the full usage string. Exit codes:
+`cmd/tarmind/cli.go` holds the full usage string. Exit codes:
 
 | Code | Meaning |
 | --- | --- |
@@ -284,7 +284,7 @@ From schema 26 `attempt_finished` may carry `duration_ms`, the attempt's own tim
 - **Node types:** `shell`, `agent`, `gate`, `human`. An unknown type is a
   validation error (#178).
 
-Example. `agentplane graph validate` passes it with no diagnostics, and a run
+Example. `tarmind graph validate` passes it with no diagnostics, and a run
 with `--input topic=x` outputs `left:x+right`:
 
 ```yaml
@@ -397,8 +397,8 @@ Unknown usage is `nil`, never `0`.
 | `adapters` | `internal/shell`, `internal/agent`, `internal/gate`, `internal/capability` |
 | `workspace-manager` | `internal/worktree`, `internal/gitstate`, `internal/proctree`, `internal/adapter/envsecrets`, `internal/adapter/secretscan`, `internal/domain/secrets` |
 | `local-store` | `internal/store` |
-| `runner-daemon` | `internal/api`, `cmd/agentplane` (`serve`) |
-| `cli` | `cmd/agentplane` |
+| `runner-daemon` | `internal/api`, `cmd/tarmind` (`serve`) |
+| `cli` | `cmd/tarmind` |
 | `ui` | `desktop/` |
 | `cloud-api` | none yet (Phase 4+) |
 | `release` | `scripts/`, `.github/`, packaging (REL entries) |

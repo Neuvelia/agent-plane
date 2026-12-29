@@ -4,7 +4,7 @@ import (
 	"errors"
 	"io"
 
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // Spec describes one child process. Binary is executed directly with Args; no

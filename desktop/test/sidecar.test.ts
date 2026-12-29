@@ -6,71 +6,71 @@ const repo = join('repo')
 
 describe('sidecar binary resolution', () => {
   it('names the binary per platform', () => {
-    expect(binaryName('win32')).toBe('agentplane.exe')
-    expect(binaryName('linux')).toBe('agentplane')
-    expect(binaryName('darwin')).toBe('agentplane')
+    expect(binaryName('win32')).toBe('tarmind.exe')
+    expect(binaryName('linux')).toBe('tarmind')
+    expect(binaryName('darwin')).toBe('tarmind')
   })
 
-  it('looks for bin/agentplane.exe on Windows', () => {
+  it('looks for bin/tarmind.exe on Windows', () => {
     const r = resolveSidecar({ platform: 'win32', repoRoot: repo, env: {}, exists: () => true })
-    expect(r.path).toBe(join(repo, 'bin', 'agentplane.exe'))
+    expect(r.path).toBe(join(repo, 'bin', 'tarmind.exe'))
     expect(r.source).toBe('repo')
     expect(r.error).toBeUndefined()
   })
 
-  it('looks for bin/agentplane on Linux and macOS', () => {
+  it('looks for bin/tarmind on Linux and macOS', () => {
     for (const platform of ['linux', 'darwin']) {
       const r = resolveSidecar({ platform, repoRoot: repo, env: {}, exists: () => true })
-      expect(r.path).toBe(join(repo, 'bin', 'agentplane'))
+      expect(r.path).toBe(join(repo, 'bin', 'tarmind'))
     }
   })
 
-  it('lets AGENTPLANE_BIN override the default without probing the default', () => {
+  it('lets TARMIND_BIN override the default without probing the default', () => {
     const probed: string[] = []
     const r = resolveSidecar({
       platform: 'win32',
       repoRoot: repo,
-      env: { AGENTPLANE_BIN: 'custom/engine.exe' },
+      env: { TARMIND_BIN: 'custom/engine.exe' },
       exists: (p: string) => (probed.push(p), true),
     })
     expect(r.path).toBe('custom/engine.exe')
-    expect(r.source).toBe('AGENTPLANE_BIN')
+    expect(r.source).toBe('TARMIND_BIN')
     expect(probed).toEqual(['custom/engine.exe'])
   })
 
-  it('ignores an empty AGENTPLANE_BIN', () => {
-    const r = resolveSidecar({ platform: 'linux', repoRoot: repo, env: { AGENTPLANE_BIN: '' }, exists: () => true })
+  it('ignores an empty TARMIND_BIN', () => {
+    const r = resolveSidecar({ platform: 'linux', repoRoot: repo, env: { TARMIND_BIN: '' }, exists: () => true })
     expect(r.source).toBe('repo')
   })
 
   it('reports the tried path and how to build when the binary is missing', () => {
     const r = resolveSidecar({ platform: 'win32', repoRoot: repo, env: {}, exists: () => false })
-    expect(r.path).toBe(join(repo, 'bin', 'agentplane.exe'))
-    expect(r.error).toContain(join(repo, 'bin', 'agentplane.exe'))
+    expect(r.path).toBe(join(repo, 'bin', 'tarmind.exe'))
+    expect(r.error).toContain(join(repo, 'bin', 'tarmind.exe'))
     expect(r.error).toContain('make build')
-    expect(r.error).toContain('AGENTPLANE_BIN')
+    expect(r.error).toContain('TARMIND_BIN')
   })
 
   it('names the override path when the override is missing', () => {
-    const r = resolveSidecar({ platform: 'linux', repoRoot: repo, env: { AGENTPLANE_BIN: '/nope/ap' }, exists: () => false })
+    const r = resolveSidecar({ platform: 'linux', repoRoot: repo, env: { TARMIND_BIN: '/nope/ap' }, exists: () => false })
     expect(r.error).toContain('/nope/ap')
-    expect(r.error).toContain('AGENTPLANE_BIN')
+    expect(r.error).toContain('TARMIND_BIN')
   })
 })
 
 const resources = join('App.app', 'Contents', 'Resources')
-const bundled = join(resources, 'bin', 'agentplane')
+const bundled = join(resources, 'bin', 'tarmind')
 
 describe('packaged sidecar resolution', () => {
   // roadmap: REL1-AC5 (the packaged app runs its bundled sidecar; the Dock start is docs/validation/REL1-macos-dmg.md)
-  it('[REL1-AC2] runs only the engine in the app resources, even with AGENTPLANE_BIN set', () => {
+  it('[REL1-AC2] runs only the engine in the app resources, even with TARMIND_BIN set', () => {
     const probed: string[] = []
     const r = locateSidecar({
       packaged: true,
       resourcesPath: resources,
       platform: 'darwin',
       repoRoot: repo,
-      env: { AGENTPLANE_BIN: '/tmp/other-engine' },
+      env: { TARMIND_BIN: '/tmp/other-engine' },
       exists: (p: string) => (probed.push(p), true),
     })
     expect(r).toEqual({ path: bundled, source: 'resources' })
@@ -84,20 +84,20 @@ describe('packaged sidecar resolution', () => {
       resourcesPath: resources,
       platform: 'darwin',
       repoRoot: repo,
-      env: { AGENTPLANE_BIN: '/tmp/other-engine' },
+      env: { TARMIND_BIN: '/tmp/other-engine' },
       exists: (p: string) => (probed.push(p), false),
     })
     expect(r.path).toBe(bundled)
     expect(r.error).toContain(bundled)
     expect(r.error).toContain('make desktop-package')
-    expect(r.error).not.toContain('AGENTPLANE_BIN')
+    expect(r.error).not.toContain('TARMIND_BIN')
     expect(probed).toEqual([bundled])
   })
 
-  it('[REL1-AC2] keeps AGENTPLANE_BIN and the repository default for an unpackaged app', () => {
+  it('[REL1-AC2] keeps TARMIND_BIN and the repository default for an unpackaged app', () => {
     const base = { resourcesPath: resources, platform: 'darwin', repoRoot: repo, exists: () => true }
-    expect(locateSidecar({ ...base, packaged: false, env: { AGENTPLANE_BIN: '/tmp/other-engine' } }).path).toBe('/tmp/other-engine')
-    expect(locateSidecar({ ...base, packaged: false, env: {} }).path).toBe(join(repo, 'bin', 'agentplane'))
+    expect(locateSidecar({ ...base, packaged: false, env: { TARMIND_BIN: '/tmp/other-engine' } }).path).toBe('/tmp/other-engine')
+    expect(locateSidecar({ ...base, packaged: false, env: {} }).path).toBe(join(repo, 'bin', 'tarmind'))
   })
 })
 

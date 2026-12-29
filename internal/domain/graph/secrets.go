@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // SecretDefinition declares one secret by reference only (F3.8, ADR-0029). The

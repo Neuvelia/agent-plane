@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/resume"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // F3.3 T5: a value can be a secret for the resuming process only. The recorded

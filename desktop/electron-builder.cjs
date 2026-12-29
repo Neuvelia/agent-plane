@@ -2,19 +2,19 @@
 // Desktop package (REL1 first step, #384, ADR-0030): an unsigned macOS arm64
 // .dmg, built only by `make desktop-package` on an Apple silicon Mac. The
 // sidecar comes from make (darwin/arm64, CGO_ENABLED=0, -trimpath, stamped with
-// package.json's version) and lands in Contents/Resources/bin/agentplane, the
+// package.json's version) and lands in Contents/Resources/bin/tarmind, the
 // only engine a packaged app runs (electron/sidecar.cjs). No publish target and
 // no updater: nothing here uploads, and the app downloads nothing on its own.
 // test/package-config.test.ts pins these rules.
 module.exports = {
   appId: 'run.tarmind.desktop',
-  productName: 'AgentPlane',
+  productName: 'Tarmind',
   directories: { output: 'release', buildResources: 'build' },
   // Only Electron main, the built renderer and the Linux window icon enter
   // app.asar: no sources, typings, tests, e2e, Storybook, source maps or
   // node_modules (the renderer bundle already holds its dependencies).
   files: ['package.json', 'electron/*.cjs', 'electron/*.json', 'dist/**', 'build/icons/512x512.png', '!**/*.map', '!node_modules/**'],
-  extraResources: [{ from: 'release-sidecar/agentplane', to: 'bin/agentplane' }],
+  extraResources: [{ from: 'release-sidecar/tarmind', to: 'bin/tarmind' }],
   asar: true,
   npmRebuild: false,
   publish: null,

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // DefaultTimeout bounds one HTTP request, from connect to the last body byte.

@@ -24,7 +24,7 @@ beforeEach(() => {
   now = 'running'
   restartEngine.mockClear()
   Object.assign(window, {
-    agentplane: {
+    tarmind: {
       ...createBridge({ runs: [] }),
       engineState: async () => now,
       onEngineState: (l: (s: EngineStateName) => void) => (listeners.add(l), () => void listeners.delete(l)),
@@ -145,7 +145,7 @@ describe('what the notice says about an open graph', () => {
 
 describe('a rejected bridge call outside the editor', () => {
   it('Open graph on the empty inbox says why nothing opened', async () => {
-    window.agentplane.openGraph = () => Promise.reject(new Error("Error invoking remote method 'ap:openGraph': Error: down"))
+    window.tarmind.openGraph = () => Promise.reject(new Error("Error invoking remote method 'ap:openGraph': Error: down"))
     await open()
     await click('quick-open')
     expect(q('open-error')!.textContent).toBe('The graph could not be opened: the app could not reach its engine. If it says the engine stopped, restart it and try again.')
@@ -172,7 +172,7 @@ describe('a page that loaded while the engine was being started', () => {
 
   it('a change heard before the answer wins over it', async () => {
     let say: (s: EngineStateName) => void = () => undefined
-    window.agentplane.engineState = () => new Promise((resolve) => (say = resolve))
+    window.tarmind.engineState = () => new Promise((resolve) => (say = resolve))
     await open()
     await engine('running')
     await act(async () => say('stopped'))
@@ -182,8 +182,8 @@ describe('a page that loaded while the engine was being started', () => {
 
 describe('the rest of the screen while the engine is stopped', () => {
   it('Settings says a saved change waits for the next start, not for a run', async () => {
-    const settings = await window.agentplane.agentSettings()
-    window.agentplane.agentSettings = async () => ({ ...settings, pending: true })
+    const settings = await window.tarmind.agentSettings()
+    window.tarmind.agentSettings = async () => ({ ...settings, pending: true })
     await open()
     await click('nav-settings')
     await click('settings-nav-agents')

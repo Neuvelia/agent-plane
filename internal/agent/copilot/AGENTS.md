@@ -31,7 +31,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
 | Final message validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded JSONL reader, final message, terminal record, skipped-record rules | `progress.go` |
 | Tool allowlist, tool-call tracking, projection, denied-tool check | `tools.go` |
-| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `copilot_*` errors | `git.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/tarmind/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `copilot_*` errors | `git.go` |
 | Git control-file guard (`copilot_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 

@@ -40,7 +40,7 @@ beforeEach(async () => {
   asked = []
   file = open
   Object.assign(window, {
-    agentplane: {
+    tarmind: {
       request: vi.fn((method: string, path: string, body: { text: string; ops: Op[] }) => {
         if (path === '/graphs/stat') return Promise.resolve<Answer>({ status: 200, body: { exists: true, hash: file.hash } })
         if (path !== '/graphs/edit') return Promise.resolve<Answer>({ status: 200, body: method === 'PUT' ? { hash: 'h2' } : { ...open, ...file } })
@@ -136,15 +136,17 @@ describe('an edit made while another is unanswered', () => {
   })
 
   const outside = { text: `${open.text}# outside\n`, hash: 'outside' }
-  it.each<[string, string, () => unknown]>([
-    ['undo', open.text, () => g.undo()],
-    ['typing', `${open.text}# typed\n`, () => g.type(`${open.text}# typed\n`)],
-    ['a reload', outside.text, () => ((file = outside), g.reload())],
-    ['a reload on focus', outside.text, async () => (await g.save(), (file = outside), window.dispatchEvent(new Event('focus')))],
-  ])('gives way to %s while it waits', async (_name, text, rewrite) => {
+  it.each<[string, string, () => unknown, boolean]>([
+    ['undo', open.text, () => g.undo(), false],
+    ['typing', `${open.text}# typed\n`, () => g.type(`${open.text}# typed\n`), false],
+    ['a reload', outside.text, () => ((file = outside), g.reload()), false],
+    // Clean when the focus comes, so the file is followed silently. Saved first: Save waits for edits that are unanswered (#547).
+    ['a reload on focus', outside.text, () => ((file = outside), window.dispatchEvent(new Event('focus'))), true],
+  ])('gives way to %s while it waits', async (_name, text, rewrite, savedFirst) => {
     const earlier = { ...bindings }
     await edit(earlier)
     await (await request(earlier)).accept('# one\n')
+    if (savedFirst) await act(() => g.save())
     await edit(bindings)
     const waiting = await edit(kind('command'))
     await act(async () => void (await rewrite()))

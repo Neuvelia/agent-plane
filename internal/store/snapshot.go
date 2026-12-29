@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // The per-run summary snapshot (F3.2 requirement 5) is `<run>/summary.json`:

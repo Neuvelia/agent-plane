@@ -31,7 +31,7 @@ details it confirmed. The owner accepted decisions D1-D4 = A of issue #266 on
 | Final message validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded JSON event reader, oversized-record classification, step/result tracking | `progress.go` |
 | Tool record allowlist (denied or unknown tools fail closed) and projection | `tools.go` |
-| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `opencode_*` errors | `git.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/tarmind/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `opencode_*` errors | `git.go` |
 | Git control-file guard (`opencode_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 
@@ -70,7 +70,7 @@ notice and the result messages.
   `.opencode` with anything but the installer's `bin`, fails with
   `opencode_config` before the Git baseline and the child, and again after the run
   on every exit path. In the real user's home (`Adapter.UserHome`, injected by
-  `cmd/agentplane`) the ancestor walk skips the user-level `.opencode`
+  `cmd/tarmind`) the ancestor walk skips the user-level `.opencode`
   (`userLevelConfigFiles`, owner decision A, via `cliproc.UserHome`); the
   workspace root is always checked in full. Tests bound the walk at their
   symlink-resolved temp root (`configBoundary`, `tempRoot(t)`) (the Git guard keeps precedence, then this check, then the

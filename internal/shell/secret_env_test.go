@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func secretEnvNode(secretEnv any, more graph.NodeConfig) graph.NodeDefinition {
@@ -39,7 +39,7 @@ func TestShellConfigRejectsInvalidSecretEnv(t *testing.T) {
 		{"empty variable name", map[string]any{"": "tok"}, nil},
 		{"variable name with equals", map[string]any{"A=B": "tok"}, nil},
 		{"variable name with NUL", map[string]any{"A\x00B": "tok"}, nil},
-		{"reserved variable", map[string]any{"agentplane_attempt": "tok"}, nil},
+		{"reserved variable", map[string]any{"tarmind_attempt": "tok"}, nil},
 		{"secret name uppercase", map[string]any{"T": "Bad-Name"}, nil},
 		{"secret name empty", map[string]any{"T": ""}, nil},
 		{"pasted secret as name", map[string]any{"T": pasted}, nil},
@@ -67,7 +67,7 @@ func TestShellConfigDoesNotQuoteInvalidSecretEnvNames(t *testing.T) {
 		{"empty name", "", `""`},
 		{"NUL in name", "a\x00b", "a\x00b"},
 		{"NUL escaped", "a\x00b", `\x00`},
-		{"reserved name", "agentplane_attempt", "agentplane_attempt"},
+		{"reserved name", "tarmind_attempt", "tarmind_attempt"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

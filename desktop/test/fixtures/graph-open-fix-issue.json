@@ -1,11 +1,11 @@
 {
- "text": "# Template: fix an issue with a coding agent. A person approves before any agent\n# call; \"fix\" runs Codex in a bounded loop whose reported_file_scope gate rejects\n# changes outside allowed_paths; a person approves the result before it is recorded.\n# Fill the workspace before running. Agent nodes run through\n#   agentplane run FILE --adapter codex --codex-bin /absolute/path/to/codex --input issue=...\n# Codex authentication needs a named environment reference (for example\n# CODEX_HOME) under config.environment_refs; add it deliberately, it is left out here.\n# The shell node only prints text. Nothing is staged, committed, pushed or sent.\nschema_version: 0\nid: fix-issue\nname: Fix an issue\ninputs:\n  issue: {type: string, required: true}\nnodes:\n  confirm_start:\n    type: human\n    config:\n      prompt: Start the coding agent on this issue? This may use a paid model.\n      context_inputs: [issue]\n    inputs:\n      issue: {type: string, required: true}\n    outputs:\n      decision: {type: string, required: true}\n  fix:\n    type: agent\n    inputs:\n      task: {type: string, required: true}\n      start: {type: string, required: true}\n    config:\n      adapter: codex\n      workspace: /work/repo\n      allowed_paths: [\"src/\", \"tests/\"] # REVIEW: the paths the fix is meant to change\n    outputs:\n      summary: {type: string}\n      changed_files: {type: json}\n    loop:\n      max_attempts: 3\n      gate:\n        inputs:\n          candidate: {type: json, required: true}\n        config:\n          check_id: reported-scope\n          kind: reported_file_scope\n          input: candidate\n          allowed_paths: [\"src/\", \"tests/\"] # REVIEW: keep equal to config.allowed_paths\n      bindings:\n        - {from: candidate.outputs.changed_files, to: gate.inputs.candidate}\n  approve_fix:\n    type: human\n    config:\n      prompt: Review the summary and changed files. Accept the fix? Run your own tests before merging.\n      context_inputs: [summary]\n    inputs:\n      summary: {type: string, required: true}\n      changed_files: {type: json, required: true}\n    outputs:\n      decision: {type: string, required: true}\n  record:\n    type: shell\n    config:\n      command: /usr/bin/printf\n      args: [\"fix accepted\\n\"]\n    inputs:\n      decision: {type: string, required: true}\ngraph_input_bindings:\n  - {from: inputs.issue, to: confirm_start.inputs.issue}\n  - {from: inputs.issue, to: fix.inputs.task}\nedges:\n  - {from: confirm_start.outputs.decision, to: fix.inputs.start}\n  - {from: fix.outputs.summary, to: approve_fix.inputs.summary}\n  - {from: fix.outputs.changed_files, to: approve_fix.inputs.changed_files}\n  - {from: approve_fix.outputs.decision, to: record.inputs.decision}\noutputs: {}\nmetadata:\n  layout:\n    nodes:\n      confirm_start: {x: 0, y: 0}\n      fix: {x: 320, y: 0}\n      approve_fix: {x: 640, y: 0}\n      record: {x: 960, y: 0}\n",
- "hash": "1ad0ea5d9a84c5930e9902faecde634f7f94b494c39a7c0a7cd2b952442459c9",
- "version": "sha256-v0:07aad8f7574a0d9d021eccaf0e3fca6a5afd1123ddd094721bbf7e9ede58c115",
+ "text": "# Template: fix a bug with an AI agent. A person approves before any agent call;\n# \"fix\" runs the AI agent up to 3 times, and the reported_file_scope gate rejects\n# changes outside allowed_paths; a person approves the result before it is\n# recorded. The shell node only prints text. Nothing is staged, committed, pushed\n# or sent by the graph itself.\n# Choose the AI agent and fill the workspace before running. \"New graph\" in the\n# app fills both for you. From the command line, pass --adapter for the agent in\n# config.adapter and the flag for its program. Name the variables the agent needs\n# to sign in under config.environment_refs, and pass --redact-env for each.\nschema_version: 0\nid: fix-issue\nname: AI fixes a bug\ninputs:\n  issue: {type: string, required: true}\nnodes:\n  confirm_start:\n    type: human\n    config:\n      prompt: Start the AI agent on this bug? This may use a paid model.\n      context_inputs: [issue]\n    inputs:\n      issue: {type: string, required: true}\n    outputs:\n      decision: {type: string, required: true}\n  fix:\n    type: agent\n    inputs:\n      task: {type: string, required: true}\n      start: {type: string, required: true}\n    config:\n      adapter: codex\n      workspace: /work/repo\n      allowed_paths: [\"src/\", \"tests/\"] # REVIEW: the paths the fix is meant to change\n    outputs:\n      summary: {type: string}\n      changed_files: {type: json}\n    loop:\n      max_attempts: 3\n      gate:\n        inputs:\n          candidate: {type: json, required: true}\n        config:\n          check_id: reported-scope\n          kind: reported_file_scope\n          input: candidate\n          allowed_paths: [\"src/\", \"tests/\"] # REVIEW: keep equal to config.allowed_paths\n      bindings:\n        - {from: candidate.outputs.changed_files, to: gate.inputs.candidate}\n  approve_fix:\n    type: human\n    config:\n      prompt: Review the summary and changed files. Accept the fix? Run your own tests before merging.\n      context_inputs: [summary]\n    inputs:\n      summary: {type: string, required: true}\n      changed_files: {type: json, required: true}\n    outputs:\n      decision: {type: string, required: true}\n  record:\n    type: shell\n    config:\n      command: /usr/bin/printf\n      args: [\"fix accepted\\n\"]\n    inputs:\n      decision: {type: string, required: true}\ngraph_input_bindings:\n  - {from: inputs.issue, to: confirm_start.inputs.issue}\n  - {from: inputs.issue, to: fix.inputs.task}\nedges:\n  - {from: confirm_start.outputs.decision, to: fix.inputs.start}\n  - {from: fix.outputs.summary, to: approve_fix.inputs.summary}\n  - {from: fix.outputs.changed_files, to: approve_fix.inputs.changed_files}\n  - {from: approve_fix.outputs.decision, to: record.inputs.decision}\noutputs: {}\nmetadata:\n  layout:\n    nodes:\n      confirm_start: {x: 0, y: 0}\n      fix: {x: 320, y: 0}\n      approve_fix: {x: 640, y: 0}\n      record: {x: 960, y: 0}\n",
+ "hash": "870c672b8b2ff69333a0ccfa2eec6e463750936fb669ae6e48bc65506cd64cc7",
+ "version": "sha256-v0:fedb1269c4b5a3c912f7120461bdb2e9898964de737b1fe7f5b96a574daed302",
  "definition": {
   "schema_version": 0,
   "id": "fix-issue",
-  "name": "Fix an issue",
+  "name": "AI fixes a bug",
   "metadata": {
    "layout": {
     "nodes": {
@@ -72,7 +72,7 @@
      "context_inputs": [
       "issue"
      ],
-     "prompt": "Start the coding agent on this issue? This may use a paid model."
+     "prompt": "Start the AI agent on this bug? This may use a paid model."
     },
     "outputs": {
      "decision": {
@@ -254,6 +254,58 @@
       "none",
       "worktree"
      ]
+    },
+    {
+     "id": "node.config.policy",
+     "key": "policy",
+     "kind": "group",
+     "fields": [
+      {
+       "id": "node.config.policy.paths",
+       "key": "paths",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "node.config.policy.paths.write",
+         "key": "write",
+         "kind": "path_list",
+         "item": {
+          "id": "node.config.policy.paths.write.item",
+          "kind": "string",
+          "format": "scope_pattern"
+         }
+        }
+       ]
+      },
+      {
+       "id": "node.config.policy.network",
+       "key": "network",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.shell",
+       "key": "shell",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.commands",
+       "key": "commands",
+       "kind": "list",
+       "item": {
+        "id": "node.config.policy.commands.item",
+        "kind": "string",
+        "format": "command"
+       }
+      }
+     ]
     }
    ],
    "outputs": [
@@ -288,6 +340,22 @@
       "default": 3,
       "min": 1,
       "max": 10
+     },
+     {
+      "id": "loop.baseline",
+      "key": "baseline",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "loop.baseline.require",
+        "key": "require",
+        "kind": "enum",
+        "required": true,
+        "enum": [
+         "red"
+        ]
+       }
+      ]
      }
     ],
     "gate": [
@@ -658,6 +726,16 @@
      "kind": "string"
     },
     {
+     "id": "shell.config.isolation",
+     "key": "isolation",
+     "kind": "enum",
+     "default": "none",
+     "enum": [
+      "none",
+      "worktree"
+     ]
+    },
+    {
      "id": "shell.config.env_allowlist",
      "key": "env_allowlist",
      "kind": "list",
@@ -700,6 +778,58 @@
      "key": "stdout_json",
      "kind": "bool",
      "default": false
+    },
+    {
+     "id": "node.config.policy",
+     "key": "policy",
+     "kind": "group",
+     "fields": [
+      {
+       "id": "node.config.policy.paths",
+       "key": "paths",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "node.config.policy.paths.write",
+         "key": "write",
+         "kind": "path_list",
+         "item": {
+          "id": "node.config.policy.paths.write.item",
+          "kind": "string",
+          "format": "scope_pattern"
+         }
+        }
+       ]
+      },
+      {
+       "id": "node.config.policy.network",
+       "key": "network",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.shell",
+       "key": "shell",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.commands",
+       "key": "commands",
+       "kind": "list",
+       "item": {
+        "id": "node.config.policy.commands.item",
+        "kind": "string",
+        "format": "command"
+       }
+      }
+     ]
     }
    ],
    "outputs": [
@@ -736,6 +866,22 @@
       "default": 3,
       "min": 1,
       "max": 10
+     },
+     {
+      "id": "loop.baseline",
+      "key": "baseline",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "loop.baseline.require",
+        "key": "require",
+        "kind": "enum",
+        "required": true,
+        "enum": [
+         "red"
+        ]
+       }
+      ]
      }
     ],
     "gate": [

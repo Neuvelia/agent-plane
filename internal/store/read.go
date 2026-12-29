@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Read loads one run. A final line without a newline is never an event; it is

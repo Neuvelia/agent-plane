@@ -9,7 +9,7 @@ import (
 
 func TestShortDirectoryNameIsFixedLengthAndDependsOnBothIDs(t *testing.T) {
 	name := shortDirectoryName(runID, nodeA)
-	if !regexp.MustCompile(`^agentplane-[0-9a-f]{16}$`).MatchString(name) {
+	if !regexp.MustCompile(`^tarmind-[0-9a-f]{16}$`).MatchString(name) {
 		t.Fatalf("name %q", name)
 	}
 	if name != shortDirectoryName(runID, nodeA) || name == shortDirectoryName(runID, nodeB) || name == shortDirectoryName(nodeA, nodeA) {
@@ -19,7 +19,7 @@ func TestShortDirectoryNameIsFixedLengthAndDependsOnBothIDs(t *testing.T) {
 
 func TestCheckPathLengthCountsTheWholePathInUTF16Units(t *testing.T) {
 	root := filepath.Join(string(filepath.Separator), "cache", "wt")
-	fits := 259 - len(root) - len("/agentplane-0123456789abcdef/")
+	fits := 259 - len(root) - len("/tarmind-0123456789abcdef/")
 	for _, tc := range []struct {
 		name, files string
 		tooLong     bool

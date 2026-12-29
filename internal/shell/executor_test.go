@@ -1,13 +1,13 @@
 package shell
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/run"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/proctree"
-	"agentplane/internal/runtime"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // extraModes lets platform test files add helper modes that need
@@ -30,7 +30,7 @@ import (
 var extraModes = map[string]func(args []string){}
 
 func TestHelperProcess(t *testing.T) {
-	if os.Getenv("AGENTPLANE_HELPER") != "1" {
+	if os.Getenv("TARMIND_HELPER") != "1" {
 		return
 	}
 	var args []string
@@ -164,7 +164,7 @@ func writeAtomic(path, content string) {
 func helperNode(mode string, more ...string) graph.NodeDefinition {
 	args := append([]string{"-test.run=^TestHelperProcess$", "--", mode}, more...)
 	return graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{
-		"command": os.Args[0], "args": args, "env": map[string]string{"AGENTPLANE_HELPER": "1"},
+		"command": os.Args[0], "args": args, "env": map[string]string{"TARMIND_HELPER": "1"},
 	}}
 }
 
@@ -218,11 +218,11 @@ func TestInputEnvironmentRejectsInvalidMappingsBeforeProcessStart(t *testing.T) 
 		}, nil, "duplicate"},
 		{"conflict", func(n *graph.NodeDefinition) {
 			n.Inputs = map[string]graph.PortDefinition{"first": {Type: graph.ValueTypeString}}
-			n.Config["input_env"] = map[string]string{"first": "AGENTPLANE_HELPER"}
+			n.Config["input_env"] = map[string]string{"first": "TARMIND_HELPER"}
 		}, nil, "conflicts"},
 		{"conflict-case-variant", func(n *graph.NodeDefinition) {
 			n.Inputs = map[string]graph.PortDefinition{"first": {Type: graph.ValueTypeString}}
-			n.Config["input_env"] = map[string]string{"first": "agentplane_helper"}
+			n.Config["input_env"] = map[string]string{"first": "tarmind_helper"}
 		}, nil, "conflicts"},
 		{"missing-required", func(n *graph.NodeDefinition) {
 			n.Inputs = map[string]graph.PortDefinition{"first": {Type: graph.ValueTypeString, Required: true}}
@@ -312,7 +312,7 @@ func TestFailedShellRunEmitsLogsBeforeTerminalEvents(t *testing.T) {
 		t.Fatalf("events = %#v", result.Events)
 	}
 	encoded, _ := json.Marshal(result.Events)
-	if strings.Contains(string(encoded), "failure detail") || strings.Contains(string(encoded), "AGENTPLANE_HELPER") || strings.Contains(string(encoded), "configured-private-value") {
+	if strings.Contains(string(encoded), "failure detail") || strings.Contains(string(encoded), "TARMIND_HELPER") || strings.Contains(string(encoded), "configured-private-value") {
 		t.Fatalf("secret/config leaked: %s", encoded)
 	}
 }
@@ -557,7 +557,7 @@ nodes:
       command: %q
       args: ["-test.run=^TestHelperProcess$", "--", "echo", "two words"]
       env:
-        AGENTPLANE_HELPER: "1"
+        TARMIND_HELPER: "1"
     outputs:
       stdout:
         type: string
@@ -598,7 +598,7 @@ func (c *cancelAfterFirstCheck) Err() error {
 
 func TestStartErrorIsNotMaskedByConcurrentCancellation(t *testing.T) {
 	ctx := &cancelAfterFirstCheck{Context: context.Background(), done: make(chan struct{})}
-	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "agentplane-command-definitely-missing"}}
+	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "tarmind-command-definitely-missing"}}
 	_, err := (Executor{}).Execute(ctx, "worker", node, nil)
 	var executionErr *ExecutionError
 	if !errors.As(err, &executionErr) || executionErr.Kind != FailureStart || !errors.Is(err, exec.ErrNotFound) {
@@ -732,7 +732,7 @@ func releaseAndWaitForHolder(t *testing.T, ready, release, done string) {
 }
 
 func attemptNode(extra map[string]any) graph.NodeDefinition {
-	cfg := map[string]any{"command": "/usr/bin/printenv", "args": []any{"AGENTPLANE_ATTEMPT"}}
+	cfg := map[string]any{"command": "/usr/bin/printenv", "args": []any{"TARMIND_ATTEMPT"}}
 	for k, v := range extra {
 		cfg[k] = v
 	}
@@ -760,12 +760,12 @@ func TestExecuteNodeAttemptInjectsTheAttemptNumberOnlyForLoopAttempts(t *testing
 func TestReservedAttemptVariableIsRejectedEverywhereInAnyCase(t *testing.T) {
 	declared := map[string]graph.PortDefinition{"x": {Type: graph.ValueTypeString}}
 	for name, node := range map[string]graph.NodeDefinition{
-		"env":               attemptNode(map[string]any{"env": map[string]any{"AGENTPLANE_ATTEMPT": "9"}}),
-		"env lower case":    attemptNode(map[string]any{"env": map[string]any{"agentplane_attempt": "9"}}),
-		"env_allowlist":     attemptNode(map[string]any{"env_allowlist": []any{"AGENTPLANE_ATTEMPT"}}),
-		"allowlist mixed":   attemptNode(map[string]any{"env_allowlist": []any{"AgentPlane_Attempt"}}),
-		"input_env mapping": {Type: "shell", Inputs: declared, Config: map[string]any{"command": "/usr/bin/true", "input_env": map[string]any{"x": "AGENTPLANE_ATTEMPT"}}},
-		"input_env mixed":   {Type: "shell", Inputs: declared, Config: map[string]any{"command": "/usr/bin/true", "input_env": map[string]any{"x": "agentplane_attempt"}}},
+		"env":               attemptNode(map[string]any{"env": map[string]any{"TARMIND_ATTEMPT": "9"}}),
+		"env lower case":    attemptNode(map[string]any{"env": map[string]any{"tarmind_attempt": "9"}}),
+		"env_allowlist":     attemptNode(map[string]any{"env_allowlist": []any{"TARMIND_ATTEMPT"}}),
+		"allowlist mixed":   attemptNode(map[string]any{"env_allowlist": []any{"Tarmind_Attempt"}}),
+		"input_env mapping": {Type: "shell", Inputs: declared, Config: map[string]any{"command": "/usr/bin/true", "input_env": map[string]any{"x": "TARMIND_ATTEMPT"}}},
+		"input_env mixed":   {Type: "shell", Inputs: declared, Config: map[string]any{"command": "/usr/bin/true", "input_env": map[string]any{"x": "tarmind_attempt"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := Executor{}.ValidateNodeConfig("n", node)
@@ -909,7 +909,7 @@ func TestExecuteBoundsCapturedOutputWithExplicitOmissionMarker(t *testing.T) {
 		t.Fatalf("omitted = %d/%d, want %d", result.StdoutOmitted, result.StderrOmitted, wantOmitted)
 	}
 	for stream, text := range map[string]string{"stdout": result.Stdout, "stderr": result.Stderr} {
-		if !strings.HasPrefix(text, strings.Repeat("x", 1000)) || !strings.Contains(text, fmt.Sprintf("[agentplane: %d bytes of %s omitted; capture limit 1000 bytes]", wantOmitted, stream)) {
+		if !strings.HasPrefix(text, strings.Repeat("x", 1000)) || !strings.Contains(text, fmt.Sprintf("[tarmind: %d bytes of %s omitted; capture limit 1000 bytes]", wantOmitted, stream)) {
 			t.Fatalf("%s lacks bounded prefix or omission marker: %.120q", stream, text[len(text)-min(len(text), 120):])
 		}
 		if len(text) > 1000+200 {
@@ -920,7 +920,7 @@ func TestExecuteBoundsCapturedOutputWithExplicitOmissionMarker(t *testing.T) {
 
 func TestExecuteWithinCaptureLimitHasNoMarker(t *testing.T) {
 	result, err := (Executor{captureLimit: 1 << 20}).Execute(context.Background(), "worker", helperNode("bulk"), nil)
-	if err != nil || result.StdoutOmitted != 0 || result.StderrOmitted != 0 || strings.Contains(result.Stdout, "agentplane:") {
+	if err != nil || result.StdoutOmitted != 0 || result.StderrOmitted != 0 || strings.Contains(result.Stdout, "tarmind:") {
 		t.Fatalf("exact-limit output must be retained whole: %d/%d %v", result.StdoutOmitted, result.StderrOmitted, err)
 	}
 }
@@ -938,7 +938,7 @@ func TestLogWriterNeverSplitsARune(t *testing.T) {
 	w := &logWriter{limit: 4, stream: "stdout"}
 	_, _ = w.Write([]byte("ab\u00e9\u00e9")) // a b, then two 2-byte runes; the limit cuts the second
 	text, omitted := w.retained()
-	if !strings.HasPrefix(text, "ab\u00e9\n[agentplane: 2 bytes of stdout omitted") || omitted != 2 {
+	if !strings.HasPrefix(text, "ab\u00e9\n[tarmind: 2 bytes of stdout omitted") || omitted != 2 {
 		t.Fatalf("text=%q omitted=%d", text, omitted)
 	}
 }

@@ -3,7 +3,7 @@ package resume
 import (
 	"fmt"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // SelectionError reports a --retry, --approve or --reject flag that does not

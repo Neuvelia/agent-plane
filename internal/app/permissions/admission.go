@@ -3,7 +3,7 @@ package permissions
 import (
 	"fmt"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Preflight codes of the policy stage (F3.9 requirements 9 and 10). They are
@@ -117,7 +117,7 @@ func remedy(nodeType, permission string) string {
 	case events.PolicyPermissionNetwork:
 		return "Shell network isolation needs user and network namespaces (F3.9b); run in audit mode until then"
 	}
-	return "this runner does not build the launcher check for shell and commands (agentplane enables it since F3.9a T6a); use a runner that does, or run in audit mode"
+	return "this runner does not build the launcher check for shell and commands (tarmind enables it since F3.9a T6a); use a runner that does, or run in audit mode"
 }
 
 // WarnUnheldWrites records, in audit mode, that a node's paths.write cannot be

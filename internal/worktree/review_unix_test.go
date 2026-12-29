@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/gitlocate"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // wrappedGit puts a git on PATH that runs before, a shell snippet that may use

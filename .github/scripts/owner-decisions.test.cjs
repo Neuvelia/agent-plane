@@ -1,7 +1,7 @@
 // Run with: node --test .github/scripts/owner-decisions.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parse, evaluate, summary } = require('./owner-decisions.cjs');
+const { parse, evaluate, ticksChanged, summary } = require('./owner-decisions.cjs');
 
 const comment = (d1, d2) => `## Owner decisions
 
@@ -73,4 +73,130 @@ test('a decision without options is incomplete', () => {
 test('an issue form field renders the section as a level-3 heading', () => {
   const body = '### Feature ID\n\nF2.5b\n\n### Owner decisions\n\n**D1. Q?**\n- [x] A: x `→ ready`\n\n### Autonomy\n\nNeeds me\n- [x] not an option `→ adr`\n';
   assert.deepEqual(evaluate(parse(body)).chosen, [{ id: 'D1', key: 'A', outcome: 'ready' }]);
+});
+
+const answers = (a, b, heading = '## Owner decisions') =>
+  `${heading}\n\n**D1. Q?**\n- [${a}] A: x \`→ ready\`\n- [${b}] B: y \`→ ADR\`\n`;
+
+test('a section hidden in a comment or a code block does not count', () => {
+  const visible = answers(' ', 'x');
+  const hidden = answers('x', ' ');
+  const texts = {
+    comment: `<!--\n${hidden}-->\n\n${visible}`,
+    'comment closed in a later line': `<!-- a\n${hidden}b --> c\n${visible}`,
+    'backtick fence': `\`\`\`markdown\n${hidden}\`\`\`\n\n${visible}`,
+    'longer tilde fence': `~~~~\n${hidden}~~~\n~~~~\n${visible}`,
+    'unclosed comment after the section': `${visible}\n<!-- a\n${hidden}`,
+    'unclosed fence after the section': `${visible}\n\`\`\`\n${hidden}`,
+  };
+  for (const [name, text] of Object.entries(texts)) {
+    assert.deepEqual(parse(text), parse(visible), name);
+    assert.deepEqual(parse(text.replace(/\n/g, '\r\n')), parse(visible), `${name}, CRLF`);
+  }
+  assert.equal(parse(`<!-- a\n${hidden}`), null);
+  assert.equal(parse(`\`\`\`\n${hidden}`), null);
+});
+
+test('a text with two visible sections is refused', () => {
+  assert.equal(parse(`${answers('x', ' ')}\n${answers(' ', ' ')}`), null);
+  assert.equal(parse(`${answers('x', ' ')}\n${answers(' ', ' ', '### Owner decisions')}`), null);
+});
+
+test('markup that can hide part of the text in another way is refused', () => {
+  for (const line of ['- <!-- a', '<!-- a --> <!-- b', '<?', '<![CDATA[']) {
+    assert.equal(parse(`${line}\n\n${answers('x', ' ')}`), null, line);
+  }
+  assert.notEqual(parse(`The marker is \`<!--\` here.\n\n${answers('x', ' ')}`), null);
+  assert.notEqual(parse(`Text <!-- note --> here.\n\n${answers('x', ' ')}`), null);
+});
+
+test('ticking, unticking or moving a tick changes the ticks', () => {
+  assert.equal(ticksChanged(answers(' ', ' '), answers('x', ' ')), true);
+  assert.equal(ticksChanged(answers('x', 'x'), answers('x', ' ')), true);
+  assert.equal(ticksChanged(answers('x', ' '), answers(' ', 'x')), true);
+});
+
+test('an edit that leaves the ticks alone does not change them', () => {
+  const ticked = answers('x', ' ');
+  assert.equal(ticksChanged(ticked, `Intro\n\n${ticked}`), false);
+  assert.equal(ticksChanged(ticked, ticked.replace(/\n/g, '\r\n')), false);
+  assert.equal(ticksChanged(ticked, ticked.replace('A: x', 'A: fixed typo')), false);
+  assert.equal(ticksChanged(ticked, ticked.replace('[x]', '[X]')), false);
+});
+
+test('a new section with ticks counts when the old text had none', () => {
+  assert.equal(ticksChanged('', answers('x', ' ')), true);
+  assert.equal(ticksChanged('- [x] done\n', `- [x] done\n\n${answers('x', ' ')}`), true);
+});
+
+test('ticks that an edit only uncovers or restructures do not count', () => {
+  const ticked = answers('x', ' ');
+  const before = {
+    fenced: `\`\`\`\n${ticked}\`\`\`\n`,
+    commented: `<!--\n${ticked}-->\n`,
+    'wrong heading': answers('x', ' ', '## Owner decision'),
+    'two sections': `${ticked}\n${answers(' ', ' ')}`,
+    'another open decision': `${ticked}\n**D2. Q?**\n- [ ] A: x \`→ ADR\`\n`,
+  };
+  for (const [name, text] of Object.entries(before)) assert.equal(ticksChanged(text, ticked), false, name);
+});
+
+test('a raw HTML tag in the section is refused, because it can hide a marker', () => {
+  const section = (option) => `## Owner decisions\n\n**D1. Q?**\n- [x] A: write an ADR ${option}\n- [ ] B: y \`→ blocked\`\n`;
+  const refused = {
+    attribute: '`→ ADR` <a title="`→ ready`\n  "></a>',
+    'tag name at the end of the line': '`→ ADR` <a\n  title="`→ ready`"></a>',
+    'closing tag': '</p> `→ ready`',
+    'escaped backtick before the tag': '\\`<a title="` `→ ready`\n  "></a>',
+    'code span that does not close': '`<a title="``→ ready`\n  "></a>',
+  };
+  assert.equal(parse(`${answers('x', ' ')}\n<!-- a --> <a title="\n**D2. Q?**\n`), null);
+  for (const [name, option] of Object.entries(refused)) assert.equal(parse(section(option)), null, name);
+  for (const option of ['`serve --<id>-bin` `→ ready`', '``<a>`` `→ ready`', '<https://example.org> `→ ready`', 'if a < b `→ ready`']) {
+    assert.equal(evaluate(parse(section(option)))?.ready, true, option);
+  }
+  assert.notEqual(parse(`<b>Intro</b>\n\n${answers('x', ' ')}`), null);
+});
+
+test('a decision or option in a form that is not read keeps the answers incomplete', () => {
+  const lines = [
+    '### D2. Q?', '## D2', '#### D2. Q?', '__D2.__ Q?', '**D2:** Q?', 'D2. Q?', '1. **D2.** Q?', '> **D2. Q?**',
+    '+ [ ] C: z `→ ADR`', '1. [ ] C: z `→ ADR`', '> - [x] C: z `→ ADR`', '- - [ ] C: z `→ ADR`',
+  ];
+  for (const line of lines) {
+    assert.deepEqual(evaluate(parse(`${answers('x', ' ')}\n${line}\n`)), { complete: false }, line);
+    assert.deepEqual(evaluate(parse(`${answers('x', ' ')}\n${line}\n- [x] A: z \`→ ready\`\n`)), { complete: false }, line);
+  }
+  for (const line of ['**When decided:** with A it is ready.', 'Tick `- [x]` once.', '## Notes on D2', 'See D2.']) {
+    assert.equal(evaluate(parse(`${answers('x', ' ')}\n${line}\n`)).complete, true, line);
+  }
+});
+
+test('a text with a Unicode line or paragraph separator is refused', () => {
+  for (const separator of ['\u2028', '\u2029']) {
+    assert.equal(parse(answers('x', ' ').replace('A: x', `A: x${separator}y`)), null);
+  }
+});
+
+// The limit is CPU time, far above the few milliseconds this takes and far below
+// what backtracking needs for a text of the longest length GitHub accepts.
+test('long lines are read in linear time', () => {
+  const size = 65000;
+  const option = '## Owner decisions\n\n**D1. Q?**\n- [x] A: ';
+  const texts = {
+    spaces: `${option}a${' '.repeat(size)}a`,
+    'spaces and a line separator': `${option}${' '.repeat(1500)}a\u2028b`,
+    'open markers': option + '`→'.repeat(size / 2),
+    'opened comments': `--> ${'<!--'.repeat(size / 4)}`,
+    backticks: `${'`'.repeat(size / 2)}${'a'.repeat(size / 2)}\``,
+    boxes: `→${'[x]'.repeat(size / 3)}`,
+    tags: `${option}${'<a'.repeat(size / 2)}`,
+    'separated digits': `${option}\n${'1. '.repeat(size / 3)}`,
+  };
+  for (const [name, text] of Object.entries(texts)) {
+    const start = process.cpuUsage();
+    ticksChanged(text, text);
+    ticksChanged(text, answers('x', ' '));
+    assert.ok(process.cpuUsage(start).user < 5e5, name);
+  }
 });

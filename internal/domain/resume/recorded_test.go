@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 func TestCheckReturnsWhatTheLogHoldsAboutEachNode(t *testing.T) {

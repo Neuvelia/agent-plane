@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // An isolated Agent's paths.write in enforce mode (F3.9 requirements 15 and 16,

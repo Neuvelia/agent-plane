@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 func recorded(head string, paths ...string) gitstate.LeftoverRequest {

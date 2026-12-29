@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // maxLineBytes bounds one log line Inspect reads. Recorded values, diffs and

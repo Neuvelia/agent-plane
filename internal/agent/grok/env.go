@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // maxTurns bounds the agent's own turn loop inside one invocation. The node's
@@ -107,7 +107,7 @@ func adapterEnvironment(home string) []string {
 // caller removes it after the run. An empty workspace skips the containment
 // check (capability probes have no workspace).
 func newPrivateHome(workspace string) (string, error) {
-	home, err := cliproc.NewPrivateDir("agentplane-grok-", workspace, privateVars)
+	home, err := cliproc.NewPrivateDir("tarmind-grok-", workspace, privateVars)
 	if err != nil {
 		return "", privateFailure(err)
 	}

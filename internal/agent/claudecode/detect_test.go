@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // roadmap: F1.2b-AC4
@@ -43,7 +43,7 @@ func TestDetectProbesRunInAPrivateHome(t *testing.T) {
 	}
 	home, _ := os.ReadFile(filepath.Join(records, "home"))
 	pwd, _ := os.ReadFile(filepath.Join(records, "pwd"))
-	if len(home) == 0 || string(home) != string(pwd) || !strings.HasPrefix(filepath.Base(string(home)), "agentplane-claude-") {
+	if len(home) == 0 || string(home) != string(pwd) || !strings.HasPrefix(filepath.Base(string(home)), "tarmind-claude-") {
 		t.Fatalf("home=%q pwd=%q: probes must run in the private home", home, pwd)
 	}
 	if _, err = os.Stat(string(home)); !errors.Is(err, os.ErrNotExist) {

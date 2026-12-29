@@ -175,7 +175,7 @@ func TestCertificateIsVerified(t *testing.T) {
 // The environment's proxy settings are read once per process, so the test runs
 // itself in a child that has them from the start.
 func TestProxyFromTheEnvironmentIsIgnored(t *testing.T) {
-	const child = "AGENTPLANE_MODEL_PROXY_CHILD"
+	const child = "TARMIND_MODEL_PROXY_CHILD"
 	if os.Getenv(child) == "" {
 		command := exec.Command(os.Args[0], "-test.run=^TestProxyFromTheEnvironmentIsIgnored$", "-test.timeout=60s")
 		command.Env = append(os.Environ(), child+"=1", "HTTP_PROXY=http://user:pw@127.0.0.1:1", "NO_PROXY=")

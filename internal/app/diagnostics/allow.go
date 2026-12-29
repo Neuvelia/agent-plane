@@ -5,8 +5,8 @@ import (
 	"slices"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // unknown replaces a value outside its closed set or format where the field is

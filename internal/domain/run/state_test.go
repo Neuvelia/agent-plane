@@ -1,7 +1,7 @@
 package run_test
 
 import (
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"testing"
 )
 

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // F1.4c: the graph document shows the baseline; a loop without one keeps its shape.

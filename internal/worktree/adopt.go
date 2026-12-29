@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentplane/internal/canonpath"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Abandoned names the worktree of a node run of an earlier process. The IDs and

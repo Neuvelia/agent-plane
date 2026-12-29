@@ -3,7 +3,7 @@ package resume
 import (
 	"slices"
 
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // Finish says how a resume that starts no node ends the run. The zero value

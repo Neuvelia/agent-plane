@@ -53,8 +53,8 @@ function makeBridge(initial: string, repositories: RepositoryEntry[] = REPOS) {
     if (path === '/runs') return { status: 202, body: { run_id: 'r1' } }
     return { status: 503, body: {} }
   })
-  const agentplane = { request, repositories: async () => ({ items: repositories, notice: null }), openGraph: vi.fn(), openRecentGraph: vi.fn(), recentGraphs: async () => [], closeGraph: async () => true }
-  return { disk, calls, agentplane, request }
+  const tarmind = { request, repositories: async () => ({ items: repositories, notice: null }), openGraph: vi.fn(), openRecentGraph: vi.fn(), recentGraphs: async () => [], closeGraph: async () => true }
+  return { disk, calls, tarmind, request }
 }
 
 let root: Root
@@ -75,7 +75,7 @@ const flush = async () => {
   for (let i = 0; i < 4; i++) await act(async () => void (await new Promise<void>((r) => setTimeout(r, 0))))
 }
 const mount = async (bridge: ReturnType<typeof makeBridge>) => {
-  Object.assign(window, { agentplane: bridge.agentplane })
+  Object.assign(window, { tarmind: bridge.tarmind })
   await act(async () =>
     root.render(
       <>
@@ -246,7 +246,7 @@ describe('[F2.13-AC11] recovery', () => {
     const b = makeBridge(fileText('/work/repo'))
     await mount(b)
     await pick('fix', '/srv/beta')
-    b.agentplane.repositories = async () => {
+    b.tarmind.repositories = async () => {
       throw new Error('down')
     }
     await act(async () => void window.dispatchEvent(new Event('focus')))

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	domainrun "agentplane/internal/domain/run"
+	domainrun "github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 func observedChange(err error) bool {

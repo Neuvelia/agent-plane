@@ -34,7 +34,7 @@ type Format struct {
 type FormatError struct{ Found, Supported int }
 
 func (e *FormatError) Error() string {
-	return fmt.Sprintf("store format %d is newer than this build supports (%d); the store is read-only here, upgrade agentplane to write to it", e.Found, e.Supported)
+	return fmt.Sprintf("store format %d is newer than this build supports (%d); the store is read-only here, upgrade tarmind to write to it", e.Found, e.Supported)
 }
 
 // ReadFormat loads store.json. A missing file or store directory is format 0.

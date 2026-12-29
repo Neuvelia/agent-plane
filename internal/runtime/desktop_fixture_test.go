@@ -1,28 +1,28 @@
 package runtime_test
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/run"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // agentScopeFixture is the desktop F2.8a recording (desktop/test/fixtures/agent-scope-retry.json).
 // The desktop tests and Storybook read it as engine output, so it is produced
 // here by runtime.Run rather than written by hand. Regenerate with:
 //
-//	AGENTPLANE_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentScopeRetryFixture
+//	TARMIND_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentScopeRetryFixture
 //
 // Without the variable the test fails when the committed file no longer matches
 // what the engine emits, ignoring only per-run values (IDs, times, durations,
@@ -73,7 +73,7 @@ func TestDesktopAgentScopeRetryFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = append(bytes.ReplaceAll(got, []byte(dir), []byte("__WORKSPACE__")), '\n')
-	if os.Getenv("AGENTPLANE_UPDATE_FIXTURES") == "1" {
+	if os.Getenv("TARMIND_UPDATE_FIXTURES") == "1" {
 		if err := os.WriteFile(agentScopeFixture, got, 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +86,7 @@ func TestDesktopAgentScopeRetryFixture(t *testing.T) {
 	if g, w := normalizeFixture(t, got), normalizeFixture(t, want); !reflect.DeepEqual(g, w) {
 		gj, _ := json.MarshalIndent(g, "", " ")
 		wj, _ := json.MarshalIndent(w, "", " ")
-		t.Fatalf("%s is stale; regenerate with AGENTPLANE_UPDATE_FIXTURES=1\n--- engine:\n%s\n--- committed:\n%s", agentScopeFixture, gj, wj)
+		t.Fatalf("%s is stale; regenerate with TARMIND_UPDATE_FIXTURES=1\n--- engine:\n%s\n--- committed:\n%s", agentScopeFixture, gj, wj)
 	}
 }
 

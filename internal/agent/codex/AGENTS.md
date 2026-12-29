@@ -104,7 +104,7 @@ changes should use the deterministic fake-CLI and temporary-Git tests first.
 - Shared snapshot behavior: `internal/gitstate/snapshot_test.go`;
   neutral output/correlation behavior: `internal/agent/executor_test.go`,
   `internal/agent/integration_test.go`.
-- CLI opt-in and Shell compatibility: `cmd/agentplane/adapter_test.go`.
+- CLI opt-in and Shell compatibility: `cmd/tarmind/adapter_test.go`.
 
 Run `go test ./internal/agent/codex/...` before `make check`. For process,
 concurrency or callback changes, also run the focused race suite:

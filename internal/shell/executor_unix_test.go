@@ -3,10 +3,10 @@
 package shell
 
 import (
-	"agentplane/internal/proctree"
-	"agentplane/internal/testenv"
 	"context"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 	"os"
 	"os/exec"
 	"os/signal"

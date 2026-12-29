@@ -1,0 +1,9 @@
+Usage: tarmind graph validate PATH [flags]
+
+Check a graph file without running it.
+
+Flags:
+  --json
+        emit one JSON document
+  -h, --help
+        Show this help.

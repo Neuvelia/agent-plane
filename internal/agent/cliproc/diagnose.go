@@ -3,7 +3,7 @@ package cliproc
 import (
 	"context"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // RunDiagnosed runs spec like Run and maps a classified failure through the

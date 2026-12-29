@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // roadmap: F1.2-AC3
@@ -198,7 +198,7 @@ func TestOwnedChildTerminationObservationFailsClosedForLiveProcess(t *testing.T)
 	}
 	t.Run("missing ps", func(t *testing.T) {
 		err := ownedChildTerminationError(child.Process.Pid, func(pid int) (string, error) {
-			b, err := exec.Command("/missing/agentplane-ps", "-p", strconv.Itoa(pid)).Output()
+			b, err := exec.Command("/missing/tarmind-ps", "-p", strconv.Itoa(pid)).Output()
 			return strings.TrimSpace(string(b)), err
 		})
 		if !errors.Is(err, os.ErrNotExist) {

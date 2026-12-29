@@ -21,13 +21,13 @@ const preview: Preview = {
   },
   decorators: [
     (Story, ctx) => {
-      // Installed during render so children that read window.agentplane on mount find it.
+      // Installed during render so children that read window.tarmind on mount find it.
       const data = ctx.parameters.bridge as BridgeData | undefined
-      window.agentplane = createBridge(data ?? { runs: [] })
+      window.tarmind = createBridge(data ?? { runs: [] })
       // Every story starts from the editor's default view and drawer, whatever an earlier story chose.
       try {
-        localStorage.removeItem('agentplane.editor.view')
-        localStorage.removeItem('agentplane.editor.problems')
+        localStorage.removeItem('tarmind.editor.view')
+        localStorage.removeItem('tarmind.editor.problems')
       } catch {
         // no storage: the defaults apply anyway
       }

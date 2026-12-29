@@ -5,7 +5,7 @@ import (
 	"strings"
 	"syscall"
 
-	"agentplane/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
 )
 
 // sysLandlockCreateRuleset is the same number on every architecture (kernel 5.13).

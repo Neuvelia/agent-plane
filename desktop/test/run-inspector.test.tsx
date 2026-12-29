@@ -53,7 +53,7 @@ afterEach(() => {
 })
 
 async function show(events: ApEvent[], status: string, ending: BridgeRun['ending'], handlers: { onRunAgain?: () => void; onOpenEditor?: () => void } = {}) {
-  window.agentplane = createBridge({ runs: [{ summary: summaryOf(events, status), graph: fixGraph, yaml: '', events, ending }] })
+  window.tarmind = createBridge({ runs: [{ summary: summaryOf(events, status), graph: fixGraph, yaml: '', events, ending }] })
   await act(async () => {
     root.render(
       <>

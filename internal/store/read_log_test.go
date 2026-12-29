@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 const tornLine = `{"event_schema_version":22,"type":"node_rea`

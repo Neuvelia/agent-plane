@@ -1,6 +1,6 @@
 package run
 
-import "agentplane/internal/domain/events"
+import "github.com/Neuvelia/tarmind/internal/domain/events"
 
 // ExecutionCorrelation is created by the scheduler and passed to executors
 // that need to associate external work with the run's lifecycle facts.

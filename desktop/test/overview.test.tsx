@@ -195,7 +195,7 @@ describe('no markup injection and no new trust surface', () => {
   it('the new files never use dangerouslySetInnerHTML, the bridge, storage or the network', () => {
     for (const file of ['overview.tsx', 'timelineView.tsx', 'waits.ts', 'criticalPath.ts', 'outcome.ts', 'nodeFilter.ts', 'timelineSegments.ts']) {
       const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
-      expect(source, file).not.toMatch(/dangerouslySetInnerHTML|window\.agentplane|localStorage|sessionStorage|fetch\(|Date\.now|new Date\(\)/)
+      expect(source, file).not.toMatch(/dangerouslySetInnerHTML|window\.tarmind|localStorage|sessionStorage|fetch\(|Date\.now|new Date\(\)/)
     }
   })
 

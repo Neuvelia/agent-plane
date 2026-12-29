@@ -24,7 +24,7 @@ describe('Inbox selection', () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = false
     const runs = [summary('failed1', 'failed'), summary('running1', 'running')]
     Object.assign(window, {
-      agentplane: {
+      tarmind: {
         request: async (_method: string, path: string) => (path === '/runs' ? { status: 200, body: { runs } } : path === '/approvals' ? { status: 200, body: { approvals: [] } } : { status: 404, body: null }),
         subscribe: () => () => undefined,
       },

@@ -6,7 +6,7 @@ const sent: { method: string; path: string; body: unknown }[] = []
 function bridge(response: { status: number; body: unknown } | Error) {
   sent.length = 0
   w.window = {
-    agentplane: {
+    tarmind: {
       request: async (method: string, path: string, body?: unknown) => {
         sent.push({ method, path, body })
         if (response instanceof Error) throw response
@@ -31,7 +31,7 @@ describe('list endpoints never turn a failure into an empty list', () => {
     }
   })
   it('lets a rejected request (sidecar not running) reject', async () => {
-    bridge(new Error('the agentplane sidecar is not running'))
+    bridge(new Error('the tarmind sidecar is not running'))
     await expect(listApprovals()).rejects.toThrow('sidecar')
   })
 })

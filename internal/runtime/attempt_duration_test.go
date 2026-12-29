@@ -9,13 +9,13 @@ import (
 	"testing/synctest"
 	"time"
 
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/gate"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/gate"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // F0.6 (ADR-0093): attempt_finished.duration_ms is the attempt's own time, from

@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/proctree"
-	rt "agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	rt "github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // commandEvidenceBound limits the whole diff evidence step when

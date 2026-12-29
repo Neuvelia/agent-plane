@@ -18,7 +18,7 @@ import { Welcome } from '../src/welcome'
 // per workspace placeholder, applied to the new draft before its first save; "Choose later" (the
 // default), an empty list or a list without a ready entry leave the F2.12 draft byte-identical.
 // The engine half (the filled draft validates) is
-// cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules.
+// cmd/tarmind/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules.
 declare global {
   // eslint-disable-next-line no-var
   var IS_REACT_ACT_ENVIRONMENT: boolean
@@ -38,7 +38,7 @@ let root: Root
 let host: HTMLDivElement
 const request = vi.fn()
 const setBridge = (items: RepositoryEntry[], extra: Record<string, unknown> = {}) =>
-  Object.assign(window, { agentplane: { request, repositories: async () => ({ items, notice: null }), ...extra } })
+  Object.assign(window, { tarmind: { request, repositories: async () => ({ items, notice: null }), ...extra } })
 
 beforeEach(() => {
   // jsdom has no modal dialog API; the picker only needs open and close to toggle the attribute.

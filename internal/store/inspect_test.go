@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 func inspectID(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }

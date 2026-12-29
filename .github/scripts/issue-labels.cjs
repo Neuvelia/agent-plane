@@ -23,23 +23,27 @@ const LABELS = [
 
 // The issue forms (.github/ISSUE_TEMPLATE) render the dropdown as
 // "### Autonomy" followed by the chosen option.
-const AUTONOMY = /^###\s+Autonomy\s*\n+\s*(.+?)\s*$/m;
+const AUTONOMY = /^###\s+Autonomy\s*$/;
 
 function autonomyChoice(body) {
-  const match = AUTONOMY.exec(body || '');
-  if (!match) return null;
-  if (match[1].startsWith('Claude can take it')) return READY;
-  if (match[1].startsWith('Needs me')) return OWNER;
+  const lines = (body || '').split('\n');
+  const heading = lines.findIndex((line) => AUTONOMY.test(line));
+  if (heading === -1) return null;
+  const answer = (lines.slice(heading + 1).find((line) => line.trim() !== '') || '').trim();
+  if (answer.startsWith('Claude can take it')) return READY;
+  if (answer.startsWith('Needs me')) return OWNER;
   return null;
 }
 
 // plan returns the labels to add and remove so that the issue ends with
-// exactly one of claude-ready / needs-owner, or with triage when neither.
-function plan({ labels, action, eventLabel, body }) {
+// exactly one of claude-ready / needs-owner, or with triage when neither. The
+// repository is public, so a form answer of claude-ready counts only when
+// authorTrusted says that the person who opened the issue has write access.
+function plan({ labels, action, eventLabel, body, authorTrusted = false }) {
   const have = new Set(labels);
   if (action === 'opened' && !have.has(READY) && !have.has(OWNER)) {
     const choice = autonomyChoice(body);
-    if (choice) have.add(choice);
+    if (choice === OWNER || (choice === READY && authorTrusted)) have.add(choice);
   }
   if (BLOCKING.some((name) => have.has(name))) {
     have.delete(READY);
@@ -63,7 +67,8 @@ function plan({ labels, action, eventLabel, body }) {
 // decide applies the owner's ticked decisions to a needs-owner issue. It
 // returns the labels the issue should have and a follow-up note (or null). It
 // only acts when every decision has exactly one ticked option; the note carries
-// a hidden key so the same answers are reported once.
+// a hidden key so the same answers are reported once. recheck is the note to post
+// instead when the issue turns out to have changed since the ticks were set.
 function decide({ labels, text }) {
   const result = decisions.evaluate(decisions.parse(text));
   if (!result || !result.complete || !labels.includes(OWNER)) return { labels, note: null };
@@ -81,11 +86,15 @@ function decide({ labels, text }) {
     return { labels, note: `${key}\nAll chosen options lead to \`claude-ready\`, but ${names} keeps the issue \`needs-owner\`. Remove it if the decision leaves a bounded task.` };
   }
   const next = labels.filter((name) => name !== OWNER).concat(READY);
-  return { labels: next, note: `${key}\nAll owner decisions are ticked and lead to \`claude-ready\`. The issue is now \`claude-ready\`.` };
+  return {
+    labels: next,
+    note: `${key}\nAll owner decisions are ticked and lead to \`claude-ready\`. The issue is now \`claude-ready\`.`,
+    recheck: `<!-- owner-decisions-recheck: ${decisions.summary(result.chosen)} -->\nAll owner decisions are ticked and lead to \`claude-ready\`, but the title or text of the issue changed after that. Please read it again and set \`claude-ready\` by hand if it is still right.`,
+  };
 }
 
-// TRUSTED is the minimum permission of the person whose edit may change the
-// class: ticking boxes in a comment is open to anyone who can edit it.
+// TRUSTED is the minimum permission of the person whose edit or new issue may
+// make it claude-ready: anyone can open an issue or tick boxes in their own text.
 const TRUSTED = new Set(['admin', 'maintain', 'write']);
 
 async function ensureLabels(github, repo) {
@@ -99,18 +108,36 @@ async function ensureLabels(github, repo) {
   }
 }
 
-async function senderTrusted(github, repo, username) {
-  const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...repo, username });
-  return TRUSTED.has(data.permission);
+// userTrusted says whether the user has write access. A deleted account (null)
+// has none; an API error other than 404 fails the run.
+async function userTrusted(github, repo, user) {
+  if (!user || !user.login) return false;
+  try {
+    const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...repo, username: user.login });
+    return TRUSTED.has(data.permission);
+  } catch (error) {
+    if (error.status === 404) return false;
+    throw error;
+  }
 }
 
-// decisionText returns the text whose ticked boxes count for this event: an
-// edited comment, or an edited issue body. Anything else has none.
-function decisionText(context, issue) {
-  const { eventName, payload } = context;
-  if (eventName === 'issue_comment' && payload.action === 'edited') return payload.comment.body;
-  if (eventName === 'issues' && payload.action === 'edited') return issue.body;
-  return null;
+// answeredText returns the text whose ticked boxes this event set, or null: the
+// new text of an edited comment or issue body whose ticks this edit changed.
+// Ticks that were already there may come from anyone. The new text comes from
+// the event, because the issue may have been edited again since.
+function answeredText({ eventName, payload }) {
+  if (payload.action !== 'edited' || !payload.changes || !payload.changes.body) return null;
+  const { from } = payload.changes.body;
+  if (from === undefined) return null;
+  const edited = { issues: payload.issue, issue_comment: payload.comment }[eventName];
+  if (!edited) return null;
+  return decisions.ticksChanged(from || '', edited.body || '') ? edited.body : null;
+}
+
+// contentEdited says whether this event changed the title or the text of the issue.
+function contentEdited({ eventName, payload }) {
+  const changes = payload.changes || {};
+  return eventName === 'issues' && payload.action === 'edited' && Boolean(changes.body || changes.title);
 }
 
 async function postOnce(github, repo, number, note) {
@@ -121,40 +148,96 @@ async function postOnce(github, repo, number, note) {
   await github.rest.issues.createComment({ ...repo, issue_number: number, body: note + footer });
 }
 
-async function applyLabels(github, repo, number, before, after) {
+// removeLabel accepts that another run has already removed the label.
+async function removeLabel(github, repo, number, name) {
+  try {
+    await github.rest.issues.removeLabel({ ...repo, issue_number: number, name });
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+}
+
+// applyLabels takes claude-ready away before anything else can fail. After
+// adding labels it asks stillValid; when that is false or fails, it takes the
+// added labels away again, keeps the old ones and returns null.
+async function applyLabels(github, repo, number, before, after, stillValid) {
   const add = after.filter((name) => !before.includes(name));
   const remove = before.filter((name) => !after.includes(name));
+  if (remove.includes(READY)) await removeLabel(github, repo, number, READY);
   if (add.length > 0) await github.rest.issues.addLabels({ ...repo, issue_number: number, labels: add });
-  for (const name of remove) await github.rest.issues.removeLabel({ ...repo, issue_number: number, name });
+  let valid = false;
+  try {
+    valid = await stillValid();
+  } finally {
+    if (!valid) for (const name of add) await removeLabel(github, repo, number, name);
+  }
+  if (!valid) return null;
+  for (const name of remove.filter((other) => other !== READY)) await removeLabel(github, repo, number, name);
   return { add, remove };
 }
 
+// sameContent says whether the issue still has the title and text of the event.
+function sameContent(seen, now) {
+  return seen.title === now.title && (seen.body || '') === (now.body || '');
+}
+
 // run handles one issues or issue_comment event. It reads the labels again
-// instead of trusting the payload, because several events of one edit run one
-// after another.
+// instead of trusting the payload's, because several events of one edit run one
+// after another. The text of an edit is parsed only when its sender is trusted.
+//
+// claude-ready from ticked decisions approves the issue the owner saw, which is
+// the one in the event (also in a comment event). An author without write access
+// can edit it at any time, so it is compared right before and after labelling: an
+// edit before the label is seen here, a later one starts a run that sees the label.
 async function run({ github, context, core }) {
   const repo = context.repo;
-  const number = context.payload.issue.number;
+  const { payload } = context;
+  const number = payload.issue.number;
+  const readIssue = async () => (await github.rest.issues.get({ ...repo, issue_number: number })).data;
+
+  let lookupError = null;
+  const senderTrusted = payload.action === 'edited' && (await userTrusted(github, repo, payload.sender).catch((error) => {
+    lookupError = error;
+    return false;
+  }));
+  const text = senderTrusted ? answeredText(context) : null;
+  const editsTrusted = text !== null && (await userTrusted(github, repo, payload.issue.user));
   await ensureLabels(github, repo);
-  const { data: issue } = await github.rest.issues.get({ ...repo, issue_number: number });
+  const issue = await readIssue();
   const current = issue.labels.map((label) => (typeof label === 'string' ? label : label.name));
 
   let labels = current;
   let note = null;
-  const text = decisionText(context, issue);
-  if (text && decisions.parse(text) && (await senderTrusted(github, repo, context.payload.sender.login))) {
-    ({ labels, note } = decide({ labels: current, text }));
+  let recheck;
+  if (contentEdited(context) && current.includes(READY) && !senderTrusted) {
+    // claude-ready approved the old text; the issue has to be classified again.
+    labels = current.filter((name) => name !== READY);
+  } else if (text !== null) {
+    ({ labels, note, recheck } = decide({ labels: current, text }));
   }
+  let compare = Boolean(recheck) && !editsTrusted;
+  if (compare && !sameContent(payload.issue, issue)) {
+    labels = current;
+    note = recheck;
+    compare = false;
+  }
+  const asksReady = context.eventName === 'issues' && payload.action === 'opened' && autonomyChoice(issue.body) === READY;
+  const authorTrusted = asksReady && (await userTrusted(github, repo, issue.user));
   const fix = plan({
     labels,
-    action: labels === current ? context.payload.action : 'labeled',
-    eventLabel: labels === current ? (context.payload.label ? context.payload.label.name : null) : READY,
+    action: labels === current ? payload.action : 'labeled',
+    eventLabel: labels === current ? (payload.label ? payload.label.name : null) : READY,
     body: issue.body,
+    authorTrusted,
   });
   const after = labels.filter((name) => !fix.remove.includes(name)).concat(fix.add);
-  const changed = await applyLabels(github, repo, number, current, after);
+  const stillValid = async () => !compare || sameContent(payload.issue, await readIssue());
+  const changed = await applyLabels(github, repo, number, current, after, stillValid);
+  if (changed === null) note = recheck;
   if (note) await postOnce(github, repo, number, note);
-  core.info(`#${number}: add [${changed.add.join(', ')}], remove [${changed.remove.join(', ')}]${note ? ', decisions noted' : ''}`);
+  const { add, remove } = changed || { add: [], remove: [] };
+  core.info(`#${number}: add [${add.join(', ')}], remove [${remove.join(', ')}]${note ? ', decisions noted' : ''}`);
+  if (lookupError) throw lookupError;
 }
 
 module.exports = { plan, decide, run, autonomyChoice, LABELS, BLOCKING };

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"agentplane/internal/gitstate"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 const fakeBaseSHA = "0123456789abcdef0123456789abcdef01234567"
@@ -126,7 +126,7 @@ func (f *fakeWorkspaces) Integrate(_ context.Context, _ runtime.WorkspaceSource,
 // nodeCommit maps a node ID to the commit its snapshot returned.
 func (f *fakeWorkspaces) nodeCommit(node string) string {
 	for i, ref := range f.snapshots {
-		if ref == "refs/agentplane/fake/units/"+node {
+		if ref == "refs/tarmind/fake/units/"+node {
 			return fakeCommit(i + 1)
 		}
 	}
@@ -155,11 +155,11 @@ func (*fakeWorkspaces) UnitRef(_, nodeID string) (string, error) {
 	if nodeID == "" {
 		return "", errors.New("empty node ID")
 	}
-	return "refs/agentplane/fake/units/" + nodeID, nil
+	return "refs/tarmind/fake/units/" + nodeID, nil
 }
 
 func (*fakeWorkspaces) IntegratedRef(string) (string, error) {
-	return "refs/agentplane/fake/integrated", nil
+	return "refs/tarmind/fake/integrated", nil
 }
 
 func fakeCommit(n int) string { return fmt.Sprintf("%040x", n) }

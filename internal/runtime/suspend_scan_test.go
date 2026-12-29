@@ -5,12 +5,12 @@ import (
 	"slices"
 	"testing"
 
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/domain/secrets"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // A hangup around the workspace scan of a node (F3.8, F3.9a): a node whose

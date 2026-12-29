@@ -1,7 +1,7 @@
 # Prompt - triage issues
 
 ```text
-Classify open GitHub issues of AgentPlane as `claude-ready` or `needs-owner`.
+Classify open GitHub issues of Tarmind as `claude-ready` or `needs-owner`.
 
 Issues: {{ISSUES}}   (numbers, or "all open issues without claude-ready/needs-owner")
 

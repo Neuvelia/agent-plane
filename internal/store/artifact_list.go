@@ -1,6 +1,6 @@
 package store
 
-import "agentplane/internal/domain/events"
+import "github.com/Neuvelia/tarmind/internal/domain/events"
 
 // RunArtifact is one artifact_recorded fact of a run together with the state of
 // its file (F3.5 requirement 9). It carries metadata only, never content and

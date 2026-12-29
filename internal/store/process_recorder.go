@@ -1,6 +1,6 @@
 package store
 
-import "agentplane/internal/proctree"
+import "github.com/Neuvelia/tarmind/internal/proctree"
 
 // ProcessRecorder records the processes one node starts for one purpose.
 type ProcessRecorder struct {

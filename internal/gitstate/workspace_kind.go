@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 // WorkspaceKind classifies why CanonicalWorkspace refused a folder. Callers

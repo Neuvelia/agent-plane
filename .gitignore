@@ -8,7 +8,9 @@
 *.out
 coverage.out
 
-# Local AgentPlane state
+# Local Tarmind state
+.tarmind/
+# Run stores made before the rename (ADR-0092): their logs must not be committed.
 .agentplane/
 *.db
 *.db-shm

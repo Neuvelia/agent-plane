@@ -3,7 +3,7 @@ package cliproc
 import (
 	"errors"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // WithTermination copies the process-tree termination record of runErr onto

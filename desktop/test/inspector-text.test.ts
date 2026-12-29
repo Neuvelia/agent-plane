@@ -4,7 +4,7 @@ import { FIELD_TEXT, fieldText } from '../src/editor/inspector/fieldText'
 import type { FieldDescriptor, NodeTypeDescriptor } from '../src/editor/types'
 
 // F2.2: every descriptor id the sidecar sends has a label and help.
-// node-types.json is pinned to the Go catalogue by cmd/agentplane/catalogue_test.go,
+// node-types.json is pinned to the Go catalogue by cmd/tarmind/catalogue_test.go,
 // so a descriptor added in Go without help text fails here.
 function ids(fs: FieldDescriptor[] = []): string[] {
   return fs.flatMap((f) => [f.id, ...(f.item ? ids([f.item]) : []), ...ids(f.fields)])

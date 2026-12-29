@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/adapter/runexport"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/adapter/runexport"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // inRun moves a node event to another node run of its node.

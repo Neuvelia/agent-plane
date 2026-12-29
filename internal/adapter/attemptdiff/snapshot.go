@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 const (

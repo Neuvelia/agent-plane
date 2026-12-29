@@ -10,6 +10,7 @@ before changing a document, operation or save flow.
 | --- | --- |
 | Pure draft, history, analysis and run gating state | `doc.ts` |
 | Async open/create/edit/validate/save/run orchestration | `useGraphDocument.ts` |
+| Saves asked for while another one waits or writes (#547) | `saveQueue.ts`, `settleAndWrite` in `useGraphDocument.ts` |
 | Typed bridge calls and response mapping | `api.ts`, `types.ts`, `hash.ts` |
 | Editor v2 layout: views, banners, inspector slot, drawer and status bar (F2.1b) | `EditorScreen.tsx`, `HeaderBar.tsx`, `SidePanel.tsx`, `IssuesPanel.tsx`, `editor-v2.css` |
 | Graph menu, step menu, dock and view controls; menu keyboard and motion | `GraphMenu.tsx`, `StepMenu.tsx`, `CanvasChrome.tsx`, `Menu.tsx` (presence and key model shared with the profile menu: `../ui/presence.ts`, `../ui/menuKeys.ts`) |
@@ -56,7 +57,9 @@ before changing a document, operation or save flow.
   requests create-if-absent. Keep these preconditions separate. A refused
   save must not advance `savedText`/`savedHash` or silently overwrite a changed
   file. On focus, a clean draft may reload an outside change; a dirty draft
-  presents a conflict. `Keep mine` uses the reported current hash for a
+  presents a conflict. Save, Save and run and Save on the way out write only through
+  `settleAndWrite`: it waits for the changes of that graph already sent, stops with the reason
+  when one was refused, and stops silently when another graph is open by then. `Keep mine` uses the reported current hash for a
   changed file, `null` to recreate a missing file, or a fresh stat result
   when another file appeared. `Reload` replaces draft and history. Guard
   leaving with unsaved text.
@@ -105,8 +108,8 @@ before changing a document, operation or save flow.
   (`set_loop_attempts`, `set_loop_config`, `set_loop_gate_input`,
   `set_loop_bindings`, ...). Loop binding choices are the engine's answers to
   previewed `set_loop_bindings` batches. Inspector
-  fixtures are recorded and pinned by `cmd/agentplane/inspector_fixtures_test.go`;
-  `test/fixtures/node-types.json` by `cmd/agentplane/catalogue_test.go`.
+  fixtures are recorded and pinned by `cmd/tarmind/inspector_fixtures_test.go`;
+  `test/fixtures/node-types.json` by `cmd/tarmind/catalogue_test.go`.
 - The inspector slot shows the edge inspector (F2.3 E5b.2) when the shared selection is an edge or a graph input
   binding, and the node inspector for a node. The picker hook (`useValuesPicker`) lives in `Open` and is keyed by the
   document's grant, so the run choice lasts until the document closes; `GraphCanvas` only receives it. The state of an
@@ -129,6 +132,7 @@ and the F2.4 Issues panel are present; F2.3 E5a.2-E5a.3 (Bindings panel, graph i
 - Edge inspector states, text safety, JSON formatting and Copy: `desktop/test/edge-inspector.test.tsx`; stories `edgeValue.stories.tsx`.
 - Draft/history, stale validation and run gating: `desktop/test/editor-doc.test.ts`.
 - Edits made faster than the engine answers (which wait, which are dropped): `desktop/test/edit-queue.test.tsx`.
+- Save and Save and run with a change unanswered or a write in progress: `desktop/test/save-waits.test.tsx`.
 - Editor v2 header, status bar, drawer and step cards: `desktop/test/editor-v2.test.tsx`, `desktop/test/card-model.test.ts`; artboard stories `Design*` in `editor.stories.tsx`.
 - The plus: `desktop/test/add-after.test.tsx`; the same batches against the edit package in
   `internal/adapter/yamlgraph/edit/add_after_test.go` (fixture `add-after-batches.json`). A preview without a

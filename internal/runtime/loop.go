@@ -1,18 +1,18 @@
 package runtime
 
 import (
-	"agentplane/internal/domain/run"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"slices"
 	"sort"
 	"strings"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // LoopPreflight is optional for ordinary graphs, required for loop composition.

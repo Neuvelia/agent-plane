@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 func TestUnreleasedListsTheLatestNodeRunWithoutARelease(t *testing.T) {
@@ -64,9 +64,9 @@ func TestUnexplainedRefIsNamedWithWhatWasSeenAndExpected(t *testing.T) {
 	log := newLog().prepare("a", "a1").integrate("a", "a1", unitA, mergeA).
 		add("a", "a1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded), ValueRef: map[string]string{"out": hashOf("a")}})
 	facts := goodFacts()
-	facts.Integration = IntegrationRef{Observed: true, Ref: "refs/agentplane/run/integrated", Tip: mergeB}
+	facts.Integration = IntegrationRef{Observed: true, Ref: "refs/tarmind/run/integrated", Tip: mergeB}
 	detail := mustRefuse(t, log, facts, Selection{}, CodeWorkspaceMissing).Detail
-	for _, part := range []string{"refs/agentplane/run/integrated", "points to " + mergeB, "expected commit " + mergeA} {
+	for _, part := range []string{"refs/tarmind/run/integrated", "points to " + mergeB, "expected commit " + mergeA} {
 		if !strings.Contains(detail, part) {
 			t.Errorf("%q lacks %q", detail, part)
 		}

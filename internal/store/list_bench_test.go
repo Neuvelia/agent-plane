@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // listBudget is the F3.2 target for listing seedRuns finished runs with warm

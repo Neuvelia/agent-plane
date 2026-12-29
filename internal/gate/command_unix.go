@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"time"
 
-	"agentplane/internal/domain/events"
-	rt "agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	rt "github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // compareFiles runs the trusted read-only diff over the two preopened files

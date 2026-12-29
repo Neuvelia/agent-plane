@@ -20,7 +20,7 @@ import (
 // <store>/<run_id>/artifacts/ named by the SHA-256 of its bytes in lower-case
 // hex; its artifact id is "sha256-<hex>". This file is the writer; artifact_read.go
 // is the reader. Nothing here emits events and the runtime never imports it: a
-// later task reaches it through a consumer-owned port wired in cmd/agentplane.
+// later task reaches it through a consumer-owned port wired in cmd/tarmind.
 
 const (
 	artifactsDir      = "artifacts"

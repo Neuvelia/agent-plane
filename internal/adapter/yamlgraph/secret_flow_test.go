@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // F3.8 / ADR-0029 addendum: an edge from a node holding secret_env to an Agent

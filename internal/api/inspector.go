@@ -3,9 +3,9 @@ package api
 import (
 	"sort"
 
-	"agentplane/internal/adapter/yamlgraph/edit"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph/edit"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // Node inspector data (F2.2, ADR-0021). The API does not know the executors:
