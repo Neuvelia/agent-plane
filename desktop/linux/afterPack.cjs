@@ -17,6 +17,19 @@ function checkSidecar(appOutDir, arch) {
   }
 }
 
+const chmodPlain = (file) => fs.chmodSync(file, fs.statSync(file).mode & 0o111 ? 0o755 : 0o644)
+
+// A copied file keeps the mode it has in the checkout, which follows the umask of
+// whoever cloned it, so a package built elsewhere would differ.
+function normaliseModes(dir) {
+  fs.chmodSync(dir, 0o755)
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name)
+    if (entry.isDirectory()) normaliseModes(file)
+    else if (entry.isFile()) chmodPlain(file)
+  }
+}
+
 module.exports = async function afterPack(context) {
   if (context.electronPlatformName !== 'linux') return
   checkSidecar(context.appOutDir, context.arch)
@@ -28,4 +41,9 @@ module.exports = async function afterPack(context) {
     fs.copyFileSync(path.join(__dirname, 'AppRun'), appRun)
     fs.chmodSync(appRun, 0o755)
   }
+  normaliseModes(context.appOutDir)
+  // Copied into a package straight from the checkout, after this hook.
+  const { projectDir } = context.packager
+  const icons = path.join(projectDir, 'build', 'icons')
+  for (const file of [...fs.readdirSync(icons).map((name) => path.join(icons, name)), path.join(projectDir, '..', 'NOTICE')]) chmodPlain(file)
 }

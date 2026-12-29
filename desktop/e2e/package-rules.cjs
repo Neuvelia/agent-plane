@@ -12,16 +12,68 @@ const ELECTRON_LICENSES = ['LICENSE.electron.txt', 'LICENSES.chromium.html']
 const OWN_LICENSES = ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']
 const SANDBOX_OFF = /--(no-sandbox|no-zygote|disable-[a-z-]*sandbox)/
 
-/** Every file and link under root: relative path, permission bits and size. */
-function listFiles(root) {
-  return fs
-    .readdirSync(root, { recursive: true })
-    .map(String)
+// Nothing but what is named here lies in a package. A new file of an Electron
+// upgrade fails the check until somebody has named it.
+const ELECTRON_FILES = [
+  ...ELECTRON_LICENSES,
+  'chrome-sandbox',
+  'chrome_100_percent.pak',
+  'chrome_200_percent.pak',
+  'chrome_crashpad_handler',
+  'icudtl.dat',
+  'libffmpeg.so',
+  'libvk_swiftshader.so',
+  'libvulkan.so.1',
+  'resources.pak',
+  'snapshot_blob.bin',
+  'v8_context_snapshot.bin',
+  'vk_swiftshader_icd.json',
+]
+const OWN_FILES = ['tarmind-desktop', 'resources/app.asar', 'resources/bin/tarmind', ...OWN_LICENSES.map((name) => `resources/${name}`)]
+const APP_FILES = new Set([...ELECTRON_FILES, ...OWN_FILES])
+const LOCALE = /^locales\/[a-z]{2,3}(-([A-Z]{2}|419))?\.pak$/
+const ICON = /^usr\/share\/icons\/hicolor\/\d+x\d+\/apps\/tarmind-desktop\.png$/
+const ICON_DIRS = 'usr(/share(/icons(/hicolor(/\\d+x\\d+(/apps)?)?)?)?)?'
+const APP_DIRS = 'locales|resources(/bin)?'
+
+const appFile = (name) => APP_FILES.has(name) || LOCALE.test(name)
+
+// What each format holds, relative to the root of its content.
+const LAYOUT = {
+  deb: {
+    file: (name) =>
+      ['usr/share/applications/tarmind-desktop.desktop', 'usr/share/doc/tarmind-desktop/changelog.gz', 'usr/share/doc/tarmind-desktop/copyright'].includes(name) ||
+      ICON.test(name) ||
+      (name.startsWith('opt/Tarmind/') && (appFile(name.slice('opt/Tarmind/'.length)) || name === 'opt/Tarmind/resources/apparmor-profile')),
+    dir: new RegExp(`^(opt(/Tarmind(/(${APP_DIRS}))?)?|usr/share/(applications|doc(/tarmind-desktop)?)|${ICON_DIRS})$`),
+    links: [],
+  },
+  AppImage: {
+    file: (name) => appFile(name) || ICON.test(name) || ['AppRun', 'tarmind-desktop.desktop'].includes(name),
+    dir: new RegExp(`^(${APP_DIRS}|${ICON_DIRS})$`),
+    // The icon of the image, each a relative link to one of the icons.
+    links: ['.DirIcon', 'tarmind-desktop.png'],
+  },
+}
+
+// Its own walk: a recursive readdir follows a link to a directory out of the package.
+function names(root, dir = '') {
+  return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
+    const name = path.join(dir, entry.name)
+    return entry.isDirectory() ? [name, ...names(root, name)] : [name]
+  })
+}
+
+/** Everything under root: relative path, permission bits, size and kind. */
+function listEntries(root) {
+  return names(root)
     .sort()
     .map((name) => ({ path: name, stat: fs.lstatSync(path.join(root, name)) }))
-    .filter(({ stat }) => !stat.isDirectory())
-    .map(({ path: name, stat }) => ({ path: name, mode: stat.mode & 0o7777, size: stat.size, link: stat.isSymbolicLink() }))
+    .map(({ path: name, stat }) => ({ path: name, mode: stat.mode & 0o7777, size: stat.size, link: stat.isSymbolicLink(), dir: stat.isDirectory() }))
 }
+
+/** Every file and link under root. */
+const listFiles = (root) => listEntries(root).filter((entry) => !entry.dir)
 
 // An AppImage is its runtime, an ELF file that ends with its section headers,
 // followed by the file system.
@@ -54,9 +106,37 @@ function binaryViolations(app, arch) {
 }
 
 function modeViolations(root) {
-  return listFiles(root)
-    .filter((f) => !f.link && f.mode & 0o6002)
-    .map((f) => `${f.path} has mode ${f.mode.toString(8)}: setuid, setgid or writable by everyone`)
+  return [{ path: '.', mode: fs.statSync(root).mode & 0o7777 }, ...listEntries(root)]
+    .filter((f) => !f.link && f.mode & 0o6022)
+    .map((f) => `${f.path} has mode ${f.mode.toString(8)}: setuid, setgid or writable by group or everyone`)
+}
+
+function layoutViolations(root, kind) {
+  const layout = LAYOUT[kind]
+  return listEntries(root).flatMap((entry) => {
+    if (entry.link) {
+      const allowed = layout.links.includes(entry.path) && ICON.test(fs.readlinkSync(path.join(root, entry.path)))
+      return allowed ? [] : [`${entry.path} is a link that the package must not hold`]
+    }
+    const listed = entry.dir ? layout.dir.test(entry.path) : layout.file(entry.path)
+    return listed ? [] : [`${entry.path} is not part of the package`]
+  })
+}
+
+// What `dpkg-deb -c` lists: the owners and modes dpkg gives the files. Unpacking
+// as an ordinary user loses the owners, so they are read from the archive.
+function archiveViolations(listing) {
+  if (!listing?.trim()) return ['the listing of the .deb archive is missing']
+  return listing
+    .split('\n')
+    .filter(Boolean)
+    .flatMap((line) => {
+      const [mode, owner, , , , ...name] = line.split(/\s+/)
+      const violations = ['root/root', '0/0'].includes(owner) ? [] : [`${name.join(' ')} belongs to ${owner}, not to root`]
+      const open = /[sS]/.test(mode) || mode[5] === 'w' || mode[8] === 'w'
+      if (open || !/^[d-]/.test(mode)) violations.push(`${name.join(' ')} is ${mode} in the archive`)
+      return violations
+    })
 }
 
 // What starts the app, or runs as root when a .deb is installed.
@@ -75,24 +155,29 @@ function sandboxViolations(unpacked) {
   return [...missing, ...off]
 }
 
-// electron-builder's own scripts, filled in; the templates are pinned by hash in
-// package-config.test.ts, so what runs as root has been read.
+// electron-builder's own scripts and AppArmor profile, filled in; the templates
+// are pinned by hash in package-config.test.ts, so what root runs and loads has
+// been read.
 function maintainerScript(template) {
   const text = fs.readFileSync(path.join(repo, 'desktop', 'node_modules', 'app-builder-lib', 'templates', 'linux', template), 'utf8')
   return text.replaceAll('${executable}', 'tarmind-desktop').replaceAll('${sanitizedProductName}', 'Tarmind')
 }
 
-function debViolations({ control, version }) {
+function debViolations({ control, app, version, listing }) {
   const fields = fs.readFileSync(path.join(control, 'control'), 'utf8')
   const scripts = fs.readdirSync(control).filter((n) => !['control', 'md5sums'].includes(n)).sort()
   const violations = scripts.join() === 'postinst,postrm' ? [] : [`control scripts are ${scripts.join(', ')}`]
   for (const [name, template] of [['postinst', 'after-install.tpl'], ['postrm', 'after-remove.tpl']]) {
     if (content(path.join(control, name))?.toString() !== maintainerScript(template)) violations.push(`${name} is not the reviewed script`)
   }
+  // postinst copies this file to /etc/apparmor.d and loads it.
+  if (content(path.join(app, 'resources', 'apparmor-profile'))?.toString() !== maintainerScript('apparmor-profile.tpl')) {
+    violations.push('resources/apparmor-profile is not the reviewed profile')
+  }
   for (const line of ['Package: tarmind-desktop', `Version: ${version.replaceAll('-', '~')}`]) {
     if (!fields.split('\n').includes(line)) violations.push(`control has no "${line}"`)
   }
-  return violations
+  return [...violations, ...archiveViolations(listing)]
 }
 
 function appImageViolations({ app }) {
@@ -118,6 +203,7 @@ function findViolations(unpacked) {
     ...licenseViolations(app),
     ...binaryViolations(app, arch),
     ...modeViolations(root),
+    ...layoutViolations(root, kind),
     ...sandboxViolations(unpacked),
     ...asarViolations(app, version),
     ...(kind === 'deb' ? debViolations(unpacked) : appImageViolations(unpacked)),

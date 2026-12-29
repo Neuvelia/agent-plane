@@ -87,11 +87,11 @@ ARCH ?= amd64
 desktop-package-linux:
 	@if [ "$$(uname -s)" != "Linux" ]; then echo "desktop-package-linux runs on Linux (this is $$(uname -s))" >&2; exit 2; fi
 	@case "$(ARCH)" in amd64|arm64) ;; *) echo "desktop-package-linux: ARCH is amd64 or arm64" >&2; exit 2;; esac
-	version="$$($(DESKTOP_VERSION))" && \
+	umask 022 && version="$$($(DESKTOP_VERSION))" && \
 	ldflags="$$(go run ./scripts/versionstamp "$$version")" && \
 	GOOS=linux GOARCH=$(ARCH) CGO_ENABLED=0 go build -trimpath -ldflags "$$ldflags" \
 		-o desktop/release-sidecar/tarmind ./cmd/tarmind && \
-	umask 022 && cd desktop && npm ci --ignore-scripts && npm run build && \
+	cd desktop && npm ci --ignore-scripts && npm run build && \
 	node linux/appimageTools.cjs release-appimage-tools && \
 	for target in AppImage deb; do \
 		APPIMAGE_TOOLS_PATH="$$PWD/release-appimage-tools" TARMIND_ARCH=$(ARCH) npx --no-install electron-builder --linux $$target --$(if $(filter arm64,$(ARCH)),arm64,x64) \

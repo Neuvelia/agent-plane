@@ -35,13 +35,23 @@ const elf = (machine: number) => {
 const amd64 = elf(62)
 const arm64 = elf(183)
 
+const modeOf = (file: string) => statSync(file).mode & 0o7777
+
 describe('afterPack of a Linux package', () => {
-  const pack = (arch: number, targets: string[], platform = 'linux') => afterPack({ electronPlatformName: platform, appOutDir: work, arch, targets: targets.map((name) => ({ name })) })
-  const sidecar = () => join(work, 'resources', 'bin', 'tarmind')
+  const app = () => join(work, 'app')
+  const sidecar = () => join(app(), 'resources', 'bin', 'tarmind')
+  // A checkout as a umask of 002 leaves it.
+  const project = () => join(work, 'repo', 'desktop')
+  beforeEach(() => {
+    write(join(project(), 'build', 'icons', '16x16.png'), 'icon', 0o664)
+    write(join(work, 'repo', 'NOTICE'), 'notice', 0o664)
+  })
+  const pack = (arch: number, targets: string[], platform = 'linux') =>
+    afterPack({ electronPlatformName: platform, appOutDir: app(), arch, targets: targets.map((name) => ({ name })), packager: { projectDir: project() } })
 
   // roadmap: REL1-AC17
   it('[REL1-AC17] accepts only the sidecar of the architecture it packages', async () => {
-    write(sidecar(), arm64)
+    write(sidecar(), arm64, 0o755)
     await expect(pack(ARM64, ['deb'])).resolves.toBeUndefined()
     await expect(pack(X64, ['deb'])).rejects.toThrow('the sidecar in release-sidecar is arm64, but the package is x64')
     write(sidecar(), 'not a binary at all, but long enough to read')
@@ -51,15 +61,28 @@ describe('afterPack of a Linux package', () => {
   it('[REL1-AC17] replaces the launcher of an AppImage, and only of an AppImage', async () => {
     write(sidecar(), amd64)
     await pack(X64, ['deb'])
-    expect(existsSync(join(work, 'AppRun'))).toBe(false)
+    expect(existsSync(join(app(), 'AppRun'))).toBe(false)
     await pack(X64, ['appImage'])
-    expect(readFileSync(join(work, 'AppRun'))).toEqual(readFileSync(join(repo, 'desktop/linux/AppRun')))
-    expect(statSync(join(work, 'AppRun')).mode & 0o777).toBe(0o755)
+    expect(readFileSync(join(app(), 'AppRun'))).toEqual(readFileSync(join(repo, 'desktop/linux/AppRun')))
+    expect(modeOf(join(app(), 'AppRun'))).toBe(0o755)
+  })
+
+  // roadmap: REL1-AC17
+  it('[REL1-AC17] gives every packaged file the same mode whatever the umask of the checkout was', async () => {
+    write(sidecar(), amd64, 0o775)
+    write(join(app(), 'resources', 'LICENSE'), 'license', 0o664)
+    write(join(app(), 'locales', 'pl.pak'), 'locale', 0o600)
+    chmodSync(join(app(), 'locales'), 0o775)
+    await pack(X64, ['deb'])
+    const modes = ['.', 'locales', 'resources', 'resources/bin/tarmind', 'resources/LICENSE', 'locales/pl.pak'].map((name) => modeOf(join(app(), name)))
+    expect(modes).toEqual([0o755, 0o755, 0o755, 0o755, 0o644, 0o644])
+    for (const source of [join(project(), 'build', 'icons', '16x16.png'), join(work, 'repo', 'NOTICE')]) expect(modeOf(source), source).toBe(0o644)
   })
 
   it('[REL1-AC1] leaves a macOS package alone', async () => {
     await expect(pack(ARM64, ['dmg'], 'darwin')).resolves.toBeUndefined()
-    expect(readdirSync(work)).toEqual([])
+    expect(existsSync(app())).toBe(false)
+    expect(modeOf(join(work, 'repo', 'NOTICE'))).toBe(0o664)
   })
 
   it('reads the architecture from an ELF header', () => {
@@ -89,6 +112,16 @@ describe('AppImage toolset', () => {
 describe('rules for a built package', () => {
   const version = '1.2.3-alpha.1'
 
+  // What `dpkg-deb -c` prints for one entry.
+  const listed = (mode: string, owner: string, name: string) => `${mode} ${owner}         12 2026-01-02 03:04 ${name}\n`
+  const listing = listed('drwxr-xr-x', 'root/root', './opt/') + listed('-rwxr-xr-x', '0/0', './opt/Tarmind/tarmind-desktop')
+
+  // The directories of a fixture, whatever the umask of the test run is.
+  const plainDirs = (dir: string) => {
+    chmodSync(dir, 0o755)
+    for (const entry of readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) plainDirs(join(dir, entry.name))
+  }
+
   // A .deb that breaks no rule, so that each test breaks exactly one.
   async function goodDeb() {
     const root = join(work, 'root')
@@ -100,11 +133,14 @@ describe('rules for a built package', () => {
     write(join(app, 'resources', 'bin', 'tarmind'), amd64, 0o755)
     write(join(work, 'asar', 'package.json'), JSON.stringify({ version }))
     await asar.createPackage(join(work, 'asar'), join(app, 'resources', 'app.asar'))
+    chmodSync(join(app, 'resources', 'app.asar'), 0o644)
     write(join(root, 'usr/share/applications/tarmind-desktop.desktop'), '[Desktop Entry]\nExec=/opt/Tarmind/tarmind-desktop %U\n')
     write(join(control, 'control'), 'Package: tarmind-desktop\nVersion: 1.2.3~alpha.1\n')
     write(join(control, 'postinst'), maintainerScript('after-install.tpl'), 0o755)
     write(join(control, 'postrm'), maintainerScript('after-remove.tpl'), 0o755)
-    return { kind: 'deb' as const, root, control, app, version, arch: 'amd64' }
+    write(join(app, 'resources', 'apparmor-profile'), maintainerScript('apparmor-profile.tpl'))
+    plainDirs(root)
+    return { kind: 'deb' as const, root, control, app, listing, version, arch: 'amd64' }
   }
 
   // roadmap: REL1-AC18
@@ -133,6 +169,78 @@ describe('rules for a built package', () => {
     const deb = await goodDeb()
     write(join(work, file), contentOf)
     expect(findViolations(deb).join('\n')).toContain(message)
+  })
+
+  // roadmap: REL1-AC18
+  it.each([
+    ['a directory everyone can write to', 'root/opt/Tarmind', 0o777, 'opt/Tarmind has mode 777'],
+    ['a directory the group can write to', 'root/opt/Tarmind/resources', 0o775, 'opt/Tarmind/resources has mode 775'],
+    ['a file the group can write to', 'root/opt/Tarmind/resources/LICENSE', 0o664, 'resources/LICENSE has mode 664'],
+    ['a root directory everyone can write to', 'root', 0o777, '. has mode 777'],
+  ])('[REL1-AC18] refuses %s', async (_name, file, mode, message) => {
+    const deb = await goodDeb()
+    chmodSync(join(work, file), mode)
+    expect(findViolations(deb)).toEqual([expect.stringContaining(message)])
+  })
+
+  // roadmap: REL1-AC18
+  it('[REL1-AC18] refuses an AppArmor profile that is not the reviewed one, and a .deb without it', async () => {
+    const deb = await goodDeb()
+    const profile = join(deb.app, 'resources', 'apparmor-profile')
+    write(profile, maintainerScript('apparmor-profile.tpl').replace('userns,', 'userns,\n  capability,'))
+    expect(findViolations(deb)).toEqual(['resources/apparmor-profile is not the reviewed profile'])
+    rmSync(profile)
+    expect(findViolations(deb)).toEqual(['resources/apparmor-profile is not the reviewed profile'])
+  })
+
+  // roadmap: REL1-AC18
+  it.each(['etc/cron.d/x', 'usr/lib/x/true', 'opt/Tarmind/resources/.env', 'opt/Tarmind/resources/id_rsa', 'usr/share/applications/other'])('[REL1-AC18] refuses a file that is not named: %s', async (file) => {
+    const deb = await goodDeb()
+    write(join(deb.root, file), 'x')
+    plainDirs(deb.root)
+    expect(findViolations(deb).join('\n')).toContain(`${file} is not part of the package`)
+  })
+
+  // roadmap: REL1-AC18
+  it('[REL1-AC18] refuses an empty directory that is not named, and any link in a .deb', async () => {
+    const deb = await goodDeb()
+    mkdirSync(join(deb.root, 'var'))
+    symlinkSync('/tmp', join(deb.root, 'usr', 'share', 'applications', 'elsewhere'))
+    plainDirs(deb.root)
+    expect(findViolations(deb)).toEqual(['usr/share/applications/elsewhere is a link that the package must not hold', 'var is not part of the package'])
+  })
+
+  // roadmap: REL1-AC18
+  it.each([
+    ['a file of another user', listed('-rw-r--r--', 'dev/dev', './opt/Tarmind/resources.pak'), './opt/Tarmind/resources.pak belongs to dev/dev'],
+    ['a directory of another group', listed('drwxr-xr-x', 'root/dev', './opt/'), './opt/ belongs to root/dev'],
+    ['a setuid file', listed('-rwsr-xr-x', 'root/root', './opt/x'), './opt/x is -rwsr-xr-x'],
+    ['a directory everyone can write to', listed('drwxrwxrwx', 'root/root', './opt/'), './opt/ is drwxrwxrwx'],
+    ['a link', listed('lrwxrwxrwx', 'root/root', './usr/x -> /tmp'), './usr/x -> /tmp is lrwxrwxrwx'],
+  ])('[REL1-AC18] refuses %s in the archive of a .deb', async (_name, line, message) => {
+    const deb = await goodDeb()
+    expect(findViolations({ ...deb, listing: listing + line })).toEqual([expect.stringContaining(message)])
+  })
+
+  // roadmap: REL1-AC18
+  it('[REL1-AC18] refuses a .deb whose archive listing was not read', async () => {
+    expect(findViolations({ ...(await goodDeb()), listing: '' })).toEqual(['the listing of the .deb archive is missing'])
+  })
+
+  // roadmap: REL1-AC18
+  it('[REL1-AC18] lets an AppImage hold its two icon links and nothing that points elsewhere', async () => {
+    const app = (await goodDeb()).app
+    rmSync(join(app, 'resources', 'apparmor-profile'))
+    write(join(app, 'AppRun'), readFileSync(join(repo, 'desktop/linux/AppRun')), 0o755)
+    write(join(app, 'tarmind-desktop.desktop'), 'Exec=AppRun %U\n')
+    write(join(app, 'usr/share/icons/hicolor/16x16/apps/tarmind-desktop.png'), 'icon')
+    symlinkSync('usr/share/icons/hicolor/16x16/apps/tarmind-desktop.png', join(app, '.DirIcon'))
+    plainDirs(app)
+    const image = { kind: 'AppImage' as const, root: app, app, version, arch: 'amd64' }
+    expect(findViolations(image)).toEqual([])
+    symlinkSync('/etc/passwd', join(app, 'tarmind-desktop.png'))
+    write(join(app, 'resources', '.env'), 'x')
+    expect(findViolations(image)).toEqual(['resources/.env is not part of the package', 'tarmind-desktop.png is a link that the package must not hold'])
   })
 
   it('[REL1-AC17] refuses a setuid file and an app of another version than the file name', async () => {

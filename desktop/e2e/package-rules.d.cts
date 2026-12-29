@@ -3,6 +3,8 @@ export interface Unpacked {
   root: string
   app: string
   control?: string
+  /** The output of `dpkg-deb -c`, for a .deb. */
+  listing?: string
   version: string
   arch: string
 }

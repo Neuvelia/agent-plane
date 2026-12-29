@@ -8,8 +8,14 @@
 // and no updater: nothing here uploads, and the app downloads nothing on its own.
 // test/package-config.test.ts pins these rules.
 
+const path = require('node:path')
+
 // One name for both Linux formats, with the architecture names of the CLI
 // archives. The Makefile sets TARMIND_ARCH to the one architecture it builds.
+// Where Debian keeps the copyright of a package: the repository's NOTICE, which
+// names the license; its full text and the third parties' are in the app.
+const debCopyright = `${path.join(__dirname, '..', 'NOTICE')}=/usr/share/doc/tarmind-desktop/copyright`
+
 const linuxArtifactName = 'tarmind-desktop-${version}-linux-${env.TARMIND_ARCH}.${ext}'
 
 module.exports = {
@@ -85,6 +91,8 @@ module.exports = {
     artifactName: linuxArtifactName,
     packageName: 'tarmind-desktop',
     packageCategory: 'devel',
+    // Nothing else: an option of fpm can add a script that runs as root.
+    fpm: [debCopyright],
     // What the Electron 45 binary links or loads, under the names of Debian and
     // Ubuntu. The maintainer scripts are electron-builder's own, pinned by hash.
     depends: [

@@ -81,7 +81,9 @@ describe('desktop package configuration', () => {
 
   // roadmap: REL1-AC17
   it('[REL1-AC17] installs with the maintainer scripts and AppArmor profile that were read, and no others', () => {
-    for (const custom of [config.deb.afterInstall, config.deb.afterRemove, config.deb.appArmorProfile, config.deb.fpm]) expect(custom).toBeUndefined()
+    for (const custom of [config.deb.afterInstall, config.deb.afterRemove, config.deb.appArmorProfile]) expect(custom).toBeUndefined()
+    // fpm's options can add scripts, so the only one is the copyright file.
+    expect(config.deb.fpm).toEqual([`${resolve(__dirname, '../../NOTICE')}=/usr/share/doc/tarmind-desktop/copyright`])
     // What runs as root at installation. An electron-builder upgrade that changes
     // one of these fails here until someone has read the new file.
     const reviewed = {
@@ -93,6 +95,15 @@ describe('desktop package configuration', () => {
       const text = readFileSync(resolve(__dirname, '../node_modules/app-builder-lib/templates/linux', name))
       expect(createHash('sha256').update(text).digest('hex'), name).toBe(hash)
     }
+  })
+
+  // roadmap: REL1-AC17
+  it('[REL1-AC17] sets the umask before make builds anything a Linux package holds', () => {
+    const makefile = readFileSync(resolve(__dirname, '../../Makefile'), 'utf8')
+    const recipe = makefile.slice(makefile.indexOf('\ndesktop-package-linux:'), makefile.indexOf('\nrelease-archives:'))
+    const umask = recipe.indexOf('umask 022')
+    expect(umask).toBeGreaterThan(0)
+    for (const step of ['go run ./scripts/versionstamp', 'go build', 'npm ci', 'electron-builder']) expect(umask, step).toBeLessThan(recipe.indexOf(step))
   })
 
   it('[REL1-AC1] copies the sidecar to the one path a packaged app resolves', () => {

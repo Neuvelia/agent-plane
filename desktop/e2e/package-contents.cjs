@@ -15,7 +15,8 @@ function extract(file, work) {
   if (file.endsWith('.deb')) {
     execFileSync('dpkg-deb', ['-x', file, root])
     execFileSync('dpkg-deb', ['-e', file, path.join(work, 'control')])
-    return { kind: 'deb', root, control: path.join(work, 'control'), app: path.join(root, 'opt', 'Tarmind') }
+    const listing = execFileSync('dpkg-deb', ['-c', file], { encoding: 'utf8' })
+    return { kind: 'deb', root, listing, control: path.join(work, 'control'), app: path.join(root, 'opt', 'Tarmind') }
   }
   assert.ok(file.endsWith('.AppImage'), `${file}: a .deb or an .AppImage`)
   execFileSync('unsquashfs', ['-q', '-n', '-o', String(squashfsOffset(file)), '-d', root, file], { stdio: ['ignore', 'ignore', 'inherit'] })
