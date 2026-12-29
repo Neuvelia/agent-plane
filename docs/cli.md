@@ -14,7 +14,8 @@ cannot be read exits 2 with a message on stderr that ends with the `--help` comm
 API (ADR-0060); `tarmind adapters --json` lists the adapter table as names only.
 
 `runs resume` continues an interrupted run started with `--resumable` under the same run ID (F3.3; Linux and macOS,
-not offered on Windows yet, and the desktop app has no resume control).
+not offered on Windows yet). The desktop app resumes such a run too (F3.3a): one started with its "Make runs
+resumable" setting.
 
 - **What runs again.** Nodes recorded as succeeded are not run again. Results are recorded when all nodes running
   together have ended, so a node that finished beside one still running counts as started without a recorded end.

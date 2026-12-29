@@ -1013,12 +1013,92 @@ features:
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen)."
         adr: ADR-0083
         deferred_to: F3.4a
-      - text: "No resume control in the desktop (decision D3, #207); there is the command and POST /runs/{id}/resume. A target feature ID is not yet assigned."
-        adr: ADR-0070
+      - text: "F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097, proposed)."
+        adr: ADR-0097
+        deferred_to: F3.3a
       - text: "Resume is not checked with a real agent CLI: the evidence uses Shell nodes and stand-in CLIs, and resume with isolation through the command covers Shell units only."
         adr: ADR-0070
     tasks: [207, 533]
     note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner questions F3.3-Q16 (recording per node), F3.3-Q13 and points 1 and 4 of Open points for T4b. Missing: Windows (F3.4a), control in the desktop, a trial with a real agent CLI."
+  - id: F3.3a
+    name: "Resume in the desktop"
+    kind: roadmap
+    phase: 3
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F3.3a-desktop-resume.md
+    depends_on: ["F3.3"]
+    acceptance:
+      - id: F3.3a-AC1
+        text: "The engine says whether an interrupted run can be resumed."
+        status: met
+        evidence:
+          - "cmd/tarmind/serveresumable_test.go::TestRunDetailSaysWhetherAResumeCanBeAttempted"
+          - "cmd/tarmind/serveresumable_test.go::TestRunDetailOffersNoResumeForAFinishedRun"
+      - id: F3.3a-AC2
+        text: "Resume is offered only when the engine says so."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC2] is offered in %s and sends one request that retries nothing"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC2] shows nothing when the engine says nothing about resuming"
+      - id: F3.3a-AC3
+        text: "A refusal is explained by its code."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC3] explains a refusal by its code and shows the engine message"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC3] explains every refusal code of the engine"
+      - id: F3.3a-AC4
+        text: "Steps with an unknown result run again only on an explicit choice."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] asks before running steps with an unknown result again, and Cancel sends nothing"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] sends the listed steps in retry only after the person confirms"
+      - id: F3.3a-AC5
+        text: "Resume decides no approval."
+        status: met
+        evidence:
+          - "cmd/tarmind/resume_api_unix_test.go::TestResumeAPIWithNoDecisionWaitsForEveryHumanNode"
+      - id: F3.3a-AC6
+        text: "The same run continues live and one click sends one request."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] follows the same run live after an accepted resume"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] sends one request for a double click"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] says it does not know the result when the engine cannot be reached, and may be tried again"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] follows a run that was resumed elsewhere when its Inbox row turns running"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] shows why the engine says the run stopped again, beside the button"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] ends a stream normally when a resume started no node, and as lost when the run could not be stored"
+      - id: F3.3a-AC7
+        text: "A run that cannot be resumed says why and where to change it."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC7] says why a run that was not stored cannot be resumed and leads to Settings"
+      - id: F3.3a-AC8
+        text: "The renderer can send only retry."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC8] lets the renderer send only retry, and counts a resume as a run start"
+      - id: F3.3a-AC9
+        text: "Making runs resumable is an opt-in setting."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] passes --resumable only when switched on, with every listed variable set, and not on Windows"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] keeps the switch off by default and saves it"
+      - id: F3.3a-AC10
+        text: "A run of the app is resumed after its engine was killed."
+        status: met
+        evidence:
+          - "desktop/e2e/demo.cjs"
+    out_of_scope:
+      - "Any change of a resume rule, resume on Windows, and approvals while resuming."
+    decisions: ["ADR-0097"]
+    divergences:
+      - text: "Linux and macOS only, as F3.3; the end-to-end step was run on Linux, macOS is left to CI."
+        adr: ADR-0083
+        deferred_to: F3.4a
+    tasks: [207]
+    note: "State as of 2026-12-29: GET /runs/{id} gives the resume member, the app offers Resume in the Inbox and the run inspector, asks before running unknown steps again and has the Make runs resumable switch. ADR-0097 is proposed."
   - id: F3.4
     name: "Cancellation and Timeouts"
     kind: roadmap
