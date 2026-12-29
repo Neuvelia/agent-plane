@@ -307,8 +307,11 @@ func TestAuditRunRecordsNoAppliedPermission(t *testing.T) {
 	}
 	for _, p := range payload.Permissions {
 		want := events.PolicyStatePrevented
-		if p.Name == events.PolicyPermissionPathsWrite {
+		switch p.Name {
+		case events.PolicyPermissionPathsWrite:
 			want = events.PolicyStateDetected // audit confines no write, it reads the files afterwards
+		case events.PolicyPermissionNetwork:
+			want = events.PolicyStateUnobserved // audit takes no network away and sees no connection
 		}
 		if p.Applied || !p.Requested || p.State != want {
 			t.Errorf("audit permission %+v: want requested, state %s, not applied", p, want)

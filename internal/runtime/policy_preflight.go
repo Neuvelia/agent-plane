@@ -86,7 +86,7 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, options 
 		return policyPreparation{}, nil
 	}
 	machine := permissions.Machine{
-		Facts: permissions.ProbeFacts(ctx, options.Prober), Mechanisms: options.Mechanisms,
+		Facts: permissions.ProbeFactsFor(ctx, options.Prober, definition), Mechanisms: options.Mechanisms,
 		WorkTrees: permissions.ObserveWorkTrees(ctx, definition, options.WorkTrees), Idle: idle,
 	}
 	report, err := permissions.BuildForRunner(definition, options.Mode, machine)

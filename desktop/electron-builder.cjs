@@ -14,7 +14,15 @@ module.exports = {
   // app.asar: no sources, typings, tests, e2e, Storybook, source maps or
   // node_modules (the renderer bundle already holds its dependencies).
   files: ['package.json', 'electron/*.cjs', 'electron/*.json', 'dist/**', 'build/icons/512x512.png', '!**/*.map', '!node_modules/**'],
-  extraResources: [{ from: 'release-sidecar/tarmind', to: 'bin/tarmind' }],
+  // Beside the engine, the licenses the package is distributed under (REL1
+  // requirement 1). Electron's own LICENSE (as LICENSE.electron.txt) and
+  // LICENSES.chromium.html are put into Contents/Resources by electron-builder.
+  extraResources: [
+    { from: 'release-sidecar/tarmind', to: 'bin/tarmind' },
+    { from: '../LICENSE', to: 'LICENSE' },
+    { from: '../NOTICE', to: 'NOTICE' },
+    { from: '../THIRD_PARTY_NOTICES', to: 'THIRD_PARTY_NOTICES' },
+  ],
   asar: true,
   npmRebuild: false,
   publish: null,

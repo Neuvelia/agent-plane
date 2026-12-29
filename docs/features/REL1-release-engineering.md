@@ -1,6 +1,6 @@
 # REL1 - Release engineering (alpha binaries and desktop installers)
 
-**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (one item of #503) implemented, actions pinned by commit (#501); the release workflow and every other target remain
+**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (#503) implemented, actions pinned by commit (#501); the CLI release (fifth step, #503) implemented but not yet run by a real tag; the desktop packages (sixth step) remain
 **Priority:** P0 for the first public preview (not a roadmap F-ID; see "Roadmap placement")
 **Target phase:** between v0.3 (Local IDE) and v0.4 (Local Production Ready)
 
@@ -23,7 +23,7 @@ packaged app would not find its engine. Nobody outside the repository can instal
 Since the first step (#384, below) the version is a link-time variable (still
 `0.0.0-dev` in a plain build) and `make desktop-package` builds a local macOS
 arm64 `.dmg` whose app runs the engine from its own resources; there is still no
-tag, no release workflow and nothing to download.
+tag and nothing to download. The release workflow came with the fifth step.
 
 ## Goal
 
@@ -70,12 +70,27 @@ The GitHub repository is renamed by the owner after this change is merged.
 
 ## Supported platforms for the first release
 
-Linux (amd64, arm64) and macOS (arm64, amd64). Windows is not a supported platform: Agent nodes and `runs resume` do not work there, and no validation record covers a run on Windows.
+Linux (amd64, arm64) and macOS (arm64, amd64), for the CLI and for the desktop app
+(owner, 2026-12-29, #503 D1 = C). Windows is not a supported platform: Agent nodes and `runs resume` do not work there, and no validation record covers a run on Windows.
 The Agent adapters fail closed there by design (`internal/agent/codex/adapter.go`,
 `internal/agent/cliproc/detect.go`). A Windows
 release is allowed only after a feature spec defines Windows process-tree
 termination and the CI Windows job is green. Until then no Windows binary or
 installer is published, and public copy must not claim Windows support.
+
+## Owner decisions for the first release (2026-12-29)
+
+- **Targets (#503 D1 = C).** The first release has everything in this spec: the CLI and the
+  desktop app for macOS (arm64 and amd64, `.dmg`) and Linux (amd64 and arm64, `AppImage`
+  and `.deb`). A release with the CLI alone is therefore not the first release: the draft of
+  the fifth step is not published before the sixth step adds the desktop packages.
+- **macOS signing (#503 D2 = A).** The first alpha is unsigned (ad-hoc signature only), with
+  the documented Gatekeeper steps, as ADR-0030 says.
+- **Version (#503 D3 = A).** The first tag is `v0.1.0-alpha.1`, marked as a pre-release.
+- **Visibility (#501 D1 = B).** The repository stays public. Requirement 1 used to forbid
+  that before the license files exist; it now restricts published artifacts only.
+
+These follow ADR-0030 and need no ADR of their own.
 
 ## Functional requirements
 
@@ -89,17 +104,22 @@ installer is published, and public copy must not claim Windows support.
    app also includes Electron's `LICENSE`, `LICENSES.chromium.html` and the Geist
    font licenses. A CI check fails when a dependency has a license that cannot be
    redistributed with this one. Because a published version cannot be re-licensed,
-   no artifact and no public repository may exist before this requirement is met.
+   no artifact may be published before this requirement is met for that artifact. The
+   repository itself is public already and stays public (owner, 2026-12-29, #501 D1 = B);
+   its source is covered by `LICENSE` and `NOTICE`.
 2. **Version stamping.** `tarmind version` prints the semantic version from the
    release tag, the commit and the build date. Builds without stamping print
    `0.0.0-dev` as today. The values are injected at build time (`-ldflags -X`), not
-   read from the network or the environment at run time. Done except for the release
-   tag as the source of the version; see "Fourth step".
+   read from the network or the environment at run time. See "Fourth step" and, for the
+   release tag as the source of the version, "Fifth step"; the desktop still takes its
+   version from `desktop/package.json`.
 3. **CLI archives.** For each supported target a release job builds a static binary
-   (`CGO_ENABLED=0`, `-trimpath`) and packs `tarmind`, `LICENSE` and a short
-   `README` into a `.tar.gz`. A `SHA256SUMS` file covers every artifact.
+   (`CGO_ENABLED=0`, `-trimpath`) and packs `tarmind`, `LICENSE`, `NOTICE`,
+   `THIRD_PARTY_NOTICES` and a short `README` into a `.tar.gz`. A `SHA256SUMS` file
+   covers every artifact.
 4. **Draft release.** A tag matching `v*` creates a draft GitHub Release with all
-   artifacts and generated notes. Publishing stays a manual maintainer action.
+   artifacts and notes generated from a template that states the limits of requirement
+   11. Publishing stays a manual maintainer action.
    Pre-release tags (`-alpha.N`, `-rc.N`) are marked as pre-releases.
 5. **Desktop packaging.** The desktop app is packaged per target (macOS `.dmg`,
    Linux `AppImage` and `.deb`). The Go sidecar for the same target is copied into
@@ -222,6 +242,15 @@ acceptance of REL1 as a whole):
   loaded only from `app.asar`, ASAR integrity validation (macOS and Windows; Electron
   has none on Linux) on (ADR-0030, amendment 2026-12-26).
 
+Observed while checking the first step on Linux (2026-12-22) and fixed by #389
+(REL1-AC6): the unpacked Linux app, like `npm start`, connected to
+`redirector.gvt1.com` at start. A net-log confirmed the cause: Chromium's
+spellchecker fetching `https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic`,
+its only request outside loopback. `setSpellCheckerEnabled(false)` alone still
+downloads; an empty language list stops it. Text fields have no spellchecking on
+Linux and Windows (owner decision on #389); the macOS app uses the system
+spellchecker.
+
 ## Second step: public documents (#502)
 
 A user README with build-from-source instructions, `CONTRIBUTING.md` (outside pull
@@ -244,7 +273,8 @@ vulnerability reporting (owner, repository settings).
 ## Third step: actions pinned by commit (#501)
 
 The first sentence of requirement 9, and nothing else of it: the release workflow, the
-`npm ci` rules of a release build and the provenance attestations do not exist yet, and no
+`npm ci` rules of a release build do not exist yet, the provenance attestation is written by
+the release workflow but no run has produced one (REL1-AC15), and no
 check covers workflow `permissions`.
 
 - REL1-AC9: every `uses:` in a YAML file under `.github/` and in any composite action of
@@ -274,22 +304,139 @@ desktop-package` uses it; `make build` and a plain `go build` stamp nothing.
   `SOURCE_DATE_EPOCH` in UTC and a changed work tree marked `-dirty`; a value that was
   not stamped has no line; the packaged app compares only the first line.
 
-The other items of #503 are open. The owner decided them there on 2026-12-29 (D1 = C, D2 = A,
-D3 = A); this spec does not contain those decisions yet.
+## Fifth step: CLI release (#503, part a)
 
-Left for later REL1 steps (still open above): the tagged
-release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
-universal build; Linux `AppImage` and `.deb`; Developer ID signing and
-notarization; the license files in the package
-(requirement 1); the packet-capture check of requirement 8 in the release smoke
-test. Observed while checking this step on Linux (2026-12-22) and fixed by #389
-(REL1-AC6): the unpacked Linux app, like `npm start`, connected to
-`redirector.gvt1.com` at start. A net-log confirmed the cause: Chromium's
-spellchecker fetching `https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic`,
-its only request outside loopback. `setSpellCheckerEnabled(false)` alone still
-downloads; an empty language list stops it. Text fields have no spellchecking on
-Linux and Windows (owner decision on #389); the macOS app uses the system
-spellchecker.
+A `v*` tag builds the CLI archives and leaves them in a draft GitHub Release. The tool is
+`go run ./scripts/release`; `make release-archives TAG=v0.1.0-alpha.1` runs it locally with
+the Go toolchain of `go.mod` and writes the same bytes to `dist/`.
+
+- **Tag.** `v` and a version of Semantic Versioning 2.0.0, for example `v0.1.0-alpha.1`. It is
+  checked before anything is built. A version with a pre-release part is a pre-release.
+  Build metadata (`+...`) is refused: two tags that differ only there are the same
+  version, and GitHub changes `+` in asset names.
+- **Archives.** `tarmind-<version>-<os>-<arch>.tar.gz` for linux and darwin, amd64 and
+  arm64. Each holds one directory of the same name with `tarmind` (mode 0755) and `LICENSE`,
+  `NOTICE`, `THIRD_PARTY_NOTICES` and `README` (mode 0644). `tarmind version` prints the
+  tag's version, the commit and the date.
+- **Reproducible.** The same commit, tag and toolchain give the same bytes, wherever the
+  checkout is: `CGO_ENABLED=0`, `-trimpath`, no VCS stamp of the go command, a fixed
+  environment, a fixed file order, owner 0:0, and the commit's time (or `SOURCE_DATE_EPOCH`)
+  for every file. The tool refuses another Go version than the one in `go.mod` and a work
+  tree with changes. It compiles and packs an export of the commit, so an ignored or
+  unwatched file of the checkout never reaches an archive; a committed link is refused.
+- **Checksums.** `SHA256SUMS` lists every archive in the format of `sha256sum -c`.
+- **Workflow.** `.github/workflows/release.yml` starts only on a `v*` tag, without a Go build
+  cache. `build` checks the tag, builds everything twice, the second time with an empty
+  cache, and compares; `smoke` verifies, extracts and runs the archive on each
+  of the four platforms (`scripts/release/smoke.sh`: `graph validate` and `run` of a
+  three-node Shell graph, and a failing `run` that must exit 4); `attest` writes the
+  build-provenance attestation; `release` creates the draft. Each needs the one before it, so one failed target
+  stops the release before a draft exists. If uploading fails, the draft is deleted. A
+  second release for the same tag is refused. Nothing publishes.
+- **Permissions.** Read-only by default. Only `attest` has `id-token: write` and
+  `attestations: write`; only `release` has `contents: write`. Neither checks out or runs
+  repository code. The tag reaches a shell only through `env`.
+- **Licenses.** `THIRD_PARTY_NOTICES` holds the full text of the Apache License 2.0, which
+  `go.yaml.in/yaml/v3` only links to. A shipped npm package whose license is not on a
+  fixed list, a Go module or font whose license text nobody has approved, or a font without a
+  license file fails the desktop tests and stops `npm run notices`. Texts are approved by
+  hash, so an upgrade that changes a license fails until a person has read it.
+
+Acceptance criteria of this step:
+
+- REL1-AC11: a tag that is not `v` plus a semantic version without build metadata is refused
+  before anything is built; a pre-release version is recognised as one.
+- REL1-AC12: each of the four archives holds exactly the five files above; the binary is
+  static on Linux, built for its target, and prints the tag's version, the commit and its
+  date; `SHA256SUMS` covers every archive and `sha256sum -c` accepts it.
+- REL1-AC13: building one commit in two different directories gives byte-identical archives
+  and `SHA256SUMS`; a changed work tree is refused, and files that Git does not show as
+  changed do not reach the archives.
+- REL1-AC14: a test fails unless `release.yml` starts only on `v*` tags, is read-only by
+  default, gives write permissions only to `attest` and `release` as above, chains every
+  job, puts no expression into a script and creates only a draft; its `attest`, `release` and
+  `smoke` jobs are pinned and the second build is compared with the first; no other workflow may
+  write contents; a failed upload leaves no draft.
+- REL1-AC15: a pushed tag has produced a draft release with the archives, `SHA256SUMS`
+  and a provenance attestation that `gh attestation verify` accepts, with the smoke test green on all
+  four platforms. Only a real tag can show this.
+- REL1-AC16: a shipped npm package, Go module or font without an accepted license fails a
+  test, shown with a fixture, and `THIRD_PARTY_NOTICES` holds the Apache License text.
+
+## Sixth step: desktop packages (#503, part b; task 1 done except CI)
+
+- REL1-AC17: `electron-builder` builds a `.dmg` for macOS arm64 and for macOS amd64, and an
+  `AppImage` and a `.deb` for Linux amd64 and arm64, each with the sidecar for the same target;
+  app and sidecar take their version from the release tag.
+- REL1-AC18: every desktop package holds `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES`, the
+  Geist font licenses, Electron's `LICENSE` and `LICENSES.chromium.html`; a test lists the
+  package contents.
+- REL1-AC19: on each platform CI installs or unpacks the package, starts it, and
+  shows that the bundled sidecar listens on loopback only, that `TARMIND_BIN` is ignored,
+  that the app reaches a running state and that quitting leaves no sidecar.
+- REL1-AC20: a packet capture or proxy log of that smoke test shows no request outside
+  loopback (requirement 8).
+- REL1-AC21: `release.yml` builds the packages with `npm ci --ignore-scripts` and an unchanged
+  lock file, and the same draft, `SHA256SUMS` and attestation cover them.
+- REL1-AC22: `npm audit` reports no high advisory in the build tooling, and `govulncheck` runs
+  in CI (both from #503).
+- REL1-AC23: the README has download, checksum and first-start instructions for the published
+  files (requirement 10), and no public text calls Tarmind open source or claims Windows.
+
+Tasks, in this order; each can be its own pull request:
+
+1. Build tooling: fix the `npm audit` findings and add `govulncheck` to CI (AC22).
+2. Version: `electron-builder` and `scripts/versionstamp` take the version from the tag;
+   `desktop/package.json` keeps `0.0.0` for local builds.
+3. A test of the package contents (AC18). `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`, which
+   holds the Geist licenses, are extra resources already, and `electron-builder` copies
+   Electron's two files.
+4. macOS amd64: a second architecture in `electron-builder.cjs` and `make desktop-package`,
+   built and started on an Intel runner.
+5. Linux `AppImage` and `.deb` on amd64 and arm64: metadata, the icon, and what the Chromium
+   sandbox needs on the supported distributions. Never ship `--no-sandbox`.
+6. The per-platform smoke test and the traffic capture (AC19, AC20).
+7. Desktop jobs in `release.yml`: `SHA256SUMS`, attestation and draft cover all files (AC21).
+8. README install section and the notes for AppImage and Gatekeeper (AC23), then the tag.
+
+### Build tooling (task 1, 2026-12-29)
+
+`npm audit` reported one high advisory (`tar`) and eight moderate findings (`glob`, `minimatch`, `semver`
+and the `electron-builder` packages that depend on them), all in development dependencies. The fix it
+suggested, `electron-builder` 26.0.20, was tried on a copy of the lock file: it reported 15 findings, one of
+them critical. `electron-builder` therefore stays at 26.18.0, and `overrides` in `desktop/package.json`
+raise only the affected packages, to exact versions:
+
+| Override | Was | Locked range of the parent | Why this version |
+| --- | --- | --- | --- |
+| `tar@^7` to 8.1.12 | 7.5.24 | `^7` (`app-builder-lib`, `node-gyp` 12) | No 7.x release fixes the advisories. |
+| `node-gyp@^12` to 13.2.0 | 12.4.0 | `^12.2.0` (`@electron/rebuild`) | `tar` 8 has a new stream API that `node-gyp` 12 does not use correctly; 13 is written for it. (`npmRebuild` is off, so packaging runs neither.) |
+| `minimatch@^9`, `^10` to 11.0.14 | 9.0.9, 10.2.6 | `^9.0.3`, `^10.2.2`, `^10.2.5` | No 9.x or 10.x release fixes them. 3.x and 5.x are not affected and stay. |
+| `glob@^13` to 14.0.9 | 13.0.7 | `^13.0.1` (Storybook's docgen plugin) | No 13.x release after 13.0.4 is unaffected, and going back to 13.0.4 would hold later fixes. |
+| `semver@~7.7.3` to 7.8.6 | 7.7.4 | `~7.7.3` (`app-builder-lib`) | No 7.7.x release fixes it. |
+
+Each override names the range it replaces, so another major version of the same package is never changed.
+
+`tar` 8 leaves out a symbolic link whose target goes up again after a named part (`a/../b`), which 7.5.24
+extracts, and `electron-builder` does not report it. It unpacks the tools for the `.dmg` and the AppImage this
+way. So a real package of each kind has to be built and started with these versions before the first release.
+
+The other lock file changes follow from these: `@isaacs/nonrecursive-glob-match` is new (needed by
+`minimatch` 11); `abbrev`, `nopt`, `proc-log`, `which`, `undici` and `path-scurry` take the versions
+`node-gyp` 13 and `glob` 14 ask for; `brace-expansion` 2, `balanced-match` 1, `minizlib`,
+`@isaacs/fs-minipass`, `chownr` and `yallist` 5 are no longer needed. No shipped dependency changed, so
+`THIRD_PARTY_NOTICES` is the same. `node-gyp` 13 needs Node.js 22.22.2, 24.15.0 or 26, and `tar` 8 needs
+Node.js 22.
+
+`desktop/test/tooling-versions.test.ts` keeps the lock file at or above the fixed versions without the
+network. `make vuln` runs `govulncheck` 1.11.0 and `npm audit --audit-level=high`; with Go 1.26.12,
+`govulncheck` found nothing for Linux and macOS. Running it in CI needs a change under
+`.github/workflows`, so REL1-AC22 stays open.
+
+## Left for later
+
+Developer ID signing and notarization (a protected environment for the secrets,
+requirement 13); the CLA and `docs/provider-terms.md` (requirements 12 and 14).
 
 ## Data / API contracts affected
 
@@ -320,9 +467,9 @@ spellchecker.
 - [ ] A dependency with a non-redistributable license fails the license check (test
       with a fixture); a text search of README, docs and landing copy finds no claim
       that Tarmind is "open source".
-- [ ] Building the same tag twice produces byte-identical CLI binaries (compare
+- [x] Building the same tag twice produces byte-identical CLI binaries (compare
       SHA-256 in CI).
-- [ ] `tarmind version` from a release archive prints the tag's version; the
+- [x] `tarmind version` from a release archive prints the tag's version; the
       same from a plain `go build` prints `0.0.0-dev`.
 - [ ] A test tag on a branch produces a draft release with one archive per
       supported target and a `SHA256SUMS` that `sha256sum -c` accepts.
@@ -338,7 +485,7 @@ spellchecker.
 - [ ] Observed with a packet capture or proxy log during the smoke test, the app
       makes no outbound request except to the loopback sidecar.
 - [ ] Workflow lint passes: all third-party actions pinned by SHA; only the
-      release job requests `contents: write`. (The pinning half is REL1-AC9.)
+      release job requests `contents: write`. (REL1-AC9 and REL1-AC14.)
 - [ ] No Windows artifact is published and the README and release notes list
       supported platforms exactly as this spec does.
 
@@ -377,13 +524,13 @@ SHA-256, and the attestation reference, as its audit trail.
    agreement); click-through bot or signed PDF; whether PolyForm Small Business is
    preferable (free for small companies) once pricing is final.
 2. Resolved: the public repository is this one, renamed from `agent-plane` to
-   `tarmind`. The landing repository stays private. Before the visibility change:
-   review the history and docs (audits, plans, prompts, thesis experiment data) and
-   run a secret scan.
+   `tarmind`. The landing repository stays private. The repository is public already and
+   stays so (#501 D1 = B); the review of history and internal documents and the full
+   secret scan are tracked in #501.
 3. Resolved: bundle identifier `run.tarmind.desktop` (domain `tarmind.run`); app
    name Tarmind; binary `tarmind`.
 4. Resolved: Electron (ADR-0030).
-5. Should arm64 Linux be in the first release, or only macOS arm64 and Linux amd64?
+5. Resolved: the first release has all targets (#503 D1 = C), arm64 Linux included.
 
 ## Out of scope for this iteration
 

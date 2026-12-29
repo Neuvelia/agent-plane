@@ -430,6 +430,12 @@
          "key": "require",
          "kind": "enum",
          "required": true
+        },
+        {
+         "format": "clean_absolute_path",
+         "id": "loop.baseline.golden_patch",
+         "key": "golden_patch",
+         "kind": "string"
         }
        ],
        "id": "loop.baseline",
@@ -923,6 +929,12 @@
          "key": "require",
          "kind": "enum",
          "required": true
+        },
+        {
+         "format": "clean_absolute_path",
+         "id": "loop.baseline.golden_patch",
+         "key": "golden_patch",
+         "kind": "string"
         }
        ],
        "id": "loop.baseline",

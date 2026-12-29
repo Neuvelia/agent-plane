@@ -118,6 +118,10 @@ fixes the standard library. `golangci-lint` must be a build made
 with Go 1.26 or newer, such as 2.16.0, here and in
 `.github/workflows/ci.yml`: an older build refuses the module.
 
+`make vuln` looks for known vulnerabilities in the Go code and the desktop lock file (REL1-AC22,
+[release.md](release.md)). Run it after a change of `go.mod` or `desktop/package-lock.json`. It needs the
+network, so it is not part of `make check`.
+
 A green check is necessary, not sufficient. Acceptance criteria still need human and reviewer inspection.
 
 ## CI matrix
@@ -147,6 +151,11 @@ check.
 `make build`. A lint failure does not stop the later steps.
 `check (macos-arm64)` (`macos-latest`) runs `scripts/check.sh` and `make
 build`; lint and `-race` stay Linux-only. Linux and macOS are required targets.
+
+`.github/workflows/release.yml` runs only for a pushed `v*` tag and creates a draft release
+([release.md](release.md)). Its scripts are tested by `make check`: `scripts/release` builds
+all four CLI archives twice, which takes a minute or two without a build cache, and
+`internal/archtest` checks the workflow file.
 
 Actions of other repositories are pinned to a full commit SHA with the exact version in a
 comment (`uses: actions/checkout@<sha> # v4.4.0`, REL1 requirement 9). `make check` fails

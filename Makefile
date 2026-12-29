@@ -1,7 +1,7 @@
-.PHONY: fmt test vet check roadmap verify-changes lint metrics build clean desktop-check desktop-e2e desktop-stories desktop-package
+.PHONY: fmt test vet check roadmap verify-changes lint metrics build clean desktop-check desktop-e2e desktop-stories desktop-package release-archives vuln
 
 fmt:
-	gofmt -w ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck ./scripts/versionstamp
+	gofmt -w ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck ./scripts/versionstamp ./scripts/release
 
 test:
 	go test ./...
@@ -72,3 +72,22 @@ desktop-package:
 		-o desktop/release-sidecar/tarmind ./cmd/tarmind
 	cd desktop && npm ci --ignore-scripts && npm run build && \
 		npx --no-install electron-builder --mac dmg --arm64 --publish never
+
+# The CLI archives and SHA256SUMS of a release, in dist/ (REL1, docs/release.md).
+# The Go version is the one in go.mod, because another one gives other bytes. It
+# creates no tag and publishes nothing.
+release-archives:
+	GOTOOLCHAIN="go$$(sed -n 's/^go //p' go.mod)" go run ./scripts/release build "$$TAG" dist
+
+# Known vulnerabilities (REL1-AC22). It needs the network, so `make check` does
+# not run it: govulncheck asks vuln.go.dev about the modules and the Go release
+# of go.mod, and npm sends the locked package list to the npm registry.
+# govulncheck is pinned here and is not in go.mod; it is installed in bin/ and
+# run once for each operating system that a release is built for.
+GOVULNCHECK_VERSION = v1.11.0
+
+vuln:
+	export GOTOOLCHAIN="go$$(sed -n 's/^go //p' go.mod)" && \
+	GOBIN="$(CURDIR)/bin" go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) && \
+	for os in linux darwin; do echo "govulncheck: $$os" && GOOS=$$os CGO_ENABLED=0 bin/govulncheck ./... || exit 1; done
+	cd desktop && npm audit --audit-level=high

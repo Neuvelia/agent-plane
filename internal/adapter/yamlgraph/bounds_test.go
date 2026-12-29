@@ -2,6 +2,7 @@ package yamlgraph_test
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"regexp"
 	"strings"
@@ -62,6 +63,10 @@ func TestParseBoundsAliasesAndNesting(t *testing.T) {
 		"self merge in a list": {"schema_version: 0\nnodes: &n {<<: [*n]}\n", "contains itself"},
 		"self alias in a list": {"schema_version: 0\nunits: &u [*u]\n", "contains itself"},
 		"nested merges":        {nestedMerges(11), "expand to too many values"},
+		"repeated text":        {repeatedKey(strings.Repeat("a", 300_000), 2_000), "aliases repeat too much text (limit 8 MB)"},
+		"repeated binary text": {repeatedKey(binaryText(300_000), 2_000), "aliases repeat too much text (limit 8 MB)"},
+		"repeated tag":         {repeatedNode("!"+strings.Repeat("a", 300_000)+" x", 2_000), "aliases repeat too much text (limit 8 MB)"},
+		"repeated mapping tag": {repeatedNode("!"+strings.Repeat("a", 300_000)+" {}", 2_000), "aliases repeat too much text (limit 8 MB)"},
 		"long alias chain":     {aliasChain(5000), "nested too deeply"},
 		"deep flow nesting": {"schema_version: 0\nmetadata: {a: " +
 			strings.Repeat("[", 5000) + strings.Repeat("]", 5000) + "}\n", "nested too deeply"},
@@ -73,6 +78,64 @@ func TestParseBoundsAliasesAndNesting(t *testing.T) {
 				t.Fatalf("err = %v, want a located error containing %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// repeatedKey uses one text as the key of many mappings.
+func repeatedKey(text string, uses int) string {
+	return "schema_version: 0\nmetadata:\n  k: &k " + text + "\n  l:\n" + strings.Repeat("  - {*k : 1}\n", uses)
+}
+
+// repeatedNode uses one value as many graph nodes, each of them an error.
+func repeatedNode(value string, uses int) string {
+	var b strings.Builder
+	b.WriteString("schema_version: 0\nmetadata: {k: &k " + value + "}\nnodes:\n")
+	for i := range uses {
+		fmt.Fprintf(&b, "  n%d: *k\n", i)
+	}
+	return b.String()
+}
+
+func binaryText(length int) string {
+	return "!!binary " + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("a", length)))
+}
+
+// The library copies some repeated text at every use, so the limit has to come
+// before it decodes anything.
+//
+// roadmap: F0.1-AC1
+func TestReadingRepeatedTextCostsBoundedMemory(t *testing.T) {
+	const perUse = 100_000
+	for name, test := range map[string]struct {
+		text    string
+		refused bool
+	}{
+		"just under the limit": {repeatedKey(binaryText(perUse), 60), false},
+		"over the limit":       {repeatedKey(binaryText(perUse), 5_000), true},
+		"tags over the limit":  {repeatedNode("!"+strings.Repeat("a", perUse)+" x", 5_000), true},
+		"in a second document": {"schema_version: 0\n---\n" + repeatedKey(binaryText(perUse), 5_000), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := []byte(test.text)
+			var err error
+			used := allocated(func() { _, err = yamlgraph.Parse(data) })
+			if (err != nil) != test.refused {
+				t.Fatalf("err = %v, want refused = %t", err, test.refused)
+			}
+			if limit := int64(96 << 20); used > limit {
+				t.Errorf("reading %d KB allocates %d MB", len(data)>>10, used>>20)
+			}
+		})
+	}
+}
+
+// An escape can be longer as text than as written ("\L" is three bytes). That is
+// not text of an alias, so it leaves the aliases their whole limit.
+func TestLongEscapesDoNotCountAsAliasText(t *testing.T) {
+	const length, uses, escapes = 104_000, 80, 200_000 // the aliases stay 68 KB below the limit
+	text := repeatedKey(strings.Repeat("a", length), uses) + "  m: \"" + strings.Repeat(`\L`, escapes) + "\"\n"
+	if _, err := yamlgraph.Parse([]byte(text)); err != nil {
+		t.Fatalf("err = %.200v", err)
 	}
 }
 

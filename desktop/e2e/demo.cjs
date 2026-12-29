@@ -2203,7 +2203,7 @@ async function secondStart(previous) {
     // F3.9c: a graph with a policy shows the engine's permissions in the inspector and before a run.
     stepReached('F3.9c requested permissions')
     const guarded = path.join(graphDir, 'permissions.yaml')
-    fs.writeFileSync(guarded, 'schema_version: 0\nid: guarded\ninputs: {}\npolicy:\n  mode: enforce\nnodes:\n  build:\n    type: shell\n    config:\n      command: /usr/bin/true\n      policy: {network: "off"}\nedges: []\noutputs: {}\n')
+    fs.writeFileSync(guarded, 'schema_version: 0\nid: guarded\ninputs: {}\npolicy:\n  mode: enforce\nnodes:\n  build:\n    type: shell\n    config:\n      command: /usr/bin/true\n      policy: {network: "off", paths: {write: ["notes.txt"]}}\nedges: []\noutputs: {}\n')
     await stubOpen(guarded)
     await page.click('[data-testid="nav-editor"]')
     await inGraphMenu('editor-open', 'key')
@@ -2215,9 +2215,9 @@ async function secondStart(previous) {
     await shot(page, '10-permissions-section')
     await page.click('[data-testid="nav-new"]')
     await page.click('[data-testid="choose"]')
-    // The engine cannot isolate a Shell node's network, so enforce mode predicts a refusal; Run stays enabled.
+    // No machine can hold a write limit to one file, so enforce mode predicts a refusal; Run stays enabled.
     await page.waitForSelector('[data-testid="permission-blockers"]', { timeout: 15000 })
-    assert.match(await page.textContent('[data-testid="permission-blockers"]'), /permission network cannot be enforced on this machine/)
+    assert.match(await page.textContent('[data-testid="permission-blockers"]'), /permission paths_write cannot be enforced on this machine/)
     assert.match(await page.textContent('[data-testid="preflight-status"]'), /would refuse this run/)
     assert.equal(await page.isDisabled('[data-testid="run"]'), false)
     await shot(page, '11-permissions-panel')

@@ -128,7 +128,7 @@ func remedy(nodeType, permission string) string {
 	case events.PolicyPermissionPathsWrite:
 		return "limiting where a Shell step writes needs Linux with Landlock (kernel 6.2 or newer), patterns that name folders (ending in / or /**, and ./ for the whole cwd), no isolation: worktree and no test_command check on the step; otherwise " + audit
 	case events.PolicyPermissionNetwork:
-		return "this version cannot limit the network of a Shell step; " + audit
+		return "taking the network from a Shell step needs Linux that lets an ordinary user create user and network namespaces, and no test_command check on the step; otherwise " + audit
 	}
 	return "this runner cannot check which programs a step starts; use a runner that can, or " + audit
 }

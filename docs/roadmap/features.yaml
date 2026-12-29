@@ -36,6 +36,7 @@ features:
         evidence:
           - "cmd/tarmind/validation_test.go::TestUnknownNodeTypeIsABlockingDiagnosticWithTheNodeAndPath"
           - "internal/adapter/yamlgraph/bounds_test.go::TestParseBoundsAliasesAndNesting"
+          - "internal/adapter/yamlgraph/bounds_test.go::TestReadingRepeatedTextCostsBoundedMemory"
           - "internal/api/docs_test.go::TestValidateAnswersASelfReferringMergeAndKeepsServing"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateReportsMissingInputAndOutput"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateDetectsTwoNodeCycle"
@@ -919,6 +920,8 @@ features:
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsALiveAndAKilledRun"
           - "internal/app/cleanup/verdict_test.go::TestOnlyAFinishedRunWithNothingAliveIsRemovedFrom"
           - "internal/app/cleanup/record_test.go::TestRecordHoldsEveryCommitAndPathTheLogRecords"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesRemovesALeftoverGoldenWorktreeOnlyWhenAsked"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesKeepsALeftoverGoldenWorktreeThatItsRunCannotProve"
       - id: F3.1-AC5
         text: "A worktree with changes or commits held nowhere else, and a ref whose commit no ref outside refs/tarmind contains, are removed only with `--include-unintegrated`."
         status: met
@@ -928,6 +931,7 @@ features:
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsEveryKindOfContentUntilAsked"
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesDoesNotCountAReplacementAsAHolder"
           - "internal/app/cleanup/verdict_test.go::TestContentHeldNowhereElseNeedsTheFlag"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesRemovesALeftoverGoldenWorktreeOnlyWhenAsked"
       - id: F3.1-AC6
         text: "A locked, moved, replaced or changed worktree, and a ref that is checked out, symbolic, moved or of an unexpected name, are kept; nothing else of the user is touched."
         status: met
@@ -1573,8 +1577,10 @@ features:
         evidence:
           - "internal/shell/launch_test.go::TestLaunchFailsClosedWhenEnforcementDisappears"
           - "internal/runtime/policy_launch_test.go::TestEnforcementUnavailableAtLaunchBlocksNode"
+          - "internal/shell/confine_test.go::TestLostNetworkIsolationIsARefusal"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestWithoutNamespacesProbeFailsAndNothingStarts"
         issue: 414
-        note: "Spec criterion A5 with a fake mechanism; the real Landlock and namespace mechanisms are T8/T9 (F3.9b)."
+        note: "Spec criterion A5 with a fake mechanism; T9 adds the real namespaces, taken away inside a namespace of the test (F3.9b)."
       - id: F3.9-AC9
         text: "A4 (requirement 16): enforce blocks a node whose secret_in_workspace check is red; audit only records it."
         status: met
@@ -1655,6 +1661,21 @@ features:
           - "internal/runtime/policy_contained_test.go::TestAuditAgentOutOfScopeWriteIsRecorded"
         issue: 448
         note: "Owner decision 4 = A on #448 (F3.9a T7), source changed from the F1.8 result to the scan window by the owner on 2026-12-27 (ADR-0029 amendment). One recorded policy_violation (paths_write, out_of_scope_write) over the node's F3.8 scan window, which reads the same Git comparison as the F1.8 changed-files check, for a shared workspace and for an isolated one; the node's outcome and integration are unchanged. An unread window is scan_unobserved."
+      - id: F3.9-AC15
+        text: "Enforce mode on Linux with user namespaces: a Shell node with network: off cannot connect to a loopback listener; with network: on it can."
+        status: open
+        evidence:
+          - "cmd/tarmind/policy_netns_linux_test.go::TestNetworkNamespaceBlocksLoopbackConnect"
+          - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceRefusesNetworkOffBesideATestCommandCheck"
+          - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceWithoutNamespacesFailsPreflight"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkReachesNoListener"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkKeepsItsIdentityAndHasNoPower"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestWriteAndNetworkLimitsHoldTogether"
+          - "internal/runtime/policy_network_test.go::TestNetworkOffIsHandedToTheLauncherInEnforceModeOnly"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestFinishedOfflineStartAndProbeLeaveNoChild"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestHelperRefusesAnInterfaceThatIsUp"
+          - "desktop/test/permissions.test.tsx::F3.9-AC15"
+        note: "Spec criterion 7 (F3.9b T9, ADR-0096 proposed). Proven locally on Linux 6.6; open until a CI job runs the tests with TARMIND_REQUIRE_NETNS=1."
     out_of_scope:
       - "A full policy language and organization policies only in F5.9."
     decisions: ["ADR-0029", "ADR-0036", "ADR-0085", "ADR-0086"]
@@ -2478,7 +2499,7 @@ features:
     decisions: ["ADR-0051", "ADR-0052", "ADR-0058", "ADR-0081"]
     divergences: []
     tasks: [202, 382]
-    note: "The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth."
+    note: "The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; live spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth. Static part of the spike on 2.1.358 (2026-12-29, no session): Detect accepts the real binary and no contradiction was found."
   - id: F1.2c
     name: "Gemini CLI adapter"
     kind: derived
@@ -2591,7 +2612,7 @@ features:
     decisions: ["ADR-0054"]
     divergences: []
     tasks: [262]
-    note: "The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
+    note: "The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 0.74.1 (2026-12-29, no session): no run can succeed yet; the npm install needs node, -p needs a value, and an untrusted folder stops a headless run. Owner decisions pending (#262)."
   - id: F1.2d
     name: "Cursor CLI adapter"
     kind: derived
@@ -2760,6 +2781,8 @@ features:
           - "internal/agent/grok/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
           - "internal/agent/grok/adapter_test.go::TestBadWorkspaceIsNodeScoped"
           - "internal/agent/grok/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/grok/detect_test.go::TestDetectReadsTheRecordedVersionLine"
+          - "internal/agent/grok/detect_test.go::TestDetectRefusesTheRecordedVersionWithoutTheTelemetrySwitch"
           - "cmd/tarmind/grok_adapter_test.go::TestCLIMissingGrokBinaryIsNodeScopedAndNamesTheBinary"
           - "cmd/tarmind/grok_adapter_test.go::TestGrokRemediesNameTheEntryPointFlags"
       - id: F1.2e-AC5
@@ -2819,7 +2842,7 @@ features:
     decisions: ["ADR-0055"]
     divergences: []
     tasks: [264]
-    note: "The owner accepted D1-D4 = A on #264 on 2026-11-30 (ADR-0055 accepted; protocol details pending the spike). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open."
+    note: "The owner accepted D1-D4 = A on #264 on 2026-11-30 (ADR-0055 accepted; protocol details pending the spike). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open. Static part of the spike on 1.0.122 (2026-12-29, no session): Detect fails closed because --no-telemetry does not exist; the record shape, tool names, dontAsk and the workspace sandbox also differ from the assumptions. Owner decisions pending (#264)."
   - id: F1.2f
     name: "GitHub Copilot CLI adapter"
     kind: derived
@@ -2843,10 +2866,13 @@ features:
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2f-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot, .claude/settings.json and .claude/settings.local.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude and .github/mcp.json (ADR-0056)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot, .claude/settings.json and .claude/settings.local.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude, .github/mcp.json and the agent profiles in .claude/agents (ADR-0056)."
         status: met
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestRepositorySettingsFailClosed"
+          - "internal/agent/copilot/configwalk_test.go::TestProjectAgentProfilesFailClosed"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeAgentsStillFail"
+          - "internal/agent/copilot/adapter_test.go::TestClaudeAgentsPlantedDuringRunFail"
           - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeSettingsAreSkipped"
           - "internal/agent/copilot/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/copilot/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
@@ -2871,6 +2897,7 @@ features:
           - "internal/agent/copilot/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
           - "internal/agent/copilot/adapter_test.go::TestBadWorkspaceIsNodeScoped"
           - "internal/agent/copilot/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/copilot/detect_test.go::TestDetectRefusesTheRecordedVersionSentence"
           - "cmd/tarmind/copilot_adapter_test.go::TestCLIMissingCopilotBinaryIsNodeScopedAndNamesTheBinary"
           - "cmd/tarmind/copilot_adapter_test.go::TestCopilotRemediesNameTheEntryPointFlags"
       - id: F1.2f-AC5
@@ -2933,7 +2960,7 @@ features:
     decisions: ["ADR-0056"]
     divergences: []
     tasks: [265]
-    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open."
+    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open. Static part of the spike on 1.0.129 (2026-12-29, no session): Detect refuses the real version line, on purpose until the open points are decided; .claude/agents, which the CLI reads, is now refused too (ADR-0056 amendment 2026-12-29, awaiting the owner). Skills, commands, telemetry, environment variables, the prompt form, denial codes and the cache directory are undecided, as is the skip of the Claude settings files in the real home (#265)."
   - id: F1.2g
     name: "OpenCode adapter"
     kind: derived
@@ -3046,7 +3073,7 @@ features:
     decisions: ["ADR-0057"]
     divergences: []
     tasks: [266]
-    note: "ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions."
+    note: "ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 1.19.6 (2026-12-29, no session): Detect fails because the help goes to stderr; project configuration outranks OPENCODE_CONFIG and websearch is not denied. Owner decisions pending (#266)."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived
@@ -4080,10 +4107,10 @@ features:
     spec: docs/features/F3.9-execution-policy-v0.md
     depends_on: ["F3.9a"]
     out_of_scope: []
-    decisions: ["ADR-0029", "ADR-0094"]
+    decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9-T11 not started."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, a CI job with TARMIND_REQUIRE_NETNS=1 is open. T10-T11 not started."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -4215,8 +4242,19 @@ features:
           - "cmd/tarmind/baseline_test.go::TestCLIBaselineExitCodeAndRunsShow"
       - id: F1.4c-AC4
         text: "A golden patch gives a pass, check_unproven or golden_broken; the source workspace and index are unchanged, no worktree is left."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/golden_test.go::TestGoldenPatchThatTurnsTheCheckGreenLetsAttemptOneRun"
+          - "internal/runtime/golden_test.go::TestGoldenProofThatFailsStopsTheLoopWithoutStartingTheProducer"
+          - "internal/runtime/golden_test.go::TestCancellationDuringTheGoldenProofCancelsTheNodeAndRemovesTheWorktree"
+          - "internal/runtime/golden_test.go::TestGoldenPatchPreflight"
+          - "internal/worktree/golden_test.go::TestApplyPatchChangesOnlyTheFilesOfItsWorktree"
+          - "internal/worktree/golden_test.go::TestApplyPatchRefusesWithoutShowingThePatch"
+          - "cmd/tarmind/baseline_test.go::TestCLIGoldenPatchExitCodeAndRunsShow"
+          - "internal/runtime/golden_test.go::TestGoldenCheckThatCannotStartIsUnproven"
+          - "internal/runtime/golden_test.go::TestGoldenCheckThatThePolicyRefusesBlocksTheNode"
+          - "internal/runtime/golden_test.go::TestGoldenProofOfAnIsolatedNodeStartsFromTheBaseOfTheRun"
+          - "internal/worktree/golden_test.go::TestPreflightGoldenRefusesSubmodules"
       - id: F1.4c-AC5
         text: "Without a baseline the F1.4b tests pass unchanged and the semantic hash is identical."
         status: met
@@ -4231,9 +4269,11 @@ features:
     out_of_scope:
       - "A baseline for other Gate kinds, a success of the already satisfied type, detection of flaky checks."
     decisions: ["ADR-0067"]
-    divergences: []
+    divergences:
+      - text: "The golden Check Result is not in baseline_check (ADR-0067 decision 6): it needs a new event schema."
+        issue: 204
     tasks: [204]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); AC4 stays open: golden_patch is rejected in validation with code E_BASELINE_GOLDEN_UNSUPPORTED."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); the golden proof (AC4) on 2026-12-29 without an event of its own, which keeps the feature in progress."
   - id: F3.9f
     name: "Fail-closed confinement for test_command checks"
     kind: derived
@@ -4441,7 +4481,7 @@ features:
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187, 332, 368, 375]
-    note: "T1 (#332): the decision table in internal/domain/blastradius; T2: static validation of policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): the level computed in the runtime at a Human node and recorded in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; T4 (#375): the desktop shows the recorded level and reasons in the approval panel and the Inbox, without computing; T5 (#187): the permissions and violations recorded by F3.9a are inputs of the level (amendment to ADR-0078 of 2026-12-28); the reason texts in the desktop updated. For the owner to decide: whether policy.human_gate_at should read network: on as L3. The consequence model (L1–L3) and approval according to it, moved from F2.10 (D14, ADR-0071). Spec and ADR-0078 accepted; six decisions accepted by the owner on 2026-12-18. No producer reaches L1 until F3.9b can keep network: off."
+    note: "T1 (#332): the decision table in internal/domain/blastradius; T2: static validation of policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): the level computed in the runtime at a Human node and recorded in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; T4 (#375): the desktop shows the recorded level and reasons in the approval panel and the Inbox, without computing; T5 (#187): the permissions and violations recorded by F3.9a are inputs of the level (amendment to ADR-0078 of 2026-12-28); the reason texts in the desktop updated. For the owner to decide: whether policy.human_gate_at should read network: on as L3. The consequence model (L1–L3) and approval according to it, moved from F2.10 (D14, ADR-0071). Spec and ADR-0078 accepted; six decisions accepted by the owner on 2026-12-18. Since F3.9b T9 network: off can be held (applied); a Shell producer still records no changed files, so it stays at least L2."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived
@@ -4934,14 +4974,14 @@ features:
         status: met
         evidence:
           - "desktop/test/third-party-notices.test.ts::REL1-AC8"
-        note: "Generated by npm run notices (desktop/scripts/third-party-notices.mjs), which needs installed node_modules and Go. The test compares names and versions, and the license texts of the npm packages and fonts, not of the Go modules. The packages do not include the file yet and there is no redistribution check (requirement 1)."
+        note: "Generated by npm run notices (desktop/scripts/third-party-notices.mjs), which needs installed node_modules and Go. The test compares names and versions, and the license texts of the npm packages and fonts, not of the Go modules. The CLI archives include the file (REL1-AC12) and the desktop package configuration copies it; no built desktop package was inspected (REL1-AC18). The redistribution check is REL1-AC16."
       - id: REL1-AC9
         text: "Every uses: in a YAML file under .github/ and in any composite action of the repository names a full 40-character commit SHA with the exact version in a comment on the same line, or is a local ./ path; a Go test in make check fails otherwise."
         status: met
         evidence:
           - "internal/archtest/actionpins_test.go::TestExternalActionsArePinnedByCommit"
           - "internal/archtest/actionpins_test.go::TestActionPinCheck"
-        note: "Only the first sentence of requirement 9 (#501). The test does not compare a SHA with the version in its comment; the SHAs were read from the official repositories with git ls-remote on 2026-12-29. Open from requirement 9: a check of workflow permissions, the release job, npm ci in release builds and provenance attestations."
+        note: "Only the first sentence of requirement 9 (#501). The test does not compare a SHA with the version in its comment; the SHAs were read from the official repositories with git ls-remote on 2026-12-29. Workflow permissions and the release job: REL1-AC14. Open from requirement 9: npm ci in release builds (REL1-AC21) and a proven provenance attestation (REL1-AC15)."
       - id: REL1-AC10
         text: "A build stamped through scripts/versionstamp prints the bare version, the commit and the build date on three lines, the date taken from the commit or SOURCE_DATE_EPOCH in UTC and a changed work tree marked -dirty; a value that was not stamped has no line; the packaged app compares only the first line."
         status: met
@@ -4953,11 +4993,91 @@ features:
           - "scripts/versionstamp/main_test.go::TestChangedWorkTreeIsMarkedDirty"
           - "desktop/test/sidecar.test.ts::REL1-AC10"
         note: "One item of #503 (requirement 2). make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
+      - id: REL1-AC11
+        text: "A release tag that is not v plus a semantic version without build metadata is refused before anything is built; a pre-release version is recognised as one."
+        status: met
+        evidence:
+          - "scripts/release/tag_test.go::TestReleaseTags"
+          - "scripts/release/tag_test.go::TestOtherTagsAreRefused"
+        note: "go run ./scripts/release check-tag; build and notes check the tag first too."
+      - id: REL1-AC12
+        text: "make release-archives builds one .tar.gz each for linux and darwin on amd64 and arm64, holding exactly tarmind, LICENSE, NOTICE, THIRD_PARTY_NOTICES and README; the binary is static on Linux, built for its target, and prints the tag's version, the commit and its date; SHA256SUMS covers every archive and sha256sum -c accepts it."
+        status: met
+        evidence:
+          - "scripts/release/build_test.go::TestReleaseBuild"
+        note: "The test builds all four archives and runs scripts/release/smoke.sh on the one of its own platform. The others are inspected, not run; release.yml runs them on four runners, which needs a tag (REL1-AC15)."
+      - id: REL1-AC13
+        text: "Building one commit in two different directories gives byte-identical archives and SHA256SUMS; a changed work tree is refused, and files that Git does not show as changed do not reach the archives."
+        status: met
+        evidence:
+          - "scripts/release/build_test.go::TestReleaseBuild"
+          - "scripts/release/build_test.go::TestSourcesThatNobodyCanRebuildAreRefused"
+          - "scripts/release/tag_test.go::TestOnlyTheGoVersionOfGoModBuildsARelease"
+          - "scripts/release/export_test.go::TestOnlyTheCommitIsReleased"
+          - "scripts/release/export_test.go::TestReplacementRefsDoNotChangeTheRelease"
+        note: "The test shares one Go build cache between both builds; release.yml repeats the build with an empty one. A local build with a second empty cache in another directory gave the same bytes on 2026-12-29 (Linux amd64)."
+      - id: REL1-AC14
+        text: "A test fails unless release.yml starts only on v* tags, is read-only by default, gives write permissions only to the attest job (id-token, attestations) and the release job (contents), chains every job, puts no expression into a script and creates only a draft; its attest, release and smoke jobs are pinned and the second build is compared with the first; no other workflow may write contents; a failed upload leaves no draft."
+        status: met
+        evidence:
+          - "internal/archtest/releaseworkflow_test.go::TestReleaseStartsOnlyOnAVersionTag"
+          - "internal/archtest/releaseworkflow_test.go::TestWriteJobsAndSmokeTestArePinned"
+          - "internal/archtest/releaseworkflow_test.go::TestReleaseBuildsTwiceAndCompares"
+          - "internal/archtest/releaseworkflow_test.go::TestReleasePermissionsAreOnTheNarrowestJob"
+          - "internal/archtest/releaseworkflow_test.go::TestNoOtherWorkflowWritesContents"
+          - "internal/archtest/releaseworkflow_test.go::TestOneFailureStopsTheRelease"
+          - "internal/archtest/releaseworkflow_test.go::TestReleaseScriptsTakeNoExpressions"
+          - "internal/archtest/releaseworkflow_test.go::TestOnlyADraftIsCreatedAndAFailedOneIsDeleted"
+        note: "A static check of the file, and a run of the real draft script against a stand-in for gh. The workflow itself has never run (REL1-AC15)."
+      - id: REL1-AC15
+        text: "A pushed tag has produced a draft release with the archives, SHA256SUMS and a provenance attestation that gh attestation verify accepts, with the smoke test green on linux and macOS, amd64 and arm64."
+        status: open
+        issue: 503
+      - id: REL1-AC16
+        text: "A shipped npm package, Go module or font without an accepted license fails a test, shown with a fixture, and THIRD_PARTY_NOTICES holds the full text of the Apache License 2.0."
+        status: met
+        evidence:
+          - "desktop/test/third-party-notices.test.ts::REL1-AC16"
+        note: "desktop/scripts/license-policy.mjs. License texts of Go modules and fonts are approved by hash, so an upgrade that changes one fails."
+      - id: REL1-AC17
+        text: "Release packages of the desktop app exist for macOS arm64 and amd64 (.dmg) and Linux amd64 and arm64 (AppImage and .deb), each with the sidecar for the same target; app and sidecar take their version from the release tag."
+        status: open
+        issue: 503
+      - id: REL1-AC18
+        text: "Every desktop package holds LICENSE, NOTICE, THIRD_PARTY_NOTICES, the Geist font licenses, Electron's LICENSE and LICENSES.chromium.html; a test lists the package contents."
+        status: open
+        issue: 503
+        evidence:
+          - "desktop/test/package-config.test.ts::REL1-AC18"
+        note: "The configuration copies the three files of this repository; no test lists the contents of a built package yet."
+      - id: REL1-AC19
+        text: "On each supported platform CI installs or unpacks the desktop package and shows that the bundled sidecar listens on loopback only, that TARMIND_BIN is ignored, that the app reaches a running state and that quitting leaves no sidecar process."
+        status: open
+        issue: 503
+      - id: REL1-AC20
+        text: "A packet capture or proxy log of the packaged app's smoke test shows no request outside loopback (requirement 8)."
+        status: open
+        issue: 503
+      - id: REL1-AC21
+        text: "release.yml builds the desktop packages with npm ci --ignore-scripts and an unchanged lock file, and the same draft, SHA256SUMS and attestation cover them."
+        status: open
+        issue: 503
+      - id: REL1-AC22
+        text: "npm audit reports no high advisory in the build tooling and govulncheck runs in CI."
+        status: open
+        issue: 503
+        evidence:
+          - "desktop/test/tooling-versions.test.ts::REL1-AC22"
+        note: "First half done (2026-12-29): overrides in desktop/package.json, electron-builder unchanged; npm audit reported no advisory, and an unpacked Linux build made offline had the same app.asar apart from package.json. make vuln runs govulncheck 1.11.0 (nothing found with Go 1.26.12) and npm audit --audit-level=high. Open: no CI workflow runs them. The macOS .dmg was not rebuilt."
+      - id: REL1-AC23
+        text: "README.md has download, checksum and first-start instructions for the published files, and no public text calls Tarmind open source or claims Windows support."
+        status: open
+        issue: 503
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092"]
     divergences: []
     tasks: [384, 389, 500, 501, 503, 544]
-    note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Open (further REL1 steps): a tag-driven release workflow, CLI archives, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, signing and notarization, licenses in the package (req. 1), traffic capture in the release smoke test (req. 8). The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Actions are pinned by commit (#501, REL1-AC9); the rest of requirement 9 and the other findings of #501 are open. Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting. From #503 only the commit and build date in tarmind version are done (REL1-AC10); its other items are open: the owner decided D1 = C, D2 = A and D3 = A there, and the spec does not contain them yet."
+    note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Later: signing and notarization. The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Actions are pinned by commit (#501, REL1-AC9); the rest of requirement 9 and the other findings of #501 are open. Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting. From #503 the commit and build date in tarmind version are done (REL1-AC10). Owner decisions of 2026-12-29 are in the spec: all targets in the first release, macOS amd64 desktop included (#503 D1 = C), first alpha unsigned (D2 = A), first version v0.1.0-alpha.1 as a pre-release (D3 = A), repository stays public (#501 D1 = B). The rest of #503 is split into the CLI release (REL1-AC11 to AC16), implemented except that no tag has started the workflow yet (AC15), and the desktop packages (REL1-AC17 to AC23): the build tooling half of AC22 is done, the rest is not started."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler

@@ -9,8 +9,9 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
-// Launcher enforcement of a node's shell, commands and (F3.9b T8) paths.write
-// permissions (F3.9 requirements 11, 12, 13 and 16, F3.9a T6a) on the commands the runner starts from
+// Launcher enforcement of a node's shell, commands and (F3.9b T8 and T9)
+// paths.write and network permissions (F3.9 requirements 11 to 14 and 16, F3.9a
+// T6a) on the commands the runner starts from
 // the graph: a Shell node's own command and a loop's test_command Gate. The
 // executor checks; the runtime decides: an enforced refusal blocks the node (policy_blocked), a recorded
 // one leaves the node's outcome unchanged (R6).
@@ -26,11 +27,14 @@ type LaunchRules struct {
 	// WritesRoot is the node's scope root as preflight resolved it. The launcher
 	// grants from it, so nothing that changes later can move the grant.
 	WritesRoot string
+	// Network, when off, starts a Shell command without a network. Like Writes it
+	// is only ever enforced: audit mode sees no connection.
+	Network graph.Toggle
 }
 
 // restricts reports whether the rules can refuse a launch.
 func (r LaunchRules) restricts() bool {
-	return r.Shell == graph.ToggleOff || r.Commands.Declared || r.Writes.Declared
+	return r.Shell == graph.ToggleOff || r.Commands.Declared || r.Writes.Declared || r.Network == graph.ToggleOff
 }
 
 // LaunchRestrictions is what a Shell or test_command Gate executor receives in
@@ -143,7 +147,8 @@ func launchPlans(definition *graph.Definition, report permissions.Report, roots 
 func gateRecordPlan(reported []permissions.Permission, effective graph.Permissions) LaunchRestrictions {
 	var plan LaunchRestrictions
 	for _, permission := range reported {
-		if permission.Request == permissions.RequestRestricted && permission.Name != events.PolicyPermissionPathsWrite {
+		launcher := permission.Name == events.PolicyPermissionShell || permission.Name == events.PolicyPermissionCommands
+		if permission.Request == permissions.RequestRestricted && launcher {
 			plan.Record.add(permission.Name, effective)
 		}
 	}
@@ -159,11 +164,13 @@ func (r *LaunchRules) add(permission string, effective graph.Permissions) {
 		r.Commands = effective.Commands
 	case events.PolicyPermissionPathsWrite:
 		r.Writes = effective.WritePaths
+	case events.PolicyPermissionNetwork:
+		r.Network = effective.Network
 	}
 }
 
-// nodeLaunchPlan sorts one node's prevented shell, commands and paths.write
-// requests into the rules it enforces (applied) and the rules it only records.
+// nodeLaunchPlan sorts one node's prevented shell, commands, paths.write and
+// network requests into the rules it enforces (applied) and the rules it only records.
 func nodeLaunchPlan(reported []permissions.Permission, effective graph.Permissions) LaunchRestrictions {
 	var plan LaunchRestrictions
 	for _, permission := range reported {

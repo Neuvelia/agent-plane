@@ -43,8 +43,9 @@ func TestRunWithoutPolicyMatchesMainGoldenStream(t *testing.T) {
 // Requirement 4 on `run`: --policy-mode enforce makes a graph's audit policy
 // enforced; a graph's enforce cannot be lowered by --policy-mode audit.
 func TestRunPolicyModeFlagCannotBeLowered(t *testing.T) {
-	audit := policyGraph(t, "{mode: audit, defaults: {network: off}}")
-	enforce := policyGraph(t, "{mode: enforce, defaults: {network: off}}")
+	// A single file cannot be held to on any machine.
+	audit := policyGraph(t, "{mode: audit, defaults: {paths: {write: [notes.txt]}}}")
+	enforce := policyGraph(t, "{mode: enforce, defaults: {paths: {write: [notes.txt]}}}")
 	for _, tc := range []struct {
 		args     []string
 		wantExit int
@@ -211,8 +212,8 @@ func TestRunEnforceBlocksASecretWhoseWindowCannotOpen(t *testing.T) {
 // before any store entry exists, as a failed secret preflight is. The default
 // is audit, like run's, so a paths.write policy does not fail preflight there.
 func TestServePolicyModeFlagCannotBeLowered(t *testing.T) {
-	audit := policyGraph(t, "{mode: audit, defaults: {network: off, paths: {write: [out/**]}}}")
-	enforce := policyGraph(t, "{mode: enforce, defaults: {network: off}}")
+	audit := policyGraph(t, "{mode: audit, defaults: {network: off, paths: {write: [notes.txt]}}}")
+	enforce := policyGraph(t, "{mode: enforce, defaults: {paths: {write: [notes.txt]}}}")
 	for i, tc := range []struct {
 		flags    []string
 		graph    string

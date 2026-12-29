@@ -12,6 +12,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Worker dispatch and ordered result acceptance | `batch.go`, `accept.go` |
 | Bounded attempts, Gate observations, accepted units | `loop.go`, `gate.go`, `unit.go` |
 | Check baseline of a loop before attempt 1 (F1.4c, ADR-0067): a batch round of its own, classification, codes for a check without one; not the F1.8 Git baseline | `check_baseline.go`, called from `batch.go` and `accept.go` |
+| Golden proof after a red baseline (F1.4c, ADR-0067): `GoldenWorkspaces` port, preflight, the temporary worktree owned by the worker and its removal | `golden.go`, called from `preflight.go` and `check_baseline.go` |
 | Human approval and cancellation | `human.go` |
 | Workspace identity and changed-file baselines | `workspace.go`, `loop.go` |
 | Bounded progress, logs and redaction | `progress.go`, `log_redactor.go` |
@@ -55,6 +56,8 @@ The root `AGENTS.md` still applies. This file adds rules for
   coordinator emits `baseline_check` before the node's terminal event; an operational
   error has none but a code on `node_finished` (`E_BASELINE_CHECK_*`), a cancellation
   neither. Files the check leaves stay: they precede the snapshots of attempt 1.
+  A `golden_patch` adds a run of the Gate in a worktree of its own after a red baseline;
+  that worktree is removed on every path before the worker returns.
 - For a valid enrolled attempt, preserve the relative order `gate_check` ->
   `return_envelope` -> `attempt_finished`. Operational errors must not invent
   an envelope. Lifecycle facts accompany state transitions; bounded worker
@@ -165,7 +168,7 @@ Before changing a contract, read its feature spec and ADR:
   `events_test.go`.
 - Loops, Gates and units: `loop_test.go`, `gate_test.go`,
   `unit_integration_test.go`, `unit_registry_test.go`.
-- Check baseline: `check_baseline_test.go`, `check_baseline_isolation_test.go`.
+- Check baseline: `check_baseline_test.go`, `check_baseline_isolation_test.go`; golden proof: `golden_test.go`.
 - Human decisions, workspace scope and observations: `human_test.go`,
   `workspace_test.go`, `changed_scope_integration_test.go`,
   `observation_test.go`, `progress_test.go`.

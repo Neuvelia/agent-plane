@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // F1.4c end to end: `run` with a store, then `runs show` from that store.
@@ -126,5 +127,68 @@ func TestEveryBaselineErrorCodeIsExplained(t *testing.T) {
 		if !strings.Contains(stderr.String(), "  "+code+": the check before attempt 1 ") {
 			t.Errorf("%s is shown as %q", code, &stderr)
 		}
+	}
+}
+
+const goldenDone = "diff --git a/done b/done\nnew file mode 100644\n--- /dev/null\n+++ b/done\n@@ -0,0 +1 @@\n+patch-content\n"
+
+// roadmap: F1.4c-AC4
+func TestCLIGoldenPatchExitCodeAndRunsShow(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "a golden proof")
+	for _, tc := range []struct {
+		name, check, patch, kind string
+		exit                     int
+		shown                    string
+	}{
+		{"proven", "test -f done", goldenDone, "", exitOK, "fix baseline red\n"},
+		{"unproven", "exit 1", goldenDone, "check_unproven", exitRun, "  check_unproven: the golden patch does not turn the check green, so no attempt started\n"},
+		{"broken", "test -f done", "patch-content\n", "golden_broken", exitRun, "  golden_broken: the golden patch could not be read or applied, so no attempt started\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, root, store := scanRepo(t), filepath.Join(t.TempDir(), "worktrees"), t.TempDir()
+			patch := filepath.Join(t.TempDir(), "golden.diff")
+			if err := os.WriteFile(patch, []byte(tc.patch), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			graph := baselineGraph(t, source, tc.check)
+			text, err := os.ReadFile(graph)
+			if err == nil {
+				err = os.WriteFile(graph, bytes.Replace(text, []byte("{require: red}"), fmt.Appendf(nil, "{require: red, golden_patch: %q}", patch), 1), 0o600)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			code := runCommand(context.Background(), []string{"run", graph, "--input", "task=fix", "--store-dir", store, "--worktree-root", root, "--json"}, &stdout, &stderr)
+			var doc struct {
+				RunID   string `json:"run_id"`
+				Failure *struct{ Kind, Message string }
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+				t.Fatalf("%v in %s (stderr %s)", err, &stdout, &stderr)
+			}
+			if code != tc.exit || (tc.kind == "") != (doc.Failure == nil) || doc.Failure != nil && doc.Failure.Kind != tc.kind {
+				t.Fatalf("exit %d, %s", code, &stdout)
+			}
+			_, err = os.Stat(filepath.Join(source, "starts"))
+			if started := err == nil; started != (tc.kind == "") {
+				t.Fatalf("producer started = %v (%v)", started, err)
+			}
+			if left, err := os.ReadDir(root); err != nil || len(left) != 0 {
+				t.Fatalf("worktrees left: %v (%v)", left, err)
+			}
+			var shown, showErr bytes.Buffer
+			if code := runCommand(context.Background(), []string{"runs", "show", doc.RunID, "--store-dir", store}, &shown, &showErr); code != exitOK {
+				t.Fatalf("runs show exit %d: %s", code, &showErr)
+			}
+			output := shown.String() + showErr.String()
+			if !strings.Contains(output, tc.shown) {
+				t.Errorf("runs show lacks %q:\n%s", tc.shown, output)
+			}
+			if strings.Contains(output+stdout.String()+stderr.String(), "patch-content") {
+				t.Error("the content of the patch was shown")
+			}
+			requireStoredBaseline(t, store, doc.RunID)
+		})
 	}
 }

@@ -94,8 +94,8 @@ func restrictWrites(directories []int) error {
 	if err := grantDevices(int(ruleset), deviceRights&handledRights(abi)); err != nil {
 		return err
 	}
-	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
-		return fmt.Errorf("give up new privileges: %w", err)
+	if err := giveUpNewPrivileges(); err != nil {
+		return err
 	}
 	if _, _, errno := unix.Syscall(unix.SYS_LANDLOCK_RESTRICT_SELF, ruleset, 0, 0); errno != 0 {
 		return fmt.Errorf("apply the ruleset: %w", errno)
@@ -147,6 +147,17 @@ func verifyConfined(open, closed int) error {
 	case !errors.Is(err, unix.EACCES):
 		return fmt.Errorf("the restriction could not be confirmed: %w", err)
 	}
+	return verifyNoNewPrivileges()
+}
+
+func giveUpNewPrivileges() error {
+	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
+		return fmt.Errorf("give up new privileges: %w", err)
+	}
+	return nil
+}
+
+func verifyNoNewPrivileges() error {
 	privileges, err := unix.PrctlRetInt(unix.PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0)
 	if err != nil || privileges != 1 {
 		return errors.New("the process could still gain privileges")

@@ -19,11 +19,12 @@ type fakeConfiner struct {
 	unapplied     bool
 	helper        string // replaces the program that is started
 	directories   []string
+	asked         Confinement
 	closed        int
 }
 
-func (f *fakeConfiner) Confine(command *exec.Cmd, _ string, directories []string) (ConfinedStart, error) {
-	f.directories = directories
+func (f *fakeConfiner) Confine(command *exec.Cmd, confinement Confinement) (ConfinedStart, error) {
+	f.directories, f.asked = confinement.Directories, confinement
 	if f.helper != "" {
 		command.Path = f.helper
 	}
@@ -133,5 +134,58 @@ func TestMissingCommandOfAHeldNodeStaysAStartFailure(t *testing.T) {
 	var failure *ExecutionError
 	if !errors.As(err, &failure) || failure.Kind != FailureStart {
 		t.Fatalf("err = %v, want a start failure", err)
+	}
+}
+
+func offline() LaunchPolicy { return LaunchPolicy{Network: graph.ToggleOff} }
+
+func requireRefusalOf(t *testing.T, err error, permission string) {
+	t.Helper()
+	var failure *ExecutionError
+	var refusal *LaunchRefusal
+	if !errors.As(err, &failure) || failure.Kind != FailurePolicy || !errors.As(err, &refusal) {
+		t.Fatalf("err = %v, want a policy refusal", err)
+	}
+	if refusal.Permission != permission || refusal.Reason != events.PolicyReasonEnforcementUnavailable {
+		t.Fatalf("refusal = %s/%s, want %s/enforcement_unavailable", refusal.Permission, refusal.Reason, permission)
+	}
+}
+
+func TestNetworkOffAsksForAConfinedStartWithoutNetwork(t *testing.T) {
+	confiner := &fakeConfiner{}
+	if err := runHeld(t, Executor{Confiner: confiner}, offline()); err != nil {
+		t.Fatal(err)
+	}
+	if !confiner.asked.NoNetwork || confiner.asked.Writes || confiner.closed != 1 {
+		t.Fatalf("asked %+v, closed %d", confiner.asked, confiner.closed)
+	}
+}
+
+// networkFailure is a mechanism's error that says the network limit failed.
+type networkFailure struct{}
+
+func (networkFailure) Error() string { return "no namespace" }
+func (networkFailure) Network() bool { return true }
+
+// A lost mechanism is reported under the permission it was to hold, and the
+// command never runs.
+//
+// roadmap: F3.9-AC8
+func TestLostNetworkIsolationIsARefusal(t *testing.T) {
+	both := heldTo("out/")
+	both.Network = graph.ToggleOff
+	for name, tc := range map[string]struct {
+		executor   Executor
+		policy     LaunchPolicy
+		permission string
+	}{
+		"no confiner":            {Executor{}, offline(), events.PolicyPermissionNetwork},
+		"mechanism missing":      {Executor{Confiner: &fakeConfiner{refuse: errors.New("unsupported")}}, offline(), events.PolicyPermissionNetwork},
+		"namespaces refused":     {Executor{Confiner: &fakeConfiner{helper: t.TempDir() + "/no-helper"}}, both, events.PolicyPermissionNetwork},
+		"network not proven":     {Executor{Confiner: &fakeConfiner{unapplied: true, await: networkFailure{}}}, both, events.PolicyPermissionNetwork},
+		"writes not held, both":  {Executor{Confiner: &fakeConfiner{unapplied: true, await: errors.New("add a rule")}}, both, events.PolicyPermissionPathsWrite},
+		"helper ends, no answer": {Executor{Confiner: &fakeConfiner{unapplied: true, await: errors.New("no answer")}}, offline(), events.PolicyPermissionNetwork},
+	} {
+		t.Run(name, func(t *testing.T) { requireRefusalOf(t, runHeld(t, tc.executor, tc.policy), tc.permission) })
 	}
 }

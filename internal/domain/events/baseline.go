@@ -36,8 +36,9 @@ const (
 // BaselineClassification says what a baseline proved, from a closed set.
 type BaselineClassification string
 
-// The three classifications. Red lets attempt 1 start; the other two are also
-// the failure kind of the node they stop (ADR-0067 decision 3).
+// The three classifications. Red lets attempt 1 start, after the golden proof of
+// a loop that asks for one; the other two are also the failure kind of the node
+// they stop (ADR-0067 decision 3).
 const (
 	BaselineRed         BaselineClassification = "red"
 	BaselineGreen       BaselineClassification = "baseline_green"

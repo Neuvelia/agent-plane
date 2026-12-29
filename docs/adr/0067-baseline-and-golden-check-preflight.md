@@ -8,7 +8,9 @@ only through a follow-up amendment of ADR-0042 (alternative C), not in F1.4c.
 **Amendment (2026-12-22, implementation of the baseline part; revised in review 2026-12-23):** clarifies what
 decisions 1, 2, 3 and 6 left unstated, see "Amendment 2026-12-22" below. These are implementation
 clarifications, not owner decisions, and none contradicts an accepted decision. An earlier draft of item 6 did
-(it made files left by the baseline a failure); it was withdrawn. Decision 4 is not implemented.
+(it made files left by the baseline a failure); it was withdrawn.
+**Amendment (2026-12-29, implementation of decision 4):** the golden proof, see "Amendment 2026-12-29" below;
+again implementation clarifications, not owner decisions. The golden part of decision 6 is still open.
 **Feature:** F1.4c (issue #204)
 **Extends:** ADR-0042 (test_command), ADR-0014 (loop); relies on ADR-0015 (acceptance only from a producer)
 
@@ -89,7 +91,28 @@ FR6 already accepted.
    that are ignored at integration time, after any `.gitignore` edit by the producer,
    are not.
 7. **Golden patch.** Until decision 4 is implemented, `golden_patch` is refused by
-   validation with `E_BASELINE_GOLDEN_UNSUPPORTED`. It is never ignored.
+   validation with `E_BASELINE_GOLDEN_UNSUPPORTED`. It is never ignored. (Superseded by the
+   amendment of 2026-12-29.)
+
+## Amendment 2026-12-29 - clarifications from the golden proof
+
+1. **Commit.** "At `HEAD`" is `HEAD` when preflight runs, or the base commit of the run for a node
+   with `isolation: worktree`. Uncommitted changes of the source are accepted, unlike for isolation
+   (ADR-0024): the proof is about the commit, and refusing them would also refuse a resume after a
+   node that wrote into the shared checkout.
+2. **Refusals.** Submodules, filter drivers, a check directory outside the commit and systems other than
+   Linux and macOS fail preflight, because a checkout would be incomplete or run commands. Merge drivers
+   do not: nothing is merged.
+3. **Not green** includes exit 126 and 127 and a start failure: all are `check_unproven`. A patch file that
+   is missing, unreadable or not a regular file is `golden_broken`, like one that does not apply. The
+   repository's `apply.*` configuration is overridden.
+4. **Operational errors** use the baseline's codes. A patch that turns the directory of the check into a
+   link is `E_WORKSPACE_REPLACED`.
+5. **Cleanup** runs detached from cancellation, bounded by the worktree cleanup timeout. A failure changes no
+   outcome, as in ADR-0024, and is reported in the run result.
+6. **Event (open).** Decision 6 and item 2 above ask for a golden Check Result in `baseline_check` with its
+   own schema bump. It is not implemented: the trace shows a red `baseline_check` and the failure kind on
+   `node_finished`. The number and the shape of the field need a decision (#204).
 
 ## Alternatives considered
 

@@ -50,7 +50,7 @@ feature contract.
 | `F1.2f-copilot-cli-adapter.md` | In progress; ADR-0056; fake CLI only, spike and smoke NOT RUN |
 | `F1.2g-opencode-adapter.md` | In progress; ADR-0057; fake CLI only, spike and smoke NOT RUN |
 | `F1.4b-test-command-loop-check.md` | Implemented; ADR-0042 (accepted) |
-| `F1.4c-baseline-and-golden-preflight.md` | In progress; ADR-0067 accepted 2026-12-21, amended 2026-12-22; the zero-attempt baseline of `test_command` checks is implemented, the golden-patch proof is not (#204) |
+| `F1.4c-baseline-and-golden-preflight.md` | In progress; ADR-0067 accepted 2026-12-21, amended 2026-12-22; the zero-attempt baseline of `test_command` checks and the golden-patch proof are implemented, the golden Check Result has no event field yet (#204) |
 | `F1.6b-tiered-model-ladder.md` | In progress; ADR-0066 accepted 2026-12-21; loop tiers over the existing adapters are implemented (slice 1), the tool-less `model` adapter is not (#203) |
 
 ## Phase 2 - Local IDE and vertical slice
@@ -111,7 +111,7 @@ feature contract.
 
 | Feature | Spec status |
 | --- | --- |
-| `REL1-release-engineering.md` | In progress: first step (local unsigned macOS arm64 `.dmg`, `make desktop-package`, #384); ADR-0030 accepted 2026-12-22; the rename to `tarmind` is done (ADR-0092) |
+| `REL1-release-engineering.md` | In progress: first step (local unsigned macOS arm64 `.dmg`, `make desktop-package`, #384); ADR-0030 accepted 2026-12-22; the rename to `tarmind` is done (ADR-0092); the rest of #503 is split into the CLI release (AC11-AC16) and the desktop packages (AC17-AC23, not started) |
 | `REL2-public-roadmap-status.md` | Draft; ADR-0031 (proposed) |
 
 ## Later phases

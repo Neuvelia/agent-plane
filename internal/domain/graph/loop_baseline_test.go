@@ -40,8 +40,8 @@ func TestLoopBaselineValidation(t *testing.T) {
 		"missing require": {func(l *LoopDefinition) { l.Baseline.Require = "" }, map[string]string{at + "baseline.require": "E_LOOP_INVALID"}},
 		"unknown require": {func(l *LoopDefinition) { l.Baseline.Require = "green" }, map[string]string{at + "baseline.require": "E_LOOP_INVALID"}},
 		"other gate kind": {func(l *LoopDefinition) { l.Gate.Config["kind"] = "json_predicate" }, map[string]string{at + "baseline": "E_LOOP_INVALID"}},
-		"golden patch":    {func(l *LoopDefinition) { l.Baseline.GoldenPatch = "/p.diff" }, map[string]string{at + "baseline.golden_patch": "E_BASELINE_GOLDEN_UNSUPPORTED"}},
-		"relative golden": {func(l *LoopDefinition) { l.Baseline.GoldenPatch = "p.diff" }, map[string]string{at + "baseline.golden_patch": "E_BASELINE_GOLDEN_UNSUPPORTED"}},
+		"golden patch":    {func(l *LoopDefinition) { l.Baseline.GoldenPatch = "/p.diff" }, map[string]string{}},
+		"relative golden": {func(l *LoopDefinition) { l.Baseline.GoldenPatch = "p.diff" }, map[string]string{at + "baseline.golden_patch": "E_LOOP_INVALID"}},
 		"needs a candidate": {func(l *LoopDefinition) {
 			l.Gate.Inputs["candidate"] = PortDefinition{Type: ValueTypeString, Required: true}
 		}, map[string]string{at + "gate.inputs.candidate": "E_BASELINE_NEEDS_CANDIDATE"}},
@@ -59,18 +59,28 @@ func TestLoopBaselineValidation(t *testing.T) {
 	}
 }
 
-func TestGoldenPatchRefusalNamesTheFeatureAndHidesThePath(t *testing.T) {
-	result := Validate(baselineDefinition(func(l *LoopDefinition) { l.Baseline.GoldenPatch = "/private/fix.diff" }))
-	for _, d := range result.Diagnostics {
-		if d.Code != "E_BASELINE_GOLDEN_UNSUPPORTED" {
-			continue
+func TestGoldenPatchMustBeACleanAbsolutePath(t *testing.T) {
+	for patch, valid := range map[string]bool{
+		"/fixes/a.diff": true, `C:\fixes\a.diff`: true, "C:/fixes/a.diff": true,
+		"private/a.diff": false, "/": false, "/private/../a.diff": false, "/private//a.diff": false, "/private/": false,
+		"//private/a.diff": false, `\\private\share\a.diff`: false, `C:\private\..\a.diff`: false, `C:\private\a.diff:stream`: false,
+		`C:\private\`: false, "C:private.diff": false, "/private\na.diff": false, "/private\x00.diff": false, "/private\xff.diff": false,
+	} {
+		result := Validate(baselineDefinition(func(l *LoopDefinition) { l.Baseline.GoldenPatch = patch }))
+		found := false
+		for _, d := range result.Diagnostics {
+			if d.Code != "E_LOOP_INVALID" {
+				continue
+			}
+			found = true
+			if d.Location.Path != "nodes.work.loop.baseline.golden_patch" || strings.Contains(d.Message+d.Suggestion, "private") {
+				t.Errorf("%q: diagnostic = %+v", patch, d)
+			}
 		}
-		if !strings.Contains(d.Message, "not supported yet (F1.4c)") || strings.Contains(d.Message+d.Suggestion, "private") {
-			t.Fatalf("diagnostic = %+v", d)
+		if found == valid {
+			t.Errorf("%q: refused = %v, want %v", patch, found, !valid)
 		}
-		return
 	}
-	t.Fatalf("no refusal in %+v", result.Diagnostics)
 }
 
 func TestBaselineBindingsLeaveOutTheCandidate(t *testing.T) {

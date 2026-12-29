@@ -83,8 +83,10 @@ type cliFailure struct {
 
 // cliIsolation is the optional F3.1 result object. It is absent, not empty,
 // for a run in which no node used isolation, so existing documents are unchanged.
+// BaseSHA is absent when only the worktree of a golden patch is listed (F1.4c):
+// no isolated node gave the run a base commit.
 type cliIsolation struct {
-	BaseSHA          string            `json:"base_sha"`
+	BaseSHA          string            `json:"base_sha,omitempty"`
 	IntegratedRef    string            `json:"integrated_ref,omitempty"`
 	IntegratedCommit string            `json:"integrated_commit,omitempty"`
 	Units            []cliIsolatedUnit `json:"units"`

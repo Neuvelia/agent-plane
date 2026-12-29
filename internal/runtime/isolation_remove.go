@@ -43,7 +43,5 @@ type cleanupRefusal interface {
 // removeBounded removes a worktree under a context detached from cancellation
 // (a cancelled run must still clean up) but bounded in time.
 func (m *runMachine) removeBounded(ctx context.Context, w Workspace) error {
-	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), m.isolation.timeout)
-	defer cancel()
-	return m.isolation.manager.Remove(bounded, w)
+	return m.isolation.remove(ctx, w)
 }

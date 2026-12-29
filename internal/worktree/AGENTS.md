@@ -16,6 +16,7 @@ sandbox.
 | Root directory, `Create`, `Snapshot`, handle ownership | `worktree.go` |
 | Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | `Remove` and the report of its failure | `remove.go` |
+| The temporary worktree of a golden patch: its preflight and `ApplyPatch` (F1.4c) | `golden.go` |
 | The `.git` file and metadata links `Remove` compares with what was stored | `links.go` |
 | Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
 | Integration and unit refs at resume: reading, locks, compare-and-swap reset | `resume.go` |
@@ -56,7 +57,8 @@ sandbox.
   unknown driver cannot be overridden safely. Repeat the refusal (`drivers.go`)
   directly before every Git command that would run one: the two steps of
   `Create` (in the source, then in the new worktree), `add` in `Snapshot`,
-  `merge-tree` in `Integrate` and `BuildView`. Report driver names only, never commands. Hooks
+  `merge-tree` in `Integrate` and `BuildView`,
+  `apply` in `ApplyPatch`. Report driver names only, never commands. Hooks
   stay disabled by the runner.
 - A `Create` that fails after `worktree add` removes the worktree (`discard`),
   also under a cancelled context. Merge, commit, staging and diff commands of a

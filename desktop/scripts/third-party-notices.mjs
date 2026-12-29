@@ -3,11 +3,13 @@
 // `npm run notices` after `npm ci`; it needs Go for the engine's modules.
 // test/third-party-notices.test.ts fails when a listed name or version, or the
 // license text of an npm package or font, no longer matches what is installed.
-// It does not compare the Go license texts.
+// It does not compare the Go license texts. A dependency whose license may not be
+// redistributed (license-policy.mjs) stops the script.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fontProblems, packageProblems, shippedDevDependencies, textProblems } from './license-policy.mjs';
 
 const desktop = fileURLToPath(new URL('..', import.meta.url));
 const root = join(desktop, '..');
@@ -31,25 +33,36 @@ function go(args, env = {}) {
   return execFileSync('go', args, { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } });
 }
 
+function refuse(problems) {
+  if (problems.length > 0) throw new Error(problems.join('\n'));
+}
+
 function goEntries() {
   const format = '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}';
   const lines = goTargets.flatMap((os) =>
     go(['list', '-deps', '-f', format, './cmd/tarmind'], { GOOS: os, GOARCH: 'arm64' }).split('\n'),
   );
-  const modules = [...new Set(lines.filter(Boolean))].sort().map((line) => {
+  const used = [...new Set(lines.filter(Boolean))].sort();
+  const modules = used.map((line) => {
     const [path, version, ...dir] = line.split(' ');
-    return entry(`Go module ${path} ${version}`, licenseTexts(dir.join(' '), path));
+    return { name: `Go module ${path} ${version}`, text: licenseTexts(dir.join(' '), path) };
   });
   const goroot = go(['env', 'GOROOT']).trim();
-  return [entry('Go standard library and runtime', read(join(goroot, 'LICENSE'))), ...modules];
+  const texts = [{ name: 'Go standard library and runtime', text: read(join(goroot, 'LICENSE')) }, ...modules];
+  refuse(textProblems(texts));
+  return texts.map(({ name, text }) => entry(name, text));
 }
 
-// Every package the lock file does not mark as development-only.
+// Every package the lock file does not mark as development-only. The licenses of
+// shipped development dependencies are checked and not listed.
 function npmEntries() {
   const lock = JSON.parse(readFileSync(join(desktop, 'package-lock.json'), 'utf8'));
-  return Object.entries(lock.packages)
+  const shipped = Object.entries(lock.packages)
     .filter(([path, meta]) => path !== '' && !meta.dev)
-    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  const checked = [...shipped, ...shippedDevDependencies.map((name) => [name, lock.packages[`node_modules/${name}`]])];
+  refuse(packageProblems(checked.map(([name, { license }]) => ({ name, license }))));
+  return shipped
     .map(([path, meta]) => {
       const name = path.split('node_modules/').pop();
       const title = `npm package ${name} ${meta.version} (${meta.license})`;
@@ -57,12 +70,21 @@ function npmEntries() {
     });
 }
 
+// The license file of go.yaml.in/yaml/v3 only links to the Apache License, which
+// has to accompany a binary (section 4a).
+function apacheEntry() {
+  return entry('Apache License 2.0, for the parts named above', read(join(desktop, 'scripts', 'Apache-2.0.txt')));
+}
+
 function fontEntries() {
   const dir = join(desktop, 'src', 'design', 'fonts');
-  return readdirSync(dir)
+  const files = readdirSync(dir);
+  const texts = files
     .filter((name) => licenseName.test(name))
     .sort()
-    .map((name) => entry(`Bundled font: ${name}`, read(join(dir, name))));
+    .map((name) => ({ name: `Bundled font: ${name}`, text: read(join(dir, name)) }));
+  refuse([...fontProblems(files), ...textProblems(texts)]);
+  return texts.map(({ name, text }) => entry(name, text));
 }
 
 const header = `THIRD PARTY NOTICES
@@ -74,4 +96,4 @@ desktop/scripts/third-party-notices.mjs; do not edit. The license files of
 Electron and Chromium are not repeated here.
 `;
 
-writeFileSync(join(root, 'THIRD_PARTY_NOTICES'), [header, ...goEntries(), ...npmEntries(), ...fontEntries()].join('\n'));
+writeFileSync(join(root, 'THIRD_PARTY_NOTICES'), [header, ...goEntries(), apacheEntry(), ...npmEntries(), ...fontEntries()].join('\n'));

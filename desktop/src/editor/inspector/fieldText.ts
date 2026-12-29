@@ -84,6 +84,7 @@ const en: Record<string, FieldText> = {
   'loop.max_attempts': { label: 'Max attempts', help: 'How many times the node may produce a candidate before the loop gives up (1 to 10).' },
   'loop.baseline': { label: 'Baseline', help: 'Runs the check once before the first attempt and stops the node when it already passes or cannot run.' },
   'loop.baseline.require': { label: 'Required baseline result', help: 'red: the check must fail before any change.' },
+  'loop.baseline.golden_patch': { label: 'Golden patch', help: 'Absolute path of a known-good unified diff. It is applied in a temporary worktree at the current commit, and the check must pass there before the first attempt starts.' },
 }
 
 export const FIELD_TEXT: Readonly<Record<string, FieldText>> = en

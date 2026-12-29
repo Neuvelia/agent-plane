@@ -112,9 +112,10 @@ type Options struct {
 	// produce one. A failed write is recorded as write_failed and never changes a
 	// node's result.
 	ShellLogs ShellLogs
-	// Workspaces serves nodes with isolation: worktree (ADR-0024). A graph that
-	// asks for isolation and has no manager fails preflight; a graph that does
-	// not ask never touches it.
+	// Workspaces serves nodes with isolation: worktree (ADR-0024) and, when it
+	// implements GoldenWorkspaces, loops with a golden_patch (ADR-0067). A graph
+	// that asks for either and has no manager fails preflight; a graph that asks
+	// for neither never touches it.
 	Workspaces WorkspaceManager
 	// RetainWorktrees selects which isolated worktrees outlive their node run.
 	// The zero value means RetainFailed.
@@ -226,9 +227,10 @@ type runMachine struct {
 	// (view_node.go).
 	integrated []integratedUnit
 	views      map[string]builtView
-	// abandoned are the worktrees of node runs given up by a resume that are
-	// still on disk.
+	// abandoned are the worktrees still on disk that belong to no node run of
+	// worktrees: of node runs given up by a resume, and of golden proofs.
 	abandoned  []run.RetainedWorkspace
+	golden     map[string]goldenProof
 	tipRef     string
 	tipCommit  string
 	definition *graph.Definition

@@ -35,6 +35,9 @@ type LaunchPolicy struct {
 	Writes graph.PathSet
 	// WritesRoot is the node's cwd as preflight resolved it: Writes starts there.
 	WritesRoot string
+	// Network, when off, starts the command without any network interface
+	// (Executor.Confiner).
+	Network graph.Toggle
 	// Mechanism, when set, is asked just before launch whether the enforcement
 	// the preflight counted on is still available (spec A5). Nil means the
 	// checks need nothing beyond this launcher.
