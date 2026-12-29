@@ -137,6 +137,10 @@ export interface RecordingSettings {
   redactEnv: string[]
   diffs: boolean
   shellLogs: boolean
+  /** "Make runs resumable" (F3.3a): saved preference, what this session does, and whether the platform can resume. */
+  resumable: boolean
+  resumableActive: boolean
+  resumableSupported: boolean
   active: boolean
   diffsActive: boolean
   shellLogsActive: boolean
@@ -149,6 +153,7 @@ export interface RecordingPreference {
   redactEnv: string[]
   diffs: boolean
   shellLogs: boolean
+  resumable: boolean
 }
 
 /** The state of a stored artifact's file (F3.5 requirement 9). `expired` is reserved and never sent in v1. */

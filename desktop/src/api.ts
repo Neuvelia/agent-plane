@@ -1,5 +1,6 @@
 import { cancelOutcome, type CancelOutcome } from './cancelModel'
 import { bridgeMessage } from './engine'
+import { resumeOutcome, type ResumeAvailability, type ResumeOutcome } from './resumeModel'
 import { permissionsOutcome, type PermissionsOutcome } from './permissionsModel'
 import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifact, RunSummary, ValidationResult } from './types'
 
@@ -25,7 +26,7 @@ export const listRuns = (): Promise<RunSummary[]> => getList<'runs', RunSummary>
 
 /** What the engine says about a run ID: found, unsupported (a newer event schema) or missing. */
 export type RunLookup =
-  | { kind: 'found'; summary: GraphSummary; graph: string; run: RunSummary }
+  | { kind: 'found'; summary: GraphSummary; graph: string; run: RunSummary; resume?: ResumeAvailability }
   | { kind: 'unsupported' }
   | { kind: 'missing' }
 
@@ -34,10 +35,10 @@ export type RunLookup =
 const UNSUPPORTED_SCHEMA = 'unsupported_schema'
 
 export async function lookupRun(id: string): Promise<RunLookup> {
-  const r = await bridge().request<{ run: RunSummary; graph: string; graph_summary: GraphSummary } & ErrorBody>('GET', `/runs/${encodeURIComponent(id)}`)
+  const r = await bridge().request<{ run: RunSummary; graph: string; graph_summary: GraphSummary; resume?: ResumeAvailability } & ErrorBody>('GET', `/runs/${encodeURIComponent(id)}`)
   if (r.status === 422 && r.body?.error?.code === UNSUPPORTED_SCHEMA) return { kind: 'unsupported' }
   if (r.status !== 200 || !r.body || !('run' in r.body)) return { kind: 'missing' }
-  return { kind: 'found', summary: r.body.graph_summary, graph: r.body.graph, run: r.body.run }
+  return { kind: 'found', summary: r.body.graph_summary, graph: r.body.graph, run: r.body.run, ...(r.body.resume ? { resume: r.body.resume } : {}) }
 }
 
 export async function getRun(id: string): Promise<{ summary: GraphSummary; graph: string; run: RunSummary } | null> {
@@ -129,6 +130,20 @@ export async function cancelRun(runId: string): Promise<CancelOutcome> {
   try {
     const r = await bridge().request<unknown>('POST', `/runs/${encodeURIComponent(runId)}/cancel`)
     return cancelOutcome(r.status, r.body)
+  } catch {
+    return { kind: 'unreachable' }
+  }
+}
+
+/**
+ * Asks the engine to resume an interrupted run (F3.3a). `retry` names the steps
+ * with an unknown result that the person chose to run again; approvals are never
+ * decided here.
+ */
+export async function resumeRun(id: string, retry: string[]): Promise<ResumeOutcome> {
+  try {
+    const r = await bridge().request<unknown>('POST', `/runs/${encodeURIComponent(id)}/resume`, { retry })
+    return resumeOutcome(r.status, r.body)
   } catch {
     return { kind: 'unreachable' }
   }

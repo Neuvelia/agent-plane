@@ -39,12 +39,16 @@ func runCommands() []command {
 	resume := func(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return resumeCommand(ctx, goruntime.GOOS, args, stdout, stderr)
 	}
+	worktrees := func(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+		return worktreesCommand(ctx, goruntime.GOOS, args, stdout, stderr)
+	}
 	return []command{
 		{"run", "PATH", "Run a graph file", executeCommand},
 		{"runs list", "", "List stored runs", storedRuns("list")},
 		{"runs show", "RUN_ID", "Show the events of a stored run", storedRuns("show")},
 		{"runs resume", "RUN_ID", "Continue an interrupted run", resume},
 		{"runs orphans", "[RUN_ID]", "Report or stop processes a run left behind", orphansCommand},
+		{"runs worktrees", "", "List or remove worktrees and refs that runs left", worktrees},
 		{"runs prune", "", "Remove runs past the store's retention", runsPruneCommand},
 		{"runs export", "RUN_ID", "Export a finished run as JSON or CSV", noContext(runsExportCommand)},
 	}

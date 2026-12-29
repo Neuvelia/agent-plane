@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"runtime"
 	"slices"
@@ -76,6 +77,13 @@ func OfflineOptions() RunOptions {
 // object as it is stored, not through refs/replace.
 func (o RunOptions) WithoutReplaceObjects() RunOptions {
 	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_NO_REPLACE_OBJECTS=1")
+	return o
+}
+
+// WithoutGrafts returns the options of a command that reads the parents of a
+// commit as the commit records them, not through a grafts file.
+func (o RunOptions) WithoutGrafts() RunOptions {
+	o.extraEnv = append(slices.Clone(o.extraEnv), "GIT_GRAFT_FILE="+os.DevNull)
 	return o
 }
 

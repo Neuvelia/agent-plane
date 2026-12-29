@@ -363,6 +363,10 @@ func TestPlanNamesTheRecordedDecisionOfARetriedHumanNode(t *testing.T) {
 	if !strings.Contains(refusal.Detail, named) {
 		t.Fatalf("detail = %q", refusal.Detail)
 	}
+	// roadmap: F3.3a-AC4
+	if want := []UncertainStep{{NodeID: "review", Decision: string(events.ApprovalRejected)}}; !slices.Equal(refusal.Steps, want) {
+		t.Fatalf("steps = %+v, want %+v", refusal.Steps, want)
+	}
 	plan := mustBuild(t, l, goodFacts(), Selection{Retry: []string{"review"}, Approve: []string{"review"}})
 	i := slices.IndexFunc(plan.Warnings, func(w Warning) bool { return w.Code == WarnDecisionNotFinished })
 	if i < 0 || !strings.Contains(plan.Warnings[i].Text, named) {

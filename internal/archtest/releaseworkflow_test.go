@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -33,12 +34,14 @@ type workflowJob struct {
 }
 
 type workflowStep struct {
-	ID              string         `yaml:"id"`
-	If              string         `yaml:"if"`
-	Uses            string         `yaml:"uses"`
-	Run             string         `yaml:"run"`
-	ContinueOnError yaml.Node      `yaml:"continue-on-error"`
-	With            map[string]any `yaml:"with"`
+	ID              string            `yaml:"id"`
+	If              string            `yaml:"if"`
+	Uses            string            `yaml:"uses"`
+	Run             string            `yaml:"run"`
+	Shell           string            `yaml:"shell"`
+	Env             map[string]string `yaml:"env"`
+	ContinueOnError yaml.Node         `yaml:"continue-on-error"`
+	With            map[string]any    `yaml:"with"`
 }
 
 func readWorkflow(t *testing.T, path string) workflow {
@@ -48,10 +51,15 @@ func readWorkflow(t *testing.T, path string) workflow {
 		t.Fatal(err)
 	}
 	var parsed workflow
-	if err := yaml.Unmarshal(content, &parsed); err != nil {
+	decodeYAML(t, content, &parsed)
+	return parsed
+}
+
+func decodeYAML(t *testing.T, content []byte, into any) {
+	t.Helper()
+	if err := yaml.Unmarshal(content, into); err != nil {
 		t.Fatal(err)
 	}
-	return parsed
 }
 
 // permissionsOf returns nil for permissions that are not written as a map, such
@@ -66,6 +74,125 @@ func permissionsOf(t *testing.T, node yaml.Node) map[string]string {
 		t.Fatal(err)
 	}
 	return permissions
+}
+
+// The workflow never runs before a tag, so these tests are its only check. The
+// jobs with write permissions run no code of the repository, and the smoke job is
+// the evidence that the archives run: they are pinned as a whole, with everything
+// outside the jobs. Change release.yml and these lines together. The draft script
+// is pinned by its hash; TestOnlyADraftIsCreatedAndAFailedOneIsDeleted runs it.
+const pinnedWorkflow = `
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  smoke:
+    name: smoke (${{ matrix.runner }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact
+        with: {name: release, path: "${{ runner.temp }}/release"}
+      - name: Run the archive of this platform
+        shell: bash
+        env: {TAG: "${{ github.ref_name }}"}
+        run: scripts/release/smoke.sh "$RUNNER_TEMP/release/files" "$TAG" "$(git rev-parse HEAD)"
+  attest:
+    name: attest provenance
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {id-token: write, attestations: write}
+    steps:
+      - uses: actions/download-artifact
+        with: {name: release, path: release}
+      - uses: actions/attest
+        with: {subject-path: release/files/*}
+  release:
+    name: create the draft
+    needs: [build, attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact
+        with: {name: release, path: release}
+      - name: Create the draft release
+        id: draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: sha256:72027f397c1e936830b4eaa5f311ffa57aeb02493c51839b62fc40a97e4375ba
+`
+
+// roadmap: REL1-AC14
+func TestWriteJobsAndSmokeTestArePinned(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join(repoRoot(t), releaseWorkflow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, want map[string]any
+	decodeYAML(t, content, &got)
+	decodeYAML(t, []byte(pinnedWorkflow), &want)
+	jobs, _ := got["jobs"].(map[string]any)
+	delete(jobs, "build")
+	unpin(jobs)
+	if !reflect.DeepEqual(got, want) {
+		text, err := yaml.Marshal(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Errorf("release.yml differs from pinnedWorkflow outside the build job; read the change, then update both:\n%s", text)
+	}
+}
+
+// unpin drops the commit of every action, which actionpins_test.go holds, and
+// replaces the draft script by its hash.
+func unpin(jobs map[string]any) {
+	for _, job := range jobs {
+		fields, _ := job.(map[string]any)
+		steps, _ := fields["steps"].([]any)
+		for _, entry := range steps {
+			step, _ := entry.(map[string]any)
+			if uses, ok := step["uses"].(string); ok {
+				step["uses"], _, _ = strings.Cut(uses, "@")
+			}
+			if step["id"] == "draft" {
+				step["run"] = fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(fmt.Sprint(step["run"]))))
+			}
+		}
+	}
+}
+
+// The second build with an empty cache is what shows that the archives can be
+// built again from the commit, so the step must end in the comparison.
+// roadmap: REL1-AC14
+func TestReleaseBuildsTwiceAndCompares(t *testing.T) {
+	const (
+		again   = `go run ./scripts/release build "$TAG" "$RUNNER_TEMP/second"`
+		compare = `diff -r "$RUNNER_TEMP/release/files" "$RUNNER_TEMP/second"`
+	)
+	for _, step := range readWorkflow(t, releaseWorkflow).Jobs["build"].Steps {
+		if strings.TrimSpace(step.Run) == again+"\n"+compare && step.Env["GOCACHE"] == "${{ runner.temp }}/second-cache" {
+			return
+		}
+	}
+	t.Errorf("no step of the build job runs %q with an empty cache and then %q", again, compare)
 }
 
 // roadmap: REL1-AC14
@@ -187,6 +314,9 @@ func TestReleaseScriptsTakeNoExpressions(t *testing.T) {
 		for i, step := range job.Steps {
 			if strings.Contains(step.Run, "${{") {
 				t.Errorf("job %s, step %d: pass the value through env, not into the script", name, i+1)
+			}
+			if step.Run != "" && step.Shell != "bash" {
+				t.Errorf("job %s, step %d: without `shell: bash` a pipeline hides the failure of its first command", name, i+1)
 			}
 			if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["persist-credentials"] != false {
 				t.Errorf("job %s: checkout must not leave the token in the work tree", name)

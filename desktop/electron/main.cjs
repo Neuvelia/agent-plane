@@ -11,13 +11,14 @@ const { spawn } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { isAllowed, isBodyAllowed } = require('./allowlist.cjs')
+const { isAllowed, isBodyAllowed, startsRun } = require('./allowlist.cjs')
 const { createEngineState, limitAnnounce, stopChild } = require('./engineState.cjs')
 const { createGraphHandlers } = require('./graphs.cjs')
 const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
 const { createRecordingSettings } = require('./recording.cjs')
 const { createArtifactReader } = require('./artifacts.cjs')
+const { streamErrorReason } = require('./streamEnd.cjs')
 const { createLeaveGuard, revealWindow } = require('./leaveGuard.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
 const { readCatalogue } = require('./agents.cjs')
@@ -56,7 +57,7 @@ const engineState = createEngineState({
 // Recording is fixed per sidecar process (ADR-0023): a changed preference
 // applies when the app next starts the sidecar, never to a running one.
 const recordingSettings = createRecordingSettings(path.join(app.getPath('userData'), 'recording.json'))
-let session = { recording: false, diffs: false, shellLogs: false, missing: [] }
+let session = { recording: false, diffs: false, shellLogs: false, resumable: false, missing: [] }
 // Agent adapters (F2.14, ADR-0060, ADR-0062): agents.json holds the chosen
 // binaries and extra names; values stay in this process and the sidecar.
 // Names main's environment lacks are asked of the login shell (ADR-0080).
@@ -136,7 +137,7 @@ async function launch() {
   const names = agentEnvNames(catalogue, config, process.env)
   await loginShell.resolve(names)
   const login = loginShell.valuesFor(names)
-  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude, concurrency: concurrency.args, login })
+  const planFor = (exclude) => sidecarPlan({ catalogue, config, env: process.env, recording, exclude, concurrency: concurrency.args, login, platform: process.platform })
   const { plan, invalid } = await startWithFallback(planFor, startSidecar)
   session = plan.recording
   agentSettings.started(invalid, config)
@@ -227,7 +228,8 @@ async function stream(sender, subId, runId) {
         const data = /^data: (.*)$/m.exec(message)?.[1]
         if (name === 'event' && data && !sender.isDestroyed()) sender.send('ap:event', subId, JSON.parse(data))
         if (name === 'end') return end('end')
-        if (name === 'error') return end('server_error')
+        // A resume that started no node ends the stream like a finished one: the run is interrupted (F3.3a).
+        if (name === 'error') return end(streamErrorReason(data))
       }
     }
     end('closed')
@@ -245,8 +247,8 @@ ipcMain.handle('ap:request', (_e, method, requestPath, body) => {
   if (!isBodyAllowed(method, requestPath, body)) {
     return { status: 400, body: { error: { code: 'bad_request', message: 'body not allowed' } } }
   }
-  // A run start goes through the restart gate so a restart cannot cancel it (ADR-0060 decision 6).
-  if (method === 'POST' && requestPath === '/runs') return restartGate.startRun(() => forward(method, requestPath, body))
+  // A run start or resume goes through the restart gate so a restart cannot cancel it (ADR-0060 decision 6).
+  if (startsRun(method, requestPath)) return restartGate.startRun(() => forward(method, requestPath, body))
   return forward(method, requestPath, body)
 })
 
@@ -283,7 +285,7 @@ ipcMain.handle('ap:removeRepository', (_e, id) => repositories.remove(id))
 ipcMain.handle('ap:recheckRepositories', () => repositories.recheck())
 // The renderer reads and changes only the preference; it learns whether this
 // session records and which configured names are unset, never their values.
-const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, shellLogsActive: session.shellLogs, missing: [...session.missing] })
+const recordingView = (settings) => ({ ...settings, active: session.recording, diffsActive: session.diffs, shellLogsActive: session.shellLogs, resumableActive: session.resumable, resumableSupported: process.platform !== 'win32', missing: [...session.missing] })
 ipcMain.handle('ap:recordingSettings', () => recordingView(recordingSettings.load()))
 ipcMain.handle('ap:setRecordingSettings', (_e, input) => {
   const result = recordingSettings.save(input)

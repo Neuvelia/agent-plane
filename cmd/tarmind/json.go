@@ -23,6 +23,14 @@ type cliError struct {
 	PIDs   []int       `json:"pids,omitempty"`
 	Values []cliValue  `json:"values,omitempty"`
 	Paths  []cliPath   `json:"paths,omitempty"`
+	Steps  []cliStep   `json:"steps,omitempty"`
+}
+
+// cliStep is what --retry of one uncertain node does besides running it.
+type cliStep struct {
+	NodeID          string `json:"node_id"`
+	DeletesWorktree string `json:"deletes_worktree,omitempty"`
+	Decision        string `json:"decision,omitempty"`
 }
 
 // cliValue is one value a refusal names; NodeID is empty for a graph input.
@@ -120,6 +128,8 @@ type cliDocument struct {
 	ProcessReports *[]cliProcessReport `json:"process_reports,omitempty"`
 	// Termination is the answer of `runs orphans --terminate`.
 	Termination *cliTermination `json:"termination,omitempty"`
+	// Worktrees is the answer of `runs worktrees` (ADR-0095).
+	Worktrees *cliWorktrees `json:"worktrees,omitempty"`
 	// DiagnosticsBundle is the F3.11 document of `diagnostics --json` without
 	// --output. Diagnostics above keeps its meaning.
 	DiagnosticsBundle json.RawMessage `json:"diagnostics_bundle,omitempty"`

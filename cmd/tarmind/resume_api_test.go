@@ -36,6 +36,7 @@ type resumeAnswer struct {
 	PIDs   []int      `json:"pids"`
 	Values []cliValue `json:"values"`
 	Paths  []cliPath  `json:"paths"`
+	Steps  []cliStep  `json:"steps"`
 }
 
 func postResume(t *testing.T, s *servedAPI, id, body string) resumeAnswer {
@@ -159,8 +160,8 @@ func runLocked(t *testing.T, s store.Store, id string) bool {
 
 func requireSameLists(t *testing.T, answer resumeAnswer, problem cliError) {
 	t.Helper()
-	got := cliError{Nodes: answer.Nodes, PIDs: answer.PIDs, Values: answer.Values, Paths: answer.Paths}
-	want := cliError{Nodes: problem.Nodes, PIDs: problem.PIDs, Values: problem.Values, Paths: problem.Paths}
+	got := cliError{Nodes: answer.Nodes, PIDs: answer.PIDs, Values: answer.Values, Paths: answer.Paths, Steps: answer.Steps}
+	want := cliError{Nodes: problem.Nodes, PIDs: problem.PIDs, Values: problem.Values, Paths: problem.Paths, Steps: problem.Steps}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("lists %+v, command %+v", got, want)
 	}

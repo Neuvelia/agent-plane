@@ -102,7 +102,9 @@ a pre-release. Build metadata (`+...`) is refused.
 4. `release` creates a **draft** GitHub release with the archives, `SHA256SUMS` and the notes from
    `scripts/release/notes.tmpl`. A version with a pre-release part is marked as a pre-release.
 
-Any failure stops the run before a draft exists. If an upload fails, the draft is deleted. A second release for a tag is
+Any failure stops the run before a draft exists. If an upload fails, the draft is deleted. A run that is
+cancelled, times out or loses its runner during the upload can leave a partial draft: delete it (see "Undo a
+draft") before the next run, which refuses a second release for the tag. A second release for a tag is
 refused. Nothing publishes.
 
 ## Cut a release
@@ -112,7 +114,8 @@ refused. Nothing publishes.
 2. Update `CHANGELOG.md` before that commit, not after the tag.
 3. `git tag -a v0.1.0-alpha.1 -m "Tarmind 0.1.0-alpha.1" COMMIT && git push origin v0.1.0-alpha.1`
 4. Wait for the workflow, open the draft, and download the files from it. Run `sha256sum -c SHA256SUMS` and
-   `gh attestation verify FILE --owner Neuvelia`, and compare with a local `make release-archives` of that commit.
+   `gh attestation verify FILE --repo Neuvelia/agent-plane
+   --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml`, and compare with a local `make release-archives` of that commit.
 5. Edit the notes if needed and publish by hand.
 
 For a trial of the workflow use a version you will not publish, such as `v0.0.1-rc.1`. The draft and the tag can be
@@ -138,8 +141,9 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
 - The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
 - Developer ID signing and notarization.
 - A check of the license files in a built desktop package (REL1-AC18). The configuration puts `LICENSE`, `NOTICE`
-  and `THIRD_PARTY_NOTICES` (with the font licenses) into the app's resources, and `electron-builder` puts
-  Electron's `LICENSE` and `LICENSES.chromium.html` there; no built package was inspected.
+  and `THIRD_PARTY_NOTICES` (with the font licenses) into the app's resources. `electron-builder` keeps
+  Electron's `LICENSE.electron.txt` and `LICENSES.chromium.html` there on macOS and beside the executable on
+  Linux; no built package was inspected.
 - A packet capture or proxy log in the release smoke test (requirement 8).
 - Download and checksum instructions in the README.
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.
