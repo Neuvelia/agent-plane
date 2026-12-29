@@ -917,6 +917,8 @@ features:
         adr: ADR-0024
       - text: "Izolacja odmawia repozytorium z konfiguracją filter lub merge driver (tylko konfiguracja samego repozytorium, także driver nieużywany) i powtarza to przed każdym poleceniem Gita, które by go uruchomiło; merge i commit czytają obiekty bez refs/replace, ale checkout w Create nadal je uwzględnia. Nowy wpis .git poniżej workspace odrzuca próbę każdego adaptera ze strażnikiem, tylko w tym runie, w którym powstał."
         adr: ADR-0024
+      - text: "`workspaces prune` does not exist: worktrees left by a crash and the refs under refs/tarmind are never pruned. It is an open follow-up of F3.1, not part of F3.11 (decision 6). No GitHub issue yet."
+        adr: ADR-0076
     tasks: [189, 324, 404, 425, 434]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
@@ -3752,7 +3754,7 @@ features:
         text: "Działa na platformach wspieranych przez F3.1 (Linux i macOS; Windows po wdrożeniu ADR-0082) i nie dodaje własnej reguły platformy."
         status: open
         evidence: []
-    out_of_scope: ["Izolacja i rejestracja w units producentów Shell z loop (F3.1c)", "Sandbox i egzekwowanie read-only widoku, polityka (F3.9)", "Windows (ADR-0082)", "Sprzątanie worktree i refów widoków po crashu oraz runs prune refów (F3.3 / F3.11)", "Widoki plików dla node'ów Human (propozycja, do potwierdzenia przez właściciela)", "Nakładanie wyniku na gałąź lub working tree użytkownika"]
+    out_of_scope: ["Izolacja i rejestracja w units producentów Shell z loop (F3.1c)", "Sandbox i egzekwowanie read-only widoku, polityka (F3.9)", "Windows (ADR-0082)", "Sprzątanie worktree i refów widoków po crashu oraz runs prune refów (dalszy ciąg F3.1)", "Widoki plików dla node'ów Human (propozycja, do potwierdzenia przez właściciela)", "Nakładanie wyniku na gałąź lub working tree użytkownika"]
     decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
     tasks: []

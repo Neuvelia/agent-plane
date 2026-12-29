@@ -196,7 +196,7 @@ then run `git worktree remove -f -f <path>`.
 capability report, the self-check result, the health of the run store and its last 20 runs (ID, status, timings, graph
 version hash, failure kind and reason). It is built from an allowlist: no repository or graph names, paths, file or log
 contents, values, diffs or environment names. Read it before you share it. Without `--output` it goes to stdout;
-`--output` creates a new owner-only file and never replaces one. With `--json` and no `--output` the report is in
+`--output` creates a new file (owner-only on Linux and macOS) and never replaces one. With `--json` and no `--output` the report is in
 `diagnostics_bundle`. It changes nothing in the store, contacts nothing and exits 0 even when a check fails.
 
 The graph path is relative to the current process directory. Shell node
