@@ -89,6 +89,15 @@ type cliIsolation struct {
 	IntegratedCommit string            `json:"integrated_commit,omitempty"`
 	Units            []cliIsolatedUnit `json:"units"`
 	Retained         []cliRetained     `json:"retained"`
+	// Views exists only for a run that built a view (F3.1b).
+	Views []cliView `json:"views,omitempty"`
+}
+
+type cliView struct {
+	NodeID string   `json:"node_id"`
+	Ref    string   `json:"ref"`
+	Commit string   `json:"commit"`
+	Units  []string `json:"units"`
 }
 
 type cliIsolatedUnit struct {
@@ -195,6 +204,9 @@ func isolationForJSON(iso *run.IsolationResult) *cliIsolation {
 		return nil
 	}
 	out := &cliIsolation{BaseSHA: iso.BaseSHA, IntegratedRef: iso.IntegratedRef, IntegratedCommit: iso.IntegratedCommit, Units: []cliIsolatedUnit{}, Retained: []cliRetained{}}
+	for _, v := range iso.Views {
+		out.Views = append(out.Views, cliView{NodeID: v.NodeID, Ref: v.Ref, Commit: v.Commit, Units: append([]string{}, v.Units...)})
+	}
 	for _, u := range iso.Units {
 		out.Units = append(out.Units, cliIsolatedUnit{NodeID: u.NodeID, Ref: u.Ref, Commit: u.Commit, Integrated: u.Integrated})
 	}

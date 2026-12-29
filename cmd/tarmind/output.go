@@ -404,6 +404,9 @@ func renderIsolation(w io.Writer, iso *run.IsolationResult) error {
 		}
 		lines = append(lines, fmt.Sprintf("  unit %s: %s at %s (%s)", u.NodeID, u.Ref, u.Commit, state))
 	}
+	for _, v := range iso.Views {
+		lines = append(lines, fmt.Sprintf("  view of %s: %s at %s (units %s)", v.NodeID, v.Ref, v.Commit, strings.Join(v.Units, ", ")))
+	}
 	for _, r := range iso.Retained {
 		lines = append(lines, fmt.Sprintf("  retained worktree for %s (%s): %s", r.NodeID, r.Reason, r.Path))
 		switch {
