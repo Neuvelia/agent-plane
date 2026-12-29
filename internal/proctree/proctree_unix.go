@@ -276,6 +276,12 @@ func (t *Tree) terminate(ctx context.Context, p Policy) (Outcome, error) {
 		return out, sigErr
 	}
 	stopped := t.waitGone(ctx, out.Grace, p.Escalate, t.look)
+	if stopped == provenGone && sigErr != nil && t.leaderEnded() {
+		// A signal that failed reached nobody, so the tree ended on its own. macOS
+		// answers EPERM for a group of zombies: one that is just ending.
+		out.Method, out.LeaderEnded = MethodAlreadyExited, true
+		return out, nil
+	}
 	if stopped == provenGone {
 		out.Method = MethodGraceful
 		out.Elapsed = time.Since(start)

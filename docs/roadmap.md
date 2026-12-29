@@ -67,7 +67,7 @@ Goal: move graph authoring and execution debugging from terminal to a local IDE.
 | F2.11 | Onboarding + Capability Detection | P1 | F1.1, F1.2 |
 | F2.12 | Graph Templates | P1 | F2.1-F2.4 |
 | F2.13 | Repository List and Manual Folder Add | P1 | F2.11, F2.12; supplies the path a template's `workspace` needs |
-| F2.14 | Agent Nodes in the Desktop Engine | P1 | F2.11, F2.13, F1.2; removes `TARMIND_CODEX_BIN` and the `workspace` fill-in |
+| F2.14 | Agent Nodes in the Desktop Engine | P1 | F2.11, F2.13, F1.2; replaces the Codex path variable and the `workspace` fill-in |
 | F2.15 | Desktop Runner Self-check | P2 | F2.11 (CLI `tarmind self-check` exists); route and welcome-screen button |
 | F2.16 | Desktop/Engine Version Check | P2 | F2.11 |
 
@@ -96,7 +96,7 @@ Goal: make long-running local execution durable and safer.
 | F3.7b | Run Export: Artifact Bundle and Content | P1 | F3.5, F3.7; includes `runs artifact` deferred by F3.5 (ADR-0074 D5, ADR-0075) |
 | F3.7c | Run Export in the API and Run Inspector | P1 | F3.7 (ADR-0075 decision 6) |
 | F3.8 | Secrets References | P0 | F1.1, F3.1; spec: implemented for the `env` provider and Shell nodes (ADR-0029 accepted; Agent `secret_env` and keychain not included) |
-| F3.9 | Permissions / Execution Policy v0 | P0 | F1.2, F3.1, F3.8 |
+| F3.9 | Permissions / Execution Policy v0 | P0 | F1.2, F3.1, F3.8; F3.9a (checks and detection) is implemented, F3.9b (confinement by the operating system) is not started |
 | F3.10 | Cost/Usage Metadata | P1 | F1.1, F3.2 |
 | F3.11 | Local Diagnostics | P1 | F3.2, F3.4 |
 | F3.12 | Using Docker | P2 | F2.11, F3.1, F3.9; F2.11 only reports whether Docker exists, this feature would run units in a container |

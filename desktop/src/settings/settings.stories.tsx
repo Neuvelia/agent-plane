@@ -156,7 +156,7 @@ const configured: AgentSettings = {
   ignored: false,
   pending: false,
   adapters: [
-    agentRow('codex', 'Codex', { file: 'codex', source: 'env_fallback' }),
+    agentRow('codex', 'Codex', { file: 'codex', source: 'chosen' }),
     agentRow('claude', 'Claude Code', { file: 'claude', source: 'chosen', env: [{ name: 'ANTHROPIC_API_KEY', set: true }] }),
     agentRow('cursor-agent', 'Cursor CLI', { env: [{ name: 'CURSOR_API_KEY', set: false }] }),
     agentRow('gemini', 'Gemini CLI', { env: [{ name: 'GEMINI_API_KEY', set: false }] }),

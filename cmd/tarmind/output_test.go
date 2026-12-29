@@ -67,3 +67,19 @@ func TestAwaitWatchOutputReturnsRenderError(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 }
+
+// A node that a hangup stopped has no end: the replay still prints its last,
+// unterminated line, and the event as text (ADR-0091).
+func TestReplayOfASuspendedRun(t *testing.T) {
+	var out, errOut bytes.Buffer
+	log := []events.Event{
+		{Type: events.LogChunk, NodeID: "work", Payload: events.LogChunkPayload{Stream: events.Stdout, Data: []byte("half")}},
+		{Type: events.RunInterrupted, Payload: events.RunInterruptedPayload{Reason: events.InterruptedHangup}},
+	}
+	if err := newEventRenderer(&out, &errOut, false).replay(log); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "half\n") || errOut.String() != "Run interrupted (hangup)\n" {
+		t.Fatalf("%q %q", out.String(), errOut.String())
+	}
+}

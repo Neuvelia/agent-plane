@@ -29,7 +29,7 @@ export interface CompareSide {
   attempt: Attempt
   /** The engine's outcome, `interrupted` for an unfinished attempt of a run that is no longer running, or undefined while running. */
   outcome?: string
-  /** attempt_started to attempt_finished, from event timestamps. Undefined when either is missing. */
+  /** The attempt's own time, see Attempt.durationMs. Undefined when it is not known. */
   attemptMs?: number
   check?: CheckView
   files?: FileRow[]
@@ -148,8 +148,6 @@ function betweenAttempts(n: NodeView, a: Attempt, b: Attempt, kind: string | und
 
 function side(run: RunView, n: NodeView, a: Attempt, other: Attempt, kind: string | undefined): CompareSide {
   const runActive = run.status === 'running'
-  const start = ms(a.startedAt)
-  const end = ms(a.finishedAt)
   const scope = scopeOf(a.check)
   const recorded = recordedDiff(a, kind, runActive)
   const outside = new Set(scope.kind === 'checked' ? scope.paths : [])
@@ -157,7 +155,7 @@ function side(run: RunView, n: NodeView, a: Attempt, other: Attempt, kind: strin
   const s: CompareSide = {
     attempt: a,
     outcome: a.outcome ?? (runActive && !a.nodeRunLost ? undefined : 'interrupted'),
-    attemptMs: start !== undefined && end !== undefined ? Math.max(0, end - start) : undefined,
+    attemptMs: a.durationMs,
     check: a.check,
     scope,
     accepted: a.outcome === 'accepted' && n.status === 'succeeded',

@@ -35,6 +35,20 @@ func TestReasonOfFindsTypedCauseOnly(t *testing.T) {
 	}
 }
 
+func TestIsHangupReadsTheTypedCauseOnly(t *testing.T) {
+	hangup := CancelCause{Reason: CancelInterrupt, Hangup: true}
+	for _, cause := range []error{hangup, &hangup, fmt.Errorf("stopping: %w", hangup)} {
+		if reason, ok := ReasonOf(cause); !IsHangup(cause) || !ok || reason != CancelInterrupt {
+			t.Errorf("%v: hangup %v, reason %q", cause, IsHangup(cause), reason)
+		}
+	}
+	for _, cause := range []error{nil, context.Canceled, CancelCause{Reason: CancelInterrupt}, errors.New("hangup"), (*CancelCause)(nil)} {
+		if IsHangup(cause) {
+			t.Errorf("%v is no hangup", cause)
+		}
+	}
+}
+
 func TestReasonOfReadsContextCause(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	cancel(CancelCause{Reason: CancelSiblingFailed, Node: "left"})

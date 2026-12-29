@@ -63,6 +63,9 @@ func cloneLifecyclePayload(payload Payload) (Payload, bool) {
 		p.DurationMS = cloneInt64(p.DurationMS)
 		p.ValueRef = cloneValueRef(p.ValueRef)
 		return p, true
+	case AttemptFinishedPayload:
+		p.DurationMS = cloneInt64(p.DurationMS)
+		return p, true
 	case RunResumedPayload:
 		return p.Clone(), true
 	case NodeTerminatedPayload:

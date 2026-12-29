@@ -203,7 +203,7 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 // nonzero status is copilot_process_exit and never carries provider output.
 func processFailure(ctx context.Context, stream *progress, err error) error {
 	if stream.err != nil {
-		return stream.err
+		return cliproc.WithTermination(stream.err, err)
 	}
 	if err == nil {
 		return nil

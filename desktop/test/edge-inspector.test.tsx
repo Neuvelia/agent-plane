@@ -59,8 +59,13 @@ const FAST = 'fast.outputs.stdout'
 const EVIDENCE = 'flaky.outputs.json'
 
 describe('edge value states and their precedence', () => {
-  it('the recorded runs the stories use are of the version of the graph they open', () => {
-    expect((demoOpen as unknown as { version: string }).version).toBe(VERSION)
+  // The recordings predate ADR-0092, which renamed the variable the script of `flaky` reads and so
+  // changed the graph's version. The stories list them as runs of the version they open.
+  it('the recorded runs the stories use are one version of the graph they open, with the same steps', () => {
+    for (const events of [recorded, demoApprove, demoReject] as unknown as ApEvent[][]) {
+      expect(new Set(events.map((e) => e.graph_version))).toEqual(new Set([VERSION]))
+      expect([...new Set(events.flatMap((e) => (e.node_id ? [e.node_id] : [])))].sort()).toEqual(Object.keys(demo.nodes).sort())
+    }
   })
 
   it('a recorded value is the value state, with its provenance [F2.3-AC1]', () => {

@@ -35,9 +35,12 @@ jobs:
     permissions:
       contents: read
       issues: write
-    # Events of one issue run in order; a later run sees the earlier result.
+    # Events of one issue run in order; a later run sees the earlier result. A
+    # group keeps only one waiting run, so an edit of the issue itself gets its
+    # own: otherwise a quick second event could drop the run that takes
+    # claude-ready away after an untrusted edit.
     concurrency:
-      group: issue-labels-${{ github.event.issue.number }}
+      group: issue-labels-${{ github.event.issue.number }}${{ github.event_name == 'issues' && github.event.action == 'edited' && format('-edit-{0}', github.run_id) || '' }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4

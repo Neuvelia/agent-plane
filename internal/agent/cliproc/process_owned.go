@@ -52,7 +52,7 @@ func classify(ctx context.Context, waitErr error, c cancellation) error {
 	case errors.As(c.err, &leak):
 		return newError(StageShutdown, errors.Join(ctx.Err(), c.err), &c.outcome)
 	case c.err != nil:
-		return newError(StageShutdown, c.err, nil)
+		return newError(StageShutdown, c.err, &c.outcome)
 	case c.requested && (waitErr != nil || !endedBefore(c.outcome)):
 		return newError(StageCancelled, errors.Join(ctx.Err(), context.Cause(ctx)), &c.outcome)
 	case errors.Is(waitErr, exec.ErrWaitDelay):

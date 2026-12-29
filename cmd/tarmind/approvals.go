@@ -34,6 +34,8 @@ type cliDecisions struct {
 	// same time, but a person answers one question at a time, and one
 	// terminal reader must never be shared between concurrent readers.
 	turn chan struct{}
+	// wait is the time a cancellation has after the end of the input.
+	wait hangupWait
 }
 
 //nolint:gocognit,gocyclo // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
@@ -69,12 +71,12 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 		for {
 			fmt.Fprint(c.out, "Approve? [y/n] ")
 			line, err := c.prompt.ReadString('\n')
+			if err != nil {
+				return // a line cut by the end of the input is no answer
+			}
 			answer := strings.ToLower(strings.TrimSpace(line))
 			if answer == "y" || answer == "yes" || answer == "n" || answer == "no" {
 				answers <- answer
-				return
-			}
-			if err != nil {
 				return
 			}
 		}
@@ -88,10 +90,20 @@ func (c cliDecisions) Decide(ctx context.Context, req run.ApprovalRequest) (run.
 		return run.Decision{}, ctx.Err()
 	case answer, ok := <-answers:
 		if !ok {
-			return run.Decision{}, errors.New("terminal closed before a decision")
+			return run.Decision{}, c.endOfInput(ctx)
 		}
 		return run.Decision{Approve: strings.HasPrefix(answer, "y"), Comment: "decided interactively"}, nil
 	}
+}
+
+// endOfInput is why a prompt whose input ended has no decision: the
+// cancellation of a terminal that closed, else the end itself. Without the wait
+// a hangup would be recorded as a failed node and exit 4 (#509).
+func (c cliDecisions) endOfInput(ctx context.Context) error {
+	if c.wait.cancelled(ctx) {
+		return ctx.Err()
+	}
+	return errors.New("terminal closed before a decision")
 }
 
 // continuation starts every line of a prompt or context value after its first,
@@ -168,6 +180,7 @@ func decisionProvider(def *graph.Definition, approve, reject inputFlags, interac
 	if interactive {
 		provider.prompt = bufio.NewReader(stdin)
 		provider.turn = make(chan struct{}, 1)
+		provider.wait = newHangupWait(stdin)
 		return provider, nil
 	}
 	for _, id := range ids {

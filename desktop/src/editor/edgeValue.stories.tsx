@@ -13,7 +13,8 @@ import { useGraphDocument } from './useGraphDocument'
 
 // The edge inspector's states (F2.3 requirement 17). Every run is a recorded event stream of
 // the demo graph: demo-approve-values.json (schema 10, recording on), demo-approve.json and
-// demo-reject.json (schema 9). A story that needs another state changes or drops ONE value
+// demo-reject.json (schema 9), listed as runs of the opened version (they predate the variable
+// rename of ADR-0092). A story that needs another state changes or drops ONE value
 // event of that stream, as a run with another input or recording off would have recorded it.
 const meta: Meta = { title: 'Screens/Edge inspector' }
 export default meta

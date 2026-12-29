@@ -10,6 +10,7 @@ before changing a document, operation or save flow.
 | --- | --- |
 | Pure draft, history, analysis and run gating state | `doc.ts` |
 | Async open/create/edit/validate/save/run orchestration | `useGraphDocument.ts` |
+| Saves asked for while another one waits or writes (#547) | `saveQueue.ts`, `settleAndWrite` in `useGraphDocument.ts` |
 | Typed bridge calls and response mapping | `api.ts`, `types.ts`, `hash.ts` |
 | Editor v2 layout: views, banners, inspector slot, drawer and status bar (F2.1b) | `EditorScreen.tsx`, `HeaderBar.tsx`, `SidePanel.tsx`, `IssuesPanel.tsx`, `editor-v2.css` |
 | Graph menu, step menu, dock and view controls; menu keyboard and motion | `GraphMenu.tsx`, `StepMenu.tsx`, `CanvasChrome.tsx`, `Menu.tsx` (presence and key model shared with the profile menu: `../ui/presence.ts`, `../ui/menuKeys.ts`) |
@@ -37,14 +38,28 @@ before changing a document, operation or save flow.
   validation answer for older text is ignored. A canvas operation sends
   the text on screen with its SHA-256 `base_hash` to `/graphs/edit`; it does
   not write the file. Accept its returned text and analysis as one undo step
-  only if the person has not typed or switched documents meanwhile. Keep
+  only if the same document is open and its draft is still the text that was
+  sent; otherwise drop the edit with the reason. Edits made faster than the
+  engine answers go through one queue per open graph (`opQueue.ts`, F2.2
+  requirement 8). Only setting or clearing a single value waits for the
+  unanswered edits and is applied to their result, also when one of them was
+  refused. It does not wait behind an edit that may take its target away
+  (`movesTargets`: a rename, a removal, a change of a port, a loop or a Gate
+  kind). Every other edit is sent at once with the text on screen. A waiting
+  edit is dropped when the draft is typed in, undone, redone or reloaded, or
+  when an edit that may take its target away is made. A dropped edit counts in
+  `refused`, so "Save" on the way out answers no. A new operation
+  that can take away the node, port, loop or field a single value is set on
+  belongs in `movesTargets`. Keep
   typing coalescing, the shared undo/redo history and its 200-step bound.
 - The hash used for an edit identifies the draft text. The `base_hash` sent
   to `/graphs/save` identifies the file bytes last opened or saved; `null`
   requests create-if-absent. Keep these preconditions separate. A refused
   save must not advance `savedText`/`savedHash` or silently overwrite a changed
   file. On focus, a clean draft may reload an outside change; a dirty draft
-  presents a conflict. `Keep mine` uses the reported current hash for a
+  presents a conflict. Save, Save and run and Save on the way out write only through
+  `settleAndWrite`: it waits for the changes of that graph already sent, stops with the reason
+  when one was refused, and stops silently when another graph is open by then. `Keep mine` uses the reported current hash for a
   changed file, `null` to recreate a missing file, or a fresh stat result
   when another file appeared. `Reload` replaces draft and history. Guard
   leaving with unsaved text.
@@ -116,6 +131,8 @@ and the F2.4 Issues panel are present; F2.3 E5a.2-E5a.3 (Bindings panel, graph i
 
 - Edge inspector states, text safety, JSON formatting and Copy: `desktop/test/edge-inspector.test.tsx`; stories `edgeValue.stories.tsx`.
 - Draft/history, stale validation and run gating: `desktop/test/editor-doc.test.ts`.
+- Edits made faster than the engine answers (which wait, which are dropped): `desktop/test/edit-queue.test.tsx`.
+- Save and Save and run with a change unanswered or a write in progress: `desktop/test/save-waits.test.tsx`.
 - Editor v2 header, status bar, drawer and step cards: `desktop/test/editor-v2.test.tsx`, `desktop/test/card-model.test.ts`; artboard stories `Design*` in `editor.stories.tsx`.
 - The plus: `desktop/test/add-after.test.tsx`; the same batches against the edit package in
   `internal/adapter/yamlgraph/edit/add_after_test.go` (fixture `add-after-batches.json`). A preview without a

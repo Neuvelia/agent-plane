@@ -223,7 +223,7 @@ func (a Adapter) execute(ctx context.Context, in agent.AgentExecutionInput, log 
 		return out, cliproc.WithTermination(verr, err)
 	}
 	if stream.err != nil {
-		return out, stream.err
+		return out, cliproc.WithTermination(stream.err, err)
 	}
 	if err != nil {
 		return out, processFailure(ctx, err)
