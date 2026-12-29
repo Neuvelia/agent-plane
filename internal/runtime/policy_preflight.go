@@ -78,15 +78,20 @@ type policyPreparation struct {
 // permission or an escaping root in enforce mode is a preflight error, so no
 // secret is read and no event is written for such a run. In audit mode an
 // escaping root blocks nothing: it is recorded as a warning (owner decision
-// 2026-12-22 on PR #401).
-func preflightPolicy(ctx context.Context, definition *graph.Definition, plan graph.SecretPlan, options PolicyOptions) (policyPreparation, error) {
+// 2026-12-22 on PR #401). idle lists the nodes a resume keeps.
+func preflightPolicy(ctx context.Context, definition *graph.Definition, options PolicyOptions, idle []string) (policyPreparation, error) {
+	plan := graph.PlanSecrets(definition)
 	declared := graph.DeclaresExecutionPolicy(definition)
 	if !declared && plan.Empty() {
 		return policyPreparation{}, nil
 	}
 	machine := permissions.Machine{
 		Facts: permissions.ProbeFacts(ctx, options.Prober), Mechanisms: options.Mechanisms,
-		WorkTrees: permissions.ObserveWorkTrees(ctx, definition, options.WorkTrees),
+		WorkTrees: permissions.ObserveWorkTrees(ctx, definition, options.WorkTrees), Idle: idle,
+	}
+	// A cancelled probe answers "nothing observed": never refuse a node for it.
+	if err := ctx.Err(); err != nil {
+		return policyPreparation{}, err
 	}
 	report, err := permissions.BuildForRunner(definition, options.Mode, machine)
 	if err != nil {

@@ -61,10 +61,14 @@ type Machine struct {
 	// WorkTrees holds the IDs of the Shell and Agent nodes whose root is a Git
 	// work tree (ObserveWorkTrees). An absent node is unobserved.
 	WorkTrees map[string]bool
+	// Idle lists the nodes a resume keeps: they do not execute, so their secret
+	// is not delivered and needs no scan.
+	Idle []string
 }
 
-// observes reports whether Git evidence can show what node id changed: the rule
-// under which its scan window opens (F3.8 requirement 13).
+// observes reports whether Git evidence is expected to show what node id
+// changed. Where it is not, the node's scan window cannot open (F3.8
+// requirement 13).
 func (m Machine) observes(id string) bool {
 	return m.Facts.GitEvidence && m.WorkTrees[id]
 }
@@ -74,7 +78,8 @@ func (m Machine) observes(id string) bool {
 type WorkTreeProber interface {
 	// WorkTreeRoot reports whether dir, resolved against the runner's working
 	// directory and through symbolic links, is the root of a non-bare Git work
-	// tree with a commit, as F1.8 resolves a workspace; a subdirectory is not.
+	// tree with a commit, as F1.8 resolves a workspace, whose index Git evidence
+	// can capture (no submodule, no unresolved merge); a subdirectory is not.
 	// An empty dir is the runner's working directory. Any failure is false.
 	WorkTreeRoot(ctx context.Context, dir string) bool
 }

@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +14,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/app/permissions"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
@@ -160,6 +162,25 @@ func TestPolicyPipelineOrderBeforeRunStarted(t *testing.T) {
 	}
 	if got := denied.list(); len(got) != 0 {
 		t.Fatalf("a denied grant must not be read, reported or recorded: %v", got)
+	}
+}
+
+// cancellingWorkTree is hung up while it is asked, so it observes nothing.
+type cancellingWorkTree struct{ cancel context.CancelFunc }
+
+func (c cancellingWorkTree) WorkTreeRoot(context.Context, string) bool { c.cancel(); return false }
+
+// A preflight cancelled during the Git probe reports the cancel, not a policy
+// refusal with advice that does not apply (#455).
+func TestCancelDuringTheWorkTreeProbeIsNotAPolicyRefusal(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	options := policyOptions(ghResolver(), &persisted{}, graph.PolicyModeEnforce, permissions.Facts{GitEvidence: true})
+	options.Policy.WorkTrees = cancellingWorkTree{cancel}
+	_, err := Run(ctx, withPolicy(ghDefinition(), "a", map[string]any{"network": "on"}), nil, newReceiver(), options)
+	var refused *run.PreflightError
+	if !errors.Is(err, context.Canceled) || errors.As(err, &refused) {
+		t.Fatalf("err = %v, want only context.Canceled", err)
 	}
 }
 

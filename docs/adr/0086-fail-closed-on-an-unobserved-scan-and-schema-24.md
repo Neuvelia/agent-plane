@@ -66,12 +66,13 @@ policy had already blocked gets no second violation, and a cancelled or interrup
 vocabulary and schema do not change.
 
 **Amendment 2026-12-29 (#455 decision 1 = A; decided in chat on 2026-12-29, confirmed by merging).** Enforce preflight
-refuses a node that holds a secret when it can already see that the scan window will not open: the node's cwd is not the
-root of a Git work tree with a commit and the node has no `isolation: worktree`, or the machine has no Git evidence
-(Windows). The diagnostics are the existing `policy_unenforceable`, at `nodes.<id>.config.secret_env` and with the
-remedy, and `secret_policy_denied`. Nothing starts, no secret is read and no event is written. The check uses the Git
-answer the permissions report already takes once per run, so it costs no further Git call. Decision 1 stays as the
-fallback for a window that becomes unreadable later. Audit mode, the report's schema and the event schema do not change.
+refuses a node that holds a secret when it can already see that the scan window will not open: the node has no
+`isolation: worktree` and its cwd is not the root of a Git work tree with a commit, or that work tree has a submodule or
+an unresolved merge, or the machine has no Git evidence (Windows). The diagnostics are the existing `policy_unenforceable`, at `nodes.<id>.config.secret_env` and with the
+remedy, and `secret_policy_denied`. Nothing starts, no secret is read and no event is written. The check extends the Git
+answer the permissions report already takes once per run with one listing of the index; it reads no file, because a full
+snapshot would double the cost of the window. Decision 1 therefore stays as the fallback for an untracked nested
+repository, an unreadable file and a window that becomes unreadable later. A node a resume keeps is not checked. Audit mode, the report's schema and the event schema do not change.
 Consequence: a graph whose earlier node creates the repository in which a later node uses a secret is refused in enforce
 mode.
 
@@ -124,8 +125,8 @@ Cons:
 
 - **An enforce run with secrets now needs an observable workspace.** A granted node whose cwd is not the root of a
   Git work tree with a commit (a subdirectory, a directory outside Git, Windows) runs and is then blocked. Since the
-  amendment of 2026-12-29 (#455 decision 1) preflight refuses it before anything runs. The fix is to run the node at a work tree root or under
-  `isolation: worktree`, or to use audit mode.
+  amendment of 2026-12-29 (#455 decision 1) preflight refuses these cases before anything runs. The fix is to run the
+  node at a work tree root or under `isolation: worktree`, or to use audit mode.
 - A graph with secrets and no `policy` (audit, `policy_evaluated` since F3.9a T4) records one `scan_unobserved`
   violation per granted node run whose window could not be read, for example in a directory outside Git.
 - Every event is now stamped 24, so goldens and desktop fixtures that record a run change their schema number.

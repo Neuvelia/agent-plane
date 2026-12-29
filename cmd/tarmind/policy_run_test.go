@@ -142,7 +142,8 @@ func leakNodeIn(cwd string) string {
 
 // Requirement 10 (#455 decision 1 = A): an enforce run refuses, before anything
 // starts, a node that holds a secret where Git cannot show what it changed:
-// outside Git, below the repository root, or in a repository without a commit.
+// outside Git, below the repository root, in a repository without a commit or
+// in one with a submodule.
 // The refusal names the remedy; nothing is stored. Audit mode runs the same node.
 //
 // roadmap: F3.9-AC12
@@ -155,7 +156,9 @@ func TestRunEnforceRefusesASecretItCannotScanFor(t *testing.T) {
 	}
 	unborn := plainDir(t)
 	isolationGit(t, unborn, "init", "-q")
-	for name, cwd := range map[string]string{"outside git": plainDir(t), "below the root": below, "no commit": unborn} {
+	submodule := scanRepo(t)
+	isolationGit(t, submodule, "update-index", "--add", "--cacheinfo", "160000,"+isolationGit(t, submodule, "rev-parse", "HEAD")+",mod")
+	for name, cwd := range map[string]string{"outside git": plainDir(t), "below the root": below, "no commit": unborn, "submodule": submodule} {
 		t.Run(name, func(t *testing.T) {
 			marker := filepath.Join(t.TempDir(), "started")
 			node := "  w:\n    type: shell\n    config: {command: /bin/sh, args: [-c, 'touch \"$0\"', " + quote(marker) + "], cwd: " + quote(cwd) + ", secret_env: {GH_TOKEN: tok}, policy: {network: on}}\n"
@@ -181,6 +184,26 @@ func TestRunEnforceRefusesASecretItCannotScanFor(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The runtime block of requirement 10 on the real scanner: preflight does not
+// look for an untracked nested repository, whose content Git does not show, so
+// the node runs and is then blocked, and no output holds the secret.
+//
+// roadmap: F3.9-AC11, F3.9-AC12
+func TestRunEnforceBlocksASecretWhoseWindowCannotOpen(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/base64")
+	t.Setenv(deliveryEnvName, deliveryValue)
+	repo := scanRepo(t)
+	isolationGit(t, repo, "init", "-q", "nested")
+	path, store := writeGraph(t, secretGraphText(leakNodeIn(repo))), t.TempDir()
+	code, stdout, stderr := invoke(t, context.Background(), "run", path, "--store-dir", store, "--policy-mode", "enforce")
+	if code != exitRun || !strings.Contains(stdout+stderr, "scan_unobserved") || !strings.Contains(stdout+stderr, "root of a Git work tree") {
+		t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	testenv.AssertNoSecretText(t, "output", stdout+stderr, deliveryValue)
+	testenv.AssertNoSecretBytes(t, store, deliveryValue)
+	assertStoreHoldsRun(t, store)
 }
 
 // Owner decision N3 of #376: serve --policy-mode applies to every run the

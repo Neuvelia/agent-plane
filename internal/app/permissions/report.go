@@ -2,6 +2,7 @@ package permissions
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -88,7 +89,7 @@ func BuildForRunner(definition *graph.Definition, runner graph.PolicyMode, machi
 			return Report{}, err
 		}
 		node.Secrets = secretNames(grants[id])
-		node.secretsUnobserved = len(node.Secrets) > 0 && !machine.observes(id)
+		node.secretsUnobserved = len(node.Secrets) > 0 && !machine.observes(id) && !slices.Contains(machine.Idle, id)
 		report.Nodes = append(report.Nodes, node)
 	}
 	return report, nil

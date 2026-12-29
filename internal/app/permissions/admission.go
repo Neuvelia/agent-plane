@@ -36,9 +36,9 @@ type Admission struct {
 // refused and every grant is admitted. In enforce mode a requested permission
 // that this machine can only detect, not observe or not enforce at all is
 // policy_unenforceable, and so is a secret whose node works where nothing can
-// show that the secret stayed out of the files (#455 decision 1); a node holding
-// a secret must declare network; and a node with any of these faults has none of
-// its grants admitted (secret_policy_denied, one per secret). Nodes are visited in report order, which is ID order.
+// show that the secret stayed out of the files (#455 decision 1); a node
+// holding a secret must declare network; and a node with any of these faults
+// has none of its grants admitted (secret_policy_denied, one per secret). Nodes are visited in report order, which is ID order.
 func Admit(report Report) Admission {
 	admission := Admission{Denied: map[string]bool{}}
 	if report.Mode != events.PolicyModeEnforce {
@@ -84,7 +84,7 @@ func nodeFaults(node NodeReport) []Fault {
 		faults = append(faults, Fault{
 			Code: CodeUnenforceable, Node: node.ID, Path: secretEnvPath(node.ID),
 			Message:    fmt.Sprintf("node %q holds a secret and its workspace cannot be checked for it", node.ID),
-			Suggestion: "on Linux or macOS, run the node with its cwd at the root of a Git work tree that has a commit, or with isolation: worktree; or use audit mode, which records the gap and does not block",
+			Suggestion: "on Linux or macOS, run the node with its cwd at the root of a Git work tree that has a commit, no submodules and no unresolved merge, or with isolation: worktree; or use audit mode, which records the gap and does not block. A Git that does not answer in time gives the same finding",
 		})
 	}
 	if len(node.Secrets) > 0 && !networkDeclared {
