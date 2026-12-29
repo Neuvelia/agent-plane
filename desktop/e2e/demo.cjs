@@ -1441,9 +1441,10 @@ async function secondStart(previous) {
     await page.waitForSelector('[data-testid="setup-agent-list"], [data-testid="setup-no-agents"]')
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'setup-heading', 'a new step moves focus to its heading')
     // The engine's report is under the closed technical details, with the sidecar's version.
-    const engineVersion = require('node:child_process').execFileSync(env.TARMIND_BIN, ['version'], { encoding: 'utf8', ...syncBound }).trim()
+    const engineVersion = require('node:child_process').execFileSync(env.TARMIND_BIN, ['version'], { encoding: 'utf8', ...syncBound }).split('\n')[0].trim()
+    assert.ok(engineVersion, 'the first line of tarmind version is the bare version')
     const technical = await page.textContent('[data-testid="setup-technical-text"]')
-    assert.ok(technical.includes(engineVersion.split(/\s+/).pop()), 'technical details show the sidecar version')
+    assert.ok(technical.includes(engineVersion), 'technical details show the sidecar version')
     // The desktop engine is started without adapter binaries, so no agent row says it is connected.
     assert.equal(await page.$$eval('[data-testid^="setup-agent-"][data-state="connected"]', (els) => els.length), 0)
     assert.match(await page.textContent('[data-testid="cap-announce"]'), /^Checked at /)

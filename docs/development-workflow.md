@@ -137,7 +137,7 @@ other non-Markdown path outside `desktop/` and for `desktop/test/fixtures/`,
 `desktop/src/agentVerification.json` and `desktop/electron/knownProviderEnv.json`,
 which Go tests read. `desktop` runs for
 `desktop/`, the sidecar sources (`cmd/`, `internal/`, `go.mod`, `go.sum`,
-`Makefile`), `.agents/` and `.github/`. Pushes to `main`, manual runs and a
+`Makefile`), `scripts/versionstamp/` (it stamps the packaged sidecar), `.agents/` and `.github/`. Pushes to `main`, manual runs and a
 failed `detect` run every job. A skipped job counts as passed for a required
 check.
 
