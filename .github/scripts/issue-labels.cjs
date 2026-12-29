@@ -23,13 +23,15 @@ const LABELS = [
 
 // The issue forms (.github/ISSUE_TEMPLATE) render the dropdown as
 // "### Autonomy" followed by the chosen option.
-const AUTONOMY = /^###\s+Autonomy\s*\n+\s*(.+?)\s*$/m;
+const AUTONOMY = /^###\s+Autonomy\s*$/;
 
 function autonomyChoice(body) {
-  const match = AUTONOMY.exec(body || '');
-  if (!match) return null;
-  if (match[1].startsWith('Claude can take it')) return READY;
-  if (match[1].startsWith('Needs me')) return OWNER;
+  const lines = (body || '').split('\n');
+  const heading = lines.findIndex((line) => AUTONOMY.test(line));
+  if (heading === -1) return null;
+  const answer = (lines.slice(heading + 1).find((line) => line.trim() !== '') || '').trim();
+  if (answer.startsWith('Claude can take it')) return READY;
+  if (answer.startsWith('Needs me')) return OWNER;
   return null;
 }
 
@@ -65,7 +67,8 @@ function plan({ labels, action, eventLabel, body, authorTrusted = false }) {
 // decide applies the owner's ticked decisions to a needs-owner issue. It
 // returns the labels the issue should have and a follow-up note (or null). It
 // only acts when every decision has exactly one ticked option; the note carries
-// a hidden key so the same answers are reported once.
+// a hidden key so the same answers are reported once. recheck is the note to post
+// instead when the issue turns out to have changed since the ticks were set.
 function decide({ labels, text }) {
   const result = decisions.evaluate(decisions.parse(text));
   if (!result || !result.complete || !labels.includes(OWNER)) return { labels, note: null };
@@ -83,7 +86,11 @@ function decide({ labels, text }) {
     return { labels, note: `${key}\nAll chosen options lead to \`claude-ready\`, but ${names} keeps the issue \`needs-owner\`. Remove it if the decision leaves a bounded task.` };
   }
   const next = labels.filter((name) => name !== OWNER).concat(READY);
-  return { labels: next, note: `${key}\nAll owner decisions are ticked and lead to \`claude-ready\`. The issue is now \`claude-ready\`.` };
+  return {
+    labels: next,
+    note: `${key}\nAll owner decisions are ticked and lead to \`claude-ready\`. The issue is now \`claude-ready\`.`,
+    recheck: `<!-- owner-decisions-recheck: ${decisions.summary(result.chosen)} -->\nAll owner decisions are ticked and lead to \`claude-ready\`, but the title or text of the issue changed after that. Please read it again and set \`claude-ready\` by hand if it is still right.`,
+  };
 }
 
 // TRUSTED is the minimum permission of the person whose edit or new issue may
@@ -141,46 +148,96 @@ async function postOnce(github, repo, number, note) {
   await github.rest.issues.createComment({ ...repo, issue_number: number, body: note + footer });
 }
 
-async function applyLabels(github, repo, number, before, after) {
+// removeLabel accepts that another run has already removed the label.
+async function removeLabel(github, repo, number, name) {
+  try {
+    await github.rest.issues.removeLabel({ ...repo, issue_number: number, name });
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+}
+
+// applyLabels takes claude-ready away before anything else can fail. After
+// adding labels it asks stillValid; when that is false or fails, it takes the
+// added labels away again, keeps the old ones and returns null.
+async function applyLabels(github, repo, number, before, after, stillValid) {
   const add = after.filter((name) => !before.includes(name));
   const remove = before.filter((name) => !after.includes(name));
+  if (remove.includes(READY)) await removeLabel(github, repo, number, READY);
   if (add.length > 0) await github.rest.issues.addLabels({ ...repo, issue_number: number, labels: add });
-  for (const name of remove) await github.rest.issues.removeLabel({ ...repo, issue_number: number, name });
+  let valid = false;
+  try {
+    valid = await stillValid();
+  } finally {
+    if (!valid) for (const name of add) await removeLabel(github, repo, number, name);
+  }
+  if (!valid) return null;
+  for (const name of remove.filter((other) => other !== READY)) await removeLabel(github, repo, number, name);
   return { add, remove };
+}
+
+// sameContent says whether the issue still has the title and text of the event.
+function sameContent(seen, now) {
+  return seen.title === now.title && (seen.body || '') === (now.body || '');
 }
 
 // run handles one issues or issue_comment event. It reads the labels again
 // instead of trusting the payload's, because several events of one edit run one
-// after another.
+// after another. The text of an edit is parsed only when its sender is trusted.
+//
+// claude-ready from ticked decisions approves the issue the owner saw, which is
+// the one in the event (also in a comment event). An author without write access
+// can edit it at any time, so it is compared right before and after labelling: an
+// edit before the label is seen here, a later one starts a run that sees the label.
 async function run({ github, context, core }) {
   const repo = context.repo;
-  const number = context.payload.issue.number;
+  const { payload } = context;
+  const number = payload.issue.number;
+  const readIssue = async () => (await github.rest.issues.get({ ...repo, issue_number: number })).data;
+
+  let lookupError = null;
+  const senderTrusted = payload.action === 'edited' && (await userTrusted(github, repo, payload.sender).catch((error) => {
+    lookupError = error;
+    return false;
+  }));
+  const text = senderTrusted ? answeredText(context) : null;
+  const editsTrusted = text !== null && (await userTrusted(github, repo, payload.issue.user));
   await ensureLabels(github, repo);
-  const { data: issue } = await github.rest.issues.get({ ...repo, issue_number: number });
+  const issue = await readIssue();
   const current = issue.labels.map((label) => (typeof label === 'string' ? label : label.name));
 
   let labels = current;
   let note = null;
-  const text = answeredText(context);
-  if (contentEdited(context) && current.includes(READY) && !(await userTrusted(github, repo, context.payload.sender))) {
+  let recheck;
+  if (contentEdited(context) && current.includes(READY) && !senderTrusted) {
     // claude-ready approved the old text; the issue has to be classified again.
     labels = current.filter((name) => name !== READY);
-  } else if (text && (await userTrusted(github, repo, context.payload.sender))) {
-    ({ labels, note } = decide({ labels: current, text }));
+  } else if (text !== null) {
+    ({ labels, note, recheck } = decide({ labels: current, text }));
   }
-  const asksReady = context.eventName === 'issues' && context.payload.action === 'opened' && autonomyChoice(issue.body) === READY;
+  let compare = Boolean(recheck) && !editsTrusted;
+  if (compare && !sameContent(payload.issue, issue)) {
+    labels = current;
+    note = recheck;
+    compare = false;
+  }
+  const asksReady = context.eventName === 'issues' && payload.action === 'opened' && autonomyChoice(issue.body) === READY;
   const authorTrusted = asksReady && (await userTrusted(github, repo, issue.user));
   const fix = plan({
     labels,
-    action: labels === current ? context.payload.action : 'labeled',
-    eventLabel: labels === current ? (context.payload.label ? context.payload.label.name : null) : READY,
+    action: labels === current ? payload.action : 'labeled',
+    eventLabel: labels === current ? (payload.label ? payload.label.name : null) : READY,
     body: issue.body,
     authorTrusted,
   });
   const after = labels.filter((name) => !fix.remove.includes(name)).concat(fix.add);
-  const changed = await applyLabels(github, repo, number, current, after);
+  const stillValid = async () => !compare || sameContent(payload.issue, await readIssue());
+  const changed = await applyLabels(github, repo, number, current, after, stillValid);
+  if (changed === null) note = recheck;
   if (note) await postOnce(github, repo, number, note);
-  core.info(`#${number}: add [${changed.add.join(', ')}], remove [${changed.remove.join(', ')}]${note ? ', decisions noted' : ''}`);
+  const { add, remove } = changed || { add: [], remove: [] };
+  core.info(`#${number}: add [${add.join(', ')}], remove [${remove.join(', ')}]${note ? ', decisions noted' : ''}`);
+  if (lookupError) throw lookupError;
 }
 
 module.exports = { plan, decide, run, autonomyChoice, LABELS, BLOCKING };

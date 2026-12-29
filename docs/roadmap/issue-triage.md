@@ -119,6 +119,10 @@ ticks in the `## Owner decisions` section of an issue body or a comment, on a
 - nothing happens until every decision has exactly one ticked option;
 - if every chosen option is `→ ready` and no blocking label is set, it swaps
   `needs-owner` for `claude-ready` and comments that it did;
+- if the author of the issue has no write access and its title or text is no
+  longer what it was when the last box was ticked, the label stays (or is taken
+  away again) and a comment asks the owner to read the issue again and set
+  `claude-ready` by hand;
 - if a chosen option leads elsewhere (`→ ADR`, `→ spec`, `→ split`, `→ blocked`,
   `→ close`, or no marker), the label stays and it comments the next steps
   (`D1 → adr, ...`);
@@ -139,9 +143,13 @@ itself counts:
   decision in someone else's text, check the ones already ticked;
 - HTML comments and fenced code blocks are ignored. A text with more than one
   Owner decisions section, or with other markup that can hide text (such as a
-  comment opened in the middle of a line and not closed there), is not acted on;
+  comment opened in the middle of a line and not closed there, a raw HTML tag in
+  the section, or a Unicode line separator), is not acted on;
+- a line in the section that looks like a decision or an option but is written
+  differently (`### D2.`, `__D2.__`, `+ [ ]`) keeps the answers incomplete;
 - when GitHub cannot say whether the person has write access (an error other than
-  "not found"), the run fails and no class label changes.
+  "not found"), the ticks do not count and the run fails. If they edited a
+  `claude-ready` issue, it goes back to `triage` first.
 
 If an edit does not count, set the label by hand.
 

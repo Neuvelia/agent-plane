@@ -99,20 +99,30 @@ test('a claude-ready form choice by an untrusted author leaves the issue in tria
 });
 
 // fakeGitHub answers the calls run makes for one issue and records what it changes.
-// failure is the status of a failed permission lookup.
-function fakeGitHub({ issue, permission, failure }) {
+// failure is the status of a failed permission lookup, authorPermission the one
+// of the user "author". rereads are the later answers for the issue (an Error
+// fails that read), removalFailure the status of a failed label removal.
+function fakeGitHub({ issue, permission, authorPermission = permission, failure, rereads = [], removalFailure }) {
+  const reads = [issue, ...rereads];
   const added = [];
   const removed = [];
   const notes = [];
   const lookups = [];
   const github = {
-    paginate: async () => [],
+    paginate: async () => notes.map((body) => ({ body })),
     rest: {
       issues: {
         getLabel: async () => ({}),
-        get: async () => ({ data: issue }),
+        get: async () => {
+          const data = reads.length > 1 ? reads.shift() : reads[0];
+          if (data instanceof Error) throw data;
+          return { data };
+        },
         addLabels: async ({ labels }) => added.push(...labels),
-        removeLabel: async ({ name }) => removed.push(name),
+        removeLabel: async ({ name }) => {
+          removed.push(name);
+          if (removalFailure) throw Object.assign(new Error('removal failed'), { status: removalFailure });
+        },
         listComments: async () => ({}),
         createComment: async ({ body }) => notes.push(body),
       },
@@ -120,7 +130,7 @@ function fakeGitHub({ issue, permission, failure }) {
         getCollaboratorPermissionLevel: async ({ username }) => {
           lookups.push(username);
           if (failure) throw Object.assign(new Error('lookup failed'), { status: failure });
-          return { data: { permission } };
+          return { data: { permission: username === 'author' ? authorPermission : permission } };
         },
       },
     },
@@ -215,15 +225,17 @@ test('decisions on an issue that is not needs-owner change nothing', () => {
 });
 
 // editText sends one edit of an issue (needs-owner unless labels says otherwise), or of a comment on it.
-async function editText({ eventName = 'issues', before, after, current = after, changes = { body: { from: before } }, permission = 'write', failure, labels: names = ['needs-owner'] }) {
+// The author of the issue has no write access unless authorPermission says so. now is what differs in the
+// issue when the run first reads it, later what differs when it reads it again.
+async function editText({ eventName = 'issues', before, after, now = {}, later, changes = { body: { from: before } }, labels: names = ['needs-owner'], ...answers }) {
   const labels = names.map((name) => ({ name }));
-  const fake = fakeGitHub({ issue: { number: 1, body: current, labels }, permission, failure });
-  const payload = { action: 'edited', changes, issue: { number: 1, body: after, labels }, sender: { login: 'editor' } };
-  if (eventName === 'issue_comment') {
-    payload.issue.body = 'free text';
-    payload.comment = { body: after };
-  }
-  fake.error = await send(fake, eventName, payload).then(() => null, (error) => error);
+  const isComment = eventName === 'issue_comment';
+  const seen = { number: 1, title: 'Title', body: isComment ? 'free text' : after, labels, user: { login: 'author' } };
+  const rereads = later ? [later instanceof Error ? later : { ...seen, ...later }] : [];
+  const fake = fakeGitHub({ permission: 'write', authorPermission: 'read', ...answers, issue: { ...seen, ...now }, rereads });
+  const payload = { action: 'edited', changes, issue: seen, sender: { login: 'editor' }, ...(isComment && { comment: { body: after } }) };
+  fake.resend = () => send(fake, eventName, payload).then(() => null, (error) => error);
+  fake.error = await fake.resend();
   return fake;
 }
 
@@ -265,8 +277,51 @@ test('an unrelated edit by a trusted person does not accept ticks that were alre
 
 test('the ticks are read from the event, not from the issue as it is now', async () => {
   const open = twoDecisions(' ', ' ');
-  assertUntouched(await editText({ before: open, after: twoDecisions('x', ' '), current: twoDecisions('x', 'x') }));
-  assertPromoted(await editText({ before: open, after: twoDecisions('x', 'x'), current: open }));
+  assertUntouched(await editText({ before: open, after: twoDecisions('x', ' '), now: { body: twoDecisions('x', 'x') } }));
+  assertPromoted(await editText({ before: open, after: twoDecisions('x', 'x'), now: { body: open }, authorPermission: 'write' }));
+});
+
+const lastTick = (extra) => editText({ before: twoDecisions('x', ' '), after: twoDecisions('x', 'x'), ...extra });
+const otherContent = [{ title: 'Other title' }, { body: 'other text' }];
+
+function assertRecheckNote(fake) {
+  assert.equal(fake.notes.length, 1);
+  assert.match(fake.notes[0], /^<!-- owner-decisions-recheck: D1=A:ready;D2=A:ready -->\n.*set `claude-ready` by hand/);
+}
+
+test('an issue changed since the last tick is not promoted when its author has no write access', async () => {
+  for (const eventName of ['issues', 'issue_comment']) {
+    for (const now of otherContent) {
+      const fake = await lastTick({ eventName, now });
+      assert.equal(await fake.resend(), null);
+      assert.deepEqual([fake.error, fake.added, fake.removed], [null, [], []]);
+      assertRecheckNote(fake);
+    }
+  }
+});
+
+test('an issue changed while claude-ready was being added loses it again', async () => {
+  for (const eventName of ['issues', 'issue_comment']) {
+    for (const later of otherContent) {
+      for (const removalFailure of [undefined, 404]) {
+        const fake = await lastTick({ eventName, later, removalFailure });
+        assert.deepEqual([fake.error, fake.added, fake.removed], [null, ['claude-ready'], ['claude-ready']]);
+        assertRecheckNote(fake);
+      }
+    }
+  }
+});
+
+test('claude-ready is taken away again when the issue cannot be read after adding it', async () => {
+  const fake = await lastTick({ later: new Error('read failed') });
+  assert.equal(fake.error.message, 'read failed');
+  assert.deepEqual([fake.added, fake.removed, fake.notes], [['claude-ready'], ['claude-ready'], []]);
+});
+
+test('a change by an author with write access does not stop the promotion', async () => {
+  for (const change of otherContent) {
+    assertPromoted(await lastTick({ now: change, later: change, authorPermission: 'write' }));
+  }
 });
 
 test('ticks by someone without write access change nothing', async () => {
@@ -310,7 +365,22 @@ test('an untrusted edit of an issue that is not claude-ready changes nothing', a
   assertUntouched(await readyEdit({ labels: ['needs-owner'], permission: 'read' }));
 });
 
-test('a failed permission lookup for an edited claude-ready issue fails the run', async () => {
+test('a failed permission lookup for an edited claude-ready issue takes the label away and fails the run', async () => {
   const fake = await readyEdit({ failure: 500 });
   assert.equal(fake.error.status, 500);
+  assert.deepEqual([fake.added, fake.removed, fake.notes], [['triage'], ['claude-ready'], []]);
+});
+
+test('the text of an edit by someone without write access is not parsed', async () => {
+  const unread = { get from() { throw new Error('the old text was read'); } };
+  for (const eventName of ['issues', 'issue_comment']) {
+    const fake = await readyEdit({ eventName, permission: 'read', changes: { body: unread } });
+    assert.equal(fake.error, null, eventName);
+  }
+});
+
+test('a long run of blank lines after the autonomy heading is read in linear time', () => {
+  const start = process.cpuUsage();
+  assert.equal(autonomyChoice(`### Autonomy${'\n'.repeat(1500)}`), null);
+  assert.ok(process.cpuUsage(start).user < 5e5);
 });

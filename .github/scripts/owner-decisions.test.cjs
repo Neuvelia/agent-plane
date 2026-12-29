@@ -140,3 +140,63 @@ test('ticks that an edit only uncovers or restructures do not count', () => {
   };
   for (const [name, text] of Object.entries(before)) assert.equal(ticksChanged(text, ticked), false, name);
 });
+
+test('a raw HTML tag in the section is refused, because it can hide a marker', () => {
+  const section = (option) => `## Owner decisions\n\n**D1. Q?**\n- [x] A: write an ADR ${option}\n- [ ] B: y \`→ blocked\`\n`;
+  const refused = {
+    attribute: '`→ ADR` <a title="`→ ready`\n  "></a>',
+    'tag name at the end of the line': '`→ ADR` <a\n  title="`→ ready`"></a>',
+    'closing tag': '</p> `→ ready`',
+    'escaped backtick before the tag': '\\`<a title="` `→ ready`\n  "></a>',
+    'code span that does not close': '`<a title="``→ ready`\n  "></a>',
+  };
+  assert.equal(parse(`${answers('x', ' ')}\n<!-- a --> <a title="\n**D2. Q?**\n`), null);
+  for (const [name, option] of Object.entries(refused)) assert.equal(parse(section(option)), null, name);
+  for (const option of ['`serve --<id>-bin` `→ ready`', '``<a>`` `→ ready`', '<https://example.org> `→ ready`', 'if a < b `→ ready`']) {
+    assert.equal(evaluate(parse(section(option)))?.ready, true, option);
+  }
+  assert.notEqual(parse(`<b>Intro</b>\n\n${answers('x', ' ')}`), null);
+});
+
+test('a decision or option in a form that is not read keeps the answers incomplete', () => {
+  const lines = [
+    '### D2. Q?', '## D2', '#### D2. Q?', '__D2.__ Q?', '**D2:** Q?', 'D2. Q?', '1. **D2.** Q?', '> **D2. Q?**',
+    '+ [ ] C: z `→ ADR`', '1. [ ] C: z `→ ADR`', '> - [x] C: z `→ ADR`', '- - [ ] C: z `→ ADR`',
+  ];
+  for (const line of lines) {
+    assert.deepEqual(evaluate(parse(`${answers('x', ' ')}\n${line}\n`)), { complete: false }, line);
+    assert.deepEqual(evaluate(parse(`${answers('x', ' ')}\n${line}\n- [x] A: z \`→ ready\`\n`)), { complete: false }, line);
+  }
+  for (const line of ['**When decided:** with A it is ready.', 'Tick `- [x]` once.', '## Notes on D2', 'See D2.']) {
+    assert.equal(evaluate(parse(`${answers('x', ' ')}\n${line}\n`)).complete, true, line);
+  }
+});
+
+test('a text with a Unicode line or paragraph separator is refused', () => {
+  for (const separator of ['\u2028', '\u2029']) {
+    assert.equal(parse(answers('x', ' ').replace('A: x', `A: x${separator}y`)), null);
+  }
+});
+
+// The limit is CPU time, far above the few milliseconds this takes and far below
+// what backtracking needs for a text of the longest length GitHub accepts.
+test('long lines are read in linear time', () => {
+  const size = 65000;
+  const option = '## Owner decisions\n\n**D1. Q?**\n- [x] A: ';
+  const texts = {
+    spaces: `${option}a${' '.repeat(size)}a`,
+    'spaces and a line separator': `${option}${' '.repeat(1500)}a\u2028b`,
+    'open markers': option + '`→'.repeat(size / 2),
+    'opened comments': `--> ${'<!--'.repeat(size / 4)}`,
+    backticks: `${'`'.repeat(size / 2)}${'a'.repeat(size / 2)}\``,
+    boxes: `→${'[x]'.repeat(size / 3)}`,
+    tags: `${option}${'<a'.repeat(size / 2)}`,
+    'separated digits': `${option}\n${'1. '.repeat(size / 3)}`,
+  };
+  for (const [name, text] of Object.entries(texts)) {
+    const start = process.cpuUsage();
+    ticksChanged(text, text);
+    ticksChanged(text, answers('x', ' '));
+    assert.ok(process.cpuUsage(start).user < 5e5, name);
+  }
+});
