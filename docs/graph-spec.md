@@ -793,8 +793,9 @@ Shell `paths.write` that the kernel cannot hold exactly, Agent `paths.write` wit
 `isolation: worktree`, and Agent `network`, `shell` and `commands`. A node holding a secret in
 enforce must declare `network` (`policy_secret_network_undeclared`) and work
 where Git can show what it changed: a `cwd` at the root of a Git work tree with
-a commit, no submodules and no unresolved merge, or `isolation: worktree`, on Linux or macOS (`policy_unenforceable`
-otherwise, ADR-0086). A node
+a commit, no submodules and no unresolved merge, or `isolation: worktree` (only a
+loop node in a clean repository without submodules), on Linux or macOS
+(`policy_unenforceable` otherwise, ADR-0086). A node
 that fails policy preflight has its grants denied (`secret_policy_denied`);
 nothing is resolved for a denied grant. A `paths.write` pattern whose directory
 leaves the node's root through a symbolic link fails preflight in enforce mode

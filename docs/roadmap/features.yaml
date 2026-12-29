@@ -1438,6 +1438,7 @@ features:
         evidence:
           - "cmd/tarmind/policy_workspace_test.go::TestAuditShellOutOfScopeWriteIsDetected"
           - "cmd/tarmind/policy_workspace_test.go::TestShellPathsWriteOutsideGitIsUnobserved"
+          - "cmd/tarmind/policy_workspace_test.go::TestShellPathsWriteInAnUncapturableRepositoryIsUnobserved"
           - "internal/app/permissions/permissions_test.go::TestShellPathsWriteDetectionIsDecidedPerNode"
           - "internal/app/permissions/permissions_test.go::TestShellDecisionTable"
         issue: 399

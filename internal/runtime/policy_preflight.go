@@ -89,16 +89,17 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, options 
 		Facts: permissions.ProbeFacts(ctx, options.Prober), Mechanisms: options.Mechanisms,
 		WorkTrees: permissions.ObserveWorkTrees(ctx, definition, options.WorkTrees), Idle: idle,
 	}
-	// A cancelled probe answers "nothing observed": never refuse a node for it.
-	if err := ctx.Err(); err != nil {
-		return policyPreparation{}, err
-	}
 	report, err := permissions.BuildForRunner(definition, options.Mode, machine)
 	if err != nil {
 		return policyPreparation{}, err
 	}
 	roots, faults := admitPolicy(definition, &report, options.Paths)
 	if len(faults) > 0 {
+		// A cancelled probe answers "nothing observed", so the faults may be
+		// false: report the cancel. Without faults the run starts and records it.
+		if err := ctx.Err(); err != nil {
+			return policyPreparation{}, err
+		}
 		return policyPreparation{}, policyFailure(definition.ID, faults)
 	}
 	launch, err := launchPlans(definition, report, roots)

@@ -194,6 +194,24 @@ func TestCancelDuringTheWorkTreeProbeIsNotAPolicyRefusal(t *testing.T) {
 	}
 }
 
+// A cancel during the same probe of a run that nothing refuses is recorded by
+// the run itself: it starts, ends cancelled and executes no node (#455).
+func TestCancelDuringTheWorkTreeProbeOfAnAuditRunIsRecorded(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sink, exec := &persisted{}, newReceiver()
+	options := policyOptions(nil, sink, graph.PolicyModeAudit, permissions.Facts{GitEvidence: true})
+	options.Policy.WorkTrees = cancellingWorkTree{cancel}
+	def := withPolicy(secretDefinition(nil, map[string]map[string]string{"a": nil}), "a", map[string]any{"paths": map[string]any{"write": []any{"out/**"}}})
+	result, err := Run(ctx, def, nil, exec, options)
+	if err != nil || result.State != run.RunCancelled {
+		t.Fatalf("state = %q, err = %v, want a cancelled run", result.State, err)
+	}
+	if sink.n.Load() == 0 || exec.runs.Load() != 0 {
+		t.Fatalf("events = %d, executions = %d, want recorded events and no execution", sink.n.Load(), exec.runs.Load())
+	}
+}
+
 // Acceptance map A2: in enforce a node holding a secret must declare network.
 func TestEnforceSecretWithoutDeclaredNetworkFailsPreflight(t *testing.T) {
 	sink, exec, resolver := &persisted{}, newReceiver(), ghResolver()

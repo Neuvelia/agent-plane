@@ -124,6 +124,56 @@ func TestShellPathsWriteOutsideGitIsUnobserved(t *testing.T) {
 	}
 }
 
+// submoduleRepo is a scanRepo whose index holds a submodule.
+func submoduleRepo(t *testing.T) string {
+	t.Helper()
+	repo := scanRepo(t)
+	isolationGit(t, repo, "update-index", "--add", "--cacheinfo", "160000,"+isolationGit(t, repo, "rev-parse", "HEAD")+",mod")
+	return repo
+}
+
+// unmergedRepo is a scanRepo whose index holds an unresolved merge of three
+// versions of .gitignore.
+func unmergedRepo(t *testing.T) string {
+	t.Helper()
+	repo := scanRepo(t)
+	for _, text := range []string{"one\n", "two\n"} {
+		if err := os.WriteFile(filepath.Join(repo, ".gitignore"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		isolationGit(t, repo, "commit", "-qam", "next")
+	}
+	isolationGit(t, repo, "read-tree", "-m", "HEAD~1", "HEAD", "HEAD~2")
+	if isolationGit(t, repo, "ls-files", "--unmerged") == "" {
+		t.Fatal("the index holds no unresolved merge")
+	}
+	return repo
+}
+
+// Criterion A15 with the preflight rule of #455: Git evidence cannot capture an
+// index with a submodule or an unresolved merge, so at such a work tree root
+// paths_write is unobserved in audit mode and the run succeeds without a
+// violation.
+//
+// roadmap: F3.9-AC10
+func TestShellPathsWriteInAnUncapturableRepositoryIsUnobserved(t *testing.T) {
+	for name, repo := range map[string]string{"submodule": submoduleRepo(t), "unresolved merge": unmergedRepo(t)} {
+		t.Run(name, func(t *testing.T) {
+			code, stdout, stderr := invoke(t, context.Background(), "run", writeGraph(t, writesGraphText(repo, plainDir(t))), "--json")
+			if code != exitOK {
+				t.Fatalf("exit = %d, want %d: %s", code, exitOK, stderr)
+			}
+			document := runDocument(t, stdout)
+			if p := pathsWriteStates(t, document)["inside"]; p.State != events.PolicyStateUnobserved || p.Applied {
+				t.Fatalf("paths_write = %+v, want unobserved and not applied", p)
+			}
+			if got := nodeViolations(document, "inside"); len(got) != 0 {
+				t.Fatalf("an unobserved node recorded %+v", got)
+			}
+		})
+	}
+}
+
 // secretWriterGraph is one Shell node holding the secret that writes it into
 // leak.txt in repo, under an enforce or audit graph policy.
 func secretWriterGraph(repo, mode string) string {
