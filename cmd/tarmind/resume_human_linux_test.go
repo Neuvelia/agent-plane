@@ -8,7 +8,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 	"unsafe"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -157,24 +156,5 @@ func TestResumeDecidesByFlagAndAtThePrompt(t *testing.T) {
 	}
 	if verdicts["one"] != events.ApprovalApproved || verdicts["two"] != events.ApprovalRejected {
 		t.Errorf("decisions %v", verdicts)
-	}
-}
-
-// awaitEvents returns once the stored log of a live run holds count events.
-func awaitEvents(t *testing.T, s store.Store, id string, kind events.Type, count int) {
-	t.Helper()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	guard := time.After(hangGuard)
-	for {
-		record, err := s.Read(id)
-		if err == nil && len(slices.DeleteFunc(record.Events, func(e events.Event) bool { return e.Type != kind })) >= count {
-			return
-		}
-		select {
-		case <-ticker.C:
-		case <-guard:
-			t.Fatalf("fewer than %d %s events: %v", count, kind, err)
-		}
 	}
 }

@@ -52,6 +52,8 @@ type cancelFixture struct {
 	failCancel bool
 	// detached starts the run without its cancel handle.
 	detached bool
+	// values makes the run resumable.
+	values runtime.AcceptedValues
 }
 
 func newCancelFixture(t *testing.T, hold bool) *cancelFixture {
@@ -81,7 +83,7 @@ func (f *cancelFixture) start(ctx context.Context, request StartRequest, persist
 		}
 		return persist(e)
 	}
-	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, Persist: sink, CancelHandle: request.Cancel, TimeLimits: runtime.TimeLimits{AbandonBound: time.Minute}}
+	opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, Persist: sink, CancelHandle: request.Cancel, AcceptedValues: f.values, TimeLimits: runtime.TimeLimits{AbandonBound: time.Minute}}
 	if f.detached {
 		opts.CancelHandle = nil
 	}

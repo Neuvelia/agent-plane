@@ -44,10 +44,11 @@ func (m *runMachine) cancelledNodeReason() run.CancelReason {
 // requestRunCancel emits the run-scoped cancel_requested fact once, before any
 // process termination or terminal fact, and never after run_finished. A cancel
 // without a typed cause (a bare context.Canceled) has no reason and emits nothing.
+// A hangup of a resumable run is recorded as run_interrupted instead (suspend.go).
 func (m *runMachine) requestRunCancel() {
 	m.cancelMu.Lock()
 	defer m.cancelMu.Unlock()
-	if m.cancelSent || m.runEnded {
+	if m.suspendOnHangup() || m.cancelSent || m.runEnded {
 		return
 	}
 	if reason := m.causeReason(); reason != "" {

@@ -28,6 +28,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Recorded blast radius of an approval request (F3.9d T4, ADR-0078): read from `approval_requested` or `GET /approvals`, shown as text in the approval panel and the Inbox, never computed | `blastRadius.ts` (pure), `blastRadiusView.tsx` |
 | Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
 | Event-derived run insight | `insight.ts` |
+| Edits made faster than the engine answers: which wait and which are refused (F2.2 requirement 8, #535) | `editor/opQueue.ts`, `applyOps` in `editor/useGraphDocument.ts`; test `desktop/test/edit-queue.test.tsx` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |
 | Holding a close, quit or reload while something is unsaved (F2.1): `useGraphDocument.ts`; a control with a change not yet in the document carries `data-unsaved`, a new-entry field `data-entry`; a `TextCommit` owner answers `KEPT` to keep refused text | `editor/useGraphDocument.ts`, `editor/inspector/TextCommit.tsx`; tests `desktop/test/unsaved-on-leave.test.tsx`, `unsaved-fields.test.tsx` |
 | Shared controls (`SegmentedControl` owns the sliding thumb and `disabled`, #220), design and texts | `ui/`, `design/`, `i18n/` |

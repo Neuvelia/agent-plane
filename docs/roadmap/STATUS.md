@@ -82,8 +82,8 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 | --- | --- | --- | --- | --- | --- |
 | [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189, #324, #404, #425, #434 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
-| [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207 |
-| [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278, #334, #335, #412 |
+| [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207, #533 |
+| [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation i Timeouts | P0 | partial | 2/2 | #190, #278, #334, #335, #412, #509, #533 |
 | [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | done | 2/2 | #200, #328, #329, #369 |
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
@@ -271,7 +271,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.1 | Worktree z mountem w środku, na jego korzeniu albo w jego .git/worktrees/<id> nie jest usuwany (#434): zostaje na dysku, a wynik runa podaje mount i kroki ręczne; tak samo, gdy listy mountów nie da się odczytać. Nadal otwarte: mount powstały między sprawdzeniem a usunięciem, punkt montowania niewidoczny w API (event ma tylko klasę mount_check_failed), macOS bez próby z prawdziwym mountem, Windows bez sprawdzenia (ADR-0082). | ADR-0024 |  |  |
 | F3.1 | Izolacja odmawia repozytorium z konfiguracją filter lub merge driver (tylko konfiguracja samego repozytorium, także driver nieużywany) i powtarza to przed każdym poleceniem Gita, które by go uruchomiło; merge i commit czytają obiekty bez refs/replace, ale checkout w Create nadal je uwzględnia. Nowy wpis .git poniżej workspace odrzuca próbę każdego adaptera ze strażnikiem, tylko w tym runie, w którym powstał. | ADR-0024 |  |  |
 | F3.2 | Testy store uruchomił natywnie na Windows autor PR #394 na lokalnej maszynie 2026-12-22 (według jego raportu; zamiana snapshotu z ponowieniem, zamknięcie uchwytów, wstrzyknięty błąd fsync; #324 grupa 3); TestListFiveThousandRunsMeetsTheBudget raz nie przeszedł z przejściowym błędem współdzielenia i przeszedł przy ponowieniach. Runner Windows na GitHubie nie uruchomił jeszcze tych poprawek (job windows-x64 jest ręczny); run w CLI kontynuuje po błędzie zapisu (poprawka A1 w specu). | ADR-0027 |  |  |
-| F3.3 | Wyniki node'ów działających jednocześnie są zapisywane dopiero po całej partii: po awarii ukończony node obok działającego jest niepewny (F3.3-Q16, otwarte). |  | #207 |  |
+| F3.3 | Wyniki node'ów działających jednocześnie są zapisywane dopiero po całej partii: po awarii ukończony node obok działającego jest niepewny (F3.3-Q16, otwarte). Po SIGHUP jest zachowany (ADR-0091). |  | #207 |  |
 | F3.3 | Tylko Linux i macOS; na Windows nie ma resume (brak rekordu procesów, więc żywego runnera nie widać). | ADR-0083 |  | F3.4a |
 | F3.3 | Brak sterowania resume w desktopie (decyzja D3, #207); jest komenda i POST /runs/{id}/resume. Docelowe ID funkcji nie jest jeszcze nadane. | ADR-0070 |  |  |
 | F3.3 | Resume niesprawdzone z prawdziwym CLI agenta: dowody używają węzłów Shell i atrap CLI, a wznowienie z izolacją przez komendę tylko unitów Shell. | ADR-0070 |  |  |

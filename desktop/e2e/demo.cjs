@@ -2246,9 +2246,12 @@ async function secondStart(previous) {
         await page.waitForSelector(`[data-testid="loop-on"] li:has-text("${name}")`)
         await page.selectOption('[data-testid="binding-from"]', `candidate.outputs.${from}`)
         await page.selectOption('[data-testid="binding-to"]', `gate.inputs.${name}`)
-        await page.waitForFunction((b) => document.querySelector('[data-testid="loop-bindings"]')?.textContent?.includes(b), `gate.inputs.${name}`)
+        // In the list, not in the choices above it: those name the input before it is bound.
+        if (name === 's1') await page.waitForSelector('[data-testid="loop-bindings"] li:has-text("gate.inputs.s1")')
       }
+      // Chosen while the last binding may still be unanswered: both must reach the file (#535).
       await chooseKind(scope, loopKinds[i])
+      await page.waitForSelector('[data-testid="loop-bindings"] li:has-text("gate.inputs.s2")')
       await fillMissing(scope)
       await saveAndValidate(file, `a loop with a ${loopKinds[i]} Gate`)
       assert.ok(fs.readFileSync(file, 'utf8').includes(`kind: ${loopKinds[i]}`))

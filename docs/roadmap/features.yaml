@@ -584,6 +584,7 @@ features:
         status: met
         evidence:
           - "desktop/e2e/demo.cjs"
+          - "desktop/test/edit-queue.test.tsx::F2.2-AC2"
     out_of_scope:
       - "Form builder dla dowolnych pluginów później."
     decisions: ["ADR-0020", "ADR-0021"]
@@ -987,6 +988,11 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
+          - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
+          - "internal/runtime/suspend_test.go::TestHangupAfterTheLastSuccessLeavesTheEndToTheResume"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupKeepsTheWorktreeAndRefsOfAStoppedUnit"
+          - "internal/runtime/suspend_race_test.go::TestHangupJustBeforeTheEndLeavesTheRunOpen"
         note: "Spełnione dla node'ów, których wynik jest zapisany: test układa je w łańcuch (wcześniejsze partie). Node, który skończył się obok jeszcze działającego, nie ma zapisanego końca, jest niepewny i z --retry wykona się drugi raz (F3.3-Q16; cmd/tarmind/resume_e2e_unix_test.go::TestNodesThatEndedBesideARunningOneAreUncertain)."
       - id: F3.3-AC2
         text: "Niepewny command z side effect nie jest automatycznie replayowany."
@@ -994,11 +1000,43 @@ features:
         evidence:
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeRetryRunsUncertainNodeAgain"
+          - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
+          - "internal/runtime/suspend_test.go::TestHangupEndsTheAttemptButNotItsNode"
+          - "internal/runtime/suspend_test.go::TestResumedRunCanBeSuspendedAgain"
+          - "internal/runtime/suspend_stop_test.go::TestLogFailureDuringTheStop"
+          - "internal/runtime/suspend_human_test.go::TestHangupLeavesAnApprovalUndecided"
+          - "internal/runtime/suspend_isolation_test.go::TestHangupKeepsTheWorktreeOfAnUncertainUnit"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestNodeThatExitsZeroOnOurSIGTERMIsUncertain"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupDuringTheChecksRecordsNothing"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupKeepsTheWorktreeAndRefsOfAStoppedUnit"
+          - "cmd/tarmind/hangup_serve_unix_test.go::TestHangupOfServeInterruptsItsResumableRuns"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalLeavesTheApprovalUndecided"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalInterruptsAWatchedRunThatPrints"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalInterruptsTheRunsOfServe"
+          - "internal/runtime/suspend_race_test.go::TestNothingStartsAfterTheHangup"
+          - "internal/runtime/suspend_race_test.go::TestLostLogAtAnAttemptDuringTheHangup"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorDuringTheHangupLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorOfALoopAttemptDuringTheHangup"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorOfAnEmbeddedGateDuringTheHangup"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeDuringTheHangupFailsTheNode"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfALoopAttemptDuringTheHangup"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanAcceptsNothing"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanOfAGreenAttempt"
+          - "internal/runtime/suspend_scan_test.go::TestHangupDuringTheScanIsNotAFinding"
+          - "internal/runtime/suspend_internal_test.go::TestHangupRightAfterTheLastCheckStartsNothing"
+          - "internal/runtime/suspend_reset_test.go::TestHangupWhileTheResetFailsIsRecorded"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatReportsItsOwnError"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatChangedGitControlFiles"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhenTheGitGuardCannotLook"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupDuringTheWorkspaceScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupBetweenASecretAndItsScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhileAResumeCannotResetTheRef"
     out_of_scope:
       - "Exactly-once side effects nie są obiecywane; celem jest jawna semantyka recovery."
-    decisions: ["ADR-0070"]
+    decisions: ["ADR-0070", "ADR-0091"]
     divergences:
-      - text: "Wyniki node'ów działających jednocześnie są zapisywane dopiero po całej partii: po awarii ukończony node obok działającego jest niepewny (F3.3-Q16, otwarte)."
+      - text: "Wyniki node'ów działających jednocześnie są zapisywane dopiero po całej partii: po awarii ukończony node obok działającego jest niepewny (F3.3-Q16, otwarte). Po SIGHUP jest zachowany (ADR-0091)."
         issue: 207
       - text: "Tylko Linux i macOS; na Windows nie ma resume (brak rekordu procesów, więc żywego runnera nie widać)."
         adr: ADR-0083
@@ -1007,7 +1045,7 @@ features:
         adr: ADR-0070
       - text: "Resume niesprawdzone z prawdziwym CLI agenta: dowody używają węzłów Shell i atrap CLI, a wznowienie z izolacją przez komendę tylko unitów Shell."
         adr: ADR-0070
-    tasks: [207]
+    tasks: [207, 533]
     note: "Stan na 2026-12-25 (#207, ADR-0070 z poprawkami do 2026-12-27; historia zadań T0-T9 w specu). Działa na Linuksie i macOS: run i serve --resumable zapisują wartości i manifest resume.json poza logiem; tarmind runs resume i POST /runs/{id}/resume wznawiają przerwany run pod tym samym ID (run_resumed, value_ref, schemat 21), z typowanymi odmowami E_RESUME_* przed jakimkolwiek zapisem, --retry, --approve/--reject, także dla unitów isolation: worktree, z trwałym anulowaniem i limitem czasu runu (F3.4 D2, D4). Poprawka ADR-0070 z 2026-12-26: store runu z --resumable leży poza workspace każdego node'a Agent bez izolacji (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume uruchamia tylko binarki podane własnymi flagami --<id>-bin, sprawdza też zapisany graph.yaml i wymienia decyzje przejęte z logu. Decyzja właściciela 2026-12-27 (poprawka ADR-0070): niepewny node, którego ostatni node run ma zapisany czerwony wynik execution_policy albo secret_in_workspace z trybu enforce, nie jest uruchamiany ponownie (E_RESUME_POLICY_BLOCKED, także z --retry); zapisy z trybu audit niczego nie blokują. T8: dowody od początku do końca na zabijanych procesach (testy uruchomione na Linuksie, macOS zostaje dla CI; bez zmian w kodzie produkcyjnym). Status in_progress: otwarte pytania właściciela F3.3-Q16 (zapis per node), F3.3-Q13 oraz punkty 1 i 4 z Open points for T4b. Brak: Windows (F3.4a), sterowania w desktopie, próby z prawdziwym CLI agenta."
   - id: F3.4
     name: "Cancellation i Timeouts"
@@ -1033,11 +1071,28 @@ features:
           - "internal/shell/executor_linux_test.go::TestExecuteCancellationKillsAProcessWhoseMainThreadExited"
           - "internal/testenv/alive_linux_test.go::TestProcessAliveSeesAProcessWhoseMainThreadExited"
           - "cmd/tarmind/signals_test.go::TestInterruptContextCountsSignals"
+          - "cmd/tarmind/signals_test.go::TestRepeatedHangupDoesNotEscalate"
+          - "cmd/tarmind/signals_unix_test.go::TestHangupCancelsTheRunLikeSIGTERM"
+          - "cmd/tarmind/signals_unix_test.go::TestHangupWithDeadOutputStillStopsTheRun"
+          - "cmd/tarmind/signals_unix_test.go::TestIgnoredHangupStaysIgnored"
+          - "cmd/tarmind/approvals_hangup_test.go::TestPromptEndOfInputBeforeTheSignalCancelsTheRun"
+          - "cmd/tarmind/approvals_hangup_test.go::TestPromptIgnoresAnAnswerCutByTheEndOfInput"
+          - "cmd/tarmind/hangupexit_test.go::TestInterruptedRunExitCode"
+          - "cmd/tarmind/hangupexit_test.go::TestFailureThatCannotBeWritten"
           - "cmd/tarmind/cancelgrace_test.go::TestTerminationCarriesGraceEscalationAndAbandonBound"
           - "cmd/tarmind/cancelgrace_test.go::TestPolicyReachesEveryExecutorAndAdapter"
           - "internal/runtime/cancel_abandon_test.go::TestAbandonBoundForIsGracePlusTwoSeconds"
           - "cmd/tarmind/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
           - "cmd/tarmind/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
+          - "internal/runtime/suspend_stop_test.go::TestFailedStopLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_stop_test.go::TestExecutorIgnoringTheHangupLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_stop_test.go::TestLogFailureDuringTheStop"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestSignalOrderDecidesTheRunAndItsGrace"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorDuringTheHangupLeavesTheNodeUncertain"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatReportsItsOwnError"
+          - "internal/agent/cliproc/process_owned_test.go::TestClassifyKeepsTheRecordOfAFailedStop"
+          - "internal/shell/executor_test.go::TestClassifyNeverAcceptsAFailedStop"
         note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. Terminate uznaje grupę za pustą tylko z dowodem (#412 D1 = A, poprawka ADR-0059 z 2026-12-22); przy obcym lub ukrytym /proc grupa samych niezebranych zombie kończy się jako leak. Właściciel przyjął 2026-12-22 dwa ograniczenia (poprawka ADR-0059, punkty 3 i 4): po SIGKILL można przeoczyć proces innego użytkownika, którego nie wolno sygnalizować i który ciągle się rozwidla, a sprzątanie z łańcucha bardzo krótkich procesów może zostać przerwane przed końcem grace i zapisane jako graceful. macOS nie testowany (brak hosta)."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
@@ -1079,15 +1134,74 @@ features:
           - "internal/api/cancel_test.go::TestCancelRouteThatCannotStoreTheFactIs500AndCancelsNothing"
           - "cmd/tarmind/serve_cancel_test.go::TestServedCancelRecordsUserCancelFirstAndLeavesNoProcess"
           - "cmd/tarmind/serve_cancel_test.go::TestServedCancelOfAnAgentNodeLeavesNoProcess"
+          - "internal/domain/events/interrupted_test.go::TestRunInterruptedIsReadOnlyFromSchema25"
+          - "internal/domain/events/interrupted_test.go::TestRunInterruptedRejectsNodeCorrelation"
+          - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
+          - "internal/runtime/suspend_test.go::TestHangupCancelsARunThatCannotBeResumed"
+          - "internal/runtime/suspend_test.go::TestFailureBeforeTheStopStillEndsTheRun"
+          - "internal/runtime/suspend_test.go::TestHangupEndsTheAttemptButNotItsNode"
+          - "internal/runtime/suspend_test.go::TestHangupBeforeTheStartRecordsNothing"
+          - "internal/runtime/suspend_stop_test.go::TestFailedStopLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_stop_test.go::TestExecutorIgnoringTheHangupLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_stop_test.go::TestNodeDeadlineBeforeTheHangup"
+          - "internal/runtime/suspend_stop_test.go::TestRunLimitAndHangupKeepTheFirstCause"
+          - "internal/runtime/suspend_stop_test.go::TestUserCancelAndHangupKeepTheFirstCause"
+          - "internal/runtime/suspend_stop_test.go::TestLiveDeliveryEndsWithASuspendedRun"
+          - "internal/runtime/suspend_human_test.go::TestHangupLeavesAnApprovalUndecided"
+          - "internal/runtime/suspend_human_test.go::TestDecisionAtTheHangupIsRecordedWithoutANodeEnd"
+          - "internal/runtime/suspend_isolation_test.go::TestHangupKeepsTheWorktreeOfAnUncertainUnit"
+          - "internal/api/suspend_test.go::TestSuspendedRunEndsItsStreamAndReadsAsInterrupted"
+          - "cmd/tarmind/hangupwait_test.go::TestHangupWaitDependsOnTheTerminal"
+          - "cmd/tarmind/hangupwait_test.go::TestFailedOutputWaitsForTheSignal"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
+          - "cmd/tarmind/hangup_unix_test.go::TestHangupCancelsTheSameRunWithoutResumable"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestSignalOrderDecidesTheRunAndItsGrace"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupBesideAFailedNodeEndsTheRunAsFailed"
+          - "cmd/tarmind/hangup_order_unix_test.go::TestHangupDuringTheChecksRecordsNothing"
+          - "cmd/tarmind/hangup_serve_unix_test.go::TestHangupOfServeInterruptsItsResumableRuns"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalLeavesTheApprovalUndecided"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestEndOfInputAtTheTerminalStillEndsTheNode"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalInterruptsAWatchedRunThatPrints"
+          - "cmd/tarmind/hangup_terminal_linux_test.go::TestClosedTerminalInterruptsTheRunsOfServe"
+          - "internal/runtime/suspend_race_test.go::TestNothingStartsAfterTheHangup"
+          - "internal/runtime/suspend_race_test.go::TestHangupWhileAUserCancelIsStoredChangesNothing"
+          - "internal/runtime/suspend_race_test.go::TestLostLogAtAnAttemptDuringTheHangup"
+          - "internal/runtime/suspend_internal_test.go::TestSuspendedRunLeavesNoSenderOnTheLiveChannel"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorDuringTheHangupLeavesTheNodeUncertain"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorOfALoopAttemptDuringTheHangup"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorOfAnEmbeddedGateDuringTheHangup"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeDuringTheHangupFailsTheNode"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfALoopAttemptDuringTheHangup"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfAContainedAgentDuringTheHangup"
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeDuringAPlainCancelIsUnchanged"
+          - "internal/gitstate/guard_change_test.go::TestObservedChangeIsTyped"
+          - "internal/gitstate/guard_change_test.go::TestUnresolvedLocationsAreNoChange"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanAcceptsNothing"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanOfAGreenAttempt"
+          - "internal/runtime/suspend_scan_test.go::TestHangupDuringTheScanIsNotAFinding"
+          - "internal/runtime/suspend_internal_test.go::TestHangupRightAfterTheLastCheckStartsNothing"
+          - "internal/runtime/suspend_reset_test.go::TestHangupWhileTheResetFailsIsRecorded"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatReportsItsOwnError"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupOfAnAgentThatChangedGitControlFiles"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhenTheGitGuardCannotLook"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupDuringTheWorkspaceScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupBetweenASecretAndItsScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhileAResumeCannotResetTheRef"
+          - "internal/runtime/suspend_own_error_test.go::TestOwnErrorDuringAPlainCancelStillFailsTheNode"
+          - "internal/runtime/suspend_scan_test.go::TestFindingDuringTheHangupStillBlocks"
+          - "internal/runtime/suspend_scan_test.go::TestBlockedRejectedAttemptDuringTheHangupStillFails"
+          - "internal/runtime/suspend_scan_test.go::TestPlainCancelAroundTheScanIsUnchanged"
+          - "internal/runtime/suspend_reset_test.go::TestFailedResetEndsLiveDelivery"
+          - "cmd/tarmind/hangupwait_test.go::TestOnlyATerminalDelaysTheEndOfServe"
         issue: 190
     out_of_scope:
       - "Zaawansowane quota scheduling później."
-    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079", "ADR-0083"]
+    decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079", "ADR-0083", "ADR-0091"]
     divergences:
       - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/tarmind/serve_cancel_test.go). D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8) spełnione przez F3.3 zadanie T7 (2026-12-25): testy na zabijanych procesach (cmd/tarmind/resume_durable_cancel_unix_test.go, resume_deadline_test.go) i z fałszywym zegarem (internal/runtime/resume_deadline_test.go); testy komendy uruchomione na Linuksie, na macOS jeszcze niezweryfikowane, Windows nie ma resume. Status zostaje partial (Windows). D3 (rekord osieroconych procesów), już nie otwarte: ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), plan O1-O7 w specu; zrobione O1 (tożsamość procesu, rejestrator i sprawdzenie pustej grupy w internal/proctree) i O2 (zapis i odczyt processes.jsonl w internal/store: process_record_test.go, process_close_test.go, process_read_test.go); i O4 (klasyfikacja i raport: internal/app/orphans, runs orphans, processes w runs show, linia przy starcie serve; cmd/tarmind/orphans_test.go, orphans_unix_test.go); i O3 (każdy zapisany run, `run --store-dir` i `serve`, zapisuje rekord dla węzłów Shell, CLI agentów i komend Gate: cmd/tarmind/processrecord_unix_test.go, internal/store/process_run_test.go); bez rekordu bez store i na Windows; i O5 (`runs orphans RUN_ID --terminate`: dowód przed każdym sygnałem, `resolved` w rekordzie, log bez zmian; internal/proctree/recorded_test.go, cmd/tarmind/orphansterminate_test.go, orphansterminate_unix_test.go, orphansterminate_linux_test.go; w przesuniętej przestrzeni czasu nic nie jest porównywane; część macOS potwierdza zadanie macOS w CI); i O7 (mutujące komendy Git izolacji worktree zapisywane jako `git` z id węzła: internal/worktree/record_unix_test.go, internal/gitstate/run_record_test.go, cmd/tarmind/gitrecord_unix_test.go, gitrecord_linux_test.go); D3 spełnione na Linuksie i macOS (dowód po częściach w specu; zadanie macOS w CI przeszło na 65d4b4c5, commicie z O3, O5 i O7); O6 zrobione (poza D3): warunki wstępne resume na procesach (E_RESUME_RUNNER_ALIVE, E_RESUME_ORPHAN_ALIVE i ostrzeżenia, internal/app/orphans/resume_test.go, cmd/tarmind/resume_processes_unix_test.go) i kontynuacja processes.jsonl przez wznowiony writer (internal/store/process_reopen_test.go); wywołuje to runs resume i trasa resume (F3.3); komendy Git przechwytu `--record-diffs` nie są zapisywane. Potwierdzone przez właściciela 2026-12-23 (poprawka ADR-0083): `leaked` nie zamyka wpisu; przesunięta przestrzeń czasu daje `unverifiable` bez zmiany formatu rekordu; po przerwaniu kod wyjścia to zawsze 130."
         issue: 190
-    tasks: [190, 278, 334, 335, 412]
-    note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 wdrożone: zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) oraz 3 i 4 (wpis Electron bez treści żądania, akcja Stop run… w inspektorze i Inboksie, krok e2e F2.14-AC8 z anulowaniem węzła Agent)."
+    tasks: [190, 278, 334, 335, 412, 509, 533]
+    note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 wdrożone: zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) oraz 3 i 4 (wpis Electron bez treści żądania, akcja Stop run… w inspektorze i Inboksie, krok e2e F2.14-AC8 z anulowaniem węzła Agent). ADR-0091 (właściciel, 2026-12-28, #533): SIGHUP przerywa run z --resumable zamiast go anulować (run_interrupted, schemat 25, bez run_finished, kod 130); testy z prawdziwym terminalem tylko na Linuksie."
   - id: F3.5
     name: "Artifact Store Local"
     kind: roadmap
@@ -1243,6 +1357,7 @@ features:
         text: "Node nie może pisać poza allowed paths w trybie enforce."
         status: open
         evidence:
+          - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfAContainedAgentDuringTheHangup"
           - "internal/runtime/policy_preflight_test.go::TestEnforceShellPathsWriteWithoutMechanismFailsPreflight"
           - "cmd/tarmind/policy_run_test.go::TestRunEnforceShellPathsWriteNeverStartsProcess"
           - "internal/app/permissions/admission_test.go::TestEnforceAgentPathsWriteRequiresIsolation"
@@ -1324,6 +1439,13 @@ features:
           - "cmd/tarmind/policy_workspace_test.go::TestRunEnforceSecretInWorkspaceBlocksNode"
           - "cmd/tarmind/policy_workspace_test.go::TestEnforceSecretInWorkspaceAttributesIsolatedNodeExactly"
           - "cmd/tarmind/policy_workspace_test.go::TestEnforceSecretBlockedIsolatedUnitIsNotIntegrated"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanAcceptsNothing"
+          - "internal/runtime/suspend_scan_test.go::TestHangupBeforeTheScanOfAGreenAttempt"
+          - "internal/runtime/suspend_scan_test.go::TestHangupDuringTheScanIsNotAFinding"
+          - "internal/runtime/suspend_scan_test.go::TestFindingDuringTheHangupStillBlocks"
+          - "internal/runtime/suspend_scan_test.go::TestBlockedRejectedAttemptDuringTheHangupStillFails"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupDuringTheWorkspaceScan"
+          - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupBetweenASecretAndItsScan"
         issue: 414
         note: "Spec criterion A4 (F3.9a T6b; #414 decisions 3 and 4 = A, ADR-0029 amendment). Enforce: a blocked policy_violation of the new permission value secrets (reason secret_in_workspace, evidence the redacted paths), a red execution_policy Check Result and failure kind policy_blocked (CLI exit 4); the trace reads the red secret_in_workspace result (reason secret_found_in_workspace), the violation, the policy check, node_finished. Audit: a recorded violation, outcome unchanged. Attribution keeps the F3.8 rule: every grant holder whose window saw the value is blocked, including a bystander in a shared workspace (documented over-blocking); a node with isolation: worktree is attributed exactly and integrated, and an isolated unit blocked for its own leak publishes no Return Envelope and is not integrated."
       - id: F3.9-AC10

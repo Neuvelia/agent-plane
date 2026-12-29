@@ -224,7 +224,7 @@ func preparePrivate(inv invocation) (invocation, error) {
 // cancellation by the caller.
 func processFailure(ctx context.Context, stream *progress, err error) error {
 	if stream.err != nil {
-		return stream.err
+		return cliproc.WithTermination(stream.err, err)
 	}
 	if stream.modelFailure && ctx.Err() == nil {
 		return fail("model", "OpenCode rejected the provider or model (unknown model or missing credentials); check --opencode-model and the provider key in environment_refs; details withheld", nil)

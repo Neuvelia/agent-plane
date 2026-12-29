@@ -81,7 +81,8 @@ Implemented on Linux; the store tests were run natively on Windows by the author
 machine on 2026-12-22 (one transient failure, passed on re-runs), not yet on a GitHub Windows runner with those fixes.
 F3.3 (ADR-0070, event schema 21) continues an interrupted `--resumable` run with `runs resume` or
 `POST /runs/{id}/resume` (Linux and macOS): nodes recorded as succeeded are not run again and a node with uncertain side effects
-needs `--retry`. There is no Windows or desktop resume, and resume has not been tried with a real agent CLI.
+needs `--retry`. A SIGHUP interrupts a run started with `--resumable` (`run_interrupted`, event schema 25, ADR-0091) instead of
+cancelling it; every other signal still cancels. There is no Windows or desktop resume, and resume has not been tried with a real agent CLI.
 F2.8b adds opt-in `--record-diffs` capture of bounded, redacted per-attempt file diffs for loop Agent
 nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) shows them in the human approval panel and adds the desktop "Record file diffs" switch, and Attempt Compare shows each attempt's recorded diff. Blast radius is the derived entry F3.9d.
 F1.4c (ADR-0067, event schema 23) adds opt-in `loop.baseline: {require: red}`: a loop's
