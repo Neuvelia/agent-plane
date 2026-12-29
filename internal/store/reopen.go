@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Reopening an interrupted run for appending (F3.3 FR2, ADR-0070 decisions 1

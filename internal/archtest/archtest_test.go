@@ -24,7 +24,7 @@ import (
 	"testing"
 )
 
-const modulePath = "agentplane"
+const modulePath = "github.com/Neuvelia/tarmind"
 
 type layer string
 
@@ -64,7 +64,7 @@ var legacyLayers = map[string]layer{
 	"internal/testenv":           layerNeutral, // test-only helpers
 	"internal/capability":        layerAdapter, // probes Git and agent adapters (F2.11)
 	"internal/worktree":          layerAdapter, // Git worktree isolation (ADR-0024, F3.1)
-	"cmd/agentplane":             layerRoot,
+	"cmd/tarmind":                layerRoot,
 	"internal/agent/adaptertest": layerAdapter,
 }
 
@@ -75,7 +75,7 @@ var legacyLayers = map[string]layer{
 const rootOnlyRule = "R7 secret providers and the secret scanner are imported only by the composition root"
 
 // rootOnlyPackages are providers of secret values and the workspace scanner that
-// receives them; only cmd/agentplane may import them, so no other layer can
+// receives them; only cmd/tarmind may import them, so no other layer can
 // reach a plaintext source or sink.
 var rootOnlyPackages = map[string]bool{
 	"internal/adapter/envsecrets": true,
@@ -95,7 +95,7 @@ func classify(pkg string) (layer, bool) {
 		return l, true
 	}
 	switch {
-	case pkg == "cmd/agentplane" || strings.HasPrefix(pkg, "cmd/agentplane/"):
+	case pkg == "cmd/tarmind" || strings.HasPrefix(pkg, "cmd/tarmind/"):
 		return layerRoot, true
 	case strings.HasPrefix(pkg, "internal/domain/"):
 		return layerDomain, true
@@ -305,15 +305,15 @@ func TestRulesDetectViolations(t *testing.T) {
 		{"adapter imports adapter", layerAdapter, "internal/adapter/shell", modulePath + "/internal/adapter/gitstate", true},
 		{"adapter imports app port", layerAdapter, "internal/adapter/shell", modulePath + "/internal/app/engine", false},
 		{"delivery imports adapter", layerDelivery, "internal/delivery/httpapi", modulePath + "/internal/adapter/runstore", true},
-		{"root imports anything", layerRoot, "cmd/agentplane", modulePath + "/internal/adapter/shell", false},
+		{"root imports anything", layerRoot, "cmd/tarmind", modulePath + "/internal/adapter/shell", false},
 		{"secret provider imported by delivery", layerDelivery, "internal/api", modulePath + "/internal/adapter/envsecrets", true},
 		{"secret provider imported by app", layerApp, "internal/runtime", modulePath + "/internal/adapter/envsecrets", true},
 		{"secret provider imported by adapter", layerAdapter, "internal/shell", modulePath + "/internal/adapter/envsecrets", true},
-		{"secret provider imported by root", layerRoot, "cmd/agentplane", modulePath + "/internal/adapter/envsecrets", false},
+		{"secret provider imported by root", layerRoot, "cmd/tarmind", modulePath + "/internal/adapter/envsecrets", false},
 		{"secret scanner imported by delivery", layerDelivery, "internal/api", modulePath + "/internal/adapter/secretscan", true},
 		{"secret scanner imported by app", layerApp, "internal/runtime", modulePath + "/internal/adapter/secretscan", true},
 		{"secret scanner imported by adapter", layerAdapter, "internal/shell", modulePath + "/internal/adapter/secretscan", true},
-		{"secret scanner imported by root", layerRoot, "cmd/agentplane", modulePath + "/internal/adapter/secretscan", false},
+		{"secret scanner imported by root", layerRoot, "cmd/tarmind", modulePath + "/internal/adapter/secretscan", false},
 		{"anyone imports version", layerDomain, "internal/domain/graph", modulePath + "/internal/version", false},
 	}
 	for _, tc := range cases {
@@ -337,13 +337,13 @@ func TestRootOnlyRuleIsNotBaselined(t *testing.T) {
 // than the root are already rejected by TestDependencyRules.
 func TestRootOnlyPackagesExist(t *testing.T) {
 	root := repoRoot(t)
-	rootImports := productionImports(t, root)["cmd/agentplane"]
+	rootImports := productionImports(t, root)["cmd/tarmind"]
 	for pkg := range rootOnlyPackages {
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(pkg))); err != nil {
 			t.Errorf("root-only package %s does not exist: %v", pkg, err)
 		}
 		if !slices.Contains(rootImports, modulePath+"/"+pkg) {
-			t.Errorf("cmd/agentplane does not import root-only package %s; runs could not resolve secrets", pkg)
+			t.Errorf("cmd/tarmind does not import root-only package %s; runs could not resolve secrets", pkg)
 		}
 	}
 }

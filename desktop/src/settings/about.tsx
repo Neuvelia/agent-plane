@@ -25,7 +25,7 @@ export function AboutPane({ view: reported, lost = false }: { view: CapabilityVi
   const { t } = useI18n()
   // While the connection is lost the engine row and the diagnostics must not present the old report as current.
   const view: CapabilityView = lost ? { state: 'disconnected' } : reported
-  const appVersion = typeof window.agentplane?.appVersion === 'string' ? window.agentplane.appVersion : ''
+  const appVersion = typeof window.tarmind?.appVersion === 'string' ? window.tarmind.appVersion : ''
   const report = view.state === 'loaded' ? view.report : null
   const runs = useRunCount()
   const [copy, setCopy] = useState<Copy>({ result: 'idle', n: 0 })

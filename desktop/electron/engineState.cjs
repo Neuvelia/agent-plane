@@ -1,5 +1,5 @@
 'use strict'
-// Whether the engine process (`agentplane serve`) is there (F2.5 requirement
+// Whether the engine process (`tarmind serve`) is there (F2.5 requirement
 // 11, #506). Main is the only one who knows: it sees the child exit. The
 // renderer is told one word, running, starting or stopped, and nothing about
 // the exit, the binary or the environment.
@@ -80,7 +80,7 @@ const ANNOUNCE_TIMEOUT_MS = 60000
 function limitAnnounce(engine, child, fail) {
   if (!engine.restarting()) return () => {}
   const timer = setTimeout(() => {
-    fail(new Error('agentplane serve did not announce itself'))
+    fail(new Error('tarmind serve did not announce itself'))
     child.kill('SIGKILL')
   }, ANNOUNCE_TIMEOUT_MS)
   return () => clearTimeout(timer)

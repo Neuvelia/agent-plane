@@ -78,7 +78,7 @@ function killGroup(child, kill) {
  * deps: { spawn, kill, timeoutMs }.
  */
 function runShell(shell, names, env, deps) {
-  const marker = `agentplane-${crypto.randomBytes(16).toString('hex')}`
+  const marker = `tarmind-${crypto.randomBytes(16).toString('hex')}`
   return new Promise((resolve) => {
     let child
     const chunks = [] // raw bytes: a UTF-8 character may span two chunks
@@ -104,7 +104,7 @@ function runShell(shell, names, env, deps) {
       if (values) settle(values, null)
     }
     try {
-      child = deps.spawn(shell, ['-l', '-i', '-c', SCRIPT, 'agentplane-env', marker, ...names], { stdio: ['ignore', 'pipe', 'ignore'], detached: true, env, windowsHide: true })
+      child = deps.spawn(shell, ['-l', '-i', '-c', SCRIPT, 'tarmind-env', marker, ...names], { stdio: ['ignore', 'pipe', 'ignore'], detached: true, env, windowsHide: true })
     } catch {
       return settle(null, 'exit_failed')
     }

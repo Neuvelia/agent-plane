@@ -1,7 +1,7 @@
 # Prompt - bounded bug fix
 
 ```text
-We need to fix a bug in AgentPlane.
+We need to fix a bug in Tarmind.
 
 Issue: {{ISSUE}}   (or a description)
 Bug: {{BUG_DESCRIPTION}}

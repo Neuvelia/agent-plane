@@ -1,8 +1,8 @@
 package runtime
 
 import (
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // secretEnvFor returns the secret environment an invocation may receive. Only

@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 func TestWithTerminationCopiesTheRecordOfTheRunError(t *testing.T) {

@@ -3,8 +3,8 @@ package permissions
 import (
 	"fmt"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Where the effective request of one permission comes from (F3.9c). The report

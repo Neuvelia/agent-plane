@@ -5,8 +5,8 @@ import (
 	"io"
 	"sync/atomic"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // DeferredWriter appends to a reopened run and changes nothing until its first

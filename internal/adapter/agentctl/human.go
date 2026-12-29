@@ -7,7 +7,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // radiusLevels are the blast_radius values of the architecture plan.

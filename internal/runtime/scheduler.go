@@ -1,21 +1,21 @@
 package runtime
 
 import (
-	"agentplane/internal/app/trace"
-	"agentplane/internal/domain/blastradius"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/domain/scope"
-	"agentplane/internal/domain/secrets"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/app/trace"
+	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"sort"
 	"sync"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Executor runs one node with resolved inputs. Implementations must respect

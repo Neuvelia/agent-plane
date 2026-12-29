@@ -12,15 +12,15 @@ document or event contract.
 | Live event replay and pending human decisions | `hub.go` |
 | Graph grants, open/edit/stat/save and file checks | `docs.go` |
 | Graph document response types | `docs_dto.go` |
-| Requested permissions of a graph, `POST /graphs/permissions` (F3.9c, ADR-0039): `{grant, policy_mode?}` for the saved file only (no `text`, ADR-0073 decision 3), read-only, no write trust; an invalid graph answers diagnostics and no report | `permissions.go`; the report, sources and blockers behind `Server.Permissions` in `cmd/agentplane/permissions.go` |
-| Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0073) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/agentplane/workspacecount.go` |
+| Requested permissions of a graph, `POST /graphs/permissions` (F3.9c, ADR-0039): `{grant, policy_mode?}` for the saved file only (no `text`, ADR-0073 decision 3), read-only, no write trust; an invalid graph answers diagnostics and no report | `permissions.go`; the report, sources and blockers behind `Server.Permissions` in `cmd/tarmind/permissions.go` |
+| Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0073) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/tarmind/workspacecount.go` |
 | Inspector data: node-type descriptors, Advanced entries, independence (F2.2) | `inspector.go`, `inspector_dto.go` |
 | Read-only capability report routes (ADR-0025) | `capabilities.go`; detection in `internal/capability` |
 | Run cancel route `POST /runs/{id}/cancel` (ADR-0079) | `cancel.go`; the record-then-cancel operation in `internal/runtime/cancel_handle.go` |
 | Artifact content route and `artifacts[]` on `GET /runs/{id}` (F3.5 T4, ADR-0074) | `artifacts.go`; the reader and listing in `internal/store/artifact_read.go`, `artifact_list.go` |
-| Resume route `POST /runs/{id}/resume` (F3.3 T9) and background execution of a started or resumed run | `resume.go`, `dispatch.go`; composition and every precondition in `cmd/agentplane/serveresume.go` |
-| CLI composition of store, validators and executors | `cmd/agentplane/serve.go` |
-| Node-type catalogue from the validators' descriptors | `cmd/agentplane/catalogue.go` |
+| Resume route `POST /runs/{id}/resume` (F3.3 T9) and background execution of a started or resumed run | `resume.go`, `dispatch.go`; composition and every precondition in `cmd/tarmind/serveresume.go` |
+| CLI composition of store, validators and executors | `cmd/tarmind/serve.go` |
+| Node-type catalogue from the validators' descriptors | `cmd/tarmind/catalogue.go` |
 | Renderer forwarding and sidecar token ownership | `desktop/electron/main.cjs`, `desktop/electron/allowlist.cjs` |
 | Native graph choice and recent-file grant registration | `desktop/electron/graphs.cjs` |
 
@@ -159,25 +159,25 @@ authentication mechanism.
 
 - Auth, routes, lifecycle, store/SSE and decisions: `server_test.go`.
 - Resume route around its `ResumeFunc`: `resume_test.go`; the route against the
-  command: `cmd/agentplane/resume_api*_test.go`.
+  command: `cmd/tarmind/resume_api*_test.go`.
 - Artifact route headers, Range, 404/409, symlinks and `artifacts[]` states:
   `artifacts_test.go`; a fresh built `serve` and `runs show`:
-  `cmd/agentplane/runs_artifacts_test.go`.
+  `cmd/tarmind/runs_artifacts_test.go`.
 - `POST /runs` `max_concurrency` contract and check order: `concurrency_test.go`;
-  served and CLI runs recording it: `cmd/agentplane/serve_concurrency_test.go`.
+  served and CLI runs recording it: `cmd/tarmind/serve_concurrency_test.go`.
 - Run state the store derives (`interrupted_at_sequence`, `running` for a run
   live in another process, `unsupported` runs and their typed 422
   `unsupported_schema`): `runstate_test.go`. The hub overlay only ever upgrades
   a store status to `running`; keep it that way.
 - Grants, edit/save conflicts, path safety, limits and DTOs: `docs_test.go`.
 - Permissions route: `permissions_test.go`; CLI equality, server mode and preflight blockers:
-  `cmd/agentplane/permissions_route_test.go`.
+  `cmd/tarmind/permissions_route_test.go`.
 - Workspace counts in a granted validate: `workspace_state_test.go`; real repositories:
   `internal/gitstate/count_test.go`.
 - Inspector descriptors, Advanced entries and independence: `docs_inspector_test.go`;
-  the real catalogue: `cmd/agentplane/catalogue_test.go`.
-- CLI composition: `cmd/agentplane/serve_test.go`; CLI/API diagnostic parity:
-  `cmd/agentplane/validation_test.go`.
+  the real catalogue: `cmd/tarmind/catalogue_test.go`.
+- CLI composition: `cmd/tarmind/serve_test.go`; CLI/API diagnostic parity:
+  `cmd/tarmind/validation_test.go`.
 - Capability routes, single flight and body rules: `capabilities_test.go`;
   detection itself: `internal/capability/capability_test.go`.
   `engine.max_concurrency` (`{default, limit}`, both the `serve --max-concurrency`

@@ -12,13 +12,13 @@ import (
 
 // Every worktree directory starts with directoryPrefix, so one left by a crash
 // is recognisable.
-const directoryPrefix = "agentplane-"
+const directoryPrefix = "tarmind-"
 
 func longDirectoryName(runID, nodeRunID string) string {
 	return directoryPrefix + runID + "-" + nodeRunID
 }
 
-// shortDirectoryName has a fixed length of 27. Create refuses an existing
+// shortDirectoryName has a fixed length of 24. Create refuses an existing
 // directory, so a hash collision fails and never reuses one.
 func shortDirectoryName(runID, nodeRunID string) string {
 	sum := sha256.Sum256([]byte(runID + "/" + nodeRunID))

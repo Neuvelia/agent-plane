@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
-	"agentplane/internal/fields/fieldstest"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/fields/fieldstest"
 )
 
 // subFields returns the nested fields of the keyed group key in fs.

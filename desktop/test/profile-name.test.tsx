@@ -68,24 +68,24 @@ describe('profile name normalisation (F2.5h)', () => {
 })
 
 describe('profile name storage (F2.5h)', () => {
-  it('saves the normalised name under agentplane.profileName and reads it back [F2.5h-AC2]', () => {
+  it('saves the normalised name under tarmind.profileName and reads it back [F2.5h-AC2]', () => {
     const s = new MemoryStorage()
     expect(saveProfileName('  Ada   Lovelace ', s)).toBe('Ada Lovelace')
-    expect(s.data.get('agentplane.profileName')).toBe('Ada Lovelace')
+    expect(s.data.get('tarmind.profileName')).toBe('Ada Lovelace')
     expect(loadProfileName(s)).toBe('Ada Lovelace')
   })
   it('removes the key when the name is cleared [F2.5h-AC5]', () => {
     const s = new MemoryStorage()
     saveProfileName('Ada', s)
     expect(saveProfileName('   ', s)).toBe('')
-    expect(s.data.has('agentplane.profileName')).toBe(false)
+    expect(s.data.has('tarmind.profileName')).toBe(false)
     expect(loadProfileName(s)).toBe('')
   })
   it('normalises what it reads, so a hand-edited value is never shown raw', () => {
     const s = new MemoryStorage()
-    s.data.set('agentplane.profileName', `  ${'x'.repeat(80)}\n`)
+    s.data.set('tarmind.profileName', `  ${'x'.repeat(80)}\n`)
     expect(loadProfileName(s)).toBe('x'.repeat(40))
-    s.data.set('agentplane.profileName', '\u0000  \n')
+    s.data.set('tarmind.profileName', '\u0000  \n')
     expect(loadProfileName(s)).toBe('')
   })
   it('is unset with no storage and never throws when storage does [F2.5h-AC4]', () => {
@@ -215,7 +215,7 @@ describe('no hard-coded identity (F2.5h)', () => {
   it('keeps the name out of the bridge, the API wrappers and the console [F2.5h-AC1]', () => {
     for (const file of ['../src/profileName.tsx', '../src/ui/profileAvatar.tsx']) {
       const text = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8')
-      expect(text, file).not.toMatch(/window\.agentplane|fetch\(|XMLHttpRequest|console\./)
+      expect(text, file).not.toMatch(/window\.tarmind|fetch\(|XMLHttpRequest|console\./)
     }
     const api = readFileSync(fileURLToPath(new URL('../src/api.ts', import.meta.url)), 'utf8')
     expect(api).not.toMatch(/profileName/)

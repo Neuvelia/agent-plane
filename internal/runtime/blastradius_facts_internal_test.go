@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"agentplane/internal/domain/blastradius"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // A later scope check never hides what an earlier attempt's check found: its

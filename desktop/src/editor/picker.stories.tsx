@@ -49,7 +49,7 @@ const claude: AgentRow = { id: 'claude', display: 'Claude Code', file: 'claude',
 const connected: { agents: { settings: AgentSettings } } = { agents: { settings: { catalogue: 'ok', ignored: false, pending: false, adapters: [claude] } } }
 const repositories: BridgeData['repositories'] = {
   items: [
-    { id: 'r1', label: 'agent-plane', status: 'ready', path: '/home/dev/src/agent-plane' },
+    { id: 'r1', label: 'tarmind', status: 'ready', path: '/home/dev/src/tarmind' },
     { id: 'r2', label: 'old-site', status: 'missing', path: '/home/dev/src/old-site' },
   ],
 }

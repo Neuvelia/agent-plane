@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/app/orphans"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/app/orphans"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
 )
 
 // decide is what resume.Build says about a run whose record was read as

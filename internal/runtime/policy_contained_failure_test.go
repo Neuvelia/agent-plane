@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // Failures and late changes of an Agent's paths.write (F3.9a T7): a seam over
@@ -68,7 +68,7 @@ func TestIntegrateRefusalWithdrawsAcceptedOutputs(t *testing.T) {
 			t.Fatalf("a withdrawn value was recorded: %+v", e)
 		}
 	}
-	if refs := isoGit(t, src, "for-each-ref", "--format=%(refname)", "refs/agentplane"); strings.Contains(refs, "integrated") {
+	if refs := isoGit(t, src, "for-each-ref", "--format=%(refname)", "refs/tarmind"); strings.Contains(refs, "integrated") {
 		t.Fatalf("the integration ref moved: %q", refs)
 	}
 }

@@ -79,7 +79,7 @@ describe('capability rows', () => {
 
 describe('capability requests', () => {
   afterEach(() => vi.unstubAllGlobals())
-  const bridge = (request: () => Promise<unknown>) => vi.stubGlobal('window', { agentplane: { request } })
+  const bridge = (request: () => Promise<unknown>) => vi.stubGlobal('window', { tarmind: { request } })
 
   it('accepts a report, sends the check with an empty object', async () => {
     const request = vi.fn(async () => ({ status: 200, body: recorded }))
@@ -96,7 +96,7 @@ describe('capability requests', () => {
   })
   it('a rejected bridge call means the engine is unreachable', async () => {
     bridge(async () => {
-      throw new Error('the agentplane sidecar is not running')
+      throw new Error('the tarmind sidecar is not running')
     })
     expect(await checkCapabilities()).toEqual({ kind: 'unreachable' })
   })

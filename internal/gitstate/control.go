@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 // ControlPaths are the Git control locations of a worktree that snapshots

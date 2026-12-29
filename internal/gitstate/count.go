@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 // CountReason says why a working-tree count is unknown. It is a closed set of

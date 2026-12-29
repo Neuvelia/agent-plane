@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields/fieldstest"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields/fieldstest"
 )
 
 func intp(v int) *int { return &v }

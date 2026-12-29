@@ -1,6 +1,6 @@
 package run
 
-import "agentplane/internal/domain/events"
+import "github.com/Neuvelia/tarmind/internal/domain/events"
 
 // AcceptedProvenance identifies the immutable runtime value, not a file snapshot.
 type AcceptedProvenance struct {

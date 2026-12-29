@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 // maxNamedMounts bounds how many mount points one message names.

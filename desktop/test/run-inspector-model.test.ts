@@ -7,7 +7,7 @@ import { clock, defaultSelection, resolveSelection, retryNote, stepOrder, steps,
 import type { ApEvent, GraphSummary } from '../src/types'
 
 // F2.5g: the revised inspector's model over recorded engine streams.
-// fix-issue-failed.json is recorded by cmd/agentplane/run_inspector_fixture_test.go.
+// fix-issue-failed.json is recorded by cmd/tarmind/run_inspector_fixture_test.go.
 
 const fixIssue = fixIssueEvents as unknown as ApEvent[]
 const approve = approveEvents as unknown as ApEvent[]

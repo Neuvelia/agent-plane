@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Launcher enforcement of a node's shell and commands permissions (F3.9

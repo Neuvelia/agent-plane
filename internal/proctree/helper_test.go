@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const helperEnv = "AGENTPLANE_PROCTREE_HELPER"
+const helperEnv = "TARMIND_PROCTREE_HELPER"
 
 // extraModes lets platform test files add helper modes that need
 // platform-specific syscalls.

@@ -8,7 +8,7 @@ export function useSessionRecording(): boolean | undefined {
   useEngineBack(() => setRestarts((n) => n + 1))
   useEffect(() => {
     let alive = true
-    window.agentplane
+    window.tarmind
       .recordingSettings()
       .then((s) => alive && setActive(s.active))
       .catch(() => alive && setActive(undefined))

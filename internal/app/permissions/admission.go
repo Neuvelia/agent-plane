@@ -3,7 +3,7 @@ package permissions
 import (
 	"fmt"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Preflight codes of the policy stage (F3.9 requirements 9 and 10). They are

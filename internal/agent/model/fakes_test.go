@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // fakeResolver answers each lookup with the next answer, then repeats the last.

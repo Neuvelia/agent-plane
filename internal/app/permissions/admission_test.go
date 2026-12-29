@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func admissionCodes(admission Admission) []string {

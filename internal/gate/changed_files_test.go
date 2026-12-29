@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/gitstate"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func gitScopeRepo(t *testing.T) string {

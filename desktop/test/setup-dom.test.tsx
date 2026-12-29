@@ -40,7 +40,7 @@ beforeEach(() => {
   request.mockReset()
   answer(linux)
   writeText.mockReset().mockResolvedValue(undefined)
-  Object.assign(window, { agentplane: { request, appVersion: '1.2.3' } })
+  Object.assign(window, { tarmind: { request, appVersion: '1.2.3' } })
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
   localStorage.clear()
   host = document.createElement('div')
@@ -66,7 +66,7 @@ const renderWelcome = async (onCreate = vi.fn()) => {
 }
 const renderApp = () => {
   // The whole app needs the whole bridge; the stories' substitute provides it.
-  Object.assign(window, { agentplane: createBridge({ runs: [], capabilities: { report: linux } }) })
+  Object.assign(window, { tarmind: createBridge({ runs: [], capabilities: { report: linux } }) })
   return act(async () =>
     root.render(
       <>
@@ -154,7 +154,7 @@ describe('setup agent rows', () => {
     const connectFoundAgent = vi.fn().mockResolvedValue({ ok: false, reason: 'not_found' })
     const found = { id: 'cursor-agent', display: 'Cursor CLI', file: null, source: 'none', option: null, model: null, extraNames: [], env: [], invalid: false }
     const agentSettings = async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [found] })
-    Object.assign(window, { agentplane: { request, appVersion: '1.2.3', agentSettings, connectFoundAgent } })
+    Object.assign(window, { tarmind: { request, appVersion: '1.2.3', agentSettings, connectFoundAgent } })
     await toAgents(setupMixed)
     await click('setup-agent-action-cursor-agent')
     expect(connectFoundAgent).toHaveBeenCalledWith('cursor-agent')
@@ -214,7 +214,7 @@ describe('setup Create button', () => {
   it('names each card by its title and describes it by its sentence', async () => {
     answer(claudeConnected)
     const claude = { id: 'claude', display: 'Claude Code', file: 'claude', source: 'chosen', option: null, model: null, extraNames: [], env: [{ name: 'ANTHROPIC_API_KEY', set: true }], providerNames: ['ANTHROPIC_API_KEY'], invalid: false }
-    Object.assign(window, { agentplane: { request, appVersion: '1.2.3', agentSettings: async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [claude] }) } })
+    Object.assign(window, { tarmind: { request, appVersion: '1.2.3', agentSettings: async () => ({ catalogue: 'ok', ignored: false, pending: false, adapters: [claude] }) } })
     await renderWelcome()
     await click('setup-progress-graph')
     const text = (ids: string | null) => (ids ?? '').split(' ').map((id) => document.getElementById(id)!.textContent)

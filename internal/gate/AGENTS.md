@@ -65,7 +65,7 @@ node state, retry and event emission.
   (`Executor.TestBound`, default 10 min) and a bad cwd are errors, never
   verdicts. An error for a command that never ran (start failure, bad cwd) reports
   `CheckStartFailure`, which the loop baseline classifies (F1.4c). It is valid only as a loop's embedded Gate (graph validation in
-  `cmd/agentplane/validation.go` rejects it standalone). `side_effects` is a
+  `cmd/tarmind/validation.go` rejects it standalone). `side_effects` is a
   required, unenforced declaration echoed in the Check Result reason. Command,
   args, cwd and environment are literal (empty env plus allowlist/explicit
   values); bound inputs never reach them. When `ExecutionObservation.Launch`
@@ -119,7 +119,7 @@ behavior read `docs/features/F1.6-correction-loop.md` and
 
 - Launcher rules on `test_command`: `test_command_launch_test.go`,
   `internal/runtime/policy_gate_launch_test.go`,
-  `cmd/agentplane/policy_gate_launch_test.go`.
+  `cmd/tarmind/policy_gate_launch_test.go`.
 - Config, exact predicate numbers, reported paths, fixed diff process,
   cancellation and Check Result integration: `executor_test.go`; whole-tree
   termination and the evidence bound: `command_tree_test.go`.
@@ -130,7 +130,7 @@ behavior read `docs/features/F1.6-correction-loop.md` and
   `internal/runtime/changed_scope_integration_test.go`.
 - Event shape and legacy compatibility: `internal/events/gate_test.go`,
   `internal/events/check_result_test.go`; CLI path:
-  `cmd/agentplane/gate_test.go`.
+  `cmd/tarmind/gate_test.go`.
 
 Run `go test ./internal/gate/...` before `make check`. For a change to
 command lifecycle, Gate observations or correction cycles, also run the

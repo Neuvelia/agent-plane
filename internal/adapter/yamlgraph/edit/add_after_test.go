@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // The desktop's "Add a step after" batches (F2.1b requirement 6), applied by the

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 )
 
 // gitBinary is the Git the product would run, so these tests do not assume a
@@ -77,7 +77,7 @@ func TestTildePathsInLocalConfigDoNotBreakGit(t *testing.T) {
 		t.Run(key, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
 			d := repo(t)
-			runGit(t, d, "config", key, "~/agentplane-test")
+			runGit(t, d, "config", key, "~/tarmind-test")
 			ctx := context.Background()
 			if _, err := CanonicalWorkspace(ctx, d); err != nil {
 				t.Fatalf("CanonicalWorkspace: %v", err)

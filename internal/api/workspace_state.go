@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Reasons a workspace count is unknown (ADR-0073). A closed set: the response

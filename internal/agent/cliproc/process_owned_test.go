@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // The exit status alone never decides: a child that traps the request may exit 0.

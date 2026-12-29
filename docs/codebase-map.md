@@ -1,7 +1,7 @@
 # Codebase map for development
 
 This document maps the current checkout to the contracts used when changing
-AgentPlane. It is for contributors and coding agents; it does not define a new
+Tarmind. It is for contributors and coding agents; it does not define a new
 product feature. Read the relevant feature spec and ADR before changing a
 durable contract.
 
@@ -16,15 +16,15 @@ durable contract.
 | `internal/domain/scope` | The one F1.8 scope matcher shared by the Gate and policy: rule normalization, path matching and strict pattern-form rejection (F3.9a T2) | `scope.go` |
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
 | `internal/adapter/agentctl` | F0.1a translation of agentctl YAML v1 into domain graph types: strict source parser, placeholder quote scanner, static `foreach` expansion, human nodes and import report; reads and writes text only (ADR-0069) | `mapping.go`, `scan.go`, `source.go`, `expand.go`, `splice.go` |
-| `internal/adapter/envsecrets` | The `env` secret provider: reads the runner environment behind `runtime.SecretResolver`; imported only by `cmd/agentplane` (F3.8) | `provider.go` |
-| `internal/adapter/secretscan` | File-only scan of named workspace files for granted secret values (F3.8 requirement 13): never follows symlinks, bounded, reports paths and secret names only; unix only; imported only by `cmd/agentplane`, which joins it with `internal/gitstate` in `secretscan.go` (C4.7b) | `scan_unix.go`, `confine_unix.go` |
+| `internal/adapter/envsecrets` | The `env` secret provider: reads the runner environment behind `runtime.SecretResolver`; imported only by `cmd/tarmind` (F3.8) | `provider.go` |
+| `internal/adapter/secretscan` | File-only scan of named workspace files for granted secret values (F3.8 requirement 13): never follows symlinks, bounded, reports paths and secret names only; unix only; imported only by `cmd/tarmind`, which joins it with `internal/gitstate` in `secretscan.go` (C4.7b) | `scan_unix.go`, `confine_unix.go` |
 | `internal/adapter/yamlgraph` | YAML parsing of graph definitions into the domain types | `yamlgraph.go`, `dto.go` |
 | `internal/adapter/yamlgraph/edit` | The graph editor engine: in-memory, fidelity-preserving YAML operations (ADR-0020), served by the API | `apply.go`, `ops.go`, `doc.go` |
 | `internal/adapter/system` | Wall clock and random run identifiers behind engine ports | `system.go` |
 | `internal/app/orphans` | Pure classification of an owned-process record against a process table: runner and entry states, the tally of the `serve` start line, the choice of what an explicit termination may signal, and the facts of the resume preconditions (ADR-0083 decisions 3 to 5 and 7) | `classify.go`, `record.go`, `tally.go`, `select.go`, `resume.go` |
 | `internal/app/trace` | Event collector that retains lifecycle, evidence and bounded logs | `collector.go` |
 | `internal/testenv` | Test-only platform guards and the independent secret byte-scan oracle (`AssertNoSecretBytes`) used by the F3.8 tests | `testenv.go`, `secretscan.go` |
-| `internal/archtest` | Test that enforces the layer dependency rules over production imports, plus the non-baselinable rule that only `cmd/agentplane` imports secret providers | `archtest_test.go`, `baseline.txt` |
+| `internal/archtest` | Test that enforces the layer dependency rules over production imports, plus the non-baselinable rule that only `cmd/tarmind` imports secret providers | `archtest_test.go`, `baseline.txt` |
 | `internal/fields` | Field descriptor types for node configuration; each validator owns and exports its descriptors (`ConfigFields`, `OutputPorts`) | `fields.go`, `fieldstest/` |
 | `internal/runtime` | Run and node states, scheduling, bounded attempts, acceptance, observation, human decisions and opt-in value recording; `secret_grants.go` hands granted secrets only to the assigned node, never to a loop's embedded Gate (F3.8); `Resume` continues an interrupted run from its log, human waits included (F3.3 T4b-1, T5) | `scheduler.go`, `schedule.go`, `resume.go`, `resume_human.go`, `loop.go`, `unit.go`, `values.go`, `secret_grants.go` |
 | `internal/agent` | Provider-neutral Agent node execution contract and adapter selection, plus the `GitGuard` port every file-writing adapter uses | `contract.go`, `executor.go`, `gitguard.go` |
@@ -41,7 +41,7 @@ durable contract.
 | `internal/gate` | Deterministic, read-only checks | `executor.go`, `config.go` |
 | `internal/canonpath` | Canonical form of an existing path on every OS: symlinks, and on Windows junctions, short names and letter case (ADR-0082 section 2) | `canonpath.go`, `resolve_windows.go` |
 | `internal/gitlocate` | Resolution of the Git binary shared by the engine and the capability report | `gitlocate.go` |
-| `internal/proctree` | Neutral process-tree ownership: start a child in its own Unix process group or Windows Job Object, terminate by request, grace, force, verify; liveness is judged per thread; reads process identities and offers a recorder for owned processes, implemented by `internal/store`, wired by `cmd/agentplane` and classified by `internal/app/orphans`; `TerminateRecorded` stops a recorded group for `runs orphans --terminate` (ADR-0028, ADR-0059, ADR-0083; Windows ownership is F3.4a, Shell only so far) | `proctree.go`, `proctree_unix.go`, `proctree_windows.go`, `policy.go`, `identity.go`, `groups.go`, `recorder.go`, `recorded_unix.go` |
+| `internal/proctree` | Neutral process-tree ownership: start a child in its own Unix process group or Windows Job Object, terminate by request, grace, force, verify; liveness is judged per thread; reads process identities and offers a recorder for owned processes, implemented by `internal/store`, wired by `cmd/tarmind` and classified by `internal/app/orphans`; `TerminateRecorded` stops a recorded group for `runs orphans --terminate` (ADR-0028, ADR-0059, ADR-0083; Windows ownership is F3.4a, Shell only so far) | `proctree.go`, `proctree_unix.go`, `proctree_windows.go`, `policy.go`, `identity.go`, `groups.go`, `recorder.go`, `recorded_unix.go` |
 | `internal/gitstate` | Hardened Git runner, Git-observed workspace baselines and changes, what abandoned node runs left against their baseline commit (`Leftovers`, F3.3-Q14), Git control locations and the shared Git control-file guard (ADR-0051 §4); an optional process recorder per call (ADR-0083) | `run.go`, `snapshot.go`, `control.go`, `guard.go` |
 | `internal/capability` | F2.11 read-only capability report: Git, agent adapters and agent CLIs, with bounded probes (ADR-0025) | `capability.go` |
 | `internal/adapter/attemptdiff` | F2.8b content-aware workspace snapshots and snapshot comparison into bounded, redacted `attempt_diff` payloads (behind `runtime.AttemptDiffer`, composed by the CLI) | `snapshot.go`, `compare.go`, `scratch.go` |
@@ -49,8 +49,8 @@ durable contract.
 | `internal/store` | Local append-only JSONL run history, run lock, summary snapshot, retention and prune, owned-process record (ADR-0083), value files and launch manifest of `--resumable` runs (F3.3 T1) (uses `golang.org/x/sys` for file locks) | `store.go`, `read.go`, `list.go`, `snapshot.go`, `prune.go`, `lock*.go`, `format.go`, `process_*.go`, `value_file.go`, `manifest.go` |
 | `internal/api` | Authenticated loopback API: runs, approvals, the graph editor routes (`/graphs/validate`, `/graphs/grants`, `/graphs/open`, `/graphs/stat`, `/graphs/edit`, `/graphs/save`), the requested-permissions route (`/graphs/permissions`), the capability report and the resume route (F3.3 T9) | `server.go`, `dispatch.go`, `resume.go`, `live.go`, `docs.go`, `capabilities.go`, `hub.go` |
 | `internal/version` | Build and runtime version metadata | `version.go` |
-| `cmd/agentplane` | CLI commands and composition of the engine, adapters, store and API | `main.go`, `signals.go`, `cli.go`, `serve.go` |
-| `cmd/agentplane` composition | `secrets.go` builds the `env` secret provider for `run` and `serve`; `executors.go` chooses the bare Shell executor or the composed node executor (needed for loops, non-Shell nodes and `secret_env`); `adaptertable.go` is the table of installed adapters (one row per adapter: flags, remedies, constructor); `cliadapters.go` holds the CLI adapter constructors, which all share `gitEvidence` (`gitevidence.go`), the one Git evidence port over `internal/gitstate`; `processrecord.go` hands the run's owned-process record to the Shell, Gate and Agent executors and to the worktree isolation adapter (`workspaces.go`, mutating Git only) (ADR-0083); `runshared.go` is the composition, exit codes and output that `run` and `runs resume` share; `resume*.go` are `runs resume` (F3.3 T4b-2), with `resumeprocesses.go` reading that record for its preconditions; `resumecheck.go` is what the command shares with `POST /runs/{id}/resume`, composed for `serve` in `serveresume*.go` (T9) | `secrets.go`, `executors.go`, `adaptertable.go`, `adapters.go`, `cliadapters.go`, `gitevidence.go`, `processrecord.go`, `runshared.go`, `resumecmd.go` |
+| `cmd/tarmind` | CLI commands and composition of the engine, adapters, store and API | `main.go`, `signals.go`, `cli.go`, `serve.go` |
+| `cmd/tarmind` composition | `secrets.go` builds the `env` secret provider for `run` and `serve`; `executors.go` chooses the bare Shell executor or the composed node executor (needed for loops, non-Shell nodes and `secret_env`); `adaptertable.go` is the table of installed adapters (one row per adapter: flags, remedies, constructor); `cliadapters.go` holds the CLI adapter constructors, which all share `gitEvidence` (`gitevidence.go`), the one Git evidence port over `internal/gitstate`; `processrecord.go` hands the run's owned-process record to the Shell, Gate and Agent executors and to the worktree isolation adapter (`workspaces.go`, mutating Git only) (ADR-0083); `runshared.go` is the composition, exit codes and output that `run` and `runs resume` share; `resume*.go` are `runs resume` (F3.3 T4b-2), with `resumeprocesses.go` reading that record for its preconditions; `resumecheck.go` is what the command shares with `POST /runs/{id}/resume`, composed for `serve` in `serveresume*.go` (T9) | `secrets.go`, `executors.go`, `adaptertable.go`, `adapters.go`, `cliadapters.go`, `gitevidence.go`, `processrecord.go`, `runshared.go`, `resumecmd.go` |
 | `desktop/electron` | Sidecar lifecycle, local API token, IPC allowlist and narrow preload bridge | `main.cjs`, `preload.cjs` |
 | `desktop/src` | React presentation, typed bridge calls and event-derived run views; the welcome screen and capability panel (`welcome.tsx`, `capabilities.ts`) | `api.ts`, `reducer.ts`, `App.tsx` |
 | `desktop/src/editor` | Graph editor: canvas, YAML view, Issues panel, node inspector and template picker, over the graph document API | `EditorScreen.tsx`, `useGraphDocument.ts`, `api.ts` |
@@ -82,17 +82,17 @@ packages only):
 | `runtime` | `app/trace`, `domain/events`, `domain/graph`, `domain/run`, `domain/secrets`, `gitlocate`, `gitstate` |
 | `agent` | `domain/events`, `domain/graph`, `domain/run`, `fields`, `runtime` |
 | `agent/codex` | `agent`, `domain/events`, `gitstate` |
-| `agent/claudecode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
-| `agent/cursor` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
-| `agent/gemini` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
-| `agent/grok` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
-| `agent/copilot` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
-| `agent/opencode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/agentplane`) |
+| `agent/claudecode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
+| `agent/cursor` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
+| `agent/gemini` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
+| `agent/grok` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
+| `agent/copilot` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
+| `agent/opencode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
 | `agent/cliproc` | `agent`, `proctree` (tests also import `domain/run`) |
 | `shell` | `domain/graph`, `domain/secrets`, `fields` |
 | `gate` | `domain/events`, `domain/graph`, `domain/scope`, `fields`, `gitstate`, `runtime` |
 | `api` | `adapter/yamlgraph`, `adapter/yamlgraph/edit`, `canonpath`, `capability`, `domain/events`, `domain/graph`, `domain/run`, `fields`, `runtime`, `store` |
-| `cmd/agentplane` | composition of the Go packages above |
+| `cmd/tarmind` | composition of the Go packages above |
 
 Keep the core direction: `domain/*`, `gitstate` and `gitlocate` do not import the
 runtime (the architecture test enforces the layers); the runtime does not import concrete `agent`, `gate`, `shell`, `api`
@@ -138,6 +138,6 @@ the checks documented in `desktop/README.md`.
 
 `AGENTS.md`, `prompts/`, `scripts/` and `.github/` guide contributors and
 coding agents working on this repository. They are separate from the
-AgentPlane graph/runtime product under `internal/`. A developer's Git
+Tarmind graph/runtime product under `internal/`. A developer's Git
 worktree is not the product's workspace isolation (F3.1, `internal/worktree`), and
 neither worktrees nor instructions are a security sandbox for untrusted code.

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 var reopenAt = time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)

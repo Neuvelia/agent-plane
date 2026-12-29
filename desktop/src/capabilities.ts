@@ -58,7 +58,7 @@ function isReport(b: unknown): b is CapabilityReport {
 async function read(method: 'GET' | 'POST', path: string, body?: unknown): Promise<CapabilityResult> {
   let r
   try {
-    r = await window.agentplane.request<CapabilityReport>(method, path, body)
+    r = await window.tarmind.request<CapabilityReport>(method, path, body)
   } catch {
     return { kind: 'unreachable' }
   }
@@ -190,7 +190,7 @@ export function statusOf(report: CapabilityReport | null, id: string): Capabilit
   return report?.tools.find((t) => t.id === id)
 }
 
-export const WELCOME_KEY ='agentplane.welcome.v1'
+export const WELCOME_KEY ='tarmind.welcome.v1'
 
 function safeStorage(): Storage | undefined {
   try {

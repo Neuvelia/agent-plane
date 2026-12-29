@@ -3,7 +3,7 @@ package graph
 import (
 	"fmt"
 
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // HumanPromptLimit bounds a human prompt in bytes. It mirrors

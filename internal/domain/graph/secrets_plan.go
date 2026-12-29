@@ -3,7 +3,7 @@ package graph
 import (
 	"sort"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // SecretGrant is one assignment: a child environment variable that receives a

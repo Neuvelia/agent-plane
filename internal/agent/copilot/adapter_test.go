@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/proctree"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func gitTest(t *testing.T, dir string, args ...string) {
@@ -494,7 +494,7 @@ func assertEnvironment(t *testing.T, path string) {
 // boundary (COPILOT_ALLOW_ALL is the environment form of --allow-all-tools).
 func TestEnvironmentRefsAreValidated(t *testing.T) {
 	t.Setenv("COPILOT_ALLOW_ALL", "true")
-	for _, refs := range [][]string{{"MISSING_AGENTPLANE_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"XDG_CONFIG_HOME"}, {"XDG_STATE_HOME"}, {"COPILOT_HOME"}, {"COPILOT_ALLOW_ALL"}} {
+	for _, refs := range [][]string{{"MISSING_TARMIND_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"XDG_CONFIG_HOME"}, {"XDG_STATE_HOME"}, {"COPILOT_HOME"}, {"COPILOT_ALLOW_ALL"}} {
 		_, err := environment(refs)
 		var typed *agent.ExecutionError
 		if !errors.As(err, &typed) || typed.Kind != "copilot_environment" {

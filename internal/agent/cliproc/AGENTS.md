@@ -64,7 +64,7 @@ without importing another adapter (R2).
   code suffixes `workspace` and `git` with fixed, cause-free messages, so each
   adapter keeps its own `<prefix>_workspace`/`<prefix>_git` kinds. A nil
   `Workspaces` fails `Canonical`; a nil or nil-pointer guard fails `Guard`
-  before the child starts. `cmd/agentplane/gitevidence.go` implements the port
+  before the child starts. `cmd/tarmind/gitevidence.go` implements the port
   over `internal/gitstate` for every adapter row.
 - `BuildPrompt` and `ResultContract` keep the exact texts every CLI adapter
   sent and returned before #273; the adapter passes only its trailer, size

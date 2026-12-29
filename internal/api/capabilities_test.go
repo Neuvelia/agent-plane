@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/capability"
-	"agentplane/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/capability"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 )
 
 func fixedReport(n int32) capability.Report {

@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strings"
 
-	"agentplane/internal/canonpath"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Repository returns the canonical root of the Git worktree that contains cwd

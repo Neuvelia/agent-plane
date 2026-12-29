@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 const runA = "11111111-1111-4111-8111-111111111111"
@@ -336,8 +336,8 @@ func TestListReportsUnreadableRunsAsCorruptWithTheReason(t *testing.T) {
 // non-progress facts.
 func TestWorkspaceFactsRoundTripAndAreSynced(t *testing.T) {
 	const sha = "0123456789abcdef0123456789abcdef01234567"
-	const unit = "refs/agentplane/" + runA + "/units/worker-0123456789abcdef"
-	const tip = "refs/agentplane/" + runA + "/integrated"
+	const unit = "refs/tarmind/" + runA + "/units/worker-0123456789abcdef"
+	const tip = "refs/tarmind/" + runA + "/integrated"
 	now := time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
 	node := func(e events.Event) events.Event { e.NodeID, e.NodeRunID = "worker", "nr"; return e }
 	attempt := func(e events.Event) events.Event { e = node(e); e.AttemptID = "att"; return e }

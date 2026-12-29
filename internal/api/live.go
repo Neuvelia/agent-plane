@@ -3,7 +3,7 @@ package api
 import (
 	"encoding/json"
 
-	"agentplane/internal/store"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 // What the routes that read runs add from the runs this server executes.

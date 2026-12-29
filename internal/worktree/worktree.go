@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"agentplane/internal/canonpath"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 const (
@@ -21,8 +21,8 @@ const (
 	// longer than the five seconds used for read-only inspection.
 	mutateTimeout = 10 * time.Minute
 	// Commits are created from a fixed identity so no user configuration is read.
-	commitIdentity = "agentplane"
-	commitEmail    = "agentplane@localhost.invalid"
+	commitIdentity = "tarmind"
+	commitEmail    = "tarmind@localhost.invalid"
 )
 
 var identityArgs = []string{"-c", "user.name=" + commitIdentity, "-c", "user.email=" + commitEmail, "-c", "commit.gpgsign=false"}
@@ -240,7 +240,7 @@ func (m *Manager) Snapshot(ctx context.Context, h *Handle, ref string) (Snapshot
 	if err != nil {
 		return SnapshotResult{}, annotate(err, err, "the unit's work was not recorded: it is in its worktree, which is kept unless --retain-worktrees is never")
 	}
-	commit, err := h.src.commitTree(ctx, h.path, tree, "agentplane unit snapshot", h.src.BaseSHA)
+	commit, err := h.src.commitTree(ctx, h.path, tree, "tarmind unit snapshot", h.src.BaseSHA)
 	if err != nil {
 		return SnapshotResult{}, err
 	}

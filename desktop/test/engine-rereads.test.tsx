@@ -24,7 +24,7 @@ let root: Root
 let host: HTMLDivElement
 let engine: (s: EngineStateName) => Promise<void>
 type Call = 'agentSettings' | 'executionSettings' | 'recordingSettings' | 'repositories' | 'request' | 'subscribe'
-let bridge: typeof window.agentplane
+let bridge: typeof window.tarmind
 const spy = (name: Call) => vi.spyOn(bridge, name)
 
 beforeEach(() => {
@@ -35,7 +35,7 @@ beforeEach(() => {
     onEngineState: (l) => (listeners.add(l), () => void listeners.delete(l)),
     engineState: async () => 'running',
   }
-  Object.assign(window, { agentplane: bridge })
+  Object.assign(window, { tarmind: bridge })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

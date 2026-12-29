@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // Spec is one validator and the descriptors it owns.
@@ -354,7 +354,7 @@ func badFormat(format fields.Format) []string {
 	case fields.FormatCleanAbsolutePath:
 		return []string{"", "relative/dir", "/tmp/a/../b"}
 	case fields.FormatEnvName:
-		return []string{"", "A=B", "A\x00B", "agentplane_attempt"}
+		return []string{"", "A=B", "A\x00B", "tarmind_attempt"}
 	case fields.FormatRelativePath:
 		return []string{"", "/abs/file", "../outside"}
 	case fields.FormatJSONScalar:

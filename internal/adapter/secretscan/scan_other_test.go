@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 func TestScanReportsOtherOSAsUnobservable(t *testing.T) {

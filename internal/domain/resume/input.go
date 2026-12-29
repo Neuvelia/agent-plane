@@ -3,7 +3,7 @@ package resume
 import (
 	"time"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Facts is what the caller observed, read-only, outside the event log. A lock,

@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Nothing changes before the first event: a torn line stays through KeepValue,

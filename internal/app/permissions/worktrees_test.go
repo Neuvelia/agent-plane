@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func shellNodesIn(directories int) *graph.Definition {

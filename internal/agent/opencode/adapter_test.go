@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func gitTest(t *testing.T, dir string, args ...string) {
@@ -462,7 +462,7 @@ func assertEnvironment(t *testing.T, path string) {
 		"EXPLICIT_VALUE":                   "literal ; $(x) a=b",
 		"ANTHROPIC_API_KEY":                "key-from-refs",
 		"HOME":                             home,
-		"OPENCODE_CONFIG":                  filepath.Join(home, "agentplane", "opencode.json"),
+		"OPENCODE_CONFIG":                  filepath.Join(home, "tarmind", "opencode.json"),
 		"OPENCODE_DISABLE_AUTOUPDATE":      "1",
 		"OPENCODE_DISABLE_DEFAULT_PLUGINS": "1",
 		"OPENCODE_DISABLE_LSP_DOWNLOAD":    "1",
@@ -474,7 +474,7 @@ func assertEnvironment(t *testing.T, path string) {
 
 // roadmap: F1.2g-AC8
 func TestEnvironmentRefsAreValidated(t *testing.T) {
-	for _, refs := range [][]string{{"MISSING_AGENTPLANE_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"OPENCODE_PERMISSION"}, {"OPENCODE_CONFIG"}, {"OPENCODE_CONFIG_DIR"}, {"OPENCODE_CONFIG_CONTENT"}, {"XDG_CONFIG_HOME"}, {"XDG_DATA_HOME"}} {
+	for _, refs := range [][]string{{"MISSING_TARMIND_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"OPENCODE_PERMISSION"}, {"OPENCODE_CONFIG"}, {"OPENCODE_CONFIG_DIR"}, {"OPENCODE_CONFIG_CONTENT"}, {"XDG_CONFIG_HOME"}, {"XDG_DATA_HOME"}} {
 		t.Setenv("OPENCODE_PERMISSION", "x")
 		t.Setenv("XDG_CONFIG_HOME", "/x")
 		if _, err := environment(refs); err == nil {

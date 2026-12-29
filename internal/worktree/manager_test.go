@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/gitstate"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 const (
@@ -144,7 +144,7 @@ func TestCreateRejectsManagerRootInsideSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := NewManager(filepath.Join(src, ".agentplane-worktrees"))
+	mgr, err := NewManager(filepath.Join(src, ".tarmind-worktrees"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestSnapshotRejectsNestedRepositoryAndBadRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 	ref, _ := UnitRef(runID, "w")
-	for _, bad := range []string{"refs/heads/main", "HEAD", "refs/agentplane/x/../y", ""} {
+	for _, bad := range []string{"refs/heads/main", "HEAD", "refs/tarmind/x/../y", ""} {
 		_, err := f.mgr.Snapshot(context.Background(), h, bad)
 		wantCode(t, err, CodeInvalidInput)
 	}

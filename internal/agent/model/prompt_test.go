@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 var beginLine = regexp.MustCompile(`=#=# BEGIN ([0-9a-f]{32}) task\n`)

@@ -14,8 +14,8 @@ import (
 	"regexp"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
 )
 
 // Value files hold the typed values a resume needs: the accepted outputs and the

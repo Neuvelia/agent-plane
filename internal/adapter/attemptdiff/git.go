@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Runner starts Git; tests substitute a recording one. Production uses

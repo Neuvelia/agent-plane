@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 // links are the two files of a worktree's metadata directory that say which

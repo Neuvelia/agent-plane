@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // These tests cover how this adapter uses the shared Git guard and reports its

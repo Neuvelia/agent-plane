@@ -1,7 +1,7 @@
 export const MAX_FILE_BYTES: number
 export const MAX_NAMES: number
 
-/** One row of `agentplane adapters --json` (ADR-0062 decision 2), names only. */
+/** One row of `tarmind adapters --json` (ADR-0062 decision 2), names only. */
 export interface CatalogueRow {
   id: string
   display: string

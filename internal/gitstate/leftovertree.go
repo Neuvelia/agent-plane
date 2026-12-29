@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"agentplane/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
 )
 
 var commitID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)

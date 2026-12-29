@@ -15,7 +15,7 @@ import { Welcome } from '../src/welcome'
 // F2.12 requirements 11 and 12 (ADR-0089): the agent templates name no agent;
 // the choice in "New graph" and setup fills the adapter and the sign-in names.
 // The engine half (each filled draft validates and keeps the safety rules) is
-// cmd/agentplane/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules.
+// cmd/tarmind/templates_test.go::TestFilledAgentDraftsValidateAndKeepTheSafetyRules.
 declare global {
   // eslint-disable-next-line no-var
   var IS_REACT_ACT_ENVIRONMENT: boolean
@@ -84,7 +84,7 @@ describe('the choice on screen', () => {
   const select = () => q<HTMLSelectElement>('template-agent-select')!
   const options = () => [...select().options].map((o) => o.text)
   const note = () => q('template-agent-note')?.textContent ?? null
-  const bridge = (report: CapabilityReport, s: AgentSettings) => Object.assign(window, { agentplane: { request: vi.fn(async () => ({ status: 200, body: report })), agentSettings: async () => s, repositories: async () => ({ items: [], notice: null }) } })
+  const bridge = (report: CapabilityReport, s: AgentSettings) => Object.assign(window, { tarmind: { request: vi.fn(async () => ({ status: 200, body: report })), agentSettings: async () => s, repositories: async () => ({ items: [], notice: null }) } })
   const show = async (ui: React.ReactNode) => {
     await act(async () => root.render(ui))
     await act(async () => undefined)

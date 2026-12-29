@@ -1,7 +1,7 @@
 # Phase 2 vertical slice demo (F1.6a, F2.10): two independent branches run
 # concurrently, "flaky" is rejected by its Gate on attempt 1 and retried alone,
 # then a human node waits for approval before "apply" runs. No LLM involved.
-#   agentplane run .agents/graphs/demo-vertical.yaml --approve approve --watch
+#   tarmind run .agents/graphs/demo-vertical.yaml --approve approve --watch
 schema_version: 0
 id: demo-vertical
 inputs: {}
@@ -19,7 +19,7 @@ nodes:
       command: /bin/sh
       args:
         - -c
-        - 'if [ "$AGENTPLANE_ATTEMPT" = 1 ]; then echo "{\"ready\":false}"; else echo "{\"ready\":true}"; fi'
+        - 'if [ "$TARMIND_ATTEMPT" = 1 ]; then echo "{\"ready\":false}"; else echo "{\"ready\":true}"; fi'
       stdout_json: true
     outputs:
       json: {type: json, required: true}

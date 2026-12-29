@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func gitTest(t *testing.T, dir string, args ...string) {
@@ -171,7 +171,7 @@ printf '{"summary":"ok","artifacts":[]}' >"$result"
 	if string(value) != os.Getenv("EXPLICIT_VALUE") || string(ambient) != "unset" || !strings.HasPrefix(string(gotTask), task) || !bytes.Contains(argv, []byte("workspace-write\x00")) || bytes.Contains(argv, []byte(task)) || bytes.Contains(argv, []byte("bypass")) {
 		t.Fatalf("fidelity value=%q ambient=%q task=%q argv=%q", value, ambient, gotTask, argv)
 	}
-	for _, refs := range [][]string{{"MISSING_AGENTPLANE_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}} {
+	for _, refs := range [][]string{{"MISSING_TARMIND_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}} {
 		if _, err := environment(refs); err == nil {
 			t.Fatalf("refs accepted %v", refs)
 		}

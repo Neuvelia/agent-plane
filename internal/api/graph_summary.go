@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // GraphSummary is the part of a graph a run view needs: nodes, data-dependency

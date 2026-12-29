@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // F3.3 FR8: what the server does around a ResumeFunc. The route against the
-// command is tested in cmd/agentplane.
+// command is tested in cmd/tarmind.
 
 func recordedLog() []events.Event {
 	return []events.Event{

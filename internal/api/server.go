@@ -1,7 +1,6 @@
 package api
 
 import (
-	"agentplane/internal/adapter/yamlgraph"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -9,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 	"net"
 	"net/http"
 	"os"
@@ -16,12 +16,12 @@ import (
 	"sync"
 	"time"
 
-	"agentplane/internal/adapter/yamlgraph/edit"
-	"agentplane/internal/capability"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/runtime"
-	"agentplane/internal/store"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph/edit"
+	"github.com/Neuvelia/tarmind/internal/capability"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 // StartError carries a client-facing reason for a run that could not start.

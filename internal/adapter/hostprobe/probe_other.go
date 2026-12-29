@@ -2,7 +2,7 @@
 
 package hostprobe
 
-import "agentplane/internal/app/permissions"
+import "github.com/Neuvelia/tarmind/internal/app/permissions"
 
 // kernelFacts reports no kernel mechanism: Landlock and unprivileged
 // namespaces are Linux features and macOS and Windows have no equivalent here.

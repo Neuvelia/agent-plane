@@ -86,7 +86,7 @@ export function useRecording(): Recording {
 
   useEffect(() => {
     alive.current = true
-    window.agentplane
+    window.tarmind
       .recordingSettings()
       .then((s) => {
         if (!alive.current) return
@@ -99,12 +99,12 @@ export function useRecording(): Recording {
     }
   }, [])
   // A restarted engine may record differently. Names being typed are not replaced.
-  useEngineBack(() => void window.agentplane.recordingSettings().then((s) => alive.current && setCurrent(s), () => undefined))
+  useEngineBack(() => void window.tarmind.recordingSettings().then((s) => alive.current && setCurrent(s), () => undefined))
 
   const save = async (next: RecordingPreference, onSaved: (saved: string[]) => void) => {
     setBusy(true)
     setNotice(null)
-    const result = await window.agentplane.setRecordingSettings(next).catch(() => null)
+    const result = await window.tarmind.setRecordingSettings(next).catch(() => null)
     if (!alive.current) return
     if (result?.ok) {
       setCurrent((c) => (c ? { ...c, ...result.settings } : c))

@@ -257,7 +257,7 @@ outputs: {}
 
 ;(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-fixtures-'))
-  const child = spawn(path.join(root, 'bin', 'agentplane'), ['serve', '--store-dir', path.join(dir, 'runs')], { stdio: ['pipe', 'pipe', 'inherit'] })
+  const child = spawn(path.join(root, 'bin', 'tarmind'), ['serve', '--store-dir', path.join(dir, 'runs')], { stdio: ['pipe', 'pipe', 'inherit'] })
   const info = await new Promise((resolve, reject) => {
     let buf = ''
     child.stdout.on('data', (c) => {
@@ -307,7 +307,10 @@ outputs: {}
     fs.writeFileSync(fixIssue, fs.readFileSync(path.join(root, '.agents', 'templates', 'fix-issue.yaml'), 'utf8').replace(/^(\s*adapter:) "".*$/m, '$1 codex').replace(/^(\s*workspace:) "".*$/m, '$1 /work/repo'))
     const fixGrant = (await call('POST', '/graphs/grants', { path: fixIssue, mode: 'open' })).body.grant
     write('graph-open-fix-issue.json', (await call('POST', '/graphs/open', { grant: fixGrant })).body)
-    write('graph-validate-fix-issue.json', (await call('POST', '/graphs/validate', { grant: fixGrant })).body)
+    // workspace_state describes a folder of this machine; stories and tests that show it set their own.
+    const fixValidated = (await call('POST', '/graphs/validate', { grant: fixGrant })).body
+    for (const info of Object.values(fixValidated.node_info ?? {})) delete info.workspace_state
+    write('graph-validate-fix-issue.json', fixValidated)
     if (process.env.AP_RECORD === 'newrun') return
     // F2.11: this machine's capability report; stories derive the other states from it.
     if (process.env.AP_RECORD !== 'editor-v2') fs.writeFileSync(path.join(out, 'capabilities-linux.json'), JSON.stringify((await call('GET', '/capabilities')).body, null, 2) + '\n')

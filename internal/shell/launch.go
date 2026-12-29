@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Launcher checks (F3.9 requirement 12, F3.9a T5). The configured command is

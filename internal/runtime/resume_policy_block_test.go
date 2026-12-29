@@ -6,10 +6,10 @@ import (
 	"slices"
 	"testing"
 
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/resume"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // leakInterruptedAfter runs a granted node that leaves its secret in the

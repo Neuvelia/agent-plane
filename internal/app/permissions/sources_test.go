@@ -4,7 +4,7 @@ import (
 	"maps"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func TestSourcesNameTheNodeTheGraphDefaultOrNothing(t *testing.T) {

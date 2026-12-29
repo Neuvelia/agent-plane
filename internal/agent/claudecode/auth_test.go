@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 const tokenValue = "sk-ant-oat01-account-token-value"

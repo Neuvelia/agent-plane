@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // The source guard (ADR-0024, F3.1 requirement 19) observes the user's source

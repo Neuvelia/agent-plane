@@ -176,7 +176,7 @@ func TestIntegrateRejectsBadInput(t *testing.T) {
 	}
 	_, err := f.mgr.Integrate(context.Background(), Source{Root: "rel", BaseSHA: f.pre.BaseSHA}, tipRef, "", Unit{Commit: u})
 	wantCode(t, err, CodeInvalidInput)
-	if _, statErr := os.Stat(filepath.Join(f.src, ".git", "refs", "agentplane", runID, "integrated")); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(filepath.Join(f.src, ".git", "refs", "tarmind", runID, "integrated")); !os.IsNotExist(statErr) {
 		t.Fatal("rejected input must not create the tip ref")
 	}
 }

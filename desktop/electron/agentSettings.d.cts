@@ -10,7 +10,7 @@ export interface AgentEnvView {
   reason?: LoginShellReason
 }
 
-export type AgentBinarySource = 'chosen' | 'env_fallback' | 'none'
+export type AgentBinarySource = 'chosen' | 'none'
 
 /** One Settings, Agents row as the renderer sees it: no path, no environment value. */
 export interface AgentRowView {
@@ -31,7 +31,7 @@ export interface AgentRowView {
 }
 
 export interface AgentSettingsView {
-  /** `failed`: `agentplane adapters --json` did not answer; the sidecar runs no adapter. */
+  /** `failed`: `tarmind adapters --json` did not answer; the sidecar runs no adapter. */
   catalogue: 'unread' | 'ok' | 'failed'
   /** agents.json exists but was rejected as a whole and counts as nothing configured. */
   ignored: boolean
@@ -69,5 +69,5 @@ export type AppliedChange = Exclude<AgentChange, { ok: true }> | { ok: true; app
 
 export function applyChange(settings: Pick<AgentSettings, 'markPending' | 'view'>, gate: Pick<RestartGate, 'requestRestart'>, result: AgentChange): Promise<AppliedChange>
 export function createAgentSettings(file: string, deps: AgentSettingsDeps): AgentSettings
-export function binaryOf(row: CatalogueRow, entry: AgentEntry | undefined, env: Record<string, string | undefined>): { path: string | null; source: AgentBinarySource }
+export function binaryOf(entry: AgentEntry | undefined): { path: string | null; source: AgentBinarySource }
 export function agentNamesOf(row: CatalogueRow, entry: AgentEntry | undefined): string[]

@@ -1,13 +1,13 @@
 package runtime
 
 import (
-	"agentplane/internal/domain/run"
 	"context"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"sort"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // batchState belongs to the coordinator and survives retries of one batch.

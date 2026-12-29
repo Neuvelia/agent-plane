@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // probeTimeout bounds each capability probe (#273).

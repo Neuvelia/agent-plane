@@ -1,6 +1,6 @@
 package api
 
-import "agentplane/internal/fields"
+import "github.com/Neuvelia/tarmind/internal/fields"
 
 // Inspector DTOs (F2.2). They copy the descriptors field by field so that the
 // wire format is written here, not inherited from internal/fields.

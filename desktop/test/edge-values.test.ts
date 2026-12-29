@@ -4,7 +4,7 @@ import type { ApEvent, RunSummary } from '../src/types'
 import { choose, confirmVersion, defaultRun, noChoice, pickerRuns, readableRunId, resolveRun } from '../src/valuePicker'
 import { FIRST_VALUE_SCHEMA, MAX_VALUES_BYTES, graphInputSlot, initialValues, outputSlot, reduceAllValues, reduceValues, valueNodeStatus, type RecordedValue, type ValueSlot } from '../src/values'
 
-// demo-approve-values.json: recorded `agentplane run .agents/graphs/demo-vertical.yaml --approve approve
+// demo-approve-values.json: recorded `tarmind run .agents/graphs/demo-vertical.yaml --approve approve
 // --json --record-values` (event schema 10, ADR-0023). It has three node values and no graph input.
 const stream = valueEvents as unknown as ApEvent[]
 const RUN = stream[0]!.run_id

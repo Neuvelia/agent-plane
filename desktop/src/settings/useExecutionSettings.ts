@@ -34,7 +34,7 @@ export function useExecutionSettings(onRestarted: () => void): ExecutionSettings
   const reload = useCallback(() => {
     // A bridge without the call (an older main) is a failed read, not a crash.
     Promise.resolve()
-      .then(() => window.agentplane.executionSettings())
+      .then(() => window.tarmind.executionSettings())
       .then((s) => {
         if (!alive.current) return
         setSettings(s)
@@ -77,10 +77,10 @@ export function useExecutionSettings(onRestarted: () => void): ExecutionSettings
     if (cores === null || cores === undefined) return
     const value = steppedDefault(shown, cores, delta)
     if (value === shown) return
-    void run(() => Promise.resolve().then(() => window.agentplane.setMaxConcurrency(value)).then(saveOutcome, () => saveOutcome(null)))
+    void run(() => Promise.resolve().then(() => window.tarmind.setMaxConcurrency(value)).then(saveOutcome, () => saveOutcome(null)))
   }
 
-  const restartEngine = () => void run(() => Promise.resolve().then(() => window.agentplane.restartEngine()).then(restartEngineOutcome, () => restartEngineOutcome(null)))
+  const restartEngine = () => void run(() => Promise.resolve().then(() => window.tarmind.restartEngine()).then(restartEngineOutcome, () => restartEngineOutcome(null)))
 
   return { settings, loadFailed, busy, outcome, step, restartEngine, reload }
 }

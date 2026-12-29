@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // WorkspaceDirectories is the optional capability of a WorkspaceManager that

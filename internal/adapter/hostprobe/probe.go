@@ -9,8 +9,8 @@ import (
 	"context"
 	goruntime "runtime"
 
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 )
 
 // Host probes the machine the process runs on.

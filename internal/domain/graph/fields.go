@@ -1,6 +1,6 @@
 package graph
 
-import "agentplane/internal/fields"
+import "github.com/Neuvelia/tarmind/internal/fields"
 
 // HumanConfigFields describes the human node configuration validateHumanNodes
 // accepts (F2.2, ADR-0017). validateHumanNodes derives its allowed keys from it.

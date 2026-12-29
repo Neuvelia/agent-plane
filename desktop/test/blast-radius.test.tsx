@@ -127,7 +127,7 @@ function serve(events: ApEvent[], graph: GraphSummary) {
     if (args[1].includes('/decisions/')) sent.push({ method: args[0], path: args[1], body: args[2] })
     return request(...args)
   }) as typeof request
-  window.agentplane = b
+  window.tarmind = b
 }
 
 async function show(node: React.ReactNode) {

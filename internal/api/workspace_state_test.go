@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // agentGraph builds a graph whose Agent nodes share (or isolate) a workspace.
