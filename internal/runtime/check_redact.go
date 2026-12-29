@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"sort"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // redactedCheck returns the copy of an observed Gate check that enters the

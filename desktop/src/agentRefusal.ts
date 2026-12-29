@@ -2,7 +2,7 @@ import type { ApiFailure } from './api'
 import type { MessageKey } from './i18n'
 
 // F2.14 requirements 7, 8 and 9a: the typed 422 refusals of POST /runs for an Agent graph
-// (ADR-0060 decision 4, cmd/agentplane/agentchecks.go and workspacecheck.go). The screen
+// (ADR-0060 decision 4, cmd/tarmind/agentchecks.go and workspacecheck.go). The screen
 // branches on `error.code`, never on the English message. A message that carries facts the
 // body has nowhere else (variable names, adapter statuses) is shown as received.
 

@@ -20,7 +20,7 @@ func evaluatedPayload() PolicyEvaluatedPayload {
 		Mode:          PolicyModeAudit,
 		Applied:       false,
 		ScopeRootKind: PolicyRootWorktree,
-		ScopeRoot:     "/cache/agentplane/wt",
+		ScopeRoot:     "/cache/tarmind/wt",
 		Permissions: []PolicyPermission{
 			{Name: PolicyPermissionCommands, Requested: true, Value: []string{"go"}, State: PolicyStateUnobserved},
 			{Name: PolicyPermissionNetwork, Requested: true, Value: []string{"off"}, State: PolicyStatePrevented},
@@ -321,7 +321,7 @@ func TestPolicyScopeRootAcceptsWindowsDrivePaths(t *testing.T) {
 		p.ScopeRoot = root
 		return policyEvent(SchemaVersion, PolicyEvaluated, p)
 	}
-	for _, root := range []string{`C:\`, `d:\a\agent-plane`, `C:\Users\Zażółć gęślą\repo`} {
+	for _, root := range []string{`C:\`, `d:\a\tarmind`, `C:\Users\Zażółć gęślą\repo`} {
 		data, err := json.Marshal(event(root))
 		if err != nil {
 			t.Errorf("%q: %v", root, err)

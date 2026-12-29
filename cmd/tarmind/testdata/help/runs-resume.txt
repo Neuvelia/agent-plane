@@ -1,0 +1,37 @@
+Usage: tarmind runs resume RUN_ID [flags]
+
+Continue an interrupted run.
+
+Flags:
+  --adapter ID
+        use the installed adapter ID (codex, claude, cursor-agent, gemini, grok, copilot, opencode); repeatable
+  --approve NODE
+        approve the human node NODE; repeatable
+  --claude-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Claude Code binary
+  --codex-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Codex binary
+  --copilot-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the GitHub Copilot binary
+  --cursor-agent-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Cursor CLI binary
+  --gemini-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Gemini CLI binary
+  --grok-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the Grok Build binary
+  --json
+        emit one JSON document
+  --opencode-bin ABSOLUTE_PATH
+        ABSOLUTE_PATH to the OpenCode binary
+  --opencode-model PROVIDER/MODEL
+        PROVIDER/MODEL for --adapter opencode
+  --reject NODE
+        reject the human node NODE; repeatable
+  --retry NODE
+        run the uncertain NODE again; repeatable
+  --store-dir DIR
+        run store DIR (default .tarmind/runs)
+  --watch
+        show events as they occur
+  -h, --help
+        Show this help.

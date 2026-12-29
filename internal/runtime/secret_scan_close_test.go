@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/app/trace"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/app/trace"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 type noopWindow struct{}

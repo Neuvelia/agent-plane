@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // order adds the dependency of depends_on: nothing when the script already

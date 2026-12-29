@@ -171,7 +171,7 @@ function agentName(t: ReturnType<typeof useI18n>['t'], id: string): string {
 }
 
 function appVersion(): string {
-  return typeof window.agentplane?.appVersion === 'string' ? window.agentplane.appVersion : ''
+  return typeof window.tarmind?.appVersion === 'string' ? window.tarmind.appVersion : ''
 }
 
 /**

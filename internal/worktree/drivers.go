@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // driverKind is one kind of command that repository configuration can make Git

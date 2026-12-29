@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // F1.6b: the graph document shows the tiers, so a client can name every adapter

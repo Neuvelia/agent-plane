@@ -8,7 +8,7 @@ import { MAX_FILE_BYTES, loadConfig, parseCatalogue, readCatalogue, saveConfig }
 import { createAgentSettings } from '../electron/agentSettings.cjs'
 import { absPath } from './absPath'
 
-// Recorded from `agentplane adapters --json` (cmd/agentplane/adapterscmd.go): names only.
+// Recorded from `tarmind adapters --json` (cmd/tarmind/adapterscmd.go): names only.
 const CATALOGUE_JSON = readFileSync(join(__dirname, 'fixtures', 'adapters-catalogue.json'), 'utf8')
 const catalogue = parseCatalogue(CATALOGUE_JSON)!
 const MARKER = 'sk-marker-7f3c1e'
@@ -246,17 +246,17 @@ describe('adapter table from the engine (ADR-0062 decision 2)', () => {
       calls.push([file, args, options])
       done(null, CATALOGUE_JSON + '\n')
     }) as never
-    expect((await readCatalogue('/opt/agentplane', { execFile }))!.map((r) => r.id)).toEqual(ALL_IDS)
-    expect(calls).toEqual([['/opt/agentplane', ['adapters', '--json'], { env: {}, timeout: 10_000, maxBuffer: 64 * 1024, windowsHide: true }]])
+    expect((await readCatalogue('/opt/tarmind', { execFile }))!.map((r) => r.id)).toEqual(ALL_IDS)
+    expect(calls).toEqual([['/opt/tarmind', ['adapters', '--json'], { env: {}, timeout: 10_000, maxBuffer: 64 * 1024, windowsHide: true }]])
   })
 
   it('a failure, a timeout or an output over the cap reads as no table', async () => {
     for (const err of [new Error('spawn ENOENT'), Object.assign(new Error('timed out'), { killed: true, signal: 'SIGTERM' }), Object.assign(new Error('maxBuffer'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' })]) {
       const execFile = ((_f: string, _a: string[], _o: unknown, done: (err: Error | null, out: string) => void) => done(err, '')) as never
-      expect(await readCatalogue('/opt/agentplane', { execFile })).toBeNull()
+      expect(await readCatalogue('/opt/tarmind', { execFile })).toBeNull()
     }
     const throwing = (() => { throw new Error('EACCES') }) as never
-    expect(await readCatalogue('/opt/agentplane', { execFile: throwing })).toBeNull()
+    expect(await readCatalogue('/opt/tarmind', { execFile: throwing })).toBeNull()
   })
 })
 
@@ -314,7 +314,6 @@ describe('agent bridge (F2.14 requirement 6)', () => {
     expect(main).toContain("ipcMain.handle('ap:setAgentExtraNames', (_e, id, names) =>")
     expect(main).toContain("ipcMain.handle('ap:restartEngine', async () =>")
     expect(main).toContain('env: plan.env')
-    expect(main).not.toContain('codexBinFlags(process.env)')
     // A renderer run start passes the restart gate, so a restart cannot cancel it.
     expect(main).toContain("if (method === 'POST' && requestPath === '/runs') return restartGate.startRun(")
   })

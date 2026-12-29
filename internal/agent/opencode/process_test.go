@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/adaptertest"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/adaptertest"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // roadmap: F1.2g-AC5

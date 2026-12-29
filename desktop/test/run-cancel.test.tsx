@@ -71,7 +71,7 @@ async function settle() {
 }
 
 async function inspector(events: ApEvent[], cancel?: CancelStory) {
-  window.agentplane = bridge(events, cancel)
+  window.tarmind = bridge(events, cancel)
   await act(async () => {
     root.render(
       <>
@@ -246,7 +246,7 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
   it('[F2.14-AC10] says when the engine cannot be reached, and lets the person try again', async () => {
     await inspector(running)
     // The sidecar is gone after the run was shown: the bridge rejects.
-    window.agentplane.request = (() => Promise.reject(new Error('the agentplane sidecar is not running'))) as typeof window.agentplane.request
+    window.tarmind.request = (() => Promise.reject(new Error('the tarmind sidecar is not running'))) as typeof window.tarmind.request
     await stopFromBar()
     expect(q('[data-testid="run-cancel-problem"]')!.dataset.outcome).toBe('unreachable')
     expect(q('[data-testid="run-cancel-problem"]')!.textContent).toBe('The engine could not be reached, so the run was not stopped. Try again.')
@@ -258,7 +258,7 @@ describe('Stop run in the run inspector (ADR-0079 decision 6)', () => {
 
 describe('Cancel in the Inbox (ADR-0079 decision 6)', () => {
   it('[F2.14-AC10] offers Stop on a running item and shows the cancelled run from its events', async () => {
-    window.agentplane = bridge(running, { after: afterCancel })
+    window.tarmind = bridge(running, { after: afterCancel })
     const item = { key: runId, kind: 'running' as const, group: 'running' as const, runId, graphId: 'cancel-demo', at: running[0]!.timestamp }
     await act(async () => {
       root.render(

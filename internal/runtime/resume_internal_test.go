@@ -3,7 +3,7 @@ package runtime
 import (
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // The attempt diff budget is per run: a resume starts with what is left of it.

@@ -3,7 +3,7 @@ package store
 import (
 	"math"
 
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // The owned-process record (ADR-0083) is `<run>/processes.jsonl`: which

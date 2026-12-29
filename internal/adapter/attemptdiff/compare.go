@@ -10,8 +10,8 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/diff"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/diff"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Redactor masks configured secrets in a byte string. It must return valid

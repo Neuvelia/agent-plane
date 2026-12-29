@@ -8,7 +8,7 @@ import type { GraphDocument } from '../src/editor/useGraphDocument'
 
 // F2.2 Human node criterion, driven through the real Inspector component over the
 // served descriptors (fixtures/node-types.json, pinned to the catalogue by
-// cmd/agentplane/catalogue_test.go): a human node has no loop section and no
+// cmd/tarmind/catalogue_test.go): a human node has no loop section and no
 // output editing, and the context_inputs picker offers only declared string inputs
 // and stops at the descriptor's max_items.
 const cat = nodeTypes as unknown as Record<string, NodeTypeDescriptor>

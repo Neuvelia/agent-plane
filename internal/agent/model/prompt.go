@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // Bounds on one prompt. Nothing is ever truncated: a prompt over a bound is an

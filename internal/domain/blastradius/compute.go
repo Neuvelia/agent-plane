@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"agentplane/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
 )
 
 // maxOmitted bounds the count, far above any real one and exact in a client

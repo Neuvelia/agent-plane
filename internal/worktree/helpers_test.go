@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/canonpath"
-	"agentplane/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 )
 
 // gitIn runs plain Git in dir with a clean environment and a fixed identity.

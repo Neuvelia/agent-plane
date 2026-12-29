@@ -10,9 +10,9 @@
 package main
 
 import (
-	"agentplane/internal/adapter/yamlgraph"
 	"bytes"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,7 +20,7 @@ import (
 	"sort"
 	"strings"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 
 	"go.yaml.in/yaml/v3"
 )

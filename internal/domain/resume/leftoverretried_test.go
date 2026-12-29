@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // sharedGraph has one node per name, allowed to change the folder of its name,

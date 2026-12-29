@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 )
 
 // anyGit runs the Git on PATH, so these tests run on every system.

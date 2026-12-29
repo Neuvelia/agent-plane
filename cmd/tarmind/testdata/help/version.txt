@@ -1,0 +1,7 @@
+Usage: tarmind version [flags]
+
+Print the version (also --version).
+
+Flags:
+  -h, --help
+        Show this help.

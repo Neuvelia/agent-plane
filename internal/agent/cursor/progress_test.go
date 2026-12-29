@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 var testRoot = testenv.AbsPath("/ws")

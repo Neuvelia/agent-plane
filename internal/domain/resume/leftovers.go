@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // A retried node run starts with a new baseline, so what an abandoned one wrote

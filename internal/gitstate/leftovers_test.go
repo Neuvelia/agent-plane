@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 func leftoverGitRun(t *testing.T, dir string, args ...string) string {

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func TestCheckResumedModeRefusesOnlyAWeakerMode(t *testing.T) {

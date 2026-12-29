@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 // theme: it is shown in the sidebar row and the profile menu,
 // never sent to the engine, an event or the bridge. Empty means unset.
 
-const STORAGE_KEY = 'agentplane.profileName'
+const STORAGE_KEY = 'tarmind.profileName'
 /** The longest name, in characters (extended grapheme clusters). */
 export const PROFILE_NAME_MAX = 40
 

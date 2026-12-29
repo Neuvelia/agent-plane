@@ -11,22 +11,22 @@ import type { ChosenGraph } from './types'
 
 // The bridge is read on each call, so rendering without one (server markup in tests) is safe.
 const bridgePorts = (): NewRunPorts => ({
-  openGraph: () => window.agentplane.openGraph(),
-  openRecentGraph: (id) => window.agentplane.openRecentGraph(id),
+  openGraph: () => window.tarmind.openGraph(),
+  openRecentGraph: (id) => window.tarmind.openRecentGraph(id),
   recentGraphs,
-  closeGraph: (grant) => window.agentplane.closeGraph(grant),
+  closeGraph: (grant) => window.tarmind.closeGraph(grant),
   validate: validateGraph,
   document: async (grant) => {
     const r = await openDocument(grant)
     return r.ok ? { text: r.doc.text, hash: r.doc.hash, definition: r.doc.definition ?? null, ...(r.doc.version ? { version: r.doc.version } : {}) } : null
   },
-  repositories: async () => (await window.agentplane.repositories()).items,
+  repositories: async () => (await window.tarmind.repositories()).items,
   edit: editDocument,
   save: saveDocument,
   start: startRun,
   capabilities: getCapabilities,
   // async: a bridge without the call (an older main) is a failed read, not a throw.
-  agentSettings: async () => window.agentplane.agentSettings(),
+  agentSettings: async () => window.tarmind.agentSettings(),
 })
 
 /** The window's focus events, as attachSession uses them. */

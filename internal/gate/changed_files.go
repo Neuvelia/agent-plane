@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"agentplane/internal/domain/events"
-	scoperules "agentplane/internal/domain/scope"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	scoperules "github.com/Neuvelia/tarmind/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // CheckChangedFiles checks a captured pre-unit Git state without using agent output.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 func TestEndpointURLs(t *testing.T) {

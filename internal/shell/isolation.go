@@ -3,7 +3,7 @@ package shell
 import (
 	"errors"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Values of the Shell config.isolation key (F3.1c, ADR-0041). The runtime

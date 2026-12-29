@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Both forms fail the environment identifier grammar; the second still passes

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func TestAllowlistComparesWindowsPathsWithoutCase(t *testing.T) {

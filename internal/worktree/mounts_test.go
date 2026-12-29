@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // hostPaths returns slash paths in the form of this system, the one the check

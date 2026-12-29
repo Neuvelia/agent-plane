@@ -63,7 +63,7 @@ export const StepFirstGraph: S = story({ report: linux }, {}, 'graph')
 export const StepFirstGraphWithAgent: S = story({ report: claudeConnected }, { agents: { settings: claudeReady } }, 'graph')
 export const StepFirstGraphWindows: S = story({ report: setupWindows }, {}, 'graph')
 // F2.13 requirement 11: the agent card offers the "Repository" choice from the repository list.
-export const StepFirstGraphRepositoryChoice: S = story({ report: claudeConnected }, { agents: { settings: claudeReady }, repositories: { items: [{ id: 'r1', label: 'agent-plane', status: 'ready', path: '/home/dev/src/agent-plane' }] } }, 'graph', click('[data-testid="setup-template-fix-issue"]'))
+export const StepFirstGraphRepositoryChoice: S = story({ report: claudeConnected }, { agents: { settings: claudeReady }, repositories: { items: [{ id: 'r1', label: 'tarmind', status: 'ready', path: '/home/dev/src/tarmind' }] } }, 'graph', click('[data-testid="setup-template-fix-issue"]'))
 export const StepFirstGraphBlankPicked: S = story({ report: linux }, {}, 'graph', click('[data-testid="setup-template-blank"]'))
 
 // The whole window on first launch: no sidebar and no bar.

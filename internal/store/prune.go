@@ -15,7 +15,7 @@ import (
 // Prune deletes whole run directories of finished runs, oldest first, and never
 // anything else: an unterminated run (live or interrupted) is kept whatever its
 // age because resume (F3.3) needs it, and so is a locked, corrupt or
-// unsupported one. It does not touch Git worktrees or refs/agentplane/*, which
+// unsupported one. It does not touch Git worktrees or refs/tarmind/*, which
 // F3.1 owns.
 
 // PrunePlan is the IDs of the runs a prune would remove, oldest first. A dry run shows the

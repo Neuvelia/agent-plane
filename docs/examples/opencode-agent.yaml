@@ -2,7 +2,7 @@
 # unconfirmed assumption (docs/validation/F1.2g-opencode-spike.md).
 # Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
 # repository root, then run
-#   agentplane run FILE --adapter opencode --opencode-bin /absolute/path/to/opencode \
+#   tarmind run FILE --adapter opencode --opencode-bin /absolute/path/to/opencode \
 #     --opencode-model anthropic/MODEL_ID --redact-env ANTHROPIC_API_KEY
 # The model is one PROVIDER/MODEL per run, given on the command line (ADR-0057 D2); the
 # graph has no model field. Authentication is the provider key named in environment_refs

@@ -5,7 +5,7 @@ import { reduceAll } from '../src/reducer'
 import { standaloneGateGraph } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
 
-// standalone-gate-red.json: recorded `agentplane run test/fixtures/standalone-gate-red.yaml --json`.
+// standalone-gate-red.json: recorded `tarmind run test/fixtures/standalone-gate-red.yaml --json`.
 // A Gate node outside a loop emits gate_check without an attempt ID and has no attempts.
 const red = redEvents as unknown as ApEvent[]
 

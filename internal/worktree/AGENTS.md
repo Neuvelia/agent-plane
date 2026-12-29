@@ -24,7 +24,7 @@ sandbox.
 | What integration would deliver, staged privately (F3.9a T7) | `delivered.go` |
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
 | Refusal of configured filter and merge drivers | `drivers.go` |
-| Safe ref names under `refs/agentplane/` | `refs.go` |
+| Safe ref names under `refs/tarmind/` | `refs.go` |
 | Typed, actionable, Git-text-free errors | `errors.go` |
 | The single hardened Git runner | `internal/gitstate/run.go` |
 
@@ -89,7 +89,7 @@ sandbox.
   fails on a Windows junction. Compare only canonical paths, and treat every
   `canonpath.IsLink` entry as a symlink. `Preflight` refuses a network share:
   it can name a local directory, so containment could not be checked.
-- Refs are written only under `refs/agentplane/<run>/` and only through
+- Refs are written only under `refs/tarmind/<run>/` and only through
   `UnitRef`/`IntegratedRef`. A unit ref is a sanitized prefix plus a hash of the
   raw node ID (a ref path component is limited to 255 bytes; enrolled node IDs
   may reach 256). `Snapshot` and `Integrate` validate refs against the exact

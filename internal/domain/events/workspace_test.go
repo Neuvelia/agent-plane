@@ -12,8 +12,8 @@ import (
 const (
 	shaA = "0123456789abcdef0123456789abcdef01234567"
 	shaB = "89abcdef0123456789abcdef0123456789abcdef"
-	ref1 = "refs/agentplane/run-1/units/worker-0123456789abcdef"
-	ref2 = "refs/agentplane/run-1/integrated"
+	ref1 = "refs/tarmind/run-1/units/worker-0123456789abcdef"
+	ref2 = "refs/tarmind/run-1/integrated"
 )
 
 func wsEvent(version int, typ Type, payload Payload) Event {
@@ -29,10 +29,10 @@ func wsEvent(version int, typ Type, payload Payload) Event {
 
 func workspaceFacts() []Event {
 	return []Event{
-		wsEvent(SchemaVersion, WorkspacePrepared, WorkspacePreparedPayload{BaseSHA: shaA, Mode: WorkspaceModeWorktree, Path: "/cache/agentplane/wt", SourceRoot: "/home/u/repo"}),
+		wsEvent(SchemaVersion, WorkspacePrepared, WorkspacePreparedPayload{BaseSHA: shaA, Mode: WorkspaceModeWorktree, Path: "/cache/tarmind/wt", SourceRoot: "/home/u/repo"}),
 		wsEvent(SchemaVersion, WorkspaceIntegrated, WorkspaceIntegratedPayload{UnitRef: ref1, UnitCommit: shaA, IntegratedRef: ref2, IntegratedCommit: shaB, ChangedPaths: 3}),
 		wsEvent(SchemaVersion, WorkspaceConflict, WorkspaceConflictPayload{UnitRef: ref1, UnitCommit: shaA, TipCommit: shaB, Paths: []string{"a.txt", "dir/b.txt"}, Omitted: 2}),
-		wsEvent(SchemaVersion, WorkspaceReleased, WorkspaceReleasedPayload{Action: WorkspaceRetained, Reason: ReleaseCleanupError, Path: "/cache/agentplane/wt", CleanupError: "worktree_remove"}),
+		wsEvent(SchemaVersion, WorkspaceReleased, WorkspaceReleasedPayload{Action: WorkspaceRetained, Reason: ReleaseCleanupError, Path: "/cache/tarmind/wt", CleanupError: "worktree_remove"}),
 		wsEvent(SchemaVersion, SourceWorkspaceChanged, SourceWorkspaceChangedPayload{Paths: []string{"x.txt"}}),
 		wsEvent(SchemaVersion, SourceWorkspaceChanged, SourceWorkspaceChangedPayload{Paths: []string{}, Indeterminate: true}),
 	}
@@ -140,8 +140,8 @@ func TestWorkspacePayloadValidation(t *testing.T) {
 
 		"integrated ref outside": wsEvent(SchemaVersion, WorkspaceIntegrated, WorkspaceIntegratedPayload{UnitRef: "refs/heads/main", UnitCommit: shaA, IntegratedRef: ref2, IntegratedCommit: shaB}),
 		"integrated bad commit":  wsEvent(SchemaVersion, WorkspaceIntegrated, WorkspaceIntegratedPayload{UnitRef: ref1, UnitCommit: "x", IntegratedRef: ref2, IntegratedCommit: shaB}),
-		"ref too long":           wsEvent(SchemaVersion, WorkspaceIntegrated, WorkspaceIntegratedPayload{UnitRef: "refs/agentplane/" + long(MaxWorkspaceRefBytes), UnitCommit: shaA, IntegratedRef: ref2, IntegratedCommit: shaB}),
-		"ref double slash":       wsEvent(SchemaVersion, WorkspaceIntegrated, WorkspaceIntegratedPayload{UnitRef: "refs/agentplane/a//b", UnitCommit: shaA, IntegratedRef: ref2, IntegratedCommit: shaB}),
+		"ref too long":           wsEvent(SchemaVersion, WorkspaceIntegrated, WorkspaceIntegratedPayload{UnitRef: "refs/tarmind/" + long(MaxWorkspaceRefBytes), UnitCommit: shaA, IntegratedRef: ref2, IntegratedCommit: shaB}),
+		"ref double slash":       wsEvent(SchemaVersion, WorkspaceIntegrated, WorkspaceIntegratedPayload{UnitRef: "refs/tarmind/a//b", UnitCommit: shaA, IntegratedRef: ref2, IntegratedCommit: shaB}),
 
 		"conflict nil paths":       wsEvent(SchemaVersion, WorkspaceConflict, WorkspaceConflictPayload{UnitRef: ref1, UnitCommit: shaA, TipCommit: shaB, Omitted: 1}),
 		"conflict no paths at all": wsEvent(SchemaVersion, WorkspaceConflict, WorkspaceConflictPayload{UnitRef: ref1, UnitCommit: shaA, TipCommit: shaB, Paths: []string{}}),

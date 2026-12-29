@@ -3,7 +3,7 @@ package cliproc
 import (
 	"context"
 
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 type recorderKey struct{}

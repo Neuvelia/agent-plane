@@ -3,7 +3,7 @@ package resume
 import (
 	"slices"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // checkValues refuses a resume whose remaining nodes or graph outputs need a

@@ -7,8 +7,8 @@ import (
 	"maps"
 	"slices"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
 )
 
 // ObserveRetryLeftovers asks Git about the entries of resume.RetryLeftovers, in

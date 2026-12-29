@@ -7,8 +7,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/blastradius"
-	"agentplane/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
 )
 
 // policyProblem is one thing wrong with an authored policy. Key is the dotted

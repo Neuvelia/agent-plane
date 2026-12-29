@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Remove deletes a worktree this manager created, including untracked and

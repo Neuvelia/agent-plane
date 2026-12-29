@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 func (l *logBuilder) evaluated(node, nodeRun, mode string) *logBuilder {

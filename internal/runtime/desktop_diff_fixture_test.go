@@ -9,17 +9,17 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // agentDiffFixture is the desktop F2.10 recording of a human gate whose
 // upstream loop Agent ran with attempt diff capture (ADR-0026). The desktop
 // tests and Storybook read it as engine output. Regenerate with:
 //
-//	AGENTPLANE_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentDiffApprovalFixture
+//	TARMIND_UPDATE_FIXTURES=1 go test ./internal/runtime -run TestDesktopAgentDiffApprovalFixture
 const agentDiffFixture = "../../desktop/test/fixtures/agent-diff-approval.json"
 
 type approveAll struct{}
@@ -86,7 +86,7 @@ func TestDesktopAgentDiffApprovalFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = append(bytes.ReplaceAll(got, []byte(dir), []byte("__WORKSPACE__")), '\n')
-	if os.Getenv("AGENTPLANE_UPDATE_FIXTURES") == "1" {
+	if os.Getenv("TARMIND_UPDATE_FIXTURES") == "1" {
 		if err := os.WriteFile(agentDiffFixture, got, 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -97,6 +97,6 @@ func TestDesktopAgentDiffApprovalFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	if g, w := normalizeFixture(t, got), normalizeFixture(t, want); !reflect.DeepEqual(g, w) {
-		t.Fatalf("%s is stale; regenerate with AGENTPLANE_UPDATE_FIXTURES=1", agentDiffFixture)
+		t.Fatalf("%s is stale; regenerate with TARMIND_UPDATE_FIXTURES=1", agentDiffFixture)
 	}
 }

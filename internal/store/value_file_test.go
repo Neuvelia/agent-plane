@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func must(t *testing.T) func(graph.Value, error) graph.Value {

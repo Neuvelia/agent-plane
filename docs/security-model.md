@@ -2,7 +2,7 @@
 
 ## Principle
 
-AgentPlane executes code and commands on developer machines. Security is therefore a core runtime property, not a later UI feature.
+Tarmind executes code and commands on developer machines. Security is therefore a core runtime property, not a later UI feature.
 
 ## Phase 0 trust model
 

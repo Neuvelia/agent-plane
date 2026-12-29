@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // promptFromStdin is the fixed value of -p: it tells the CLI to read the prompt
@@ -98,7 +98,7 @@ func adapterEnvironment(home string) []string {
 // caller removes it after the run. An empty workspace skips the containment
 // check (capability probes have no workspace).
 func newPrivateHome(workspace string) (string, error) {
-	home, err := cliproc.NewPrivateDir("agentplane-copilot-", workspace, privateVars)
+	home, err := cliproc.NewPrivateDir("tarmind-copilot-", workspace, privateVars)
 	if err != nil {
 		return "", privateFailure(err)
 	}

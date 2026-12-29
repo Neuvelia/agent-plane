@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // parseSecretEnv reads secret_env: environment variable name -> NAME of a
@@ -44,7 +44,7 @@ func secretEnvEntries(value any) (map[string]string, error) {
 	result := make(map[string]string, len(keys))
 	for index, key := range keys {
 		if !secrets.ValidEnvName(key) {
-			return nil, fmt.Errorf("secret_env entry %d has an invalid environment name; use a non-empty name without '=' that is not AGENTPLANE_ATTEMPT", index)
+			return nil, fmt.Errorf("secret_env entry %d has an invalid environment name; use a non-empty name without '=' that is not TARMIND_ATTEMPT", index)
 		}
 		item, ok := raw[key].(string)
 		if !ok {

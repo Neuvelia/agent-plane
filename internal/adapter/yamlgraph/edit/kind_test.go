@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // gateDescriptors mirrors the shape of the Gate's: shared keys, one keyless group

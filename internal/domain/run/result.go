@@ -3,8 +3,8 @@ package run
 import (
 	"fmt"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // FailureKind identifies which in-memory execution contract failed.

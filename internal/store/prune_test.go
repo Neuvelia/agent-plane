@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 var pruneNow = time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)

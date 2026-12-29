@@ -1,7 +1,0 @@
-Usage: agentplane self-check [flags]
-
-Check that the runner works on this machine.
-
-Flags:
-  -h, --help
-        Show this help.

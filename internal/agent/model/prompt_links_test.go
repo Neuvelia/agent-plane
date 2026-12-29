@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 func TestLinkedFileIsNeverRead(t *testing.T) {

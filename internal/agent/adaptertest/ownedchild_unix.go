@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // OwnedChildFixture describes a CLI adapter for CheckOwnedChildCleanup.

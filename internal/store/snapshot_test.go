@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func snapshotPath(s Store, run string) string { return filepath.Join(s.Dir, run, snapshotFile) }

@@ -24,7 +24,7 @@ type scratch struct {
 }
 
 func openScratch() (*scratch, error) {
-	dir, err := os.MkdirTemp("", "agentplane-diff-")
+	dir, err := os.MkdirTemp("", "tarmind-diff-")
 	if err != nil {
 		return nil, err
 	}

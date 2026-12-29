@@ -70,7 +70,7 @@ func TestValidEnvName(t *testing.T) {
 			t.Errorf("ValidEnvName(%q) = false", ok)
 		}
 	}
-	for _, bad := range []string{"", "A=B", "A\x00B", "AGENTPLANE_ATTEMPT", "agentplane_attempt"} {
+	for _, bad := range []string{"", "A=B", "A\x00B", "TARMIND_ATTEMPT", "tarmind_attempt"} {
 		if ValidEnvName(bad) {
 			t.Errorf("ValidEnvName(%q) = true", bad)
 		}

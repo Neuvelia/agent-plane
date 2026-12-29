@@ -20,12 +20,12 @@ declare global {
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-const KEY = 'agentplane.profileName'
+const KEY = 'tarmind.profileName'
 let root: Root
 let host: HTMLDivElement
 beforeEach(() => {
   localStorage.clear()
-  Object.assign(window, { agentplane: { request: vi.fn().mockResolvedValue({ status: 200, body: recorded }) } })
+  Object.assign(window, { tarmind: { request: vi.fn().mockResolvedValue({ status: 200, body: recorded }) } })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

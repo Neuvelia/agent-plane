@@ -1,13 +1,13 @@
 package edit
 
 import (
-	"agentplane/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // repoGraphs are the example graphs the engine ships.

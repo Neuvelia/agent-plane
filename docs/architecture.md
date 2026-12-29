@@ -2,7 +2,7 @@
 
 ## Purpose
 
-AgentPlane is a local-first execution layer and debugger for AI coding agents and deterministic tools.
+Tarmind is a local-first execution layer and debugger for AI coding agents and deterministic tools.
 
 The architecture separates the shape of work from the local correction of work:
 
@@ -11,7 +11,7 @@ The architecture separates the shape of work from the local correction of work:
 
 ## Product boundaries
 
-AgentPlane should integrate existing coding agents rather than replace them.
+Tarmind should integrate existing coding agents rather than replace them.
 
 It should not become:
 
@@ -258,7 +258,7 @@ A run's durable state is exactly its append-only event log
   exception is the explicit `runs orphans RUN_ID --terminate`: under the run lock
   it stops the confirmed groups of a runner that is gone, proving each group again
   before every signal, and appends `resolved` lines. No event is written.
-- Retention is explicit: `agentplane runs prune`, and once at `serve` start when
+- Retention is explicit: `tarmind runs prune`, and once at `serve` start when
   configured. It never removes an unterminated run.
 
 Larger artifacts (F3.5), graph versioning (F3.6) and export (F3.7) remain later
@@ -530,7 +530,7 @@ Known limits of F3.1: downstream isolated nodes do not see upstream file changes
 Gate and Human nodes are not isolated, Agent task text must not ask the
 agent to stage or commit (Codex's sandbox cannot write the worktree index),
 untracked and ignored source files are absent from worktrees, there is no
-`workspaces prune` (crash leftovers are `agentplane-` prefixed, cleanup is
+`workspaces prune` (crash leftovers are `tarmind-` prefixed, cleanup is
 F3.3/F3.11), and the feature supports Linux and macOS only.
 Readers accept every earlier schema and older streams contain none of these facts. See
 ADR-0024.

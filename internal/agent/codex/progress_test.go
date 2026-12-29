@@ -1,9 +1,9 @@
 package codex
 
 import (
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
 	"context"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"strings"
 	"testing"
 )

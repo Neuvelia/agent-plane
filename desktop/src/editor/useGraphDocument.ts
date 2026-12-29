@@ -153,7 +153,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     reported.current = now
     if (now) window.addEventListener('beforeunload', hold)
     else window.removeEventListener('beforeunload', hold)
-    window.agentplane?.setUnsaved?.(now)
+    window.tarmind?.setUnsaved?.(now)
   }, [hold, isUnsaved])
   const setDoc = useCallback(
     (change: DocState | null | ((current: DocState | null) => DocState | null)) => {
@@ -200,7 +200,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const refreshRecent = useCallback(() => void recentGraphs().then(setRecent), [])
   useEffect(refreshRecent, [refreshRecent])
 
-  const closeGrant = (grant: string) => void window.agentplane.closeGraph(grant).catch(() => undefined)
+  const closeGrant = (grant: string) => void window.tarmind.closeGraph(grant).catch(() => undefined)
 
   // Every action the person asks for ends here if the bridge rejects: nothing fails in silence.
   const attemptAction = useCallback((action: () => Promise<void>) => action().catch((e) => setError({ kind: 'open', message: bridgeMessage(e) })), [])
@@ -268,9 +268,9 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     else void attemptAction(action)
   }, [attemptAction, isUnsaved])
 
-  const open = useCallback(() => guarded(async () => adopt(await window.agentplane.openGraph(), 'open')), [adopt, guarded])
-  const create = useCallback((draft?: (label: string) => string | null, fill?: Op[]) => guarded(async () => adopt(await window.agentplane.newGraph(), 'new', draft, fill)), [adopt, guarded])
-  const openRecent = useCallback((id: string) => guarded(async () => adopt(await window.agentplane.openRecentGraph(id), 'open')), [adopt, guarded])
+  const open = useCallback(() => guarded(async () => adopt(await window.tarmind.openGraph(), 'open')), [adopt, guarded])
+  const create = useCallback((draft?: (label: string) => string | null, fill?: Op[]) => guarded(async () => adopt(await window.tarmind.newGraph(), 'new', draft, fill)), [adopt, guarded])
+  const openRecent = useCallback((id: string) => guarded(async () => adopt(await window.tarmind.openRecentGraph(id), 'open')), [adopt, guarded])
   const close = useCallback(
     () =>
       guarded(async () => {
@@ -365,7 +365,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       const text = current.draft
       setBusy('saving')
       const outcome = await saveDocument(current.grant, baseHash, text).finally(() => setBusy(null))
-      if (outcome.kind === 'saved' && current.isNew) void window.agentplane.touchRecent(current.grant).then(refreshRecent, () => undefined)
+      if (outcome.kind === 'saved' && current.isNew) void window.tarmind.touchRecent(current.grant).then(refreshRecent, () => undefined)
       // Another graph is open by now: this answer is not about it.
       if (docRef.current?.grant !== current.grant) return outcome.kind === 'saved'
       if (outcome.kind === 'saved') {
@@ -553,7 +553,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const leaveAsked = useCallback(() => {
     askedAt.current = refused.current.length
   }, [])
-  useEffect(() => window.agentplane?.onSaveBeforeLeave?.(saveBeforeLeave, leaveAsked), [saveBeforeLeave, leaveAsked])
+  useEffect(() => window.tarmind?.onSaveBeforeLeave?.(saveBeforeLeave, leaveAsked), [saveBeforeLeave, leaveAsked])
 
   // Main registers open files again after a restart and names those the engine did not take (#505).
   useGraphsLost((grants) => {

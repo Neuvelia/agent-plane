@@ -145,7 +145,7 @@ func backups(t *testing.T, root string) []string {
 	t.Helper()
 	var contents []string
 	for path, value := range snapshot(t, root) {
-		if strings.Contains(path, ".agentplane-edit-") {
+		if strings.Contains(path, ".tarmind-edit-") {
 			contents = append(contents, value[strings.Index(value, " ")+1:])
 		}
 	}

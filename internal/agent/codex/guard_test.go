@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 const okResult = `printf '{"summary":"ok","artifacts":[]}' >"$result"` + "\n"

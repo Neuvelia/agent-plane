@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 type testReport struct {

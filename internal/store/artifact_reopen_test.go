@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // A resumed run opens its artifacts again and gets only what is left of the run

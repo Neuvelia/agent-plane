@@ -49,11 +49,11 @@ func TestRefNamesAreDeterministicAndScopedToTheRun(t *testing.T) {
 	a1, _ := UnitRef(run, "worker")
 	a2, _ := UnitRef(run, "worker")
 	b, _ := UnitRef("other-run", "worker")
-	if a1 != a2 || a1 == b || !strings.HasPrefix(a1, "refs/agentplane/"+run+"/units/worker-") {
+	if a1 != a2 || a1 == b || !strings.HasPrefix(a1, "refs/tarmind/"+run+"/units/worker-") {
 		t.Fatalf("unexpected refs: %s %s %s", a1, a2, b)
 	}
 	tip, err := IntegratedRef(run)
-	if err != nil || tip != "refs/agentplane/"+run+"/integrated" {
+	if err != nil || tip != "refs/tarmind/"+run+"/integrated" {
 		t.Fatalf("integrated ref: %q %v", tip, err)
 	}
 }
@@ -72,7 +72,7 @@ func TestRefNamesRejectInvalidInput(t *testing.T) {
 			t.Errorf("node id %q must be rejected", node)
 		}
 	}
-	for _, ref := range []string{"refs/heads/main", "refs/agentplane/../x", "refs/agentplane/r/units/", "refs/agentplane/r/other", "HEAD"} {
+	for _, ref := range []string{"refs/heads/main", "refs/tarmind/../x", "refs/tarmind/r/units/", "refs/tarmind/r/other", "HEAD"} {
 		if err := validateRef(ref); err == nil {
 			t.Errorf("ref %q must be rejected", ref)
 		}

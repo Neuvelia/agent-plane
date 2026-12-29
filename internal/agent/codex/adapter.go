@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 const maxRecord = 1 << 20
@@ -272,7 +272,7 @@ func processFailure(ctx context.Context, err error) error {
 // newResultDir creates the private directory holding the result schema and the
 // last-message file; the caller removes dir.
 func newResultDir() (dir, schema, result string, err error) {
-	dir, err = os.MkdirTemp("", "agentplane-codex-")
+	dir, err = os.MkdirTemp("", "tarmind-codex-")
 	if err != nil {
 		return "", "", "", fail("start", "cannot create private result directory", err)
 	}

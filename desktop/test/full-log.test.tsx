@@ -89,7 +89,7 @@ const click = async (sel: string) => {
 
 /** A fresh inspector over a stored, ended run: what the app shows after a restart. */
 async function openStoredRun(run: Partial<BridgeRun>) {
-  window.agentplane = createBridge({ runs: [{ summary: summaryOf(events, 'failed'), graph, yaml: '', events, ending: 'end', ...run }] })
+  window.tarmind = createBridge({ runs: [{ summary: summaryOf(events, 'failed'), graph, yaml: '', events, ending: 'end', ...run }] })
   await act(async () => {
     root.render(
       <>
@@ -175,9 +175,9 @@ describe('artifact model', () => {
     const bridge = createBridge({ runs: [{ summary: summaryOf(events, 'failed'), graph, yaml: '', events, ending: 'end' }] })
     // An engine before F3.5 answers GET /runs/{id} without `artifacts`.
     const older = <T,>() => Promise.resolve({ status: 200, body: { run: summaryOf(events, 'failed'), graph: '', graph_summary: graph } as T })
-    window.agentplane = { ...bridge, request: older }
+    window.tarmind = { ...bridge, request: older }
     expect(await listArtifacts(runId)).toEqual([])
-    window.agentplane = bridge
+    window.tarmind = bridge
     expect(await listArtifacts('no-such-run')).toBeNull()
   })
 })

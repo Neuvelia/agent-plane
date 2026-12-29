@@ -3,10 +3,10 @@
 package shell
 
 import (
-	"agentplane/internal/proctree"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,7 +22,7 @@ import (
 // keep it running (#278). Only package initialization is guaranteed to run on
 // the main thread, so the mode is dispatched here and not in TestHelperProcess.
 func init() {
-	if os.Getenv("AGENTPLANE_HELPER") != "1" {
+	if os.Getenv("TARMIND_HELPER") != "1" {
 		return
 	}
 	for i, arg := range os.Args {

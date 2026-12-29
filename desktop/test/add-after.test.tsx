@@ -244,7 +244,7 @@ describe('the menu behind the plus', () => {
 
   it('a preview tells a refused operation from a request that failed', async () => {
     const request = vi.fn()
-    Object.assign(window, { agentplane: { request, recentGraphs: async () => [], closeGraph: async () => undefined, newGraph: async () => ({ ok: true, grant: 'g', label: 'a.yaml' }) } })
+    Object.assign(window, { tarmind: { request, recentGraphs: async () => [], closeGraph: async () => undefined, newGraph: async () => ({ ok: true, grant: 'g', label: 'a.yaml' }) } })
     let g!: GraphDocument
     const Probe = () => {
       g = useGraphDocument()

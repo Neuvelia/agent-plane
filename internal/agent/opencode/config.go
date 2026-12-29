@@ -8,14 +8,14 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // configDir and configFile locate the adapter's private config file inside
 // the private HOME, outside the CLI's own ~/.config/opencode and outside the
 // workspace.
 const (
-	configDir  = "agentplane"
+	configDir  = "tarmind"
 	configFile = "opencode.json"
 )
 

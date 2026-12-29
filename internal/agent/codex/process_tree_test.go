@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // cancelWithGrandchild runs a fake CLI whose same-group descendant writes its

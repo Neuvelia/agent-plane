@@ -25,7 +25,7 @@ import { chord } from './Menu'
 // CodeMirror is loaded when the editor is first shown, not at application start.
 const YamlEditor = lazy(() => import('./YamlEditor').then((m) => ({ default: m.YamlEditor })))
 
-const VIEW_KEY = 'agentplane.editor.view'
+const VIEW_KEY = 'tarmind.editor.view'
 function loadView(): EditorView {
   try {
     const v = localStorage.getItem(VIEW_KEY)
@@ -42,7 +42,7 @@ function saveView(v: EditorView) {
   }
 }
 
-const DRAWER_KEY = 'agentplane.editor.problems'
+const DRAWER_KEY = 'tarmind.editor.problems'
 function loadDrawer(): boolean | null {
   try {
     const v = localStorage.getItem(DRAWER_KEY)

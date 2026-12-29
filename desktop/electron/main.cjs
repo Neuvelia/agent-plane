@@ -30,7 +30,7 @@ const { checkSidecarVersion, locateSidecar } = require('./sidecar.cjs')
 
 // The sidecar is the Go engine. The renderer is only a client of its API. A
 // packaged app runs only the engine in its own resources (REL1 requirement 6);
-// AGENTPLANE_BIN and the repository's bin/ apply to a checkout only.
+// TARMIND_BIN and the repository's bin/ apply to a checkout only.
 const repoRoot = path.resolve(__dirname, '..', '..')
 const sidecarBinary = locateSidecar({
   packaged: app.isPackaged,
@@ -41,7 +41,7 @@ const sidecarBinary = locateSidecar({
   exists: fs.existsSync,
 })
 const binary = sidecarBinary.path
-const storeDir = process.env.AGENTPLANE_STORE_DIR || path.join(app.getPath('userData'), 'runs')
+const storeDir = process.env.TARMIND_STORE_DIR || path.join(app.getPath('userData'), 'runs')
 
 let sidecar = null
 let api = null // { base, token } - kept in this process only
@@ -100,7 +100,7 @@ function startSidecar(plan) {
         graphs.forgetGrants()
       }
       engineState.exited(child)
-      fail(Object.assign(new Error(`agentplane serve exited with code ${code}`), { exitCode: code }))
+      fail(Object.assign(new Error(`tarmind serve exited with code ${code}`), { exitCode: code }))
     })
     child.stderr.on('data', () => {}) // never forwarded: it may contain graph output
     child.stdout.on('data', (chunk) => {
@@ -182,7 +182,7 @@ const restartGate = createRestartGate({
 async function request(method, requestPath, body) {
   // A failed restart leaves `ready` rejected; its message names the binary, so it is not passed on.
   await ready.catch(() => {})
-  if (!api) throw new Error('the agentplane sidecar is not running')
+  if (!api) throw new Error('the tarmind sidecar is not running')
   const response = await fetch(api.base + requestPath, {
     method,
     headers: { Authorization: `Bearer ${api.token}`, 'Content-Type': 'application/json' },
@@ -385,7 +385,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       // The sandboxed preload cannot call app.getVersion(); it reads this one
       // argument and exposes it as a read-only string (F2.11 requirement 7).
-      additionalArguments: [`--agentplane-app-version=${app.getVersion()}`],
+      additionalArguments: [`--tarmind-app-version=${app.getVersion()}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -409,7 +409,7 @@ function createWindow() {
 // Asynchronous on purpose: while showErrorBox or a ...Sync dialog is open this
 // process cannot answer a second start, which after about 20 s kills it.
 async function reportEngineFailure(win, err) {
-  const options = { type: 'error', message: 'AgentPlane engine unavailable', detail: String(err.message || err) }
+  const options = { type: 'error', message: 'Tarmind engine unavailable', detail: String(err.message || err) }
   if (!win?.isDestroyed()) await dialog.showMessageBox(win, options)
   app.quit()
 }
@@ -448,7 +448,7 @@ app.on('window-all-closed', () => app.quit())
 app.on('will-quit', () => {
   engineState.close()
   for (const s of streams.values()) s.controller.abort()
-  // Closing stdin makes `agentplane serve` cancel active runs and exit.
+  // Closing stdin makes `tarmind serve` cancel active runs and exit.
   sidecar?.stdin?.end()
   setTimeout(() => sidecar?.kill(), 1500).unref()
 })

@@ -3,8 +3,8 @@ package grok
 import (
 	"encoding/json"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // parseOutput validates the `structured_output` value of the final result

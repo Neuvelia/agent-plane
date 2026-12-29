@@ -13,7 +13,7 @@ import type { EngineStateName } from '../src/types'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } })
 
-const rejected = () => Promise.reject(new Error("Error invoking remote method 'ap:openGraph': Error: the agentplane sidecar is not running"))
+const rejected = () => Promise.reject(new Error("Error invoking remote method 'ap:openGraph': Error: the tarmind sidecar is not running"))
 const request = vi.fn()
 const openGraph = vi.fn()
 let engine: (s: EngineStateName) => void
@@ -36,7 +36,7 @@ beforeEach(async () => {
   const lost = new Set<(grants: string[]) => void>()
   lose = (grants) => lost.forEach((l) => l(grants))
   Object.assign(window, {
-    agentplane: {
+    tarmind: {
       request,
       openGraph,
       newGraph: rejected,

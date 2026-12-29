@@ -5,7 +5,7 @@ import { reduceAll } from '../src/reducer'
 import { demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
 
-// demo-approve.json: recorded `agentplane run .agents/graphs/demo-vertical.yaml --approve approve --json`.
+// demo-approve.json: recorded `tarmind run .agents/graphs/demo-vertical.yaml --approve approve --json`.
 // The stream is cut after node "fast" started and continued as a run whose
 // policy blocked that node (F3.9a T6a): policy_violation, a node-run scoped
 // red execution_policy Check Result, then the failed node and run with the

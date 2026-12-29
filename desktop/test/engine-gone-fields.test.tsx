@@ -49,7 +49,7 @@ beforeEach(async () => {
   const lost = new Set<(grants: string[]) => void>()
   lose = (grants) => lost.forEach((l) => l(grants))
   Object.assign(window, {
-    agentplane: {
+    tarmind: {
       request,
       openGraph: async () => ({ ok: true, grant: 'g', label: 'a.yaml' }),
       recentGraphs: async () => [],

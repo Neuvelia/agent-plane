@@ -1,8 +1,8 @@
 package yamlgraph_test
 
 import (
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"strings"
 	"testing"
 )

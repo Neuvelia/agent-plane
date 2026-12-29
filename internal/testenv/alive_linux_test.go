@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const helperEnv = "AGENTPLANE_TESTENV_HELPER"
+const helperEnv = "TARMIND_TESTENV_HELPER"
 
 // With helperEnv=exit-main-thread the test binary reports ready and ends only
 // its main thread (SYS_EXIT, not SYS_EXIT_GROUP): /proc/<pid>/stat reads Z

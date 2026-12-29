@@ -9,7 +9,7 @@ import { nodeView, reduce, reduceAll, settle, type RunView } from '../src/reduce
 import { demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
 
-// demo-approve.json: recorded `agentplane run .agents/graphs/demo-vertical.yaml --approve approve --json`;
+// demo-approve.json: recorded `tarmind run .agents/graphs/demo-vertical.yaml --approve approve --json`;
 // its "flaky" node is a Shell loop, red on attempt 1 and green on attempt 2.
 // agent-scope-retry.json: recorded from the engine runtime with the test fake Agent
 // adapter and a changed_files_scope deny Gate by internal/runtime/desktop_fixture_test.go

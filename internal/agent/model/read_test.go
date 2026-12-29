@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // swapped opens a workspace whose seam replaces what is on disk between the look

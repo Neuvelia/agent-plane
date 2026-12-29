@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"agentplane/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
 )
 
 func TestProbeWithCancelledContextReportsNothing(t *testing.T) {

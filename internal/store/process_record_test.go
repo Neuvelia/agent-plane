@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/proctree"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func TestProcessRecordRoundTrip(t *testing.T) {

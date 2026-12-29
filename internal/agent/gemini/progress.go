@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"strings"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // maxTrackedTools bounds the table of tool calls awaiting a result.

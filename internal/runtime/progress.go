@@ -1,8 +1,8 @@
 package runtime
 
 import (
-	"agentplane/internal/domain/events"
 	"encoding/json"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"sort"
 	"unicode/utf8"
 )

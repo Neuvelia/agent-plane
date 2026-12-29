@@ -3,7 +3,7 @@ package worktree
 import (
 	"errors"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Code classifies a worktree failure for callers and trace consumers. Messages

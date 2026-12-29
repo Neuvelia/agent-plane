@@ -37,7 +37,7 @@ func alive(pid int) bool {
 // inJobEnv makes a test binary place itself in a Job Object before any test
 // runs, so the tests run as the "nested job" case (W7): a CI runner or a
 // terminal already owns the process in a job we did not create.
-const inJobEnv = "AGENTPLANE_PROCTREE_IN_JOB"
+const inJobEnv = "TARMIND_PROCTREE_IN_JOB"
 
 func init() {
 	if os.Getenv(inJobEnv) == "1" {

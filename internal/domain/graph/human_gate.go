@@ -3,7 +3,7 @@ package graph
 import (
 	"fmt"
 
-	"agentplane/internal/domain/blastradius"
+	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
 )
 
 // The policy.human_gate_at threshold (F3.9d FR5, ADR-0078 decision 4 and the

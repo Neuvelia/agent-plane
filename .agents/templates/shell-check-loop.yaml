@@ -13,7 +13,7 @@ nodes:
       command: /bin/sh
       args:
         - -c
-        - 'if [ "$AGENTPLANE_ATTEMPT" = 1 ]; then printf "{\"ready\":false}"; else printf "{\"ready\":true}"; fi'
+        - 'if [ "$TARMIND_ATTEMPT" = 1 ]; then printf "{\"ready\":false}"; else printf "{\"ready\":true}"; fi'
       stdout_json: true
     outputs:
       json: {type: json, required: true}

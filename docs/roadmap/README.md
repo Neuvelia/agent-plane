@@ -52,7 +52,7 @@ Errors:
   disagrees with its `criterion` status (`met`) or its `verified_by` feature status (`done`),
   or that names no registered criterion or feature, or a missing file in a repository with
   `desktop/src` (the file's adapter ids and their proofs must match the engine's adapter table:
-  `cmd/agentplane` `TestAgentVerificationCoversTheAdapterTable` and
+  `cmd/tarmind` `TestAgentVerificationCoversTheAdapterTable` and
   `TestAgentVerificationNamesEachAdaptersOwnProof`).
 
 Warnings:

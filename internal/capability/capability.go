@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/gitlocate"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // ReportVersion is the version of the Report JSON contract.

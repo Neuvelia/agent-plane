@@ -28,7 +28,7 @@ type Result struct {
 // step the first block wins.
 //
 // A crash between two renames leaves some files new and others old, plus
-// temporary files named .agentplane-edit-*.tmp. Another process that changes a
+// temporary files named .tarmind-edit-*.tmp. Another process that changes a
 // file or swaps a directory for a link between the last inspection of a path and
 // its rename is not detected, so a write can then replace that change or land
 // outside the workspace; the caller must not share the workspace with a hostile

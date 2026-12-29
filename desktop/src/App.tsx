@@ -77,7 +77,7 @@ function Shell({ lost }: { lost: boolean }) {
   // F2.5c: the profile menu's two windows. Their shortcuts (Ctrl or Cmd with , and /) go through
   // the shell's one shortcut listener below (F2.5d useGlobalShortcuts).
   const [dialog, setDialog] = useState<'shortcuts' | 'about' | null>(null)
-  const appVersion = typeof window.agentplane?.appVersion === 'string' ? window.agentplane.appVersion : ''
+  const appVersion = typeof window.tarmind?.appVersion === 'string' ? window.tarmind.appVersion : ''
 
   // After navigating, move focus to the content so keyboard and screen-reader users start there.
   const mainRef = useRef<HTMLElement>(null)

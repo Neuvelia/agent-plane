@@ -1,15 +1,15 @@
 package runtime
 
 import (
-	"agentplane/internal/domain/run"
 	"context"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // DecisionProvider blocks until a human decides or ctx ends. The scheduler
