@@ -447,7 +447,9 @@ decisions.
 - **Content.** Both formats hold Electron, `app.asar`, the sidecar in `resources/bin`, this
   repository's three license files in `resources/` and Electron's two beside the executable.
   The executable is `tarmind-desktop`, so it does not take the place of the CLI `tarmind`.
-  The `.deb` installs to `/opt/Tarmind` and recommends Git.
+  The `.deb` installs to `/opt/Tarmind`, recommends Git and carries `NOTICE` as
+  `/usr/share/doc/tarmind-desktop/copyright`. Every packaged file has mode 0644 or 0755,
+  whatever the umask of the checkout was.
 - **Sandbox.** No package passes a switch that weakens the Chromium sandbox, and a packaged
   app (every platform) refuses to start when the environment asks for no sandbox: main shows
   an error and exits with code 1 before any window or engine. A person who passes
@@ -460,14 +462,18 @@ decisions.
   `chrome-sandbox` setuid root only when root cannot create a user namespace (else mode
   0755), refreshes the desktop and MIME databases and, with AppArmor, installs and loads
   `/etc/apparmor.d/tarmind-desktop` (unconfined plus `userns`). `postrm` removes the link and
-  the profile.
+  the profile. If loading the profile fails, `postinst` ends with that status and `dpkg`
+  reports a failed installation.
 - **Checks of a built package.** `node e2e/package-contents.cjs FILE...` (in `desktop/`)
   lists the content and refuses a missing or changed license file, a binary of another
-  architecture, a setuid or world-writable file, another launcher or maintainer script, a
-  sandbox switch and another version. `xvfb-run -a node e2e/package-smoke.cjs FILE` starts
+  architecture, a file or directory that is setuid, setgid or writable by group or everyone,
+  a file, directory or link that the check does not name, in a `.deb` an entry that does not
+  belong to root, another AppArmor profile, another launcher or maintainer script, a sandbox
+  switch and another version. A new file of an Electron upgrade has to be named first. `xvfb-run -a node e2e/package-smoke.cjs FILE` starts
   the app from the unpacked package and checks the engine (the bundled one, one listener on
   loopback, the app's version), that `TARMIND_BIN` is ignored, the renderer's seccomp filter
-  and that quitting leaves no process. `sh e2e/without-userns.sh APP` checks that the app
+  and that quitting leaves no process. It then starts the app with an environment that asks for
+  no sandbox and checks that no window, renderer or engine appears. `sh e2e/without-userns.sh APP` checks that the app
   stops where no user namespace can be created. `python3 -I e2e/netcapture.py -- COMMAND`
   runs the command in a network namespace with a dummy default route and fails on any
   packet to anything but loopback.

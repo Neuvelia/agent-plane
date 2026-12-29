@@ -5028,7 +5028,7 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC18"
           - "desktop/test/package-linux.test.ts::REL1-AC18"
-        note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb; it passed on the four Linux packages built locally. Open: no such check of a .dmg, it runs in no CI yet, and the AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098; owner choice: the notice with its license texts, or only the .deb in the first alpha)."
+        note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb (license files, modes, owners, listed paths, reviewed scripts and AppArmor profile); it passed on the four Linux packages built locally. Open: no such check of a .dmg, it runs in no CI yet, and the AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098; owner choice: the notice with its license texts, or only the .deb in the first alpha)."
       - id: REL1-AC19
         text: "On each supported platform CI installs or unpacks the desktop package and shows that the bundled sidecar listens on loopback only, that TARMIND_BIN is ignored, that the app reaches a running state and that quitting leaves no sidecar process."
         status: open
