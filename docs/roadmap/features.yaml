@@ -902,9 +902,56 @@ features:
         evidence:
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
           - "internal/runtime/isolation_replaced_test.go::TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory"
+      - id: F3.1-AC3
+        text: "`runs worktrees` lists the worktrees and refs of runs with a state and a reason, and changes nothing unless `--remove` is given."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesListsWithoutChangingAnything"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesOfARepositoryWithoutRunsAndUsage"
+      - id: F3.1-AC4
+        text: "Only what is proven to belong to a finished run of the store and of this repository is removed; a running or interrupted run, one whose process may be alive, and an unknown or unreadable one are kept."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesRemovesOnlyWhatIsHeldElsewhere"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsWhatItCannotAttribute"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsARunWhoseProcessMayBeAlive"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesOfTwoRepositoriesShareAStore"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsALiveAndAKilledRun"
+          - "internal/app/cleanup/verdict_test.go::TestOnlyAFinishedRunWithNothingAliveIsRemovedFrom"
+          - "internal/app/cleanup/record_test.go::TestRecordHoldsEveryCommitAndPathTheLogRecords"
+      - id: F3.1-AC5
+        text: "A worktree with changes or commits held nowhere else, and a ref whose commit no ref outside refs/tarmind contains, are removed only with `--include-unintegrated`."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesRemovesOnlyWhatIsHeldElsewhere"
+          - "cmd/tarmind/worktreesinspect_unix_test.go::TestWorktreesRemovesAnUntouchedCheckoutOfAnySettings"
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsEveryKindOfContentUntilAsked"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesDoesNotCountAReplacementAsAHolder"
+          - "internal/app/cleanup/verdict_test.go::TestContentHeldNowhereElseNeedsTheFlag"
+      - id: F3.1-AC6
+        text: "A locked, moved, replaced or changed worktree, and a ref that is checked out, symbolic, moved or of an unexpected name, are kept; nothing else of the user is touched."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsAWorktreeThatIsNotAsTheRunLeftIt"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesLeavesTheUsersOwnAlone"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsARefThatIsNotAsTheRunWroteIt"
+      - id: F3.1-AC7
+        text: "Each removal repeats the checks under the run lock and has its own result; a failure gives a non-zero exit and the next call reports what is there."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesJudgesAgainBeforeEachRemoval"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesHoldsTheRunLockWhileRemoving"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesReportsARemovalThatFails"
+          - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesFinishesARemovalThatWasCutOff"
+          - "internal/store/lockrun_test.go::TestLockRunKeepsOtherWritersOut"
+      - id: F3.1-AC8
+        text: "Where worktree isolation is not supported the command says so and does nothing."
+        status: met
+        evidence:
+          - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesIsNotOfferedOnWindows"
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
-    decisions: ["ADR-0024", "ADR-0082"]
+    decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024
@@ -918,9 +965,9 @@ features:
         adr: ADR-0024
       - text: "Isolation refuses a repository with filter or merge driver configuration (only the configuration of the repository itself, also an unused driver) and repeats this before every Git command that would run it; merge and commit read objects without refs/replace, but the checkout in Create still honours them. A new .git entry below the workspace rejects the attempt of every adapter with a guard, only in the run in which it appeared."
         adr: ADR-0024
-      - text: "`workspaces prune` does not exist: worktrees left by a crash and the refs under refs/tarmind are never pruned. It is an open follow-up of F3.1, not part of F3.11 (decision 6)."
+      - text: "`runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Not run on macOS."
         issue: 554
-        adr: ADR-0076
+        adr: ADR-0095
     tasks: [189, 324, 404, 425, 434, 554]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
@@ -1017,12 +1064,109 @@ features:
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen)."
         adr: ADR-0083
         deferred_to: F3.4a
-      - text: "No resume control in the desktop (decision D3, #207); there is the command and POST /runs/{id}/resume. A target feature ID is not yet assigned."
-        adr: ADR-0070
+      - text: "F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097, proposed)."
+        adr: ADR-0097
+        deferred_to: F3.3a
       - text: "Resume is not checked with a real agent CLI: the evidence uses Shell nodes and stand-in CLIs, and resume with isolation through the command covers Shell units only."
         adr: ADR-0070
     tasks: [207, 533]
     note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner questions F3.3-Q16 (recording per node), F3.3-Q13 and points 1 and 4 of Open points for T4b. Missing: Windows (F3.4a), control in the desktop, a trial with a real agent CLI."
+  - id: F3.3a
+    name: "Resume in the desktop"
+    kind: roadmap
+    phase: 3
+    priority: P1
+    status: done
+    owner_package: ui
+    spec: docs/features/F3.3a-desktop-resume.md
+    depends_on: ["F3.3"]
+    acceptance:
+      - id: F3.3a-AC1
+        text: "The engine says whether an interrupted run can be resumed."
+        status: met
+        evidence:
+          - "cmd/tarmind/serveresumable_test.go::TestRunDetailSaysWhetherAResumeCanBeAttempted"
+          - "cmd/tarmind/serveresumable_test.go::TestRunDetailOffersNoResumeForAFinishedRun"
+      - id: F3.3a-AC2
+        text: "Resume is offered only when the engine says so."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC2] is offered in %s and sends one request that retries nothing"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC2] shows nothing when the engine says nothing about resuming"
+      - id: F3.3a-AC3
+        text: "A refusal is explained by its code."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC3] explains a refusal by its code and shows the engine message"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC3] explains every refusal code of the engine"
+      - id: F3.3a-AC4
+        text: "Steps with an unknown result run again only on an explicit choice."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] asks before running steps with an unknown result again, and Cancel sends nothing"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] sends the listed steps in retry only after the person confirms"
+          - "cmd/tarmind/resume_api_isolation_unix_test.go::TestResumeAPIOfAnIsolatedRunAfterACrashOfServe"
+          - "internal/domain/resume/plan_test.go::TestPlanNamesTheRecordedDecisionOfARetriedHumanNode"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] says which step loses unfinished work and which asks again, and names the button for it"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] takes no confirmation from a dialog that is closing"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC4] returns to Resume when the question is closed, and after a confirmed retry is refused"
+      - id: F3.3a-AC5
+        text: "Resume decides no approval."
+        status: met
+        evidence:
+          - "cmd/tarmind/resume_api_unix_test.go::TestResumeAPIWithNoDecisionWaitsForEveryHumanNode"
+      - id: F3.3a-AC6
+        text: "The same run continues live and one click sends one request."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] follows the same run live after an accepted resume"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] sends one request for a double click"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] says it does not know the result when the engine cannot be reached, and may be tried again"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] follows a run that was resumed elsewhere when its Inbox row turns running"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] shows why the engine says the run stopped again, beside the button"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] ends a stream normally when a resume started no node, and as lost when the run could not be stored"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] offers Resume again when an accepted resume with warnings is interrupted again"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] shows the running run when the answer to an accepted resume is lost"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] follows the run after %s and keeps the message"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] moves to the status line after an accepted resume"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] keeps the run selected while the engine holds it, and shows the refusal"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] keeps the answer when the run turns out to run elsewhere and leaves the filter"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] offers no second Resume right after acceptance"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC6] drops the answer about a run it no longer shows"
+      - id: F3.3a-AC7
+        text: "A run that cannot be resumed says why and where to change it."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC7] says why a run that was not stored cannot be resumed and leads to Settings"
+      - id: F3.3a-AC8
+        text: "The renderer can send only retry."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC8] lets the renderer send only retry, and counts a resume as a run start"
+      - id: F3.3a-AC9
+        text: "Making runs resumable is an opt-in setting."
+        status: met
+        evidence:
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] passes --resumable only when switched on, with every listed variable set, and not on Windows"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] keeps the switch off by default and saves it"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] stays on when another switch or the names are saved"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] is off and disabled where resume is not supported"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] says which unset variable keeps it off for this session"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] reaches the engine on a supported platform only"
+      - id: F3.3a-AC10
+        text: "A run of the app is resumed after its engine was killed."
+        status: met
+        evidence:
+          - "desktop/e2e/demo.cjs"
+    out_of_scope:
+      - "Any change of a resume rule, resume on Windows, and approvals while resuming."
+    decisions: ["ADR-0097"]
+    divergences:
+      - text: "Linux and macOS only, as F3.3; the end-to-end step was run on Linux, macOS is left to CI."
+        adr: ADR-0083
+        deferred_to: F3.4a
+    tasks: [207]
+    note: "State as of 2026-12-29: GET /runs/{id} gives the resume member, the app offers Resume in the Inbox and the run inspector, asks before running unknown steps again and has the Make runs resumable switch. ADR-0097 is proposed."
   - id: F3.4
     name: "Cancellation and Timeouts"
     kind: roadmap
@@ -2351,7 +2495,7 @@ features:
     decisions: ["ADR-0051", "ADR-0052", "ADR-0058", "ADR-0081"]
     divergences: []
     tasks: [202, 382]
-    note: "The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth."
+    note: "The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; live spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth. Static part of the spike on 2.1.358 (2026-12-29, no session): Detect accepts the real binary and no contradiction was found."
   - id: F1.2c
     name: "Gemini CLI adapter"
     kind: derived
@@ -2464,7 +2608,7 @@ features:
     decisions: ["ADR-0054"]
     divergences: []
     tasks: [262]
-    note: "The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions."
+    note: "The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 0.74.1 (2026-12-29, no session): no run can succeed yet; the npm install needs node, -p needs a value, and an untrusted folder stops a headless run. Owner decisions pending (#262)."
   - id: F1.2d
     name: "Cursor CLI adapter"
     kind: derived
@@ -2633,6 +2777,8 @@ features:
           - "internal/agent/grok/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
           - "internal/agent/grok/adapter_test.go::TestBadWorkspaceIsNodeScoped"
           - "internal/agent/grok/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/grok/detect_test.go::TestDetectReadsTheRecordedVersionLine"
+          - "internal/agent/grok/detect_test.go::TestDetectRefusesTheRecordedVersionWithoutTheTelemetrySwitch"
           - "cmd/tarmind/grok_adapter_test.go::TestCLIMissingGrokBinaryIsNodeScopedAndNamesTheBinary"
           - "cmd/tarmind/grok_adapter_test.go::TestGrokRemediesNameTheEntryPointFlags"
       - id: F1.2e-AC5
@@ -2692,7 +2838,7 @@ features:
     decisions: ["ADR-0055"]
     divergences: []
     tasks: [264]
-    note: "The owner accepted D1-D4 = A on #264 on 2026-11-30 (ADR-0055 accepted; protocol details pending the spike). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open."
+    note: "The owner accepted D1-D4 = A on #264 on 2026-11-30 (ADR-0055 accepted; protocol details pending the spike). The CLI protocol (flags, record shapes, tool names, telemetry switch, workspace configuration lookup, version format) is assumed from the issue plan and third-party guides and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only; AC10 is open. Static part of the spike on 1.0.122 (2026-12-29, no session): Detect fails closed because --no-telemetry does not exist; the record shape, tool names, dontAsk and the workspace sandbox also differ from the assumptions. Owner decisions pending (#264)."
   - id: F1.2f
     name: "GitHub Copilot CLI adapter"
     kind: derived
@@ -2716,10 +2862,13 @@ features:
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestReportedPathNotInGitIsNotObserved"
       - id: F1.2f-AC3
-        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot, .claude/settings.json and .claude/settings.local.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude and .github/mcp.json (ADR-0056)."
+        text: "A file dirty before the run is not a false change; the private config dir leaves the workspace clean; a write to a Git control file fails with copilot_git; a Copilot configuration path in the workspace or an ancestor fails with copilot_workspace_config, also when one appears during the run; only the user-level .copilot, .claude/settings.json and .claude/settings.local.json in an ancestor that is the real user home are skipped (owner decision A). The list includes the repository settings files under .github/copilot and .claude, .github/mcp.json and the agent profiles in .claude/agents (ADR-0056)."
         status: met
         evidence:
           - "internal/agent/copilot/adapter_test.go::TestRepositorySettingsFailClosed"
+          - "internal/agent/copilot/configwalk_test.go::TestProjectAgentProfilesFailClosed"
+          - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeAgentsStillFail"
+          - "internal/agent/copilot/adapter_test.go::TestClaudeAgentsPlantedDuringRunFail"
           - "internal/agent/copilot/configwalk_test.go::TestHomeAncestorClaudeSettingsAreSkipped"
           - "internal/agent/copilot/adapter_test.go::TestDirtyBaseline"
           - "internal/agent/copilot/adapter_test.go::TestPrivateConfigDirLeavesWorkspaceClean"
@@ -2744,6 +2893,7 @@ features:
           - "internal/agent/copilot/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
           - "internal/agent/copilot/adapter_test.go::TestBadWorkspaceIsNodeScoped"
           - "internal/agent/copilot/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/copilot/detect_test.go::TestDetectRefusesTheRecordedVersionSentence"
           - "cmd/tarmind/copilot_adapter_test.go::TestCLIMissingCopilotBinaryIsNodeScopedAndNamesTheBinary"
           - "cmd/tarmind/copilot_adapter_test.go::TestCopilotRemediesNameTheEntryPointFlags"
       - id: F1.2f-AC5
@@ -2806,7 +2956,7 @@ features:
     decisions: ["ADR-0056"]
     divergences: []
     tasks: [265]
-    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open."
+    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open. Static part of the spike on 1.0.129 (2026-12-29, no session): Detect refuses the real version line, on purpose until the open points are decided; .claude/agents, which the CLI reads, is now refused too (ADR-0056 amendment 2026-12-29, awaiting the owner). Skills, commands, telemetry, environment variables, the prompt form, denial codes and the cache directory are undecided, as is the skip of the Claude settings files in the real home (#265)."
   - id: F1.2g
     name: "OpenCode adapter"
     kind: derived
@@ -2919,7 +3069,7 @@ features:
     decisions: ["ADR-0057"]
     divergences: []
     tasks: [266]
-    note: "ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions."
+    note: "ADR-0057 is accepted (owner, 2026-11-30: D1-D4 = A on #266); its protocol details stay pending the spike. The CLI protocol (flags, JSON record shapes, config keys and the precedence of OPENCODE_CONFIG, ancestor config lookup, tool names, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC10 is open; the other criteria are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 1.19.6 (2026-12-29, no session): Detect fails because the help goes to stderr; project configuration outranks OPENCODE_CONFIG and websearch is not denied. Owner decisions pending (#266)."
   - id: F1.6a
     name: "Shell node correction loop"
     kind: derived

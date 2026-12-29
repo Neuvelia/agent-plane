@@ -184,6 +184,23 @@ func nodeRunOf(t *testing.T, s store.Store, id, node string) events.NodeRunID {
 	return ""
 }
 
+// An empty body decides nothing: every waiting node is asked again and waits for
+// /decisions, so a client can resume first and decide afterwards.
+//
+// roadmap: F3.3a-AC5
+func TestResumeAPIWithNoDecisionWaitsForEveryHumanNode(t *testing.T) {
+	s, _, id := crashedServe(t, nil)
+	served := serveStore(t, s, "--max-concurrency", "4")
+	answer := postResume(t, served, id, `{"retry":[],"approve":[],"reject":[]}`)
+	if answer.status != http.StatusAccepted {
+		t.Fatalf("%d %s", answer.status, answer.body)
+	}
+	waitPending(t, served.hub, 2)
+	if decided := decisionsOf(t, s, id); len(decided) != 0 {
+		t.Fatalf("decided without a decision: %+v", decided)
+	}
+}
+
 // A `serve --resumable` that was killed is resumed by the next one: the body
 // decides one waiting node, /decisions the other, and a client that connects
 // during the resume gets the whole log once.

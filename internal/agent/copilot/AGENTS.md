@@ -40,6 +40,8 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
 - Execution is an explicit CLI choice and an absolute binary. `Detect` checks an
   executable file, the first line of `--version` and the required flags in
   `--help` with 10 s bounded probes in a fresh private HOME; Darwin/Linux only.
+  Only a bare version token is accepted: the sentence the real CLI prints stays
+  refused until the open points are decided (ADR-0056, amendment 2026-12-29).
   A missing flag is `copilot_unsupported_capability`; a missing
   `--disable-builtin-mcps` has its own message (D3: no switch, no run).
   `UsageReporting` is false; usage and raw metadata stay nil.
@@ -64,7 +66,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   the stream, an untrackable denied start, or a skipped record that may have
   started a tool call is `copilot_permissions`. The permission failure wins over
   the exit status.
-- A workspace holding `.github/agents`, `.github/hooks`, `.copilot`, `.mcp.json`
+- A workspace holding `.github/agents`, `.claude/agents`, `.github/hooks`, `.copilot`, `.mcp.json`
   `.vscode/mcp.json`, `.github/mcp.json`, `.github/copilot/settings.json`,
   `.github/copilot/settings.local.json`, `.claude/settings.json` or
   `.claude/settings.local.json`, or an ancestor directory holding one of these, fails with `copilot_workspace_config` before the Git baseline and
@@ -72,7 +74,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   precedence). The exceptions are `.copilot`, `.claude/settings.json` and `.claude/settings.local.json` in the real user home
   (`Adapter.UserHome`, from the composition root): the ancestor walk skips the
   `userLevelConfigFiles` there through `cliproc.UserHome.SkipsAncestorEntry`
-  (owner decision A, ADR-0056); the workspace root is always checked in full.
+  (owner decision A, ADR-0056); `.claude/agents` is still checked there; the workspace root is always checked in full.
   Tests bound the walk with `configBoundary: tempRoot(t)`. Instruction files are
   untrusted context, never configuration.
 - The result is the last `assistant.message` after the last tool record; it must

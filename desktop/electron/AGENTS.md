@@ -19,7 +19,8 @@ spec before changing an IPC or API boundary.
 | Recent graph paths held in main-process user data | `recents.cjs` |
 | Repository list (`repositories.json`), its registration with the sidecar and the id-only bridge (F2.13) | `repositories.cjs` |
 | Runtime window and dock icon paths per platform (assets in `desktop/build/`) | `appIcon.cjs` |
-| "Record run values", "Record file diffs" and "Keep full Shell logs" preferences and `serve` flags (ADR-0023, ADR-0071, ADR-0074) | `recording.cjs` |
+| "Record run values", "Record file diffs", "Keep full Shell logs" and "Make runs resumable" preferences and `serve` flags (ADR-0023, ADR-0071, ADR-0074, ADR-0097) | `recording.cjs` |
+| Whether a stream the engine ended with `error` is lost or finished (`resume_stopped`, F3.3a) | `streamEnd.cjs` |
 | "Default max concurrency" (F2.5i): `execution.json`, the logical-core bound, the `--max-concurrency` argument and the save through the restart gate | `execution.cjs` |
 | Stored artifact read for the renderer (`ap:readArtifact`, F3.5): ids validated, own `Range`, 1 MiB cap | `artifacts.cjs` |
 | Which agent program paths count as absolute (Go's rule, also on Windows) | `absolutePath.cjs` |

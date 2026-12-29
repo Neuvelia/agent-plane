@@ -191,6 +191,9 @@ func refusalLists(refusal *resume.Refusal) *cliError {
 	for _, value := range refusal.Values {
 		problem.Values = append(problem.Values, cliValue{NodeID: value.NodeID, Port: value.Port, SHA256: value.SHA256})
 	}
+	for _, step := range refusal.Steps {
+		problem.Steps = append(problem.Steps, cliStep{NodeID: step.NodeID, DeletesWorktree: terminalSafe(step.DeletesWorktree), Decision: step.Decision})
+	}
 	return problem
 }
 

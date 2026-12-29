@@ -224,6 +224,7 @@ function Shell({ lost }: { lost: boolean }) {
         <main id="content" ref={mainRef} tabIndex={-1} className={setup ? 'setup-host' : undefined}>
           {route.name === 'inbox' && (
             <Inbox
+              onOpenSettings={openRecordingSettings}
               initialSelection={route.selection}
               onOpenRun={(id, selection) => inspect(id, { name: 'inbox', selection })}
               onNewRun={() => setRoute({ name: 'new' })}

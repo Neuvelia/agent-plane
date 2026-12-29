@@ -9,6 +9,7 @@ Commands:
   runs show          Show the events of a stored run
   runs resume        Continue an interrupted run
   runs orphans       Report or stop processes a run left behind
+  runs worktrees     List or remove worktrees and refs that runs left
   runs prune         Remove runs past the store's retention
   runs export        Export a finished run as JSON or CSV
   serve              Start the loopback API for local clients
