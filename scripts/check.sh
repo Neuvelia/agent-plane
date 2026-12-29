@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-unformatted=$(gofmt -l ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck \
+unformatted=$(gofmt -l ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck ./scripts/versionstamp \
   ./scripts/releasearchive ./scripts/licensecheck)
 if [ -n "$unformatted" ]; then
   echo "gofmt required for:"

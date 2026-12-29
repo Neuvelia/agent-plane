@@ -189,8 +189,8 @@ function Blockers({ view }: { view: PermissionsReady }) {
   )
 }
 
-/** Every step's permissions before a run. A graph that declares nothing gets one calm sentence. */
-export function PermissionsPanel({ view, retry }: { view: PermissionsView | null; retry: () => void }) {
+/** Every step's permissions before a run, on New run and in the editor. A graph that declares nothing gets one calm sentence. */
+export function PermissionsPanel({ view, retry }: { view: PermissionsView | null; retry?: () => void }) {
   const { t } = useI18n()
   const word = useWord()
   const title = useId()
@@ -219,7 +219,7 @@ function PanelReport({ view, word }: { view: PermissionsReady; word: ReturnType<
       {/* Keyed, so that a newly read report opens or closes the details by its own content. */}
       <details className="perm-details" key={String(quiet)} open={!quiet}>
         <summary data-testid="permissions-details">{t('permissions.details')}</summary>
-        {/* As long as it needs: the page scrolls and Run stays in view (.nr-go is sticky). */}
+        {/* As long as it needs: the page or the dialog scrolls and the start button stays in view. */}
         {view.report.nodes.map((n) => (
           <div className="perm-step" key={n.id} data-testid={`permissions-step-${n.id}`}>
             <h3>

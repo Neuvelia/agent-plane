@@ -123,6 +123,14 @@ describe('packaged sidecar version check', () => {
     expect(call?.options.timeout).toBeGreaterThan(0)
   })
 
+  it('[REL1-AC3] [REL1-AC10] compares only the first line of an engine that also reports commit and date', async () => {
+    const stamped = '0.1.0\ncommit: 0123456789abcdef0123456789abcdef01234567\ndate: 2026-01-02T03:04:05Z\n'
+    expect(await checkSidecarVersion(bundled, '0.1.0', { execFile: fakeVersion({ stdout: stamped }).execFile })).toBeNull()
+    const error = await checkSidecarVersion(bundled, '0.2.0', { execFile: fakeVersion({ stdout: stamped }).execFile })
+    expect(error).toContain('reports version 0.1.0, but')
+    expect(error).not.toContain('commit:')
+  })
+
   it('[REL1-AC3] refuses an engine of another version, naming both versions and the fix', async () => {
     const fake = fakeVersion({ stdout: '0.0.0-dev\n' })
     const error = await checkSidecarVersion(bundled, '0.0.0', { execFile: fake.execFile })

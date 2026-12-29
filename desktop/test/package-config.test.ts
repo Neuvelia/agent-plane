@@ -30,8 +30,8 @@ describe('desktop package configuration', () => {
     expect(r.path).toBe(join(resources, ...config.extraResources[0]!.to.split('/')))
   })
 
-  // roadmap: REL1-AC14
-  it('[REL1-AC14] puts LICENSE, NOTICE and THIRD_PARTY_NOTICES into the resources, beside the engine only', () => {
+  // roadmap: REL1-AC15
+  it('[REL1-AC15] puts LICENSE, NOTICE and THIRD_PARTY_NOTICES into the resources, beside the engine only', () => {
     const [, ...licenses] = config.extraResources
     expect(licenses).toEqual(['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES'].map((name) => ({ from: `../${name}`, to: name })))
     for (const { from } of licenses) expect(statSync(resolve(__dirname, '..', from)).size, from).toBeGreaterThan(0)

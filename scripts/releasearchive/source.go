@@ -34,7 +34,38 @@ func parseTag(tag string) (string, error) {
 type source struct {
 	root   string
 	commit string
-	time   time.Time
+	// time is the commit's; stamp replaces it with the stamped build date.
+	time time.Time
+	// ldflags are the linker flags that stamp the binaries.
+	ldflags string
+}
+
+// buildDate finds the date among the flags of scripts/versionstamp.
+var buildDate = regexp.MustCompile(`/internal/version\.date=(\S+)`)
+
+// stamp takes the linker flags from scripts/versionstamp, the one place that
+// decides what a build is stamped with, including SOURCE_DATE_EPOCH. The stamped
+// date is also the time of the files in the archives.
+func stamp(ctx context.Context, src source, version string) (source, error) {
+	cmd := exec.CommandContext(ctx, "go", "run", "./scripts/versionstamp", version)
+	cmd.Dir = src.root
+	cmd.Env = append(os.Environ(), "GIT_NO_REPLACE_OBJECTS=1")
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return source{}, fmt.Errorf("stamp the build: %w: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	src.ldflags = strings.TrimSpace(string(out))
+	date := buildDate.FindStringSubmatch(src.ldflags)
+	if date == nil {
+		return source{}, fmt.Errorf("no build date among the flags %q", src.ldflags)
+	}
+	src.time, err = time.Parse(time.RFC3339, date[1])
+	if err != nil {
+		return source{}, fmt.Errorf("read the build date: %w", err)
+	}
+	return src, nil
 }
 
 // readSource reads the commit of a clean checkout. A changed or untracked file

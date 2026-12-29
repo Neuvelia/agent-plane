@@ -46,11 +46,12 @@ func (g gitWorkspaceScanner) Begin(ctx context.Context, root string) (runtime.Sc
 }
 
 // gitWorkTrees answers, for the permissions report, whether a node's directory
-// is a Git work tree root that the scan window (Begin) can observe. It applies
-// the same rule as Begin, so a node reported detected is one whose window
-// opens: the directory, resolved through symbolic links, is exactly the top of
-// a non-bare work tree with a HEAD (gitstate.CanonicalWorkspace, F1.8); a
-// subdirectory and Windows are not (criterion A15, #399).
+// is a Git work tree root that the scan window (Begin) can observe: the
+// directory, resolved through symbolic links, is exactly the top of a non-bare
+// work tree with a HEAD (gitstate.CanonicalWorkspace, F1.8), without submodules
+// and unresolved merges (gitstate.CheckIndex, #455); a subdirectory and Windows
+// are not (criterion A15, #399). It reads no file content, so Begin can still
+// fail on an untracked nested repository or an unreadable file.
 type gitWorkTrees struct{}
 
 // workTreeTimeout bounds one answer, so a slow Git leaves the node unobserved.
@@ -66,8 +67,8 @@ func (gitWorkTrees) WorkTreeRoot(ctx context.Context, dir string) bool {
 	}
 	ctx, cancel := context.WithTimeout(ctx, workTreeTimeout)
 	defer cancel()
-	_, err = gitstate.CanonicalWorkspace(ctx, absolute)
-	return err == nil
+	root, err := gitstate.CanonicalWorkspace(ctx, absolute)
+	return err == nil && gitstate.CheckIndex(ctx, root) == nil
 }
 
 // absoluteScanRoot resolves the empty root to the runner's working directory;

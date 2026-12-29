@@ -61,7 +61,7 @@ func wantRefused(t *testing.T, err error, name string) {
 	}
 }
 
-// roadmap: REL1-AC13
+// roadmap: REL1-AC14
 func TestANonRedistributableLicenseFails(t *testing.T) {
 	err := checkFixture(fixture(t, "refused"))
 	for _, name := range []string{"example.com/dep", "npm package copyleft", "npm package unlicensed", "npm package electron"} {
@@ -74,7 +74,7 @@ func TestANonRedistributableLicenseFails(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC13
+// roadmap: REL1-AC14
 func TestAllowedLicensesPass(t *testing.T) {
 	if err := checkFixture(fixture(t, "allowed")); err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestAllowedLicensesPass(t *testing.T) {
 }
 
 // A known grant with words added to it is another text.
-// roadmap: REL1-AC13
+// roadmap: REL1-AC14
 func TestALicenseTextThatIsNotApprovedFails(t *testing.T) {
 	for _, text := range []string{
 		fixtureGrant + "You may not use it for commercial purposes.\n",
@@ -95,7 +95,7 @@ func TestALicenseTextThatIsNotApprovedFails(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC13
+// roadmap: REL1-AC14
 func TestALockFileWithoutElectronFails(t *testing.T) {
 	dir := fixture(t, "allowed")
 	write(t, dir, "desktop/package-lock.json", `{"packages": {"": {}}}`)
@@ -103,7 +103,7 @@ func TestALockFileWithoutElectronFails(t *testing.T) {
 }
 
 // Every font needs the license of its own family.
-// roadmap: REL1-AC13
+// roadmap: REL1-AC14
 func TestAFontWithoutItsFamilysLicenseFails(t *testing.T) {
 	const fonts = "desktop/src/design/fonts/"
 	license, err := os.ReadFile("../../" + fonts + "LICENSE-Geist.txt")
@@ -122,14 +122,14 @@ func TestAFontWithoutItsFamilysLicenseFails(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC13
+// roadmap: REL1-AC14
 func TestNoticesWithoutTheGoLicenseFail(t *testing.T) {
 	dir := fixture(t, "allowed")
 	write(t, dir, "THIRD_PARTY_NOTICES", "nothing\n")
 	wantRefused(t, checkFixture(dir), standardLibrary)
 }
 
-// roadmap: REL1-AC13
+// roadmap: REL1-AC14
 func TestTheRepositorysDependenciesMayBeRedistributed(t *testing.T) {
 	var out bytes.Buffer
 	if err := run(context.Background(), "../..", approvedTexts, &out); err != nil {
@@ -140,7 +140,7 @@ func TestTheRepositorysDependenciesMayBeRedistributed(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC13
+// roadmap: REL1-AC14
 func TestLicenseExpressions(t *testing.T) {
 	for _, ok := range []string{"MIT", "(MIT OR GPL-2.0)", "MIT AND ISC"} {
 		if err := checkExpression(ok); err != nil {

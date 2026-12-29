@@ -62,7 +62,7 @@ export function HeaderBar({ g, doc, view, onView, block, errorCount, onShowFirst
           {t(`editor.v2.blocked.${block}`)}
         </span>
       ) : null}
-      <button type="button" className="btn pr" disabled={block !== null || g.busy !== null} aria-describedby={block ? 'er-blk' : undefined} onClick={onRun} data-testid="editor-save-run">
+      <button type="button" className="btn pr" disabled={block !== null || g.busy !== null} aria-disabled={g.leave !== null || undefined} aria-describedby={g.leave ? 'leave-question' : block ? 'er-blk' : undefined} onClick={onRun} data-testid="editor-save-run">
         <PlaySmall />
         {g.busy === 'starting' ? t('editor.starting') : t('editor.saveRun')} <kbd>{chord('↵')}</kbd>
       </button>

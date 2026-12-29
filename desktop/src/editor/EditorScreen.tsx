@@ -11,7 +11,8 @@ import { isDirty, runBlock, type DocState } from './doc'
 import { Glyph } from './glyphs'
 import { selectionFor, useSelection } from './selection'
 import { SidePanel } from './SidePanel'
-import type { GraphDocument } from './useGraphDocument'
+import { RunPanel } from './RunPanel'
+import type { GraphDocument, RunReady } from './useGraphDocument'
 import { LoadingState } from '../states'
 import { useValuesPicker } from '../useRunValues'
 import { TemplatePicker } from './TemplatePicker'
@@ -113,7 +114,7 @@ function Banners({ g }: { g: GraphDocument }) {
       )}
       {g.leave && (
         <div className="v2-banner warn" role="alertdialog" aria-label={t('editor.leave')} data-testid="leave-prompt">
-          <span>{t('editor.leave')}</span>
+          <span id="leave-question">{t('editor.leave')}</span>
           <span className="row">
             <Button size="sm" variant="primary" onClick={() => void g.saveAndLeave()} data-testid="leave-save">
               {t('editor.leave.save')}
@@ -226,16 +227,60 @@ function Open({ g, doc, onRun, onNew }: { g: GraphDocument; doc: DocState; onRun
     selection.select(selectionFor(i.target))
     setFocusReq((r) => ({ target: i.target, line: i.line, nonce: (r?.nonce ?? 0) + 1 }))
   }
-  const run = () => void g.saveAndRun(runInputs.split('\n').map((l) => l.trim()).filter(Boolean)).then((id) => id && onRun?.(id))
+  // Save and run saves, then shows the permissions of the saved file; the run starts from that panel (F3.9c requirement 8).
+  const [ready, setReady] = useState<RunReady | null>(null)
+  const [rereading, setRereading] = useState(false)
+  const pressedFrom = useRef<Element | null>(null)
+  // Pressing Save and run, Retry or Start run, closing the panel, a leave question and leaving the graph each begin
+  // a new attempt. What an older attempt still waits for opens no panel and starts nothing.
+  const attempt = useRef(0)
+  const nextAttempt = () => {
+    const mine = ++attempt.current
+    setRereading(false)
+    return () => attempt.current === mine
+  }
+  const closePanel = () => {
+    nextAttempt()
+    setReady(null)
+  }
+  // The question about unsaved changes comes first: what it would do is not decided under a panel.
+  const asked = g.leave !== null
+  useEffect(() => {
+    if (asked) closePanel()
+    return () => void attempt.current++
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked])
+  const run = async () => {
+    if (asked) return
+    pressedFrom.current = document.activeElement
+    const current = nextAttempt()
+    const file = await g.prepareRun()
+    if (current()) setReady(file)
+  }
+  const reread = async () => {
+    const current = nextAttempt()
+    setRereading(true)
+    // When it could not be read, or the draft has unsaved changes, the panel stays with what is said now.
+    const file = (await g.reread(current)) && current() ? await g.prepareRun() : undefined
+    if (!current()) return
+    setRereading(false)
+    if (file !== undefined) setReady(file)
+  }
+  const startRun = async (file: RunReady) => {
+    const current = nextAttempt()
+    const id = await g.startRun(file, runInputs.split('\n').map((l) => l.trim()).filter(Boolean))
+    if (current()) setReady(null)
+    if (id) onRun?.(id)
+  }
 
-  // Ctrl/Cmd+Enter runs; Escape closes the inspector.
+  // Ctrl/Cmd+Enter is Save and run; Escape closes the inspector.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return
       if (document.querySelector('dialog[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && block === null && g.busy === null) {
         e.preventDefault()
-        run()
+        void run()
         return
       }
       const inField = e.target instanceof HTMLElement && !!e.target.closest('input,textarea,select,[role="menu"],[role="dialog"],[role="alertdialog"],.cm-editor')
@@ -260,10 +305,22 @@ function Open({ g, doc, onRun, onNew }: { g: GraphDocument; doc: DocState; onRun
           setDrawer(true)
           if (first) focusIssue(first)
         }}
-        onRun={run}
+        onRun={() => void run()}
         onNew={onNew}
       />
       <Banners g={g} />
+      {ready && (
+        <RunPanel
+          g={g}
+          doc={doc}
+          ready={ready}
+          returnTo={pressedFrom.current}
+          rereading={rereading}
+          onStart={() => void startRun(ready)}
+          onReread={() => void reread()}
+          onClose={closePanel}
+        />
+      )}
       {doc.conflict && (
         <div className="v2-banner warn" role="alert" data-testid="conflict-banner">
           <span>{t(doc.conflict.kind === 'changed' ? 'editor.conflict.changed' : doc.conflict.kind === 'gone' ? 'editor.conflict.gone' : 'editor.conflict.exists')}</span>

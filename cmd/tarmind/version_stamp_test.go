@@ -26,25 +26,26 @@ func versionOf(t *testing.T, buildArgs ...string) string {
 // The desktop package stamps its sidecar with the app's version at link time;
 // the packaged app compares the two before it starts the sidecar (REL1
 // requirement 7). A build without stamping keeps reporting 0.0.0-dev.
+// Commit and date are printed only when stamped, each on its own; the first line
+// is always the bare version.
 // roadmap: REL1-AC4
+// roadmap: REL1-AC10
 func TestVersionIsStampedAtLinkTime(t *testing.T) {
-	stamped := versionOf(t, "-ldflags", "-X github.com/Neuvelia/tarmind/internal/version.current=9.8.7-stamp")
-	if stamped != "9.8.7-stamp\n" {
-		t.Fatalf("stamped version = %q, want %q", stamped, "9.8.7-stamp\n")
-	}
-	if plain := versionOf(t); plain != "0.0.0-dev\n" {
-		t.Fatalf("unstamped version = %q, want %q", plain, "0.0.0-dev\n")
-	}
-}
-
-// A release build also stamps the commit and its date; the first line stays the
-// bare version, which the desktop app reads.
-// roadmap: REL1-AC9
-func TestVersionPrintsTheStampedCommitAndDateAfterTheVersion(t *testing.T) {
-	const pkg = "github.com/Neuvelia/tarmind/internal/version."
-	got := versionOf(t, "-ldflags", "-X "+pkg+"current=1.2.3 -X "+pkg+"commit=abc123 -X "+pkg+"date=2026-01-02T03:04:05Z")
-	want := "1.2.3\ncommit: abc123\nbuilt: 2026-01-02T03:04:05Z\n"
-	if got != want {
-		t.Fatalf("version = %q, want %q", got, want)
+	const variable = "-X github.com/Neuvelia/tarmind/internal/version."
+	for name, test := range map[string]struct {
+		args []string
+		want string
+	}{
+		"no stamp":     {nil, "0.0.0-dev\n"},
+		"version only": {[]string{"-ldflags", variable + "current=9.8.7-stamp"}, "9.8.7-stamp\n"},
+		"empty values": {[]string{"-ldflags", variable + "current= " + variable + "commit= " + variable + "date="}, "0.0.0-dev\n"},
+		"no date":      {[]string{"-ldflags", variable + "current=9.8.7 " + variable + "commit=abc"}, "9.8.7\ncommit: abc\n"},
+		"no commit":    {[]string{"-ldflags", variable + "current=9.8.7 " + variable + "date=2026-01-02T03:04:05Z"}, "9.8.7\ndate: 2026-01-02T03:04:05Z\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := versionOf(t, test.args...); got != test.want {
+				t.Fatalf("version = %q, want %q", got, test.want)
+			}
+		})
 	}
 }

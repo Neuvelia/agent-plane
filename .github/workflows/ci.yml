@@ -33,7 +33,9 @@ jobs:
     #            desktop/electron/knownProviderEnv.json (Go tests and
     #            scripts/roadmapcheck read them)
     #   desktop: desktop/, the sidecar sources (cmd/, internal/, go.mod, go.sum,
-    #            Makefile), .agents/ (bundled templates and graphs) and .github/
+    #            Makefile), scripts/versionstamp/ (`make desktop-package` stamps
+    #            the sidecar with it), .agents/ (bundled templates and graphs)
+    #            and .github/
     #   stories: desktop/, .agents/ and .github/ only; stories render the
     #            renderer against recorded fixtures and never start the sidecar
     # No Go test, desktop build or e2e reads a Markdown file, so a Markdown-only
@@ -50,7 +52,7 @@ jobs:
       desktop: ${{ steps.lanes.outputs.desktop }}
       stories: ${{ steps.lanes.outputs.stories }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # A pull request checks out its merge commit; its first parent is the
           # base branch, so HEAD^1..HEAD is exactly what the pull request brings.
@@ -84,7 +86,7 @@ jobs:
           fixtures="$(grep -E '^desktop/(test/fixtures/|src/agentVerification\.json$|electron/knownProviderEnv\.json$)' <<<"$code" || true)"
           roadmap="$(grep -E '^docs/(roadmap|features|adr)/' <<<"$changed" || true)"
           lane go "$outside_desktop$fixtures$roadmap"
-          lane desktop "$(grep -E '^(desktop/|cmd/|internal/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"
+          lane desktop "$(grep -E '^(desktop/|cmd/|internal/|scripts/versionstamp/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"
           lane stories "$(grep -E '^(desktop/|\.agents/|\.github/)' <<<"$code" || true)"
 
   # One job for all Linux Go evidence: lint, `make check`, the race detector
@@ -99,26 +101,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # .golangci.yml reports only findings new since the merge base with
           # origin/main, which needs the history.
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: true
       - name: Lint
-        uses: golangci/golangci-lint-action@v8
+        uses: golangci/golangci-lint-action@4afd733a84b1f43292c63897423277bb7f4313a9 # v8.0.0
         with:
           version: v2.16.0
       # A lint failure must not hide test evidence: every later step still runs.
       - name: Check
         if: ${{ !cancelled() }}
+        env: # the Landlock tests fail here instead of skipping (ADR-0094)
+          TARMIND_REQUIRE_LANDLOCK: "1"
         run: ./scripts/check.sh
       - name: Race
         if: ${{ !cancelled() }}
+        env: # the Landlock tests fail here instead of skipping (ADR-0094)
+          TARMIND_REQUIRE_LANDLOCK: "1"
         run: go test -race ./...
       - name: Build CLI
         if: ${{ !cancelled() }}
@@ -133,10 +139,10 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: true
@@ -159,25 +165,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - name: Cache Electron binary
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
@@ -212,7 +218,7 @@ jobs:
         run: echo "::warning title=Desktop e2e::Electron e2e ${{ steps.e2e.outcome }}, Storybook smoke ${{ steps.stories.outcome }}"
       - name: Upload e2e screenshots
         if: steps.e2e.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-e2e-screenshots
           path: desktop/e2e-shots
@@ -232,14 +238,14 @@ jobs:
     timeout-minutes: 20
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
           cache: npm
@@ -261,7 +267,9 @@ jobs:
           ls -l "$dmg"
           sidecar="$app/Contents/Resources/bin/tarmind"
           file "$sidecar" | tee /dev/stderr | grep -q 'Mach-O 64-bit executable arm64'
-          test "$("$sidecar" version)" = "$version"
+          "$sidecar" version | tee "$RUNNER_TEMP/sidecar-version"
+          test "$(sed -n 1p "$RUNNER_TEMP/sidecar-version")" = "$version"
+          test "$(sed -n 2p "$RUNNER_TEMP/sidecar-version")" = "commit: $(git rev-parse HEAD)"
           codesign --verify --deep --strict "$app"
           (cd desktop && node -e '
             const list = require("@electron/asar").listPackage(process.argv[1]).map((p) => p.replace(/\\/g, "/"))

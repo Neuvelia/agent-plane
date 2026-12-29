@@ -84,7 +84,7 @@ func Parse(data []byte) (*graph.Definition, error) {
 	}
 	var dto definitionDTO
 	if err := decodeOneDocument(data, &dto, true); err != nil {
-		return nil, fmt.Errorf("parse graph definition: %w", renameDTOTypes(err))
+		return nil, fmt.Errorf("parse graph definition: %w", explainDecodeError(data, err))
 	}
 	definition := dto.toDomain()
 	if err := checkPresence(data, definition); err != nil {
@@ -93,14 +93,17 @@ func Parse(data []byte) (*graph.Definition, error) {
 	return definition, nil
 }
 
+// envelopeDTO is the part of a document read before its version is known.
+type envelopeDTO struct {
+	SchemaVersion yaml.Node `yaml:"schema_version"`
+}
+
 // checkSchemaVersion reads only the schema_version field so that an unsupported
 // document is rejected before its other fields are decoded strictly.
 func checkSchemaVersion(data []byte) error {
-	var envelope struct {
-		SchemaVersion yaml.Node `yaml:"schema_version"`
-	}
+	var envelope envelopeDTO
 	if err := decodeOneDocument(data, &envelope, false); err != nil {
-		return fmt.Errorf("parse graph definition: %w", err)
+		return fmt.Errorf("parse graph definition: %w", explainDecodeError(data, err))
 	}
 	version := &envelope.SchemaVersion
 	if version.Kind == 0 {
@@ -111,7 +114,7 @@ func checkSchemaVersion(data []byte) error {
 	}
 	var schemaVersion graph.SchemaVersion
 	if err := version.Decode(&schemaVersion); err != nil {
-		return fmt.Errorf("parse graph definition: %w: %w", ErrInvalidSchemaVersion, err)
+		return fmt.Errorf("parse graph definition: %w: %w", ErrInvalidSchemaVersion, explainDecodeError(data, err))
 	}
 	if !supportedSchemaVersion(schemaVersion) {
 		return &UnsupportedSchemaVersionError{Version: schemaVersion}

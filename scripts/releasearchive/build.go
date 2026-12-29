@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"time"
 )
 
 // target is one platform a release has a CLI archive for.
@@ -21,20 +20,9 @@ func releaseTargets() []target {
 
 // buildRequest asks for the binary of one target at path.
 type buildRequest struct {
-	version string
-	source  source
-	target  target
-	path    string
-}
-
-// ldflags stamps the version, the commit and the commit date. The Go build ID
-// stays: the linker derives the LC_UUID of a macOS binary from it, and with
-// -trimpath it does not depend on where the source is.
-func ldflags(req buildRequest) string {
-	const pkg = "github.com/Neuvelia/tarmind/internal/version."
-	return "-X " + pkg + "current=" + req.version +
-		" -X " + pkg + "commit=" + req.source.commit +
-		" -X " + pkg + "date=" + req.source.time.Format(time.RFC3339)
+	source source
+	target target
+	path   string
 }
 
 // buildEnv overrides what a developer's machine could change in the bytes of the
@@ -48,9 +36,12 @@ func buildEnv(t target) []string {
 		"GOEXPERIMENT=", "GOENV=off")
 }
 
+// goBuild compiles the command with the stamp of the source. The Go build ID
+// stays: the linker derives the LC_UUID of a macOS binary from it, and with
+// -trimpath it does not depend on where the source is.
 func goBuild(ctx context.Context, req buildRequest) error {
 	cmd := exec.CommandContext(ctx, "go", "build", "-trimpath", "-buildvcs=false",
-		"-ldflags", ldflags(req), "-o", req.path, "./cmd/tarmind")
+		"-ldflags", req.source.ldflags, "-o", req.path, "./cmd/tarmind")
 	cmd.Dir = req.source.root
 	cmd.Env = buildEnv(req.target)
 	if out, err := cmd.CombinedOutput(); err != nil {

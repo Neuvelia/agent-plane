@@ -21,7 +21,7 @@ func leakInterruptedAfter(t *testing.T, policy string, last func(events.Event) b
 	options := resumableOptions(log, nil)
 	options.AcceptedValues, options.SecretResolver = values, tokenResolver{}
 	options.WorkspaceScanner = &fakeScanner{report: leakReport("leak.txt")}
-	options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, Paths: absoluteRoots{}}
+	options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, WorkTrees: everyWorkTree{}, Paths: absoluteRoots{}}
 	if _, err := runtime.Run(context.Background(), definition, nil, &recordingExecutor{}, options); err != nil {
 		t.Fatal(err)
 	}

@@ -54,6 +54,10 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	source, err = stamp(ctx, source, version)
+	if err != nil {
+		return err
+	}
 	return build(ctx, release{version: version, source: source, targets: releaseTargets(), build: goBuild}, *out, stdout)
 }
 

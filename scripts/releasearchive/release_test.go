@@ -22,8 +22,17 @@ import (
 
 const repoRoot = "../.."
 
-func testSource() source {
-	return source{root: repoRoot, commit: "0123456789abcdef0123456789abcdef01234567", time: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
+const testCommit = "0123456789abcdef0123456789abcdef01234567"
+
+// testSource is the working tree stamped with a version and fixed values.
+func testSource() source { return stampedSource("1.2.3") }
+
+func stampedSource(version string) source {
+	const variable = " -X github.com/Neuvelia/tarmind/internal/version."
+	return source{
+		root: repoRoot, commit: testCommit, time: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		ldflags: variable + "current=" + version + variable + "commit=" + testCommit + variable + "date=2026-01-02T03:04:05Z",
+	}
 }
 
 // fakeBuild writes a small stand-in for the binary and fails for one target.
@@ -85,7 +94,7 @@ func readArchive(t *testing.T, path string) []member {
 	}
 }
 
-// roadmap: REL1-AC10
+// roadmap: REL1-AC11
 func TestReleaseWritesOneArchivePerTargetAndTheirChecksums(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "dist")
 	if err := testRelease(target{}).write(context.Background(), out, io.Discard); err != nil {
@@ -112,7 +121,7 @@ func TestReleaseWritesOneArchivePerTargetAndTheirChecksums(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC10
+// roadmap: REL1-AC11
 func TestArchiveHoldsTheProgramAndLicensesWithFixedMetadata(t *testing.T) {
 	out := t.TempDir()
 	if err := testRelease(target{}).write(context.Background(), out, io.Discard); err != nil {
@@ -147,7 +156,7 @@ func TestArchiveHoldsTheProgramAndLicensesWithFixedMetadata(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC12
+// roadmap: REL1-AC13
 func TestAFailedTargetLeavesNoOutput(t *testing.T) {
 	parent := t.TempDir()
 	err := testRelease(target{"linux", "amd64"}).write(context.Background(), filepath.Join(parent, "dist"), io.Discard)
@@ -159,7 +168,7 @@ func TestAFailedTargetLeavesNoOutput(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC12
+// roadmap: REL1-AC13
 func TestANonEmptyOutputDirectoryIsRefusedAndKept(t *testing.T) {
 	out := t.TempDir()
 	if err := os.WriteFile(filepath.Join(out, "mine.txt"), []byte("keep"), 0o600); err != nil {
@@ -174,7 +183,7 @@ func TestANonEmptyOutputDirectoryIsRefusedAndKept(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC12
+// roadmap: REL1-AC13
 func TestReleaseTagsAreStrictSemanticVersions(t *testing.T) {
 	for tag, want := range map[string]string{
 		"v0.1.0-alpha.1": "0.1.0-alpha.1", "v1.0.0": "1.0.0", "v2.3.4-rc.10": "2.3.4-rc.10", "v1.0.0-x-y.0a": "1.0.0-x-y.0a",
@@ -193,7 +202,7 @@ func TestReleaseTagsAreStrictSemanticVersions(t *testing.T) {
 	}
 }
 
-// roadmap: REL1-AC12
+// roadmap: REL1-AC13
 func TestABadTagFailsBeforeTheCheckoutIsRead(t *testing.T) {
 	err := run(context.Background(), []string{"-version", "v1", "-root", "does-not-exist"}, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "not a release tag") {
@@ -211,7 +220,7 @@ func gitIn(t *testing.T, dir string, args ...string) {
 }
 
 // The build date is the commit's, so it does not change between two builds.
-// roadmap: REL1-AC11
+// roadmap: REL1-AC12
 func TestSourceIsTheCommitOfACleanCheckout(t *testing.T) {
 	dir := t.TempDir()
 	gitIn(t, dir, "init", "-q")
@@ -268,7 +277,7 @@ func builtArchive(t *testing.T, src source, platform target) []byte {
 
 // The real compiler, twice: the second time from a copy of the source in
 // another directory and with what a developer's shell might set differently.
-// roadmap: REL1-AC11
+// roadmap: REL1-AC12
 func TestTwoBuildsOfOneCommitAreByteIdentical(t *testing.T) {
 	platform := target{"linux", "arm64"}
 	first := builtArchive(t, testSource(), platform)
@@ -285,7 +294,7 @@ func TestTwoBuildsOfOneCommitAreByteIdentical(t *testing.T) {
 }
 
 // Settings stored with `go env -w` are not read.
-// roadmap: REL1-AC11
+// roadmap: REL1-AC12
 func TestStoredGoSettingsDoNotChangeTheBuild(t *testing.T) {
 	platform := target{"linux", "amd64"}
 	first := builtArchive(t, testSource(), platform)
@@ -300,12 +309,12 @@ func TestStoredGoSettingsDoNotChangeTheBuild(t *testing.T) {
 }
 
 // macOS identifies a program by the LC_UUID load command.
-// roadmap: REL1-AC10
+// roadmap: REL1-AC11
 func TestMacBinariesHaveAUUID(t *testing.T) {
 	const loadUUID = 0x1b
 	for _, arch := range []string{"amd64", "arm64"} {
 		path := filepath.Join(t.TempDir(), "tarmind")
-		req := buildRequest{version: "1.2.3", source: testSource(), target: target{"darwin", arch}, path: path}
+		req := buildRequest{source: testSource(), target: target{"darwin", arch}, path: path}
 		if err := goBuild(context.Background(), req); err != nil {
 			t.Fatal(err)
 		}
@@ -327,14 +336,14 @@ func TestMacBinariesHaveAUUID(t *testing.T) {
 }
 
 // Builds the archive of this machine, extracts it and runs the smoke script.
-// roadmap: REL1-AC15
+// roadmap: REL1-AC16
 func TestSmokeScriptPassesOnABuiltArchive(t *testing.T) {
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("release archives exist for Linux and macOS")
 	}
 	out := t.TempDir()
 	host := target{runtime.GOOS, runtime.GOARCH}
-	rel := release{version: "1.2.3-rc.1", source: testSource(), targets: []target{host}, build: goBuild}
+	rel := release{version: "1.2.3-rc.1", source: stampedSource("1.2.3-rc.1"), targets: []target{host}, build: goBuild}
 	if err := rel.write(context.Background(), out, io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -345,6 +354,10 @@ func TestSmokeScriptPassesOnABuiltArchive(t *testing.T) {
 		if err := os.WriteFile(path, m.data, os.FileMode(m.header.Mode)); err != nil {
 			t.Fatal(err)
 		}
+	}
+	report, err := exec.Command(filepath.Join(extracted, "tarmind"), "version").Output()
+	if want := "1.2.3-rc.1\ncommit: " + testCommit + "\ndate: 2026-01-02T03:04:05Z\n"; err != nil || string(report) != want {
+		t.Fatalf("version = %q (%v), want %q", report, err, want)
 	}
 	smoke := filepath.Join(repoRoot, "scripts", "release-smoke.sh")
 	if got, err := exec.Command("sh", smoke, extracted, "1.2.3-rc.1").CombinedOutput(); err != nil {
@@ -357,7 +370,7 @@ func TestSmokeScriptPassesOnABuiltArchive(t *testing.T) {
 
 // The compiler runs in the repository root; a relative output is still meant
 // from the directory the command was started in.
-// roadmap: REL1-AC10
+// roadmap: REL1-AC11
 func TestARelativeOutputIsResolvedFromTheStartingDirectory(t *testing.T) {
 	root, err := filepath.Abs(repoRoot)
 	if err != nil {

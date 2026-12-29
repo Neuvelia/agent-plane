@@ -98,7 +98,7 @@ func (r release) stage(ctx context.Context, dir string, log io.Writer) ([]string
 // archive builds the binary of one target and packs it with the other files.
 func (r release) archive(ctx context.Context, dir, name string, t target) (string, error) {
 	binary := filepath.Join(dir, name+".bin")
-	if err := r.build(ctx, buildRequest{version: r.version, source: r.source, target: t, path: binary}); err != nil {
+	if err := r.build(ctx, buildRequest{source: r.source, target: t, path: binary}); err != nil {
 		return "", err
 	}
 	entries, err := r.entries(binary, t)

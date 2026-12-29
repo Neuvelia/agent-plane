@@ -16,6 +16,7 @@ document or event contract.
 | Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0073) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/tarmind/workspacecount.go` |
 | Inspector data: node-type descriptors, Advanced entries, independence (F2.2) | `inspector.go`, `inspector_dto.go` |
 | Read-only capability report routes (ADR-0025) | `capabilities.go`; detection in `internal/capability` |
+| Server stop: routes that start processes are wrapped in `owning` (cancelled at once, killed 3 s after the stop began, given up at 5 s); a probe calls `refuseStopped` before reading a failure. A run start or resume owns its checks (`OwnChecks`) and its preflight (`runtime.Options.OwnPreflight` = `OwnWork`), never the run itself | `owned.go` |
 | Run cancel route `POST /runs/{id}/cancel` (ADR-0079) | `cancel.go`; the record-then-cancel operation in `internal/runtime/cancel_handle.go` |
 | Artifact content route and `artifacts[]` on `GET /runs/{id}` (F3.5 T4, ADR-0074) | `artifacts.go`; the reader and listing in `internal/store/artifact_read.go`, `artifact_list.go` |
 | Resume route `POST /runs/{id}/resume` (F3.3 T9) and background execution of a started or resumed run | `resume.go`, `dispatch.go`; composition and every precondition in `cmd/tarmind/serveresume.go` |
@@ -39,7 +40,8 @@ document or event contract.
   gets it in `StartRequest`; zero means the default.
 - Keep the listener on `127.0.0.1` with an ephemeral port, every route behind
   the bearer-token and exact `Host` checks, and responses without CORS headers.
-  Keep request bodies bounded and reject unknown JSON fields. Do not log the
+  Keep request bodies bounded, reject unknown JSON fields and data after the
+  one JSON value (`decodeSingleJSON` in `body.go`). Do not log the
   token, graph text or unredacted input.
 - In the production `serve` composition, the store append precedes the hub
   sink, so clients see only events accepted by the store. Preserve that
@@ -101,6 +103,9 @@ document or event contract.
   `internal/adapter/yamlgraph/edit/secrets.go`). `PUT /graphs/save` still writes
   any text (ADR-0021), so declarations stay editable as text; do not add a
   route that creates or edits secrets or returns their values.
+- A new route that starts a process is registered through `s.owning(...)`, so a
+  stopping server leaves no process of it (F3.4, #555). A detection that
+  outlives its request is awaited too.
 - No route takes a command. Every new route must be added to `routeInventory`
   in `route_inventory_test.go` and its body must not carry a command, argv,
   script or environment; list a new body type in `requestBodyTypes` there.
@@ -178,6 +183,7 @@ authentication mechanism.
   the real catalogue: `cmd/tarmind/catalogue_test.go`.
 - CLI composition: `cmd/tarmind/serve_test.go`; CLI/API diagnostic parity:
   `cmd/tarmind/validation_test.go`.
+- Body rules common to every route (one JSON value, caps): `body_test.go`.
 - Capability routes, single flight and body rules: `capabilities_test.go`;
   detection itself: `internal/capability/capability_test.go`.
   `engine.max_concurrency` (`{default, limit}`, both the `serve --max-concurrency`

@@ -30,11 +30,13 @@ graph semantics, scheduler transitions or event schemas.
 | `diagnostics` (F3.11, ADR-0076): flags, `--output`, and the mapping of the store, capability report and self-check onto the allowlist of `internal/app/diagnostics` | `diagnostics.go` |
 | `runs orphans`, the `processes` report of `runs show`, the `serve` start line and the real process table (F3.4 O4, ADR-0083) | `orphans.go`, `orphansreport.go`, `orphansrender.go`, `orphansserve.go`, `hostprocesses.go` |
 | `runs orphans --terminate` (F3.4 O5) | `orphansterminate.go`, `orphansterminaterender.go` |
+| `runs list` and `runs show`, the message for an unknown run ID that every `runs` command shares (`explainUnknownRun`), the warning for a named store that does not exist | `runs.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
 | The owned-process record of a run and its recorders (F3.4 O3) | `processrecord.go` |
 | The process facts of the resume preconditions (F3.4 O6) | `resumeprocesses.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
 | `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
+| Shared limit of Git checks across all requests of `serve` (not for runs; ADR-0073 amendment) | `gitchecks.go` |
 
 ## Preserve these contracts
 

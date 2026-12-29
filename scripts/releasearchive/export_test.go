@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -16,12 +17,17 @@ import (
 func smallModule(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
+	stamper, err := os.ReadFile(filepath.Join(repoRoot, "scripts", "versionstamp", "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	writeFiles(t, dir, map[string]string{
-		"go.mod":              "module github.com/Neuvelia/tarmind\n\ngo 1.26\n",
-		"cmd/tarmind/main.go": "package main\n\nfunc main() {}\n",
-		"LICENSE":             "committed license\n",
-		"NOTICE":              "notice\n",
-		"THIRD_PARTY_NOTICES": "others\n",
+		"scripts/versionstamp/main.go": string(stamper),
+		"go.mod":                       "module github.com/Neuvelia/tarmind\n\ngo 1.26\n",
+		"cmd/tarmind/main.go":          "package main\n\nfunc main() {}\n",
+		"LICENSE":                      "committed license\n",
+		"NOTICE":                       "notice\n",
+		"THIRD_PARTY_NOTICES":          "others\n",
 	})
 	gitIn(t, dir, "init", "-q")
 	gitIn(t, dir, "add", "-A")
@@ -42,9 +48,33 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
+// The date of scripts/versionstamp, SOURCE_DATE_EPOCH when it is set, is also
+// the time of the files in the archives.
+// roadmap: REL1-AC12
+func TestSourceDateEpochDatesTheRelease(t *testing.T) {
+	t.Setenv("SOURCE_DATE_EPOCH", "1700000000")
+	root := smallModule(t)
+	src, err := readSource(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := stamp(context.Background(), src, "1.2.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.time.Equal(time.Unix(1700000000, 0)) {
+		t.Fatalf("time = %v", got.time)
+	}
+	for _, part := range []string{"version.current=1.2.3", "version.commit=" + src.commit + " ", "version.date=2023-11-14T22:13:20Z"} {
+		if !strings.Contains(got.ldflags, part) {
+			t.Errorf("%q is not in %q", part, got.ldflags)
+		}
+	}
+}
+
 // Files that `git status` does not show are not part of the commit and must not
 // be part of the release.
-// roadmap: REL1-AC11
+// roadmap: REL1-AC12
 func TestOnlyTheCommitIsReleased(t *testing.T) {
 	root := smallModule(t)
 	writeFiles(t, root, map[string]string{
@@ -64,7 +94,7 @@ func TestOnlyTheCommitIsReleased(t *testing.T) {
 }
 
 // A request to stop cancels the build, which removes its temporary files.
-// roadmap: REL1-AC12
+// roadmap: REL1-AC13
 func TestSIGTERMCancelsTheBuild(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows has no SIGTERM to send")
