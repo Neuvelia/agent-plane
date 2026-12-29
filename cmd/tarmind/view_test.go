@@ -51,6 +51,28 @@ func TestCLIReportsTheViewsOfARun(t *testing.T) {
 	}
 }
 
+// The policy record of a node in a view names its root as a worktree, not as
+// the directory the graph wrote.
+// roadmap: F3.1b-AC7
+func TestPolicyRecordsTheRootOfAViewAsAWorktree(t *testing.T) {
+	f := newShellIsolationFixture(t)
+	path := writeGraph(t, viewGraphText(f.source, "true", `, policy: {paths: {write: ["out/**"]}}`))
+	stdout, stderr, exit := runGolden(t, f.binary, "run", path, "--worktree-root", f.root, "--json")
+	if exit != exitOK {
+		t.Fatalf("exit %d: %s out=%s", exit, stderr, stdout)
+	}
+	document := runDocument(t, string(stdout))
+	for _, e := range *document.Events {
+		if e.Type == events.PolicyEvaluated && e.NodeID == "n" {
+			if got := e.Payload.(events.PolicyEvaluatedPayload).ScopeRootKind; got != events.PolicyRootWorktree {
+				t.Fatalf("scope root kind %q", got)
+			}
+			return
+		}
+	}
+	t.Fatal("no policy_evaluated for n")
+}
+
 // The write limit of a Shell in a view is resolved inside that view: a write
 // outside it is refused there, and nothing reaches the source checkout.
 //
