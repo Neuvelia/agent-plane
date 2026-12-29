@@ -292,6 +292,23 @@ func TestParseErrorColumnIsReportedOnlyWhereTheLibraryLocatesIt(t *testing.T) {
 	}
 }
 
+// roadmap: F0.2-AC2
+func TestTypeMismatchIsWordedForTheAuthorAndKeepsItsPosition(t *testing.T) {
+	_, ts, dir := docServer(t)
+	text := "schema_version: 0\nid: g\nnodes: [1]\n"
+	g := grantFor(t, ts, writeGraph(t, dir, "mismatch.yaml", text), "open")
+	_, validated := call(t, ts, "POST", "/graphs/validate", map[string]any{"text": text})
+	_, opened := call(t, ts, "POST", "/graphs/open", map[string]string{"grant": g})
+	for name, out := range map[string]map[string]any{"validate": validated, "open": opened} {
+		if out["parse_error"] != "parse graph definition: line 3: nodes: expected a mapping, found a list" {
+			t.Errorf("%s: parse_error %q", name, out["parse_error"])
+		}
+		if out["parse_line"] != float64(3) || out["parse_column"] != float64(8) {
+			t.Errorf("%s: line %v column %v, want 3 and 8", name, out["parse_line"], out["parse_column"])
+		}
+	}
+}
+
 func TestValidateTakesTextOrGrantOrPathExactlyOnce(t *testing.T) {
 	_, ts, dir := docServer(t)
 	path := writeGraph(t, dir, "pair.yaml", pairGraph)

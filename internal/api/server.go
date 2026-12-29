@@ -523,7 +523,7 @@ func describeParseError(out map[string]any, text []byte, err error) {
 	if line := edit.ParseErrorLine(err.Error()); line > 0 {
 		out["parse_line"] = line
 	}
-	if column := edit.ParseErrorColumn(text, err.Error()); column > 0 {
+	if column := edit.ParseErrorColumn(text, err); column > 0 {
 		out["parse_column"] = column
 	}
 }
