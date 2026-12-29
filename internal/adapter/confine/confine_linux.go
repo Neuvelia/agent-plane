@@ -136,7 +136,7 @@ func openRoot(cwd, root string) (int, error) {
 	err = errors.Join(unix.Fstat(fd, &opened), unix.Stat(cmp.Or(cwd, "."), &current))
 	if err != nil || opened.Dev != current.Dev || opened.Ino != current.Ino {
 		_ = unix.Close(fd)
-		return -1, errors.New("the node's directory changed after the run was checked")
+		return -1, errors.New("the node's cwd does not lead to the directory that was checked before the run")
 	}
 	return fd, nil
 }
