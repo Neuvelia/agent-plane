@@ -85,6 +85,7 @@ func runOrphans(ctx context.Context, reporter processReporter, request orphansRe
 		if code == exitRun {
 			kind = "input"
 		}
+		err = explainUnknownRun(err, request.runID, reporter.store.Dir)
 		return commandError(orphansName, "error", kind, err, nil, request.jsonMode, stdout, stderr, code)
 	}
 	if request.jsonMode {

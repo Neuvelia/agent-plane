@@ -30,6 +30,10 @@ import fixIssueErrorValidate from '../../test/fixtures/graph-validate-editor-v2-
 import plus4Open from '../../test/fixtures/graph-open-plus-4.json'
 import plus20Open from '../../test/fixtures/graph-open-plus-20.json'
 import addNext from '../../test/fixtures/graph-edit-add-next.json'
+import permissionsOpen from '../../test/fixtures/graph-open-permissions.json'
+import permissionsAudit from '../../test/fixtures/permissions-audit.json'
+import permissionsEnforce from '../../test/fixtures/permissions-enforce.json'
+import permissionsQuiet from '../../test/fixtures/permissions-quiet.json'
 import type { GraphStory } from '../storybook/bridge'
 import { EditorScreen } from './EditorScreen'
 import type { OpenResponse, ValidateResponse } from './types'
@@ -242,6 +246,19 @@ export const RunAfterSaveConflict: S = story({ ...base, save: 'conflict' }, asyn
   await click(root, 'editor-save-run')
   await until(root, '[data-testid="conflict-banner"]')
 })
+// F3.9c requirement 8: the permissions between Save and run and the start, over recorded answers of POST /graphs/permissions.
+const runPanel = (permissions: GraphStory['permissions'], shown: string, theme?: 'light'): S =>
+  story({ ...base, opened: permissionsOpen as unknown as OpenResponse, permissions }, async (root) => {
+    await open(root)
+    await click(root, 'editor-save-run')
+    await until(root, `[data-testid="run-panel"] ${shown}`)
+  }, theme)
+export const RunPanelPermissions: S = runPanel(() => permissionsAudit, '[data-testid="permissions-step-build"]')
+export const RunPanelPermissionsLight: S = runPanel(() => permissionsAudit, '[data-testid="permissions-step-build"]', 'light')
+export const RunPanelPredictedRefusal: S = runPanel(() => permissionsEnforce, '[data-testid="permission-blockers"]')
+export const RunPanelNoLimits: S = runPanel(() => ({ ...permissionsQuiet, hash: permissionsOpen.hash }), '[data-testid="permissions-summary"]')
+export const RunPanelFileChanged: S = runPanel(() => ({ ...permissionsAudit, hash: 'on-disk' }), '[data-testid="permissions-retry"]')
+export const RunPanelNotRead: S = runPanel(() => null, '[data-testid="permissions-retry"]')
 export const OpeningGraph: S = {
   parameters: { bridge: { runs: [], graph: base, hang: true }, bleed: true },
   render: () => <Harness />,

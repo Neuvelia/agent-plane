@@ -103,21 +103,9 @@ func ignoredInventory(ctx context.Context, dir string) (map[string]bool, error) 
 }
 
 func snapshotAfter(ctx context.Context, dir string, baseline gitSnapshot, ignored map[string]bool, includeIgnored bool) (gitSnapshot, error) {
-	entries, err := observeIndex(ctx, dir)
+	result, err := indexSnapshot(ctx, dir)
 	if err != nil {
 		return nil, err
-	}
-	result := gitSnapshot{}
-	for _, entry := range bytes.Split(entries, []byte{0}) {
-		if len(entry) == 0 {
-			continue
-		}
-		header, path, ok := strings.Cut(string(entry), "\t")
-		parts := strings.Fields(header)
-		if !ok || len(parts) != 3 || parts[2] != "0" || parts[0] == "160000" {
-			return nil, fail("git", "unresolved index stages or submodules are unsupported", nil)
-		}
-		result[path] = fileState{Index: header}
 	}
 	otherArgs := []string{"ls-files", "--others", "-z"}
 	if !includeIgnored {

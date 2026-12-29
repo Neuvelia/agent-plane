@@ -27,6 +27,8 @@ func Run(ctx context.Context, spec Spec) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// A probe made for a request of a stopping server is killed with the rest.
+	spec.Policy = spec.Policy.Under(ctx)
 	tree, err := proctree.StartRecorded(cmd, nil, recorderFrom(ctx))
 	if err != nil {
 		return newError(StageStart, err, nil)

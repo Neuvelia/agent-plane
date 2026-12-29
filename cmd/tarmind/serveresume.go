@@ -67,8 +67,13 @@ func (s serveResumer) resume(ctx context.Context, request api.ResumeRequest, res
 	defer func() { _ = held.Close() }()
 	host := &serveHost{config: s.config, dir: dir}
 	selection := resume.Selection{Retry: request.Retry, Approve: request.Approve, Reject: request.Reject}
-	checked, leave, err := resumeCheck{host: host, store: s.store, held: held, selection: selection, goos: s.goos}.run(ctx)
-	defer leave()
+	check := resumeCheck{host: host, store: s.store, held: held, selection: selection, goos: s.goos}
+	checked, leave := checkedResume{}, func() {}
+	err = s.config.server.OwnChecks(ctx, func(owned context.Context) (err error) {
+		checked, leave, err = check.run(owned)
+		return err
+	})
+	defer func() { leave() }()
 	switch {
 	case ctx.Err() != nil: // a cancelled check can look like anything
 		return resumeRefusalOf(ctx, checked.loaded, &interruptedError{err: ctx.Err()})
@@ -104,6 +109,10 @@ func (s serveResumer) execute(ctx context.Context, job servedResume) error {
 		return resumeRefusalOf(ctx, loaded, refusedSetting(err))
 	}
 	opts.CancelHandle = job.request.Cancel
+	if opts.RunMetadata != nil {
+		opts.RunMetadata = s.config.server.OwnMetadata(opts.RunMetadata)
+	}
+	opts.OwnPreflight = s.config.server.OwnWork
 	warnings := &lockedWriter{w: s.warningSink()}
 	writer := wireResume(s.store, job.held, loaded, &opts, warnings)
 	runCtx, stop := context.WithCancel(ctx)

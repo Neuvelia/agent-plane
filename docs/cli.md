@@ -7,8 +7,9 @@ repository root.
 ## Running graphs
 
 `tarmind help [COMMAND]`, or `-h` or `--help` after any command, prints the commands or the flags of one
-command on stdout and exits 0. `tarmind --version` is the same as `tarmind version`. A command line that
-cannot be read exits 2 with a message on stderr that ends with the `--help` command to run.
+command on stdout and exits 0. `tarmind --version` is the same as `tarmind version`: the first
+line is the bare version, and a stamped build adds `commit: ` and `date: ` lines
+([release.md](release.md#what-can-be-done-today)). A command line that cannot be read exits 2 with a message on stderr that ends with the `--help` command to run.
 
 `serve --<id>-bin ABSOLUTE_PATH` registers that adapter for Agent nodes in graphs started through the
 API (ADR-0060); `tarmind adapters --json` lists the adapter table as names only.
@@ -254,7 +255,8 @@ not a SIGTERM.
   [F0.1a](features/F0.1a-agentctl-graph-import.md).
 - `--policy-mode audit|enforce` (`run`, `serve`; default `audit`) sets the runner's execution policy mode. A graph
   can raise it, never lower it. `audit` blocks nothing. The policy covers only graphs that declare a `policy` or a
-  secret. See [graph-spec](graph-spec.md).
+  secret. In `enforce` a node with a secret needs a `cwd` at the root of a Git work tree with a commit, or
+  `isolation: worktree`; otherwise the run is refused before it starts. See [graph-spec](graph-spec.md).
 - `--record-diffs` (`run`, `serve`; off by default) records bounded, redacted file diffs of each attempt of Agent
   loop nodes as `attempt_diff` events. See [F2.8](features/F2.8-attempt-compare.md).
 - `--worktree-root ABSOLUTE_PATH` (`run`, `serve`) is where the worktrees of `isolation: worktree` nodes are
@@ -262,6 +264,8 @@ not a SIGTERM.
 - `--retain-worktrees never|failed|always` (`run`, `serve`; default `failed`) says which worktrees stay after a
   node ends. `failed` removes those of accepted and integrated units. A run always keeps its Git refs;
   `runs worktrees --remove` removes what is left later.
+- `runs list` lists the stored runs, newest first. If a given `--store-dir` does not exist or is empty text, it warns on
+  stderr (also with `--json`); the list is empty and the exit code stays 0.
 - `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
   refused. See [F3.7](features/F3.7-export.md).
 - `diagnostics` writes one JSON report to attach to an issue (F3.11, ADR-0076): the engine and Go version, OS, the

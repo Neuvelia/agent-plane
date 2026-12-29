@@ -159,7 +159,7 @@ func versionCommand(args []string, stdout, stderr io.Writer) int {
 	if err := parseNoArgs(newFlagSet("version"), args); err != nil {
 		return usageError("version", err, wantsJSON(args), stdout, stderr)
 	}
-	if _, err := fmt.Fprintln(stdout, version.String()); err != nil {
+	if _, err := io.WriteString(stdout, version.Report()); err != nil {
 		return presentationError(err, stderr)
 	}
 	return exitOK

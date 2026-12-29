@@ -2,7 +2,7 @@ package api
 
 import (
 	"bytes"
-	"encoding/json"
+	"context"
 	"io"
 	"net/http"
 )
@@ -16,7 +16,10 @@ func (s *Server) getCapabilities(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "capabilities_unavailable", "capability detection is not configured")
 		return
 	}
-	report, err := s.Capabilities.Latest(s.baseCtx, r.Context())
+	report, err := s.Capabilities.Latest(s.detectContext(), r.Context())
+	if s.refuseStopped(w) {
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "capabilities_unavailable", "capability detection did not finish")
 		return
@@ -32,12 +35,20 @@ func (s *Server) checkCapabilities(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "capabilities_unavailable", "capability detection is not configured")
 		return
 	}
-	report, err := s.Capabilities.Check(s.baseCtx, r.Context())
+	report, err := s.Capabilities.Check(s.detectContext(), r.Context())
+	if s.refuseStopped(w) {
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "capabilities_unavailable", "capability detection did not finish")
 		return
 	}
 	writeJSON(w, http.StatusOK, report)
+}
+
+// detectContext bounds a detection: it ends with the server, not the request.
+func (s *Server) detectContext() context.Context {
+	return s.OwnedContext(s.baseCtx)
 }
 
 // readOptionalEmptyObject accepts an empty body or `{}` and rejects anything
@@ -52,9 +63,7 @@ func readOptionalEmptyObject(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	var empty struct{}
-	d := json.NewDecoder(bytes.NewReader(body))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&empty); err != nil || d.More() {
+	if err := decodeSingleJSON(bytes.NewReader(body), &empty); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
 		return false
 	}

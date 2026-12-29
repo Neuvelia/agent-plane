@@ -137,7 +137,7 @@ other non-Markdown path outside `desktop/` and for `desktop/test/fixtures/`,
 `desktop/src/agentVerification.json` and `desktop/electron/knownProviderEnv.json`,
 which Go tests read. `desktop` runs for
 `desktop/`, the sidecar sources (`cmd/`, `internal/`, `go.mod`, `go.sum`,
-`Makefile`), `.agents/` and `.github/`. Pushes to `main`, manual runs and a
+`Makefile`), `scripts/versionstamp/` (it stamps the packaged sidecar), `.agents/` and `.github/`. Pushes to `main`, manual runs and a
 failed `detect` run every job. A skipped job counts as passed for a required
 check.
 
@@ -147,6 +147,14 @@ check.
 `make build`. A lint failure does not stop the later steps.
 `check (macos-arm64)` (`macos-latest`) runs `scripts/check.sh` and `make
 build`; lint and `-race` stay Linux-only. Linux and macOS are required targets.
+
+Actions of other repositories are pinned to a full commit SHA with the exact version in a
+comment (`uses: actions/checkout@<sha> # v4.4.0`, REL1 requirement 9). `make check` fails
+on a tag, a branch, a short SHA or a missing version; it does not compare the SHA with the
+version, so check that yourself. To update a pin, read the commit of the new release from
+the action's own repository:
+`git ls-remote https://github.com/actions/checkout 'refs/tags/v4.4.0*'`. If a line ending
+in `^{}` is listed, use its SHA: the other one is the tag object, not the commit.
 
 `desktop` runs `npm ci --ignore-scripts` (Electron fetches its binary on
 first launch) and `npm run check` (typecheck, reducer tests, build, Storybook
@@ -169,7 +177,7 @@ Playwright trace rather than retrying silently.
 same paths as `desktop`. It is advisory, not a required check, and the
 workflow does not fail with it (`continue-on-error`). It runs `make
 desktop-package`, then checks the `.dmg` and the `.app`: the bundled sidecar is
-a darwin/arm64 binary that reports the app's version, the ad-hoc signature
+a darwin/arm64 binary that reports the app's version and the commit, the ad-hoc signature
 verifies, `app.asar` holds no sources, tests, source maps or `node_modules`,
 and the mounted image holds the app and an `Applications` link. Last it starts
 the app with `open` (LaunchServices, as the Finder or Dock does) with

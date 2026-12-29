@@ -131,6 +131,19 @@ type Server struct {
 	active   sync.WaitGroup // runs started through the API and not yet returned
 	mu       sync.Mutex
 	draining bool // set once shutdown begins; no new run may be admitted
+
+	// Escalate is closed on a second interrupt: the processes of requests are
+	// then killed at once. Nil means none.
+	Escalate <-chan struct{}
+
+	owned sync.WaitGroup // work that owns processes (owned.go)
+	// ownedClosed, under mu, is set once a stop takes no further such work.
+	ownedClosed bool
+	// killOwned is closed when the processes of requests must be killed now.
+	killOwned chan struct{}
+	// ownedKillAfter and ownedKillWait replace the bounds of owned.go; only
+	// tests set them.
+	ownedKillAfter, ownedKillWait time.Duration
 }
 
 // ExpectHost pins the Host header that guard accepts. Serve sets it from the
@@ -162,30 +175,26 @@ func (s *Server) drainBound() time.Duration {
 }
 
 // Serve blocks until ctx ends, then shuts down and returns. Runs started
-// through the API are cancelled with ctx.
+// through the API are cancelled with ctx, and so are requests that start
+// processes.
 func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 	s.baseCtx = ctx
+	s.killOwned = make(chan struct{})
 	s.ExpectHost(l.Addr().String())
 	srv := s.httpServer()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(l) }()
 	select {
 	case <-ctx.Done():
+		runs := make(chan struct{})
+		requests := s.stopRequests(runs) // their bound counts from here
 		shutdown, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
 		_ = srv.Close()
-		s.mu.Lock()
-		s.draining = true
-		s.mu.Unlock()
-		// Runs were cancelled with ctx; give them a bounded moment to record
-		// their terminal event so a stopped server leaves no half-written run.
-		drained := make(chan struct{})
-		go func() { s.active.Wait(); close(drained) }()
-		select {
-		case <-drained:
-		case <-time.After(s.drainBound()):
-		}
+		s.drainRuns()
+		close(runs)
+		<-requests
 		return nil
 	case err := <-errc:
 		return err
@@ -207,18 +216,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /runs/{id}/cancel", s.cancelRun)
 	mux.HandleFunc("POST /runs/{id}/resume", s.resumeRun)
 	mux.HandleFunc("GET /approvals", s.approvals)
-	mux.HandleFunc("POST /graphs/validate", s.validate)
-	mux.HandleFunc("POST /graphs/permissions", s.graphPermissions)
+	mux.HandleFunc("POST /graphs/validate", s.owning(s.validate))
+	mux.HandleFunc("POST /graphs/permissions", s.owning(s.graphPermissions))
 	mux.HandleFunc("POST /graphs/grants", s.grants)
 	mux.HandleFunc("DELETE /graphs/grants/{id}", s.revokeGrant)
-	mux.HandleFunc("POST /repositories/grants", s.registerRepository)
+	mux.HandleFunc("POST /repositories/grants", s.owning(s.registerRepository))
 	mux.HandleFunc("DELETE /repositories/grants/{grant}", s.revokeRepository)
 	mux.HandleFunc("POST /graphs/open", s.openDoc)
 	mux.HandleFunc("POST /graphs/stat", s.statDoc)
 	mux.HandleFunc("POST /graphs/edit", s.editDoc)
 	mux.HandleFunc("PUT /graphs/save", s.saveDoc)
-	mux.HandleFunc("GET /capabilities", s.getCapabilities)
-	mux.HandleFunc("POST /capabilities/check", s.checkCapabilities)
+	mux.HandleFunc("GET /capabilities", s.owning(s.getCapabilities))
+	mux.HandleFunc("POST /capabilities/check", s.owning(s.checkCapabilities))
 	return s.guard(mux)
 }
 
@@ -277,12 +286,10 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, b)
 }
 
-// readJSON decodes a bounded request body, rejecting unknown fields.
+// readJSON decodes a bounded request body: one JSON value, no unknown fields.
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
-	d := json.NewDecoder(r.Body)
-	d.DisallowUnknownFields()
-	if err := d.Decode(v); err != nil {
+	if err := decodeSingleJSON(r.Body, v); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
 		return false
 	}
@@ -472,6 +479,9 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	out["node_types"] = s.nodeTypesFor(def, false)
 	info := s.nodeInfo(text, def)
 	s.addWorkspaceStates(r.Context(), info, def, body.Grant)
+	if s.refuseStopped(w) {
+		return
+	}
 	out["node_info"] = info
 	out["status"] = "valid"
 	for _, d := range diags {
@@ -513,7 +523,7 @@ func describeParseError(out map[string]any, text []byte, err error) {
 	if line := edit.ParseErrorLine(err.Error()); line > 0 {
 		out["parse_line"] = line
 	}
-	if column := edit.ParseErrorColumn(text, err.Error()); column > 0 {
+	if column := edit.ParseErrorColumn(text, err); column > 0 {
 		out["parse_column"] = column
 	}
 }

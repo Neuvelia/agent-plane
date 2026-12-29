@@ -9,8 +9,8 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
-// Launcher enforcement of a node's shell and commands permissions (F3.9
-// requirements 11, 12 and 16, F3.9a T6a) on the commands the runner starts from
+// Launcher enforcement of a node's shell, commands and (F3.9b T8) paths.write
+// permissions (F3.9 requirements 11, 12, 13 and 16, F3.9a T6a) on the commands the runner starts from
 // the graph: a Shell node's own command and a loop's test_command Gate. The
 // executor checks; the runtime decides: an enforced refusal blocks the node (policy_blocked), a recorded
 // one leaves the node's outcome unchanged (R6).
@@ -20,11 +20,17 @@ import (
 type LaunchRules struct {
 	Shell    graph.Toggle
 	Commands graph.CommandSet
+	// Writes holds a Shell command to its paths.write directories. It is only
+	// ever enforced: audit mode reads the written files afterwards instead.
+	Writes graph.PathSet
+	// WritesRoot is the node's scope root as preflight resolved it. The launcher
+	// grants from it, so nothing that changes later can move the grant.
+	WritesRoot string
 }
 
 // restricts reports whether the rules can refuse a launch.
 func (r LaunchRules) restricts() bool {
-	return r.Shell == graph.ToggleOff || r.Commands.Declared
+	return r.Shell == graph.ToggleOff || r.Commands.Declared || r.Writes.Declared
 }
 
 // LaunchRestrictions is what a Shell or test_command Gate executor receives in
@@ -70,7 +76,7 @@ func checkLaunchDelivery(definition *graph.Definition, plans map[string]LaunchRe
 		}
 		node := definition.Nodes[id]
 		if !deliversLaunch(executor, node.Type) {
-			faults = append(faults, undeliverable(id, "config.policy", fmt.Sprintf("node %q: this runner cannot hand shell and commands to the launcher", id)))
+			faults = append(faults, undeliverable(id, "config.policy", fmt.Sprintf("node %q: this runner cannot hand its policy to the launcher", id)))
 		} else if hasCommandGate(node) && !deliversLaunch(executor, nodeTypeGate) {
 			faults = append(faults, undeliverable(id, "loop.gate", fmt.Sprintf("node %q: this runner cannot hold the test_command Gate to shell and commands", id)))
 		}
@@ -106,7 +112,7 @@ type LaunchViolation interface {
 // or commands permission that the launcher prevents is enforced when the run
 // applies it and recorded otherwise (audit mode). Values come from the
 // definition, never from the report, whose values may be scrubbed for display.
-func launchPlans(definition *graph.Definition, report permissions.Report) (map[string]LaunchRestrictions, error) {
+func launchPlans(definition *graph.Definition, report permissions.Report, roots map[string]nodeScopeRoot) (map[string]LaunchRestrictions, error) {
 	plans := map[string]LaunchRestrictions{}
 	for _, node := range report.Nodes {
 		shellNode := node.Type == nodeTypeShell
@@ -121,6 +127,9 @@ func launchPlans(definition *graph.Definition, report permissions.Report) (map[s
 		if !shellNode {
 			plan = gateRecordPlan(node.Permissions, effective)
 		}
+		if plan.Enforce.Writes.Declared {
+			plan.Enforce.WritesRoot = roots[node.ID].path
+		}
 		if !plan.Empty() {
 			plans[node.ID] = plan
 		}
@@ -134,7 +143,7 @@ func launchPlans(definition *graph.Definition, report permissions.Report) (map[s
 func gateRecordPlan(reported []permissions.Permission, effective graph.Permissions) LaunchRestrictions {
 	var plan LaunchRestrictions
 	for _, permission := range reported {
-		if permission.Request == permissions.RequestRestricted {
+		if permission.Request == permissions.RequestRestricted && permission.Name != events.PolicyPermissionPathsWrite {
 			plan.Record.add(permission.Name, effective)
 		}
 	}
@@ -148,11 +157,13 @@ func (r *LaunchRules) add(permission string, effective graph.Permissions) {
 		r.Shell = effective.Shell
 	case events.PolicyPermissionCommands:
 		r.Commands = effective.Commands
+	case events.PolicyPermissionPathsWrite:
+		r.Writes = effective.WritePaths
 	}
 }
 
-// nodeLaunchPlan sorts one node's prevented shell and commands requests into
-// the rules it enforces (applied) and the rules it only records.
+// nodeLaunchPlan sorts one node's prevented shell, commands and paths.write
+// requests into the rules it enforces (applied) and the rules it only records.
 func nodeLaunchPlan(reported []permissions.Permission, effective graph.Permissions) LaunchRestrictions {
 	var plan LaunchRestrictions
 	for _, permission := range reported {

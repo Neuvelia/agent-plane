@@ -81,6 +81,10 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/validation_test.go::TestConfigErrorsBecomeDiagnosticsWithTheNodeAndPath"
+          - "internal/adapter/yamlgraph/decode_error_test.go::TestParseTypeErrorsSpeakToTheGraphAuthor"
+          - "internal/api/docs_test.go::TestTypeMismatchIsWordedForTheAuthorAndKeepsItsPosition"
+        issue: 499
+        note: "Type errors and unknown fields of a graph file name the line, the field where it is certain, and what was expected and found, without Go types or YAML tags (#499)."
       - id: F0.2-AC3
         text: "The validator has tests for a cycle, a missing node and a wrong mapping."
         status: met
@@ -1080,6 +1084,14 @@ features:
         status: met
         evidence:
           - "internal/proctree/proctree_test.go::TestTerminateKillsGrandchild"
+          - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeLeavesNoGitProcessOfARequest"
+          - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeWithTenRequestsLeavesNoGitProcess"
+          - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeLeavesNoGitProcessOfARunStart"
+          - "cmd/tarmind/gitchecks_start_unix_test.go::TestStoppingServeLeavesNoGitProcessOfARunPreflight"
+          - "cmd/tarmind/gitchecks_start_unix_test.go::TestStoppingServeLeavesNoGitProcessOfTheAgentChecksOfARunStart"
+          - "cmd/tarmind/gitchecks_start_unix_test.go::TestStoppingServeLeavesNoGitProcessOfAResume"
+          - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeKillsAHungAgentProbeWhateverTheCancelGrace"
+          - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeKillsAHungAgentCheckOfARunStart"
           - "internal/shell/executor_unix_test.go::TestExecuteCancellationKillsGrandchild"
           - "internal/proctree/thread_linux_test.go::TestTerminateKillsAProcessWhoseMainThreadExited"
           - "internal/proctree/count_linux_test.go::TestTaskLivenessOfAZombieLeader"
@@ -1219,7 +1231,7 @@ features:
       - text: "Only Windows is missing (F3.4a). D1 to D6 are met on Linux and macOS: D1 (cancel, termination and reason are rebuilt from the store); D5 (the reason in history and export: runs show and the appended reason member of the JSON export v1, no export_schema_version bump, owner decision #335 D1 = A, ADR-0075 decision 5 amendment; the CSV keeps 12 columns); D6 (an API cancel is stored before it is acted on, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/tarmind/serve_cancel_test.go); D2 (cancel after a restart) and D4 (deadline after a restart, Q8) through F3.3 task T7 (2026-12-25): tests over killed processes (cmd/tarmind/resume_durable_cancel_unix_test.go), over a stored log cut mid-run (cmd/tarmind/resume_deadline_test.go) and with a fake clock (internal/runtime/resume_deadline_test.go). These tests build on macOS and skip nothing there; CI job `check (macos-arm64)` passed on main commit 4af37174 (2026-12-28, Actions run 52333775163), which holds them. Windows has no resume. Status done (2026-12-29, #495 D6 = A): Windows is tracked only by F3.4a. D3 (record of orphaned processes), no longer open: ADR-0083 accepted 2026-12-22 (Q1-Q5 = A), plan O1-O7 in the spec; done O1 (process identity, recorder and empty-group check in internal/proctree) and O2 (writing and reading processes.jsonl in internal/store: process_record_test.go, process_close_test.go, process_read_test.go); and O4 (classification and report: internal/app/orphans, runs orphans, processes in runs show, a line at serve start; cmd/tarmind/orphans_test.go, orphans_unix_test.go); and O3 (every stored run, `run --store-dir` and `serve`, writes the record for Shell nodes, agent CLIs and command Gates: cmd/tarmind/processrecord_unix_test.go, internal/store/process_run_test.go); no record without a store or on Windows; and O5 (`runs orphans RUN_ID --terminate`: proof before every signal, `resolved` in the record, log unchanged; internal/proctree/recorded_test.go, cmd/tarmind/orphansterminate_test.go, orphansterminate_unix_test.go, orphansterminate_linux_test.go; in a shifted time namespace nothing is compared; the macOS part is confirmed by the macOS job in CI); and O7 (mutating Git commands of worktree isolation recorded as `git` with the node id: internal/worktree/record_unix_test.go, internal/gitstate/run_record_test.go, cmd/tarmind/gitrecord_unix_test.go, gitrecord_linux_test.go); D3 met on Linux and macOS (evidence by parts in the spec; the macOS job in CI passed on 65d4b4c5, the commit with O3, O5 and O7); O6 done (outside D3): resume preconditions on processes (E_RESUME_RUNNER_ALIVE, E_RESUME_ORPHAN_ALIVE and warnings, internal/app/orphans/resume_test.go, cmd/tarmind/resume_processes_unix_test.go) and continuation of processes.jsonl by the reopened writer (internal/store/process_reopen_test.go); runs resume and the resume route call this (F3.3); the Git commands of the `--record-diffs` capture are not recorded. Confirmed by the owner 2026-12-23 (amendment to ADR-0083): `leaked` does not close an entry; a shifted time namespace gives `unverifiable` without changing the record format; after an interrupt the exit code is always 130."
         issue: 190
         deferred_to: F3.4a
-    tasks: [190, 278, 334, 335, 412, 509, 533]
+    tasks: [190, 278, 334, 335, 412, 509, 533, 555]
     note: "ADR-0028 and ADR-0079 accepted by the owner on 2026-12-20 (#334 D2, PR #343). ADR-0079 implemented: tasks 1 and 2 (runtime CancelHandle and the route POST /runs/{id}/cancel) and 3 and 4 (the Electron entry without a request body, the Stop run… action in the inspector and the Inbox, e2e step F2.14-AC8 with cancelling an Agent node). ADR-0091 (owner, 2026-12-28, #533): a SIGHUP interrupts a run with --resumable instead of cancelling it (run_interrupted, schema 25, no run_finished, exit code 130); the tests with a real terminal run on Linux only."
   - id: F3.5
     name: "Artifact Store Local"
@@ -1386,7 +1398,14 @@ features:
           - "internal/runtime/policy_contained_test.go::TestEnforceAgentPathsWriteRequiresIsolation"
           - "internal/runtime/policy_contained_test.go::TestIsolatedAgentOutOfScopeWriteIsNotIntegrated"
           - "cmd/tarmind/policy_contained_test.go::TestCLIIsolatedAgentPathsWriteIsHeldAtIntegration"
-        note: "Partial (F3.9a T4 and T7): enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking the write itself needs F3.9b."
+          - "cmd/tarmind/policy_confine_linux_test.go::TestLandlockConfinesShellWrites"
+          - "cmd/tarmind/policy_confine_linux_test.go::TestEnforceRefusesWritesItCannotHoldExactly"
+          - "cmd/tarmind/policy_confine_linux_test.go::TestNeighbourCannotMoveTheGrantOfAConfinedNode"
+          - "internal/adapter/confine/confine_linux_test.go::TestConfinedCommandWritesOnlyBelowItsDirectories"
+          - "internal/adapter/confine/confine_linux_test.go::TestLandlockHelperRejectsTamperedArgv"
+          - "internal/adapter/confine/terminal_linux_test.go::TestConfinedStepCannotTypeIntoTheTerminal"
+          - "internal/adapter/confine/terminal_linux_test.go::TestStepWithoutControllingTerminalCannotTypeIntoIt"
+        note: "Partial (F3.9a T4 and T7, F3.9b T8): on Linux with Landlock the kernel refuses a Shell node's write outside its directories; enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell that the kernel cannot hold and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking an Agent's write itself needs its sandbox pinned (T10)."
       - id: F3.9-AC2
         text: "The UI shows requested permissions before the run."
         status: met
@@ -1396,7 +1415,7 @@ features:
           - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteReportIsByteEqualToTheCLI"
           - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteBlockersAreThoseOfTheRunPreflight"
         issue: 184
-        note: "Known limitation: the panel is on New run only. The editor's Save and run starts without it; there only the Permissions section of a selected step shows the permissions (F3.9c spec, Known limitations)."
+        note: "Both ways to start a run show the panel: New run and, since #561, the editor's Save and run (F3.9c-AC3)."
       - id: F3.9-AC3
         text: "A PATH entry in the node's env does not change the checked and launched path."
         status: met
@@ -1482,6 +1501,7 @@ features:
         evidence:
           - "cmd/tarmind/policy_workspace_test.go::TestAuditShellOutOfScopeWriteIsDetected"
           - "cmd/tarmind/policy_workspace_test.go::TestShellPathsWriteOutsideGitIsUnobserved"
+          - "cmd/tarmind/policy_workspace_test.go::TestShellPathsWriteInAnUncapturableRepositoryIsUnobserved"
           - "internal/app/permissions/permissions_test.go::TestShellPathsWriteDetectionIsDecidedPerNode"
           - "internal/app/permissions/permissions_test.go::TestShellDecisionTable"
         issue: 399
@@ -1514,9 +1534,14 @@ features:
           - "internal/runtime/policy_unscanned_test.go::TestLoopCancelledBeforeItsRetryRecordsItsOpenScanWindow"
           - "internal/runtime/policy_unscanned_test.go::TestLoopWhoseNextAttemptCannotBeginRecordsItsOpenScanWindow"
           - "internal/runtime/policy_unscanned_test.go::TestStoppedRunRecordsNothingAboutAnOpenScanWindow"
+          - "internal/app/permissions/admission_test.go::TestAdmitRefusesASecretWhoseWorkspaceCannotBeScanned"
+          - "cmd/tarmind/policy_run_test.go::TestRunEnforceRefusesASecretItCannotScanFor"
+          - "cmd/tarmind/policy_run_test.go::TestRunEnforceBlocksASecretWhoseWindowCannotOpen"
+          - "internal/runtime/resume_unscannable_test.go::TestResumeNeedsAScannableWorkspaceOnlyForANodeThatRunsAgain"
+          - "cmd/tarmind/permissions_route_test.go::TestPermissionsRoutePredictsASecretThatCannotBeScannedFor"
           - "cmd/tarmind/policy_run_test.go::TestRunWithPolicyHoldsNoSecretValue"
         issue: 448
-        note: "Owner decision 1 = A on #448 (ADR-0086). The unreadable window is simulated with a fake scan port (no Git evidence at Begin or Scan, a failing scanner, no scanner); a clean window blocks nothing. In audit a granted node records a secrets violation and a write-only Shell node whose paths.write is detected records a paths_write violation, both scan_unobserved with empty evidence, before node_finished. On the CLI an enforce run of a granted node outside a Git work tree now ends policy_blocked (exit 4), and the failure names scan_unobserved and what makes the window observable (a work tree root with a commit, isolation: worktree, or audit mode). A blocked loop is not retried and its sibling is untouched. A window closed unread after its node failed or was cancelled (scan_not_completed) records the same violation after node_finished, without a red execution_policy check and without a change to the node's outcome; a cancelled or interrupted run records nothing (#455 decision 2 = A)."
+        note: "Owner decision 1 = A on #448 (ADR-0086). The unreadable window is simulated with a fake scan port (no Git evidence at Begin or Scan, a failing scanner, no scanner); a clean window blocks nothing. In audit a granted node records a secrets violation and a write-only Shell node whose paths.write is detected records a paths_write violation, both scan_unobserved with empty evidence, before node_finished. An enforce run of a granted node whose window preflight already sees cannot open (without isolation: worktree, outside a Git work tree root with a commit or in one with a submodule or an unresolved merge; or no Git evidence) is refused with policy_unenforceable (exit 3, no events, #455 decision 1 = A); the runtime block stays for what preflight does not look for (an untracked nested repository, an unreadable file) and for a window that becomes unreadable later, and both name what makes the window observable. A blocked loop is not retried and its sibling is untouched. A window closed unread after its node failed or was cancelled (scan_not_completed) records the same violation after node_finished, without a red execution_policy check and without a change to the node's outcome; a cancelled or interrupted run records nothing (#455 decision 2 = A)."
       - id: F3.9-AC13
         text: "A18: event schema 24: policy_violation accepts the permission value secrets and the reason scan_unobserved only from schema 24; a log stamped 14 to 23 that holds either is rejected, and the store reads a schema 24 fixture."
         status: met
@@ -3906,16 +3931,18 @@ features:
     parent: F3.9
     phase: 3
     priority: P0
-    status: partial
+    status: done
     owner_package: workspace-manager
     spec: docs/features/F3.9-execution-policy-v0.md
     depends_on: ["F3.8"]
+    evidence:
+      - "internal/runtime/policy_preflight_test.go::TestSecretNotAdmittedByPolicyNeverReachesEnvironment"
+      - "cmd/tarmind/policy_run_test.go::TestRunEnforceShellPathsWriteNeverStartsProcess"
+      - "cmd/tarmind/policy_run_test.go::TestRunEnforceRefusesASecretItCannotScanFor"
     out_of_scope:
       - "Confinement by the operating system (F3.9b)."
     decisions: ["ADR-0029", "ADR-0085", "ADR-0086"]
-    divergences:
-      - text: "Open follow-up: refusing an unobservable secret scan at preflight (#455 decision 1)."
-        issue: 455
+    divergences: []
     tasks: [330, 331, 376, 399, 407, 414, 448, 455]
     note: "Tasks T1-T7 of the F3.9 spec, all implemented. Their criteria and evidence are F3.9-AC3 to F3.9-AC14. Added on 2026-12-29 (#495 D5 = A)."
   - id: F3.9b
@@ -3924,15 +3951,15 @@ features:
     parent: F3.9
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: workspace-manager
     spec: docs/features/F3.9-execution-policy-v0.md
     depends_on: ["F3.9a"]
     out_of_scope: []
-    decisions: ["ADR-0029"]
+    decisions: ["ADR-0029", "ADR-0094"]
     divergences: []
     tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A)."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9-T11 not started."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -3956,11 +3983,18 @@ features:
         evidence:
           - "desktop/test/permissions.test.tsx::F3.9c-AC2"
           - "desktop/test/no-graph-rules.test.ts::F3.9c-AC2"
+      - id: F3.9c-AC3
+        text: "Save and run shows the permissions of the saved file and starts exactly one run of the version shown, only after Start run is pressed; closing, a failed save or a conflict starts nothing, and an engine without the route starts at once."
+        status: met
+        evidence:
+          - "desktop/test/run-panel.test.tsx::F3.9c-AC3"
+          - "desktop/e2e/demo.cjs"
+        issue: 561
     out_of_scope: ["Editing policy in the UI (slice S3, later)"]
     decisions: ["ADR-0039"]
     divergences: []
-    tasks: [184]
-    note: "ADR-0039 accepted (2026-12-29). S1: POST /graphs/permissions. S2: the inspector section and the New run panel (desktop/test/permissions.test.tsx, desktop/e2e/demo.cjs)."
+    tasks: [184, 561]
+    note: "ADR-0039 accepted (2026-12-29). S1: POST /graphs/permissions. S2: the inspector section and the New run panel (desktop/test/permissions.test.tsx, desktop/e2e/demo.cjs). #561: the same panel between Save and run and the start."
   - id: F1.6b
     name: "Tiered model ladder with a tool-less edit adapter"
     kind: derived
@@ -4777,11 +4811,29 @@ features:
         evidence:
           - "desktop/test/third-party-notices.test.ts::REL1-AC8"
         note: "Generated by npm run notices (desktop/scripts/third-party-notices.mjs), which needs installed node_modules and Go. The test compares names and versions, and the license texts of the npm packages and fonts, not of the Go modules. The packages do not include the file yet and there is no redistribution check (requirement 1)."
+      - id: REL1-AC9
+        text: "Every uses: in a YAML file under .github/ and in any composite action of the repository names a full 40-character commit SHA with the exact version in a comment on the same line, or is a local ./ path; a Go test in make check fails otherwise."
+        status: met
+        evidence:
+          - "internal/archtest/actionpins_test.go::TestExternalActionsArePinnedByCommit"
+          - "internal/archtest/actionpins_test.go::TestActionPinCheck"
+        note: "Only the first sentence of requirement 9 (#501). The test does not compare a SHA with the version in its comment; the SHAs were read from the official repositories with git ls-remote on 2026-12-29. Open from requirement 9: a check of workflow permissions, the release job, npm ci in release builds and provenance attestations."
+      - id: REL1-AC10
+        text: "A build stamped through scripts/versionstamp prints the bare version, the commit and the build date on three lines, the date taken from the commit or SOURCE_DATE_EPOCH in UTC and a changed work tree marked -dirty; a value that was not stamped has no line; the packaged app compares only the first line."
+        status: met
+        evidence:
+          - "cmd/tarmind/version_stamp_test.go::TestVersionIsStampedAtLinkTime"
+          - "scripts/versionstamp/main_test.go::TestStampedBinaryReportsEveryValue"
+          - "scripts/versionstamp/main_test.go::TestCleanCheckoutIsStampedWithCommitAndItsDate"
+          - "scripts/versionstamp/main_test.go::TestSourceDateEpochReplacesTheCommitDate"
+          - "scripts/versionstamp/main_test.go::TestChangedWorkTreeIsMarkedDirty"
+          - "desktop/test/sidecar.test.ts::REL1-AC10"
+        note: "One item of #503 (requirement 2). make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092"]
     divergences: []
-    tasks: [384, 389, 500, 544]
-    note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Open (further REL1 steps): a tag-driven release workflow, CLI archives, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, signing and notarization, licenses in the package (req. 1), traffic capture in the release smoke test (req. 8). The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting."
+    tasks: [384, 389, 500, 501, 503, 544]
+    note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Open (further REL1 steps): a tag-driven release workflow, CLI archives, SHA256SUMS, provenance, macOS x64/universal, AppImage/.deb, signing and notarization, licenses in the package (req. 1), traffic capture in the release smoke test (req. 8). The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Actions are pinned by commit (#501, REL1-AC9); the rest of requirement 9 and the other findings of #501 are open. Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting. From #503 only the commit and build date in tarmind version are done (REL1-AC10); its other items are open: the owner decided D1 = C, D2 = A and D3 = A there, and the spec does not contain them yet."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler
