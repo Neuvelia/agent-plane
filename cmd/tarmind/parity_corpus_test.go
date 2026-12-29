@@ -63,7 +63,6 @@ var corpus = map[string]string{
 	"E_LOOP_TIERS_BUDGET":             tiersCorpus("[{adapter: codex, attempts: 1}, {adapter: claude, attempts: 1}]"),
 	"E_LOOP_TIERS_ADAPTER":            tiersCorpus("[{adapter: codex, attempts: 2}, {adapter: model, attempts: 1}]"),
 	"E_BASELINE_NEEDS_CANDIDATE":      baselineCorpus("{require: red}", "{type: string, required: true}"),
-	"E_BASELINE_GOLDEN_UNSUPPORTED":   baselineCorpus("{require: red, golden_patch: /p.diff}", "{type: string}"),
 	"E_NODE_CONFIG_INVALID":           corpusHead + "inputs: {}\nnodes:\n  a:\n    type: shell\n    config: {command: \"\"}\nedges: []\noutputs: {}\n",
 	"E_TIMEOUT_INVALID":               corpusHead + "inputs: {}\nlimits: {run_timeout_seconds: 0}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
 	"E_BINDING_SELECT_SCHEMA_VERSION": corpusHead + "inputs: {}\nnodes:\n" + nodeShell("a", "    outputs:\n      o: {type: json}\n") + nodeShell("b", "    inputs:\n      i: {type: number}\n") + "edges:\n  - {from: a.outputs.o, to: b.inputs.i, select: /n}\noutputs: {}\n",

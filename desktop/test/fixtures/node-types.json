@@ -166,6 +166,12 @@
        "enum": [
         "red"
        ]
+      },
+      {
+       "id": "loop.baseline.golden_patch",
+       "key": "golden_patch",
+       "kind": "string",
+       "format": "clean_absolute_path"
       }
      ]
     }
@@ -870,6 +876,12 @@
        "enum": [
         "red"
        ]
+      },
+      {
+       "id": "loop.baseline.golden_patch",
+       "key": "golden_patch",
+       "kind": "string",
+       "format": "clean_absolute_path"
       }
      ]
     }

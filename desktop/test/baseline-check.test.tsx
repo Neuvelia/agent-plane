@@ -40,7 +40,7 @@ describe('baseline_check in the run inspector (F1.4c)', () => {
 
   it('shows a red baseline of a loop that ran', () => {
     const html = stepMarkup(reduceAll(fixIssueBaselineRed), fixIssueGraph, 'implement')
-    expect(html).toContain('so attempt 1 could start')
+    expect(html).toContain('failed before any change, as the loop requires')
     expect(html).toContain('Exit code 1')
   })
 

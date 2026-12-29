@@ -1676,7 +1676,7 @@ export const en = {
   'ri.tier.exhausted': "moved here because the previous tier used all its attempts",
   'ri.tier.identical': "moved here early because the check failed twice in a row with the same reason and evidence",
   'ri.baseline.title': "Check before attempt 1",
-  'ri.baseline.red': "The check failed before any change, so attempt 1 could start",
+  'ri.baseline.red': "The check failed before any change, as the loop requires",
   'ri.baseline.green': "The check already passed before any change, so no attempt started",
   'ri.baseline.broken': "The check could not run properly, so no attempt started",
   'ri.stopped': "No attempts left. The run stopped here.",
