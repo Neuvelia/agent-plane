@@ -48,6 +48,28 @@ type RefusedPath struct {
 	AcceptedBy string `json:"accepted_by,omitempty"`
 }
 
+// ResumeAvailability says whether this server can attempt to resume an
+// interrupted run (F3.3a). Available is not a promise: every precondition of a
+// resume is checked, and refused by code, when one is asked for.
+type ResumeAvailability struct {
+	Available bool `json:"available"`
+	// Reason says why not; empty when Available.
+	Reason ResumeUnavailableReason `json:"reason,omitempty"`
+}
+
+// ResumeUnavailableReason is why no resume of a run can be attempted.
+type ResumeUnavailableReason string
+
+// The reasons of ResumeAvailability.
+const (
+	// ResumeNotStored: the run did not store what a resume needs (--resumable).
+	ResumeNotStored ResumeUnavailableReason = "not_resumable"
+	// ResumeUnreadable: what the run stored for a resume cannot be read.
+	ResumeUnreadable ResumeUnavailableReason = "unreadable"
+	// ResumeUnsupportedPlatform: resume does not run on this platform.
+	ResumeUnsupportedPlatform ResumeUnavailableReason = "unsupported_platform"
+)
+
 // ResumedRun is how a ResumeFunc hands the run it resumes to the server.
 type ResumedRun struct {
 	slot     *Slot
