@@ -36,3 +36,15 @@ func TestVersionIsStampedAtLinkTime(t *testing.T) {
 		t.Fatalf("unstamped version = %q, want %q", plain, "0.0.0-dev\n")
 	}
 }
+
+// A release build also stamps the commit and its date; the first line stays the
+// bare version, which the desktop app reads.
+// roadmap: REL1-AC9
+func TestVersionPrintsTheStampedCommitAndDateAfterTheVersion(t *testing.T) {
+	const pkg = "github.com/Neuvelia/tarmind/internal/version."
+	got := versionOf(t, "-ldflags", "-X "+pkg+"current=1.2.3 -X "+pkg+"commit=abc123 -X "+pkg+"date=2026-01-02T03:04:05Z")
+	want := "1.2.3\ncommit: abc123\nbuilt: 2026-01-02T03:04:05Z\n"
+	if got != want {
+		t.Fatalf("version = %q, want %q", got, want)
+	}
+}
