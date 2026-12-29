@@ -19,6 +19,9 @@ func cloneEvidencePayload(payload Payload) (Payload, bool) {
 	switch p := payload.(type) {
 	case ValueRecordedPayload:
 		return cloneValueRecorded(p), true
+	case WorkspacePreparedPayload:
+		p.UpstreamUnits = append([]string(nil), p.UpstreamUnits...)
+		return p, true
 	case WorkspaceConflictPayload:
 		p.Paths = append([]string{}, p.Paths...)
 		return p, true
