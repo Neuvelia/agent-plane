@@ -27,6 +27,7 @@ graph semantics, scheduler transitions or event schemas.
 | CLI adapter constructors and `--opencode-model`; the one Git evidence port every CLI adapter row shares (`gitEvidence` over `internal/gitstate`, a nil guard fails closed) | `cliadapters.go`, `gitevidence.go` |
 | Local or interactive human decisions | `approvals.go` |
 | `runs list/show` and stored-run replay | `runs.go` |
+| `diagnostics` (F3.11, ADR-0076): flags, `--output`, and the mapping of the store, capability report and self-check onto the allowlist of `internal/app/diagnostics` | `diagnostics.go` |
 | `runs orphans`, the `processes` report of `runs show`, the `serve` start line and the real process table (F3.4 O4, ADR-0083) | `orphans.go`, `orphansreport.go`, `orphansrender.go`, `orphansserve.go`, `hostprocesses.go` |
 | `runs orphans --terminate` (F3.4 O5) | `orphansterminate.go`, `orphansterminaterender.go` |
 | `runs prune` and retention at `serve` start (F3.2) | `prune.go` |
@@ -207,6 +208,8 @@ finishing resume's output) goes through `secretMask`.
   lock not inherited by node processes) and persist-before-deliver across
   processes: `crash_test.go` (helper processes `TestCrashHelperProcess`,
   `TestCrashEventsHelperProcess`).
+- The diagnostics report: golden document `diagnostics_test.go`, planted-text test
+  `diagnostics_privacy_test.go`. A new field is a deliberate contract change (ADR-0076).
 - `runs prune`, its exit codes and the serve-start retention: `prune_test.go`.
 - The resume route against the command, over `serve` processes and its limits:
   `resume_api_test.go`, `resume_api_unix_test.go`, `resume_api_limits_test.go`.

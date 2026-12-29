@@ -145,12 +145,18 @@ func (s Store) trustedSnapshot(runID string) (Summary, bool) {
 	if closeErr := file.Close(); err != nil || closeErr != nil || len(data) > maxSnapshotBytes {
 		return Summary{}, false
 	}
-	var record snapshotRecord
-	if json.Unmarshal(data, &record) != nil {
+	info, err := os.Lstat(filepath.Join(dir, eventsFile))
+	if err != nil || !info.Mode().IsRegular() {
 		return Summary{}, false
 	}
-	info, err := os.Lstat(filepath.Join(dir, eventsFile))
-	if err != nil || !info.Mode().IsRegular() || record.LogBytes != info.Size() {
+	return believeSnapshot(data, runID, info.Size())
+}
+
+// believeSnapshot decodes a snapshot and accepts it only when it describes the
+// finished log of runID with exactly logSize bytes.
+func believeSnapshot(data []byte, runID string, logSize int64) (Summary, bool) {
+	var record snapshotRecord
+	if json.Unmarshal(data, &record) != nil || record.LogBytes != logSize {
 		return Summary{}, false
 	}
 	if record.RunID != runID || !snapshotWorthy(record.Summary) {

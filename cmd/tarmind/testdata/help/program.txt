@@ -13,6 +13,7 @@ Commands:
   runs export        Export a finished run as JSON or CSV
   serve              Start the loopback API for local clients
   adapters           List the supported Agent adapters
+  diagnostics        Write a health report that is safe to share
   self-check         Check that the runner works on this machine
   version            Print the version (also --version)
   help               Show help for a command (also -h, --help)

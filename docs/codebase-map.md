@@ -21,6 +21,7 @@ durable contract.
 | `internal/adapter/yamlgraph` | YAML parsing of graph definitions into the domain types | `yamlgraph.go`, `dto.go` |
 | `internal/adapter/yamlgraph/edit` | The graph editor engine: in-memory, fidelity-preserving YAML operations (ADR-0020), served by the API | `apply.go`, `ops.go`, `doc.go` |
 | `internal/adapter/system` | Wall clock and random run identifiers behind engine ports | `system.go` |
+| `internal/app/diagnostics` | The allowlisted F3.11 diagnostics document and the checks every untrusted string passes before it enters it (ADR-0076); reads through consumer-owned ports | `report.go`, `build.go`, `allow.go` |
 | `internal/app/orphans` | Pure classification of an owned-process record against a process table: runner and entry states, the tally of the `serve` start line, the choice of what an explicit termination may signal, and the facts of the resume preconditions (ADR-0083 decisions 3 to 5 and 7) | `classify.go`, `record.go`, `tally.go`, `select.go`, `resume.go` |
 | `internal/app/trace` | Event collector that retains lifecycle, evidence and bounded logs | `collector.go` |
 | `internal/testenv` | Test-only platform guards and the independent secret byte-scan oracle (`AssertNoSecretBytes`) used by the F3.8 tests | `testenv.go`, `secretscan.go` |
@@ -74,6 +75,7 @@ packages only):
 | `adapter/yamlgraph/edit` | `adapter/yamlgraph`, `domain/graph`, `fields` |
 | `adapter/system`, `app/trace` | `domain/events` |
 | `store` | `domain/events`, `proctree` |
+| `app/diagnostics` | `domain/events`, `domain/run` |
 | `app/orphans` | `domain/resume` |
 | `gitstate` | `canonpath`, `domain/graph`, `domain/resume`, `domain/scope`, `gitlocate` |
 | `worktree` | `canonpath`, `gitstate` |

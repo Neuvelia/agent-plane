@@ -1,0 +1,13 @@
+Usage: tarmind diagnostics [flags]
+
+Write a health report that is safe to share.
+
+Flags:
+  --json
+        emit one JSON document
+  --output FILE
+        write the report to the new FILE instead of stdout
+  --store-dir DIR
+        run store DIR (default .tarmind/runs)
+  -h, --help
+        Show this help.

@@ -1,6 +1,6 @@
 # ADR-0076 - Local diagnostics bundle: an allowlisted JSON file written by a CLI command
 
-**Status:** proposed
+**Status:** accepted (decided in chat on 2026-12-29, confirmed by merging)
 **Date:** 2026-12-17
 
 ## Context
@@ -35,7 +35,7 @@ copied. The choice is durable because users will attach these files to public is
    Reason: no archive dependency, and a person can read the whole file before sharing it.
 2. **Contents are an allowlist.** The document has a `diagnostics_version` and only these sections:
    `generated_at` (UTC), runtime version and build (`version.String()`, Go version, GOOS and GOARCH only), OS
-   and architecture, the capability report exactly as ADR-0025 shapes it, the self-check result (pass or fail
+   and architecture, the capability report in the ADR-0025 shape (see decision 8), the self-check result (pass or fail
    and a closed reason code from `run_not_succeeded`, `retry_not_observed`, `internal`), store health (run
    counts by status, interrupted count, unreadable run count, total size in bytes, store format), the schema
    versions present in the store (min and max), and the last 20 runs (fixed in v1) reduced to run id, status,
@@ -54,11 +54,16 @@ copied. The choice is durable because users will attach these files to public is
 4. **Local only.** The command writes a file or stdout. It performs no network call and uploads nothing.
 5. **Desktop.** "Copy diagnostics" stays as it is. A desktop "Save diagnostics bundle" is a later task under
    F2.15.
-6. **`workspaces prune`** is not part of F3.11; it is a follow-up of F3.1 (worktree recovery). This is
-   assumed, awaiting owner confirmation (F3.11-Q2 in `docs/roadmap/features.yaml`); F3.1 Q5 carries a note.
+6. **`workspaces prune`** is not part of F3.11; it is a follow-up of F3.1 (worktree recovery). F3.1 Q5
+   carries a note.
 7. **No event schema change.** Diagnostics are not execution transitions; the command emits no run event and
    writes nothing to the store. Because `Store.List` refreshes run snapshots, the command uses a read-only
    listing mode of `store.Store` (no layout change).
+
+8. **The capability report is checked too.** A version a tool printed may carry any suffix that fits the
+   ADR-0025 pattern, such as a host name, so the bundle keeps at most its first three dotted numbers (four would let an
+   IP address through). IDs, kinds, statuses
+   and reasons outside their sets are replaced. The ADR-0025 DTO does not change.
 
 ## Alternatives considered
 

@@ -16,15 +16,6 @@ needs_decision:
   - id: F3.3-Q16
     feature: F3.3
     text: "Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
-  - id: F3.11-Q1
-    feature: F3.11
-    text: "Before T1: confirm the command name `tarmind diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1)."
-  - id: F3.11-Q2
-    feature: F3.11
-    text: "Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2)."
-  - id: F3.11-Q3
-    feature: F3.11
-    text: "Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3)."
   - id: AUD-2026-12-21-Q3
     feature: F1.5
     text: "The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)"
@@ -926,7 +917,10 @@ features:
         adr: ADR-0024
       - text: "Isolation refuses a repository with filter or merge driver configuration (only the configuration of the repository itself, also an unused driver) and repeats this before every Git command that would run it; merge and commit read objects without refs/replace, but the checkout in Create still honours them. A new .git entry below the workspace rejects the attempt of every adapter with a guard, only in the run in which it appeared."
         adr: ADR-0024
-    tasks: [189, 324, 404, 425, 434]
+      - text: "`workspaces prune` does not exist: worktrees left by a crash and the refs under refs/tarmind are never pruned. It is an open follow-up of F3.1, not part of F3.11 (decision 6)."
+        issue: 554
+        adr: ADR-0076
+    tasks: [189, 324, 404, 425, 434, 554]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     kind: roadmap
@@ -1534,16 +1528,18 @@ features:
     kind: roadmap
     phase: 3
     priority: P1
-    status: in_progress
+    status: done
     spec: docs/features/F3.11-local-diagnostics.md
     owner_package: runner-daemon
     depends_on: ["F3.2", "F3.4"]
     acceptance:
       - id: F3.11-AC1
         text: "The bundle does not contain repo contents or secrets by default."
-        status: open
-        evidence: []
-        note: "there are only GET /capabilities and Copy diagnostics in the About window (versions and run count, no paths; desktop/src/ui/dialogs.tsx); there is no diagnostic bundle; the spec docs/features/F3.11-local-diagnostics.md and ADR-0076 (proposed) describe an allowlisted JSON file"
+        status: met
+        evidence:
+          - "cmd/tarmind/diagnostics_test.go::TestGoldenDiagnostics"
+          - "cmd/tarmind/diagnostics_privacy_test.go::TestDiagnosticsNeverCarriesPlantedText"
+          - "internal/app/diagnostics/build_test.go::TestDocumentHasOnlyTheAllowlistedKeys"
     out_of_scope:
       - "Remote support tooling later."
     decisions: ["ADR-0025", "ADR-0076"]
@@ -3763,7 +3759,7 @@ features:
         text: "Works on the platforms supported by F3.1 (Linux and macOS; Windows once ADR-0082 is implemented) and adds no platform rule of its own."
         status: open
         evidence: []
-    out_of_scope: ["Isolation and enrolment in units of Shell producers with a loop (F3.1c)", "Sandbox and enforcement of a read-only view, policy (F3.9)", "Windows (ADR-0082)", "Cleanup of view worktrees and refs after a crash and runs prune of refs (F3.3 / F3.11)", "File views for Human nodes (a proposal, to be confirmed by the owner)", "Applying the result to the user's branch or working tree"]
+    out_of_scope: ["Isolation and enrolment in units of Shell producers with a loop (F3.1c)", "Sandbox and enforcement of a read-only view, policy (F3.9)", "Windows (ADR-0082)", "Cleanup of view worktrees and refs after a crash and runs prune of refs (F3.1 follow-up)", "File views for Human nodes (a proposal, to be confirmed by the owner)", "Applying the result to the user's branch or working tree"]
     decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
     tasks: []
