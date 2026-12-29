@@ -12,9 +12,11 @@ import (
 	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
+const headName = "HEAD"
+
 // knownMetadata are the entries of a worktree's Git directory that hold nothing
 // Contents does not read.
-var knownMetadata = []string{"COMMIT_EDITMSG", "HEAD", "ORIG_HEAD", "commondir", "gitdir", "index", "index.lock", "locked", "logs", "refs"}
+var knownMetadata = []string{"COMMIT_EDITMSG", headName, "ORIG_HEAD", "commondir", "gitdir", "index", "index.lock", "locked", "logs", "refs"}
 
 // Contents is what an adopted worktree holds, compared with a commit.
 type Contents struct {
@@ -210,8 +212,8 @@ func (r *reading) commits() ([]string, error) {
 	index := filepath.Join(r.scratch, "files")
 	var found []string
 	for _, args := range [][]string{
-		{"rev-parse", "--verify", "HEAD"},
-		{"log", "--walk-reflogs", "--format=%H", "HEAD", "--"},
+		{"rev-parse", "--verify", headName},
+		{"log", "--walk-reflogs", "--format=%H", headName, "--"},
 		{"for-each-ref", "--format=%(objectname)", "refs/worktree", "refs/bisect", "refs/rewritten"},
 	} {
 		out, err := r.git(index, args...)

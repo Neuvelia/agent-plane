@@ -94,11 +94,7 @@ func runWorktrees(ctx context.Context, cleaner *worktreeCleaner, request worktre
 		return interruptedCommand(worktreesName, ctxErr, request.jsonMode, stdout, stderr)
 	}
 	if err != nil {
-		kind, code := "internal", exitInternal
-		if errors.Is(err, errRepository) {
-			kind, code = "input", exitRun
-		}
-		return commandError(worktreesName, "error", kind, err, nil, request.jsonMode, stdout, stderr, code)
+		return worktreesError(err, request.jsonMode, stdout, stderr)
 	}
 	status, code := "ok", exitOK
 	if request.remove {
@@ -117,4 +113,12 @@ func runWorktrees(ctx context.Context, cleaner *worktreeCleaner, request worktre
 		return presentationError(err, stderr)
 	}
 	return code
+}
+
+// worktreesError reports why nothing could be listed.
+func worktreesError(err error, jsonMode bool, stdout, stderr io.Writer) int {
+	if errors.Is(err, errRepository) {
+		return commandError(worktreesName, "error", "input", err, nil, jsonMode, stdout, stderr, exitRun)
+	}
+	return commandError(worktreesName, "error", "internal", err, nil, jsonMode, stdout, stderr, exitInternal)
 }

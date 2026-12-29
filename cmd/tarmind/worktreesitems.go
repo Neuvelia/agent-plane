@@ -64,8 +64,13 @@ func (c *worktreeCleaner) sameRepository(ctx context.Context, sourceRoot string)
 	if !filepath.IsAbs(sourceRoot) {
 		return false
 	}
-	common, err := worktree.CommonDir(ctx, sourceRoot)
-	return err == nil && common == c.survey.Common
+	same, known := c.same[sourceRoot]
+	if !known {
+		common, err := worktree.CommonDir(ctx, sourceRoot)
+		same = err == nil && common == c.survey.Common
+		c.same[sourceRoot] = same
+	}
+	return same
 }
 
 func verdictOn(item cliWorktreeItem, v cleanup.Verdict) cliWorktreeItem {

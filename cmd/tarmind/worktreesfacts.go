@@ -26,7 +26,10 @@ type worktreeCleaner struct {
 	reporter processReporter
 	repo     string
 	survey   worktree.Survey
-	runs     map[string]runInStore
+	// same caches, until the next survey, whether a source root is of the
+	// surveyed repository.
+	same map[string]bool
+	runs map[string]runInStore
 	// names maps a worktree directory name to its node run.
 	names map[string]nodeRunRef
 	// locked holds the runs whose lock this cleaner holds.
@@ -48,7 +51,7 @@ func (c *worktreeCleaner) surveyRepository(ctx context.Context) error {
 	if err != nil {
 		return errors.Join(errRepository, err)
 	}
-	c.survey = survey
+	c.survey, c.same = survey, map[string]bool{}
 	return nil
 }
 

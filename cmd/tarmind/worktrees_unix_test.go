@@ -30,7 +30,7 @@ func newCleanupFixture(t *testing.T) cleanupFixture {
 	return f
 }
 
-func (f cleanupFixture) initRepository(t *testing.T, dir string) {
+func (cleanupFixture) initRepository(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func (f cleanupFixture) initRepository(t *testing.T, dir string) {
 
 // graph writes a graph of loop Shell nodes, each running its script in an
 // isolated worktree of source and accepted when made.txt exists.
-func (f cleanupFixture) graph(t *testing.T, source string, scripts map[string]string) string {
+func (cleanupFixture) graph(t *testing.T, source string, scripts map[string]string) string {
 	t.Helper()
 	var ids, nodes []string
 	for _, id := range []string{"a", "b"} {
@@ -321,8 +321,8 @@ func TestWorktreesKeepsEveryKindOfContentUntilAsked(t *testing.T) {
 // roadmap: F3.1-AC4
 func TestWorktreesKeepsWhatItCannotAttribute(t *testing.T) {
 	cases := map[string]struct {
-		break_ func(t *testing.T, f cleanupFixture, runID string)
-		reason cleanup.Reason
+		breakRun func(t *testing.T, f cleanupFixture, runID string)
+		reason   cleanup.Reason
 	}{
 		"pruned from the store": {func(t *testing.T, f cleanupFixture, runID string) {
 			if err := os.RemoveAll(filepath.Join(f.store, runID)); err != nil {
@@ -349,7 +349,7 @@ func TestWorktreesKeepsWhatItCannotAttribute(t *testing.T) {
 			runID := f.standard(t)
 			listed, _ := f.report(t)
 			path := worktreeOf(t, listed, "a").Path
-			tc.break_(t, f, runID)
+			tc.breakRun(t, f, runID)
 			before := repositoryState(t, f.source)
 
 			report, code := f.report(t, "--remove", "--include-unintegrated")

@@ -31,7 +31,7 @@ func (c *worktreeCleaner) judgeWorktree(ctx context.Context, listed worktree.Lis
 	if !expectedPlace(run.record, node, listed.Path) {
 		return verdictOn(item, cleanup.Keep(cleanup.Moved, "it is not where the run recorded its worktrees")), nil
 	}
-	found, verdict, ok := c.adopt(ctx, run, owner, listed.Path)
+	found, verdict, ok := adopt(ctx, run, owner, listed.Path)
 	if !ok {
 		return verdictOn(item, verdict), nil
 	}
@@ -57,7 +57,7 @@ type adopted struct {
 
 // adopt proves the directory as the removal at resume does. The root is never
 // created: it must be there.
-func (c *worktreeCleaner) adopt(ctx context.Context, run runInStore, owner nodeRunRef, path string) (adopted, cleanup.Verdict, bool) {
+func adopt(ctx context.Context, run runInStore, owner nodeRunRef, path string) (adopted, cleanup.Verdict, bool) {
 	missing := cleanup.Keep(cleanup.DirectoryMissing, "the directory is gone; `git worktree prune` drops its registration")
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 		return adopted{}, missing, false
