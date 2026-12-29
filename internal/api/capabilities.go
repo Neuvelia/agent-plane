@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 )
@@ -64,9 +63,7 @@ func readOptionalEmptyObject(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	var empty struct{}
-	d := json.NewDecoder(bytes.NewReader(body))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&empty); err != nil || d.More() {
+	if err := decodeSingleJSON(bytes.NewReader(body), &empty); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "invalid JSON body")
 		return false
 	}
