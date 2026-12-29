@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { Button, Pill } from '../ui/primitives'
+import { savedGraph, usePermissions } from '../usePermissions'
 import type { ValuesPicker } from '../useRunValues'
 import { BindingsPanel } from './BindingsPanel'
 import { removeOp, sourceType, type Binding } from './bindings'
@@ -44,6 +45,8 @@ export function SidePanel({ g, doc, selection, picker, focusReq, readOnly, runIn
   const selectedHead = useRef<HTMLHeadingElement>(null)
   const graphHead = useRef<HTMLHeadingElement>(null)
   const [focusTick, setFocusTick] = useState(0)
+  // Here, not in the inspector, which is mounted again for each step: one request per saved version (F3.9c).
+  const permissions = usePermissions(savedGraph(doc, view === 'node'), () => void g.reload())
 
   // An issue was chosen (the editor already selected its element): once the panel shows it, move focus to its heading.
   useEffect(() => {
@@ -67,7 +70,7 @@ export function SidePanel({ g, doc, selection, picker, focusReq, readOnly, runIn
 
         {view === 'node' && sel?.kind === 'node' && (
           <>
-            <Inspector g={g} doc={doc} nodeId={sel.id} readOnly={readOnly} onRenamed={(id) => selection.select({ kind: 'node', id })} />
+            <Inspector g={g} doc={doc} nodeId={sel.id} permissions={permissions} readOnly={readOnly} onRenamed={(id) => selection.select({ kind: 'node', id })} />
             {def && <Connections def={def} sel={sel} readOnly={readOnly} onRemove={(b) => void g.applyOps([removeOp(b)])} />}
           </>
         )}

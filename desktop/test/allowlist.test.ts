@@ -11,6 +11,7 @@ describe('renderer route allowlist (ADR-0021)', () => {
       ['POST', '/runs/4af0e02b-4f3d-44f2-844d-37d46bb03cad/cancel'],
       ['GET', '/approvals'],
       ['POST', '/graphs/validate'],
+      ['POST', '/graphs/permissions'],
       ['POST', '/graphs/open'],
       ['POST', '/graphs/stat'],
       ['POST', '/graphs/edit'],
@@ -125,6 +126,13 @@ describe('renderer request bodies name a graph only by grant or text (ADR-0021, 
     }
     for (const body of [{ path: '/x.yaml' }, { PATH: '/x.yaml' }, { grant: 'g', path: '/x.yaml' }, { text: 't', path: '/x.yaml' }]) {
       expect(isBodyAllowed('POST', '/graphs/validate', body), JSON.stringify(body)).toBe(false)
+    }
+  })
+
+  it('[F3.9c] sends the permissions route a grant only: no text, path or policy mode', () => {
+    expect(isBodyAllowed('POST', '/graphs/permissions', { grant: 'g1' })).toBe(true)
+    for (const body of [{ text: 't' }, { grant: 'g1', text: 't' }, { path: '/x.yaml' }, { grant: 'g1', PATH: '/x.yaml' }, { grant: 'g1', policy_mode: 'audit' }, undefined]) {
+      expect(isBodyAllowed('POST', '/graphs/permissions', body), JSON.stringify(body)).toBe(false)
     }
   })
 

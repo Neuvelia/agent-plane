@@ -97,4 +97,16 @@ describe('no graph rules in the renderer', () => {
     const hits = inspector.filter((s) => !s.p.endsWith('fieldText.ts')).filter((s) => /config\??\.(command|adapter|workspace|task|kind|prompt|check_id|allowed_paths)\b|config\[['"`][a-z_]+['"`]\]/.test(s.text)).map((s) => s.p)
     expect(hits).toEqual([])
   })
+
+  // F3.9c (ADR-0039): permissions, their states and sources are the engine's answer. No renderer file reads a
+  // graph's policy to evaluate it, and only the translation table names an enforcement state.
+  it('[F3.9c-AC2] imports and holds no policy evaluation', () => {
+    // Comments and the field descriptor ids ('node.config.policy') are not code that reads a policy.
+    const read = (text: string) => text.replace(/^\s*\/\/.*$/gm, '').replace(/'node\.config\.policy[\w.]*'/g, '')
+    const hits = sources.filter((s) => /\b(config|definition|def)\??(\.policy\b|\[['"]policy['"]\])|ReadGraphPolicy|EffectiveMode/.test(read(s.text))).map((s) => s.p)
+    expect(hits).toEqual([])
+    // `contained` is left out: it is also a word of the blast radius.
+    const naming = sources.filter((s) => !/[\\/]i18n[\\/]/.test(s.p) && /\b(prevented|delegated|unobserved|unenforceable)\b:|['"`](prevented|delegated|unobserved|unenforceable)['"`]/.test(s.text)).map((s) => s.p.split(/[\\/]/).pop())
+    expect(naming).toEqual(['permissionsText.ts'])
+  })
 })

@@ -71,6 +71,7 @@ export function useNewRun(initialGraph: ChosenGraph | undefined, onStarted: (run
     pickRepository: (node: string, root: string) => session.pickRepository(node, root),
     cancelPending: () => session.cancelPending(),
     savePending: () => void session.savePending(),
+    recheck: () => session.recheck(),
     review: () => session.review(),
     back: () => session.back(),
     run: () => void session.run(onStarted),
