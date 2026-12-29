@@ -129,7 +129,7 @@ function Problem({ outcome }: { outcome: ResumeOutcome }) {
         </ul>
       )}
       <p className="mu run-resume-engine">
-        {t('resume.engine', { code: outcome.code })} <SafeText text={outcome.message} />
+        {t('resume.engine')} <SafeText text={outcome.message} />
       </p>
     </div>
   )

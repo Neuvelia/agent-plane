@@ -1137,6 +1137,90 @@ async function keptShellLog(app, page, graphDir) {
   return { app, page }
 }
 
+// roadmap: F3.3a-AC10
+// F3.3a: "Make runs resumable" is switched on, the engine is killed while the second step runs, the
+// engine is restarted and the run is resumed: the finished step does not run again. The second step
+// waits for a release file (bounded to 60 s), so its process outlives the killed engine until the test
+// lets it go. Screenshots of the button and the dialog are taken on the way.
+// Not on Windows, where there is no resume. Returns the new app.
+async function resumeInterrupted(app, page, graphDir) {
+  stepReached('resume: switch on Make runs resumable')
+  const recordingFile = path.join(work, 'user', 'recording.json')
+  const setResumable = async (want) => {
+    await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-recording"]')
+    await page.waitForSelector('[data-testid="resumable-record"]:not([disabled])')
+    assert.equal(await page.isChecked('[data-testid="resumable-record"]'), !want)
+    await page.focus('[data-testid="resumable-record"]')
+    await page.keyboard.press('Space')
+    await until(`resumable ${want} saved`, () => JSON.parse(fs.readFileSync(recordingFile, 'utf8')).resumable === want)
+    await closeApp(app, 'resume: restart after the setting')
+    ;({ app, page } = await launch())
+    await page.waitForSelector('[data-testid="inbox"]')
+  }
+  await setResumable(true)
+
+  const file = (name) => path.join(work, `resume-${name}`)
+  const lines = (name) => (fs.existsSync(file(name)) ? fs.readFileSync(file(name), 'utf8').split('\n').filter(Boolean).length : 0)
+  const sh = (script) => `{command: /bin/sh, args: ["-c", ${q(script)}]`
+  const wait = `echo $$ > ${q(file('pid'))}; echo ran >> ${q(file('second'))}; i=0; while [ ! -f ${q(file('release'))} ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done`
+  const graph = path.join(graphDir, 'resume-e2e.yaml')
+  fs.writeFileSync(graph, `schema_version: 0\nid: resume-e2e\ninputs: {}\nnodes:\n  first:\n    type: shell\n    config: ${sh(`echo ran >> ${q(file('first'))}; printf kept`)}}\n    outputs: {stdout: {type: string, required: true}}\n  second:\n    type: shell\n    inputs: {in: {type: string, required: true}}\n    config: ${sh(wait)}, input_env: {in: IN}}\nedges:\n  - {from: first.outputs.stdout, to: second.inputs.in}\noutputs: {}\n`)
+
+  stepReached('resume: the engine dies while the second step runs')
+  await stubOpenDialog(app, graph)
+  await page.click('[data-testid="nav-new"]')
+  await page.click('[data-testid="choose"]')
+  await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
+  await page.click('[data-testid="run"]')
+  await until('the second step to start', () => lines('second') === 1)
+  const runsOf = async () => (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.filter((r) => r.graph_id === 'resume-e2e')
+  const runId = (await runsOf())[0].run_id
+  process.kill(sidecarPid(app), 'SIGKILL') // only the engine below this app
+  // The engine is opened again from the app: the step's process still holds handles of this app, so
+  // closing the app now would wait for that process.
+  await page.waitForSelector('[data-testid="engine-notice"]', { timeout: 15000 })
+  await page.click('[data-testid="engine-restart"]')
+  await page.waitForSelector('[data-testid="engine-notice"]', { state: 'detached', timeout: 30000 })
+  await page.click('[data-testid="nav-inbox"]')
+
+  stepReached('resume: refused while the step of the dead engine still runs')
+  await page.locator('[data-testid="inbox-item"]', { hasText: 'resume-e2e' }).click()
+  const button = '[data-testid="run-resume-button"]'
+  await page.waitForSelector(button)
+  await shot(page, '16-resume-button')
+  await page.click(button)
+  await page.waitForSelector('[data-testid="run-resume-problem"][data-code="E_RESUME_ORPHAN_ALIVE"]')
+  await shot(page, '17-resume-refused')
+  fs.writeFileSync(file('release'), '')
+  const pid = Number(fs.readFileSync(file('pid'), 'utf8').trim())
+  await until('the step of the dead engine to end', () => !alive(pid))
+
+  stepReached('resume: the unknown step is run again only after the person says so')
+  await page.click('[data-testid="inbox-open-run"]')
+  await waitRunStatus(page, 'interrupted')
+  await page.click(button)
+  await page.waitForSelector('[data-testid="resume-confirm"]')
+  assert.deepEqual(await page.locator('[data-testid="resume-confirm-nodes"] li').allTextContents(), ['second'])
+  // The screenshot shows the dialog once its entry animation is over.
+  await page.evaluate(() => Promise.all(document.querySelector('[data-testid="resume-confirm"]').getAnimations({ subtree: true }).map((a) => a.finished)))
+  await shot(page, '18-resume-confirm')
+  await page.keyboard.press('Enter') // the focus starts on Cancel
+  await page.waitForSelector('[data-testid="resume-confirm"]', { state: 'detached' })
+  assert.equal((await runsOf())[0].status, 'interrupted')
+  assert.equal(lines('second'), 1, 'Cancel runs nothing')
+  await page.click(button)
+  await page.dblclick('[data-testid="resume-confirm-yes"]')
+  await waitRunStatus(page, 'succeeded', 20000)
+  const after = await runsOf()
+  assert.deepEqual(after.map((r) => [r.run_id, r.status, r.resume_count]), [[runId, 'succeeded', 1]], 'the same run, resumed once')
+  assert.equal(lines('first'), 1, 'the finished step did not run again')
+  assert.equal(lines('second'), 2)
+  await shot(page, '19-resume-finished')
+  await setResumable(false)
+  return { app, page }
+}
+
 // F2.13 slice D: the repository list end to end, with its own repositories (ADR-0063). One path holds
 // a marker that must never reach the run store, the capability report or "Copy diagnostics".
 // Relaunches the app twice and returns the new one; every entry it adds is removed again.
@@ -2483,7 +2567,7 @@ async function secondStart(previous) {
     await page.keyboard.press('Space')
     await page.waitForSelector('[data-testid="values-saved"]')
     assert.equal(await page.isChecked('[data-testid="values-record"]'), true)
-    assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')), { version: 1, enabled: true, redactEnv: [], diffs: false, shellLogs: false })
+    assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')), { version: 1, enabled: true, redactEnv: [], diffs: false, shellLogs: false, resumable: false })
     assert.equal(await page.inputValue('[data-testid="values-redact-env"]'), 'NOT_SAVED_YET', 'a toggle must not discard a typed draft')
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'values-record', 'focus stays on the switch')
     await page.fill('[data-testid="values-redact-env"]', 'not a name!')
@@ -2743,6 +2827,7 @@ async function secondStart(previous) {
     if (!win) ({ app, page } = await agentRunToSuccess(app, page, graphDir))
     if (!win) ({ app, page } = await loginShellKeys(app, page))
     if (!win) ({ app, page } = await repositoryList(app, page, graphDir))
+    if (!win) ({ app, page } = await resumeInterrupted(app, page, graphDir))
 
     ;({ app, page } = await unsavedOnLeave(app, page, graphDir))
     // A fresh app: unsavedOnLeave ends on a page with its own dialog stubs.

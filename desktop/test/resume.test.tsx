@@ -42,11 +42,11 @@ const uncertain: Answer = { status: 409, body: { error: { code: 'E_RESUME_UNCERT
 const refused = (code: string): Answer => ({ status: 409, body: { error: { code, message: `${code}: engine words` } } })
 
 /** The story bridge with an interrupted run, counting every resume request main would receive. */
-function engine(answers: (Answer | 'hang' | 'unreachable')[], availability: ResumeAvailability | null = { available: true }) {
+function engine(answers: (Answer | 'hang' | 'unreachable')[], availability: ResumeAvailability | null = { available: true }, error?: string) {
   const state: { sent: unknown[] } = { sent: [] }
   const real = answers.filter((x): x is Answer => typeof x !== 'string')
   const b = createBridge({
-    runs: [{ summary: summaryOf(cut, 'interrupted'), graph, yaml: '', events: [...cut], ending: 'end', resume: { availability: availability ?? undefined, answers: real, after: resumed } }],
+    runs: [{ summary: { ...summaryOf(cut, 'interrupted'), error }, graph, yaml: '', events: [...cut], ending: 'end', resume: { availability: availability ?? undefined, answers: real, after: resumed } }],
   })
   const request = b.request
   b.request = (async (...args: Parameters<typeof request>) => {
@@ -223,6 +223,13 @@ describe('the Resume control', () => {
     engine([], null)
     await inspector()
     expect(at('run-resume')).toBeNull()
+  })
+
+  it('[F3.3a-AC6] shows why the engine says the run stopped again, beside the button', async () => {
+    engine([], { available: true }, 'no node was started: the worktree could not be removed')
+    await inspector()
+    expect(at('run-resume-engine-error')!.textContent).toBe('no node was started: the worktree could not be removed')
+    expect(button()).not.toBeNull()
   })
 
   it('[F3.3a-AC6] shows the warnings of an accepted resume', async () => {
