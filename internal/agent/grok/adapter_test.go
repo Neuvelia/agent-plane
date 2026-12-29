@@ -54,8 +54,8 @@ func repoIn(t *testing.T, d string) string {
 // helpFlags is the fake CLI's --help text. ASSUMED(spike): the real text differs.
 var helpFlags = strings.Join(requiredFlags, " ")
 
-// fakeVersion is the fake CLI's --version output. ASSUMED(spike): the real
-// format is not known.
+// fakeVersion is the fake CLI's --version output: a bare token, an accepted
+// form. The recorded real line is covered in detect_test.go.
 const fakeVersion = "1.0.92"
 
 // Redacted, plausible stream-json records. ASSUMED(spike): Claude Code-like

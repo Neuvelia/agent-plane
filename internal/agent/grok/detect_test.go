@@ -77,6 +77,24 @@ func TestDetectReadsTheRecordedVersionLine(t *testing.T) {
 	}
 }
 
+// The recorded version line is read, and the CLI that prints it still has no
+// --no-telemetry, so Detect stays closed for it.
+// roadmap: F1.2e-AC4
+func TestDetectRefusesTheRecordedVersionWithoutTheTelemetrySwitch(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the Grok Build adapter")
+	help := strings.ReplaceAll(helpFlags, "--no-telemetry", "")
+	script := "#!/bin/sh\ncase \"$*\" in *--version*) echo 'grok 1.0.122 (6601fc1d2a9d)';; *--help*) echo '" + help + "';; esac\n"
+	binary := filepath.Join(t.TempDir(), "grok")
+	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: binary}.Detect(context.Background())
+	var diagnostic *Error
+	if report.Available || !errors.As(err, &diagnostic) || diagnostic.Code != "unsupported_capability" {
+		t.Fatalf("detect=%+v err=%v: want grok_unsupported_capability", report, err)
+	}
+}
+
 // newVersionProbe is an adapter over a fake CLI that prints line for --version
 // and every required flag for --help.
 func newVersionProbe(t *testing.T, line string) Adapter {
