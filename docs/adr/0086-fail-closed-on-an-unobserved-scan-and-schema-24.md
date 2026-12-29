@@ -72,7 +72,11 @@ an unresolved merge, or the machine has no Git evidence (Windows). The diagnosti
 remedy, and `secret_policy_denied`. Nothing starts, no secret is read and no event is written. The check extends the Git
 answer the permissions report already takes once per run with one listing of the index; it reads no file, because a full
 snapshot would double the cost of the window. Decision 1 therefore stays as the fallback for an untracked nested
-repository, an unreadable file and a window that becomes unreadable later. A node a resume keeps is not checked. Audit mode, the report's schema and the event schema do not change.
+repository, an unreadable file and a window that becomes unreadable later. A node a resume keeps is not checked. The
+report's schema and the event schema do not change. Audit mode still refuses nothing, but uses the same Git answer:
+`paths.write` in a repository with a submodule or an unresolved merge is now `unobserved` and records no violation;
+before, it was `detected` with a recorded `scan_unobserved`. The answer is taken once, before the run: a merge that an
+earlier node resolves does not make later writes `detected`.
 Consequence: a graph whose earlier node creates the repository in which a later node uses a secret is refused in enforce
 mode.
 

@@ -143,7 +143,7 @@ func leakNodeIn(cwd string) string {
 // Requirement 10 (#455 decision 1 = A): an enforce run refuses, before anything
 // starts, a node that holds a secret where Git cannot show what it changed:
 // outside Git, below the repository root, in a repository without a commit or
-// in one with a submodule.
+// in one with a submodule or an unresolved merge.
 // The refusal names the remedy; nothing is stored. Audit mode runs the same node.
 //
 // roadmap: F3.9-AC12
@@ -156,9 +156,7 @@ func TestRunEnforceRefusesASecretItCannotScanFor(t *testing.T) {
 	}
 	unborn := plainDir(t)
 	isolationGit(t, unborn, "init", "-q")
-	submodule := scanRepo(t)
-	isolationGit(t, submodule, "update-index", "--add", "--cacheinfo", "160000,"+isolationGit(t, submodule, "rev-parse", "HEAD")+",mod")
-	for name, cwd := range map[string]string{"outside git": plainDir(t), "below the root": below, "no commit": unborn, "submodule": submodule} {
+	for name, cwd := range map[string]string{"outside git": plainDir(t), "below the root": below, "no commit": unborn, "submodule": submoduleRepo(t), "unresolved merge": unmergedRepo(t)} {
 		t.Run(name, func(t *testing.T) {
 			marker := filepath.Join(t.TempDir(), "started")
 			node := "  w:\n    type: shell\n    config: {command: /bin/sh, args: [-c, 'touch \"$0\"', " + quote(marker) + "], cwd: " + quote(cwd) + ", secret_env: {GH_TOKEN: tok}, policy: {network: on}}\n"
