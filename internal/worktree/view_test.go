@@ -195,3 +195,29 @@ func TestBuildViewCancelledWritesNoRef(t *testing.T) {
 		t.Fatal("a cancelled build created the ref")
 	}
 }
+
+// roadmap: F3.1b-AC11
+func TestBuildViewRefusesAMergeDriver(t *testing.T) {
+	f := newFixture(t)
+	a := viewUnit(t, f, "a", "", writes(t, "a.txt", "A\n"))
+	gitIn(t, f.src, "config", "merge.custom.driver", "true")
+	_, err := f.mgr.BuildView(context.Background(), f.pre, viewRef(t, "n"), []ViewUnit{a})
+	wantCode(t, err, CodeFilterDriver)
+	if refExists(t, f, viewRef(t, "n")) {
+		t.Fatal("a refused build created the ref")
+	}
+}
+
+// Git counts a symbolic ref to a missing branch as absent and would write the
+// view over it.
+func TestBuildViewRefusesASymbolicRef(t *testing.T) {
+	f := newFixture(t)
+	a := viewUnit(t, f, "a", "", writes(t, "a.txt", "A\n"))
+	ref := viewRef(t, "n")
+	gitIn(t, f.src, "symbolic-ref", ref, "refs/heads/missing")
+	_, err := f.mgr.BuildView(context.Background(), f.pre, ref, []ViewUnit{a})
+	wantCode(t, err, CodeIntegrate)
+	if got := gitIn(t, f.src, "symbolic-ref", ref); got != "refs/heads/missing" {
+		t.Fatalf("the symbolic ref is now %q", got)
+	}
+}

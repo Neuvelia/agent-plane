@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -44,6 +45,21 @@ func TestLandlockConfinesAShellInItsView(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A Shell in a view with network: off has no network and still reads the files
+// of the view through Git.
+//
+// roadmap: F3.1b-AC7
+func TestNetworkOffInAView(t *testing.T) {
+	requireNetworkNamespaces(t)
+	f := newShellIsolationFixture(t)
+	script := "if " + loopbackListener(t) + " 2>/dev/null; then exit 1; fi; test -f made.txt && git status >/dev/null"
+	text := strings.Replace(viewGraphText(f.source, script, ", policy: {network: off}"), "n:\n    type: shell\n    config: {command: /bin/sh,", "n:\n    type: shell\n    config: {command: /bin/bash,", 1)
+	stdout, stderr, exit := runGolden(t, f.binary, "run", writeGraph(t, text), "--worktree-root", f.root, "--policy-mode", "enforce", "--json")
+	if exit != exitOK {
+		t.Fatalf("exit = %d: %s\n%s", exit, stderr, stdout)
 	}
 }
 

@@ -90,3 +90,15 @@ func TestViewUnitsAreBoundedAndCloned(t *testing.T) {
 		t.Fatal("the clone shares its units")
 	}
 }
+
+// A view is built before the first attempt of its node.
+func TestViewConflictBelongsToNoAttempt(t *testing.T) {
+	e := viewEvent(SchemaVersion, WorkspaceConflict, WorkspaceConflictPayload{UnitRef: "refs/tarmind/r/units/a-1", UnitCommit: viewSHA, TipCommit: viewSHA, Paths: []string{"a.txt"}, Stage: WorkspaceStageView})
+	if err := e.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	e.AttemptID = "at"
+	if e.Validate() == nil {
+		t.Error("a view conflict with an attempt was accepted")
+	}
+}
