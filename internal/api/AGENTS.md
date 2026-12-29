@@ -40,7 +40,8 @@ document or event contract.
   gets it in `StartRequest`; zero means the default.
 - Keep the listener on `127.0.0.1` with an ephemeral port, every route behind
   the bearer-token and exact `Host` checks, and responses without CORS headers.
-  Keep request bodies bounded and reject unknown JSON fields. Do not log the
+  Keep request bodies bounded, reject unknown JSON fields and data after the
+  one JSON value (`decodeSingleJSON` in `body.go`). Do not log the
   token, graph text or unredacted input.
 - In the production `serve` composition, the store append precedes the hub
   sink, so clients see only events accepted by the store. Preserve that
@@ -182,6 +183,7 @@ authentication mechanism.
   the real catalogue: `cmd/tarmind/catalogue_test.go`.
 - CLI composition: `cmd/tarmind/serve_test.go`; CLI/API diagnostic parity:
   `cmd/tarmind/validation_test.go`.
+- Body rules common to every route (one JSON value, caps): `body_test.go`.
 - Capability routes, single flight and body rules: `capabilities_test.go`;
   detection itself: `internal/capability/capability_test.go`.
   `engine.max_concurrency` (`{default, limit}`, both the `serve --max-concurrency`
