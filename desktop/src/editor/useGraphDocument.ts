@@ -475,17 +475,29 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   )
 
   // "Keep mine": overwrite what is on disk now, knowing its hash. If the file is
-  // gone (or someone created it), the choice is to create or replace it.
+  // gone (or someone created it), the choice is to create or replace it. It takes
+  // its turn with the other saves (saveQueue.ts): two writes never start from one hash (#553).
   const keepMine = useCallback(async () => {
-    const c = docRef.current?.conflict
-    if (!c) return
-    if (c.kind === 'changed') await saveWith(c.currentHash)
-    else if (c.kind === 'gone') await saveWith(null)
-    else {
-      const stat = await statDocument(docRef.current!.grant)
-      await saveWith(stat?.exists ? (stat.hash ?? null) : null)
-    }
-  }, [saveWith])
+    const grant = docRef.current?.grant
+    if (grant === undefined || !docRef.current?.conflict) return
+    await saves.run(grant, async (begin, again) => {
+      begin()
+      const current = docRef.current
+      const conflict = current?.conflict
+      // A save succeeded while this one waited. Only text typed since is left to write; a Save may have joined this turn.
+      if (!conflict) return current?.grant === grant && (!isDirty(current) || saveWith(current.savedHash))
+      // A conflict found since is shown, and asked about anew.
+      if (again) return false
+      let base = conflict.kind === 'changed' ? conflict.currentHash : null
+      if (conflict.kind === 'exists') {
+        setBusy('saving')
+        const stat = await statDocument(grant).finally(() => setBusy(null))
+        if (docRef.current?.grant !== grant) return false
+        base = stat?.exists ? (stat.hash ?? null) : null
+      }
+      return saveWith(base)
+    })
+  }, [saveWith, saves])
 
   const reload = useCallback(async () => {
     const current = docRef.current

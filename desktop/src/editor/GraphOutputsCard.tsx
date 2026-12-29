@@ -21,8 +21,10 @@ export function GraphOutputsCard({ g, def, readOnly }: Props) {
   const uid = useId()
   const rows = outputRows(def)
   const choices = outputChoices(def)
-  const [name, setName] = useState('')
-  const [from, setFrom] = useState('')
+  const [entry, setEntry] = useState({ name: '', from: '' })
+  const { name, from } = entry
+  // From the state as it is then: an answer or another change may come before the next render.
+  const change = (part: Partial<typeof entry>) => setEntry((now) => ({ ...now, ...part }))
   const [refusal, setRefusal] = useState<string | null>(null)
   const errorId = `${uid}-error`
 
@@ -73,15 +75,13 @@ export function GraphOutputsCard({ g, def, readOnly }: Props) {
               e.preventDefault()
               if (!name.trim() || !from) return
               void send([{ op: 'set_graph_output', id: name.trim(), from }], t('editor.graphOutputs.announce.set', { name: name.trim(), from })).then((ok) => {
-                if (ok) {
-                  setName('')
-                  setFrom('')
-                }
+                // Emptied as one entry: the next one can keep the same source (#548).
+                if (ok) setEntry((now) => (now.name === name && now.from === from ? { name: '', from: '' } : now))
               })
             }}
           >
-            <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('editor.graphOutputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphOutputs.newName')} data-testid="add-graph-output-name" />
-            <select className="input mono" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('editor.graphOutputs.source')} data-testid="add-graph-output-source">
+            <input data-entry className="input mono" value={name} onChange={(e) => change({ name: e.target.value })} aria-label={t('editor.graphOutputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphOutputs.newName')} data-testid="add-graph-output-name" />
+            <select className="input mono" value={from} onChange={(e) => change({ from: e.target.value })} aria-label={t('editor.graphOutputs.source')} data-testid="add-graph-output-source">
               <option value="">{t('editor.graphOutputs.sourcePlaceholder')}</option>
               {choices.map((ref) => (
                 <option key={ref} value={ref}>

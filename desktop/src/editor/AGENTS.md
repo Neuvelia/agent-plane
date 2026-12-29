@@ -59,7 +59,8 @@ before changing a document, operation or save flow.
   file. On focus, a clean draft may reload an outside change; a dirty draft
   presents a conflict. Save, Save and run and Save on the way out write only through
   `settleAndWrite`: it waits for the changes of that graph already sent, stops with the reason
-  when one was refused, and stops silently when another graph is open by then. `Keep mine` uses the reported current hash for a
+  when one was refused, and stops silently when another graph is open by then. `Keep mine` takes a turn in the
+  same queue (`saveQueue.ts`, #553); when a save succeeded while it waited, it writes only text typed since then. It uses the reported current hash for a
   changed file, `null` to recreate a missing file, or a fresh stat result
   when another file appeared. `Reload` replaces draft and history. Guard
   leaving with unsaved text.
@@ -133,6 +134,7 @@ and the F2.4 Issues panel are present; F2.3 E5a.2-E5a.3 (Bindings panel, graph i
 - Draft/history, stale validation and run gating: `desktop/test/editor-doc.test.ts`.
 - Edits made faster than the engine answers (which wait, which are dropped): `desktop/test/edit-queue.test.tsx`.
 - Save and Save and run with a change unanswered or a write in progress: `desktop/test/save-waits.test.tsx`.
+- "Keep mine" pressed again, its disabled state and a newer conflict: `desktop/test/keep-mine.test.tsx`.
 - Editor v2 header, status bar, drawer and step cards: `desktop/test/editor-v2.test.tsx`, `desktop/test/card-model.test.ts`; artboard stories `Design*` in `editor.stories.tsx`.
 - The plus: `desktop/test/add-after.test.tsx`; the same batches against the edit package in
   `internal/adapter/yamlgraph/edit/add_after_test.go` (fixture `add-after-batches.json`). A preview without a

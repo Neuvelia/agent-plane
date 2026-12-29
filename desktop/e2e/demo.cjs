@@ -2120,6 +2120,8 @@ async function secondStart(previous) {
     await stubOpen(inspected)
     await page.click('[data-testid="nav-editor"]')
     await inGraphMenu('editor-open', 'key')
+    // The graph left open before also has a step "build": wait for this one, or the step list opens in the old one.
+    await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('id: inspect'))
     await page.waitForSelector('[data-testid="node-build"]')
     await key('find-step')
     await key('list-node-build')
