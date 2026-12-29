@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"agentplane/internal/domain/events"
 	"agentplane/internal/domain/graph"
 	"agentplane/internal/domain/run"
 	"agentplane/internal/runtime"
@@ -11,7 +12,8 @@ import (
 
 // Wherever the log fails, a granted node whose scan window was opened ends with
 // one secret_in_workspace result: a loop stopped between two attempts reports
-// that its workspace was not scanned (F3.8 requirement 13).
+// that its workspace was not scanned (F3.8 requirement 13), and the policy records
+// the gap (#455).
 func TestResumableLoopReportsItsScanWhereverTheLogFails(t *testing.T) {
 	attempts := func(failAt int) (*failingLog, *fakeScanner, scanRun) {
 		log, scanner := &failingLog{failAt: failAt}, &fakeScanner{}
@@ -38,6 +40,9 @@ func TestResumableLoopReportsItsScanWhereverTheLogFails(t *testing.T) {
 			unscanned++
 			if reference := checks[0].Evidence[0].Reference; reference == nil || reference.Reason != "scan_not_completed" {
 				t.Errorf("failAt %d: check %+v, want scan_not_completed", failAt, checks[0])
+			}
+			if violations := violationsOf(got.events, "work"); len(violations) != 1 || violations[0].Reason != events.PolicyReasonScanUnobserved || violations[0].Outcome != events.PolicyOutcomeRecorded {
+				t.Errorf("failAt %d: violations %+v, want one recorded scan_unobserved", failAt, violations)
 			}
 		}
 	}

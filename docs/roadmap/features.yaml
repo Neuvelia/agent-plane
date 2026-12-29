@@ -3865,7 +3865,7 @@ features:
       - "Confinement by the operating system (F3.9b)."
     decisions: ["ADR-0029", "ADR-0085", "ADR-0086"]
     divergences:
-      - text: "Open follow-ups: refusing an unobservable secret scan at preflight, and the trace of a node that is never accepted."
+      - text: "Open follow-up: refusing an unobservable secret scan at preflight (#455 decision 1)."
         issue: 455
     tasks: [330, 331, 376, 399, 407, 414, 448, 455]
     note: "Tasks T1-T7 of the F3.9 spec, all implemented. Their criteria and evidence are F3.9-AC3 to F3.9-AC14. Added on 2026-12-29 (#495 D5 = A)."

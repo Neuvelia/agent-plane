@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"agentplane/internal/adapter/system"
@@ -44,7 +45,7 @@ func secretScanReasons(emitted *[]events.Event) []string {
 // then did not schedule: the open window must become an unobserved result.
 func TestOpenScanWindowOfFinishedNodeIsRecordedUnobserved(t *testing.T) {
 	m, emitted := scanTestMachine()
-	m.scans.store("a", scanSession{window: noopWindow{}, secrets: true})
+	m.scans.store("a", scanSession{window: noopWindow{}, permissions: []string{events.PolicyPermissionSecrets}})
 	m.closeUnscannedWindows(context.Background(), []completedNode{{id: "a"}}, nil)
 	if got := secretScanReasons(emitted); len(got) != 1 || got[0] != "secret_scan_unobserved" {
 		t.Fatalf("reasons = %v, want one secret_scan_unobserved", got)
@@ -82,13 +83,68 @@ func TestOpenWriteOnlyWindowIsClosedWithoutASecretResult(t *testing.T) {
 
 func TestOpenScanWindowIsDroppedSilentlyOnCancellation(t *testing.T) {
 	m, emitted := scanTestMachine()
-	m.scans.store("a", scanSession{window: noopWindow{}, secrets: true})
+	m.scans.store("a", scanSession{window: noopWindow{}, permissions: []string{events.PolicyPermissionSecrets}})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	m.closeUnscannedWindows(ctx, []completedNode{{id: "a"}}, nil)
 	if got := secretScanReasons(emitted); len(got) != 0 {
 		t.Fatalf("reasons = %v, want none after cancellation", got)
 	}
+}
+
+// A window closed after its node ended leaves a policy violation too (#455
+// decision 2 = A): recorded in audit mode, blocked in enforce mode, one per
+// permission the window was opened for, and the settled failure stays.
+//
+// roadmap: F3.9-AC12
+func TestOpenScanWindowOfFinishedNodeIsAPolicyViolation(t *testing.T) {
+	both := []string{events.PolicyPermissionSecrets, events.PolicyPermissionPathsWrite}
+	cases := []struct {
+		name, mode        string
+		failure           run.FailureKind
+		permissions, want []string
+	}{
+		{"audit", events.PolicyModeAudit, run.FailureTimeout, both, []string{"secrets recorded", "paths_write recorded"}},
+		{"enforce", events.PolicyModeEnforce, run.FailureTimeout, both[:1], []string{"secrets blocked"}},
+		{"already blocked", events.PolicyModeEnforce, run.FailurePolicyBlocked, both[:1], nil},
+		{"no policy record", "", run.FailureTimeout, both, nil},
+		{"no open window", events.PolicyModeEnforce, run.FailureTimeout, nil, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m, emitted := scanTestMachine()
+			m.nodes["a"].Failure = &run.Failure{NodeID: "a", Kind: tc.failure}
+			if tc.mode != "" {
+				m.policy = map[string]events.PolicyEvaluatedPayload{"a": {Mode: tc.mode}}
+			}
+			if tc.permissions != nil {
+				m.scans.store("a", scanSession{window: noopWindow{}, permissions: tc.permissions})
+			}
+			m.closeUnscannedWindows(context.Background(), []completedNode{{id: "a"}}, nil)
+			if got := unobservedViolations(t, emitted); !slices.Equal(got, tc.want) {
+				t.Errorf("violations = %q, want %q", got, tc.want)
+			}
+			if kind := m.nodes["a"].Failure.Kind; kind != tc.failure {
+				t.Errorf("failure kind = %s, want the settled %s", kind, tc.failure)
+			}
+		})
+	}
+}
+
+func unobservedViolations(t *testing.T, emitted *[]events.Event) []string {
+	t.Helper()
+	var found []string
+	for _, e := range *emitted {
+		violation, ok := e.Payload.(events.PolicyViolationPayload)
+		if !ok {
+			continue
+		}
+		if e.NodeRunID != "nr-a" || violation.Reason != events.PolicyReasonScanUnobserved {
+			t.Errorf("violation = %+v of node run %s, want scan_unobserved of nr-a", violation, e.NodeRunID)
+		}
+		found = append(found, violation.Permission+" "+violation.Outcome)
+	}
+	return found
 }
 
 func TestFinishScanWithoutWindowIsUnobservedNotAPanic(t *testing.T) {
