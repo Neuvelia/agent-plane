@@ -16,7 +16,7 @@ import (
 
 func requireLandlock(t *testing.T) {
 	t.Helper()
-	testenv.RequireLandlock(t, confine.Available())
+	testenv.RequireProbedLandlock(t, confine.Available())
 }
 
 func confinedGraphText(dir, script string) string {

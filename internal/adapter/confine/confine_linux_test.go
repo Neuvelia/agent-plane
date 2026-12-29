@@ -25,7 +25,7 @@ func TestMain(m *testing.M) {
 
 func requireLandlock(t *testing.T) {
 	t.Helper()
-	testenv.RequireLandlock(t, Available())
+	testenv.RequireProbedLandlock(t, Available())
 }
 
 type outcome struct {

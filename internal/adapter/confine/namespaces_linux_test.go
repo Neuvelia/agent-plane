@@ -21,7 +21,7 @@ import (
 
 func requireNetworkNamespaces(t *testing.T) {
 	t.Helper()
-	testenv.RequireNetworkNamespaces(t, NetworkAvailable(context.Background()))
+	testenv.RequireProbedNetworkNamespaces(t, NetworkAvailable(context.Background()))
 }
 
 // listeners opens one listener of each kind and returns the environment that

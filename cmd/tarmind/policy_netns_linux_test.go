@@ -24,7 +24,7 @@ import (
 
 func requireNetworkNamespaces(t *testing.T) {
 	t.Helper()
-	testenv.RequireNetworkNamespaces(t, confine.NetworkAvailable(context.Background()))
+	testenv.RequireProbedNetworkNamespaces(t, confine.NetworkAvailable(context.Background()))
 }
 
 // loopbackListener is a listener of the test and the shell script that connects
