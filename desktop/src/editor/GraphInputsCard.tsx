@@ -3,6 +3,7 @@ import { useI18n } from '../i18n'
 import { Button, Card, StateMessage } from '../ui/primitives'
 import { AddBindingForm } from './AddBindingForm'
 import { removeOp } from './bindings'
+import { clearSubmitted } from './clearSubmitted'
 import { graphInputRows } from './graphData'
 import { describeChange, PORT_TYPES, type Change } from './inspector/model'
 import { KEPT, TextCommit } from './inspector/TextCommit'
@@ -147,7 +148,7 @@ export function GraphInputsCard({ g, def, readOnly }: Props) {
             onSubmit={(e) => {
               e.preventDefault()
               if (!name.trim()) return
-              void send([{ op: 'add_graph_input', id: name.trim(), type, required }], t('editor.graphInputs.announce.added', { name: name.trim() })).then((ok) => ok === true && setName(''))
+              void send([{ op: 'add_graph_input', id: name.trim(), type, required }], t('editor.graphInputs.announce.added', { name: name.trim() })).then((ok) => ok === true && setName(clearSubmitted(name)))
             }}
           >
             <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('editor.graphInputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphInputs.newName')} data-testid="add-graph-input-name" />

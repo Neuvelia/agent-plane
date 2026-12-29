@@ -3901,7 +3901,7 @@ features:
     decisions: ["ADR-0029", "ADR-0094"]
     divergences: []
     tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094, proposed): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), a CI job with TARMIND_REQUIRE_LANDLOCK=1 is open. T9-T11 not started."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9-T11 not started."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived

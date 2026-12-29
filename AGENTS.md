@@ -141,7 +141,7 @@ secret found in the workspace (`secret_in_workspace`) or a scan window that cann
 be read (`scan_unobserved`) blocks the node in enforce mode, and preflight refuses a
 node that holds a secret where that window could not open. In enforce mode on
 Linux with Landlock version 3 or newer, a Shell node's `paths.write` is held by the kernel
-(F3.9b T8, ADR-0094 proposed): the command and its descendants can write only below the named
+(F3.9b T8, ADR-0094): the command and its descendants can write only below the named
 directories, to a private `TMPDIR` and to `/dev/null`, `/dev/zero` and `/dev/full`, and they get no
 terminal. It is not a sandbox (limits in the ADR), and there is no namespace confinement (T9). An isolated Agent's change outside
 `paths.write` is never integrated in enforce mode (F3.9a T7; a check, not a

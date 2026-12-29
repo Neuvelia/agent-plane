@@ -1,6 +1,6 @@
 # ADR-0094 - Landlock confines the writes of a Shell node
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-29)
 **Date:** 2026-12-29
 **Amends:** ADR-0029 (decision 8, Shell `paths.write` on Linux)
 
@@ -124,5 +124,5 @@ Landlock. Audit runs are unchanged. The platform probe reports Landlock only fro
 `TestLandlockHelperRejectsTamperedArgv`, `TestUnprovenRestrictionStartsNothing` and `TestConfinedChildIsCancelled`.
 For the terminal, on a real pseudo terminal: `TestUnprotectedStepCanTypeIntoTheTerminal` (the attack works without
 protection), `TestConfinedStepCannotTypeIntoTheTerminal`, `TestStepWithoutControllingTerminalCannotTypeIntoIt` and
-`TestTerminalAsStandardStreamIsRefused`. They skip on a machine without Landlock; with `TARMIND_REQUIRE_LANDLOCK` set they fail instead. A CI job that sets it is
-still to be added by the owners.
+`TestTerminalAsStandardStreamIsRefused`. They skip on a machine without Landlock; with `TARMIND_REQUIRE_LANDLOCK` set they fail instead. The Linux
+CI job sets it.
