@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"io"
 	"path/filepath"
 
@@ -55,7 +54,7 @@ func parseResume(args []string, table adapterTable, stdout, stderr io.Writer) (r
 	}
 	request := resumeRequest{runID: runID, storeDir: *dir, adapters: adapters, selection: resume.Selection{Retry: retry, Approve: approve, Reject: reject}}
 	request.output = runOutput{command: resumeName, jsonMode: *jsonMode, watch: *watch, stdout: stdout, stderr: stderr}
-	fs.Visit(func(f *flag.Flag) { request.storeGiven = request.storeGiven || f.Name == "store-dir" })
+	request.storeGiven = flagGiven(fs, "store-dir")
 	return request, nil
 }
 
@@ -82,7 +81,7 @@ func resumeCommand(ctx context.Context, goos string, args []string, stdout, stde
 	runStore := store.Store{Dir: dir}
 	held, err := runStore.Reopen(request.runID)
 	if err != nil {
-		return request.output.fail(request.failureOf(reopenFailure(err)))
+		return request.output.fail(request.failureOf(explainUnknownRun(reopenFailure(err), request.runID, dir)))
 	}
 	// Releases the lock on every path that appends nothing.
 	defer func() { _ = held.Close() }()

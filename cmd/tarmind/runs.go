@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 
 	"github.com/Neuvelia/tarmind/internal/store"
 )
@@ -23,6 +26,9 @@ func runsCommand(ctx context.Context, sub string, args []string, stdout, stderr 
 	}
 	request := runsRequest{name: name, store: store.Store{Dir: *dir}, jsonMode: *jsonMode}
 	if sub == "list" {
+		if flagGiven(fs, "store-dir") {
+			warnMissingStore(*dir, stderr)
+		}
 		return listRuns(request, stdout, stderr)
 	}
 	return showRun(ctx, request, runID, stdout, stderr)
@@ -41,6 +47,55 @@ type runsRequest struct {
 	name     string
 	store    store.Store
 	jsonMode bool
+}
+
+// flagGiven reports whether the command line set the flag name.
+func flagGiven(fs *flag.FlagSet, name string) bool {
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == name })
+	return given
+}
+
+// warnMissingStore tells a person that the store they named does not exist. An
+// empty list stays a success: the exit code and stdout are contracts. The
+// default store is not reported, because it is missing until the first run.
+func warnMissingStore(dir string, stderr io.Writer) {
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		// A failed warning changes nothing in the list, so it is not an error.
+		_, _ = fmt.Fprintf(stderr, "warning: the store directory %s does not exist, so it holds no runs; check --store-dir\n", shownDirectory(dir))
+	}
+}
+
+// shownDirectory is dir for a message: absolute, because a wrong working
+// directory is a common reason for a missing store.
+func shownDirectory(dir string) string {
+	if absolute, err := filepath.Abs(dir); err == nil {
+		dir = absolute
+	}
+	return terminalSafe(dir)
+}
+
+// unknownRunError is an unknown run ID as a person reads it: it adds the store
+// that was searched and what to do.
+type unknownRunError struct {
+	runID, storeDir string
+	cause           error
+}
+
+func (e *unknownRunError) Error() string {
+	return fmt.Sprintf("run %s: no such run in the store %s; check the ID with `tarmind runs list` on the same store, or name another store with --store-dir", e.runID, shownDirectory(e.storeDir))
+}
+
+func (e *unknownRunError) Unwrap() error { return e.cause }
+
+// explainUnknownRun returns err unless it says that the store holds no run
+// runID. A malformed ID keeps its own error: no store can hold it.
+func explainUnknownRun(err error, runID, storeDir string) error {
+	unknown := errors.Is(err, store.ErrNoRun) || errors.Is(err, store.ErrRunNotFound)
+	if !unknown || !store.ValidRunID(runID) {
+		return err
+	}
+	return &unknownRunError{runID: runID, storeDir: storeDir, cause: err}
 }
 
 func listRuns(request runsRequest, stdout, stderr io.Writer) int {
@@ -62,6 +117,7 @@ func listRuns(request runsRequest, stdout, stderr io.Writer) int {
 func showRun(ctx context.Context, request runsRequest, runID string, stdout, stderr io.Writer) int {
 	record, err := request.store.Read(runID)
 	if err != nil {
+		err = explainUnknownRun(err, runID, request.store.Dir)
 		return commandError(request.name, "error", "input", err, nil, request.jsonMode, stdout, stderr, exitRun)
 	}
 	processes := showProcessReport(ctx, request.store, record.Summary)
