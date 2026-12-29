@@ -675,8 +675,8 @@ version uses a `sha256-v0:` prefix so a future algorithm can be distinguished.
 - A graph definition is exactly one YAML document.
 - Anchors, aliases and merge keys are read, within limits: no value contains
   itself, values nest at most 200 deep (counted through aliases), and aliases add
-  at most 100,000 values (plus one per input byte). A document over a limit is a
-  parse error that names the line (ADR-0001 amendment).
+  at most 100,000 values (plus one per input byte) and about 8 MB of text. A
+  document over a limit is a parse error that names the line (ADR-0001 amendments).
 - `schema_version` is required, must be a YAML integer, and schemas 0 and 1
   are supported. Any other version is rejected with the unsupported-version
   error, which is also how an older build rejects a v1 graph.
