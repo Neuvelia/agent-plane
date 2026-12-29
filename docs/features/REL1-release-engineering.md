@@ -70,9 +70,9 @@ The GitHub repository is renamed by the owner after this change is merged.
 
 ## Supported platforms for the first release
 
-Linux (amd64, arm64) and macOS (arm64, amd64). On Windows the Codex adapter
-(`internal/agent/codex/adapter.go`) and the Gate command (`internal/gate/command.go`)
-fail closed by design, so Agent and Gate nodes do not run there. A Windows
+Linux (amd64, arm64) and macOS (arm64, amd64). Windows is not a supported platform: Agent nodes and `runs resume` do not work there, and no validation record covers a run on Windows.
+The Agent adapters fail closed there by design (`internal/agent/codex/adapter.go`,
+`internal/agent/cliproc/detect.go`). A Windows
 release is allowed only after a feature spec defines Windows process-tree
 termination and the CI Windows job is green. Until then no Windows binary or
 installer is published, and public copy must not claim Windows support.
@@ -120,8 +120,10 @@ installer is published, and public copy must not claim Windows support.
     builds, prerequisites). `docs/release.md` is a maintainer runbook (cut a tag,
     what the workflow does, how to roll back by deleting a draft).
 11. **Truthful limits.** The release notes template and the install docs state the
-    current limits: shared workspace without isolation, no resume after a restart,
-    unsigned builds, supported platforms.
+    current limits: nodes share one workspace unless a loop Agent or loop Shell unit
+    opts in to `isolation: worktree` (F3.1, F3.1c; Linux and macOS; not a sandbox);
+    an interrupted run can be resumed only if it was started with `--resumable`
+    (F3.3; Linux and macOS; no desktop control); unsigned builds; supported platforms.
 
 12. **Contributions.** Outside contributions are accepted only after the author
     signs a Contributor License Agreement that lets the owner license the
