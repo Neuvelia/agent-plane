@@ -35,9 +35,10 @@ type Admission struct {
 // Admit applies requirements 9 and 10 to a report. In audit mode nothing is
 // refused and every grant is admitted. In enforce mode a requested permission
 // that this machine can only detect, not observe or not enforce at all is
-// policy_unenforceable; a node holding a secret must declare network; and a
-// node with either fault has none of its grants admitted (secret_policy_denied,
-// one per secret). Nodes are visited in report order, which is ID order.
+// policy_unenforceable, and so is a secret whose node works where nothing can
+// show that the secret stayed out of the files (#455 decision 1); a node holding
+// a secret must declare network; and a node with any of these faults has none of
+// its grants admitted (secret_policy_denied, one per secret). Nodes are visited in report order, which is ID order.
 func Admit(report Report) Admission {
 	admission := Admission{Denied: map[string]bool{}}
 	if report.Mode != events.PolicyModeEnforce {
@@ -50,7 +51,7 @@ func Admit(report Report) Admission {
 		}
 		for _, secret := range node.Secrets {
 			faults = append(faults, Fault{
-				Code: CodeSecretPolicyDenied, Node: node.ID, Path: "nodes." + node.ID + ".config.secret_env",
+				Code: CodeSecretPolicyDenied, Node: node.ID, Path: secretEnvPath(node.ID),
 				Message:    fmt.Sprintf("node %q: secret %q is not delivered because the node fails policy preflight", node.ID, secret),
 				Suggestion: "fix the policy findings of this node; nothing is resolved for a denied secret",
 			})
@@ -79,6 +80,13 @@ func nodeFaults(node NodeReport) []Fault {
 			Suggestion: remedy(node.Type, permission.Name),
 		})
 	}
+	if node.secretsUnobserved {
+		faults = append(faults, Fault{
+			Code: CodeUnenforceable, Node: node.ID, Path: secretEnvPath(node.ID),
+			Message:    fmt.Sprintf("node %q holds a secret and its workspace cannot be checked for it", node.ID),
+			Suggestion: "on Linux or macOS, run the node with its cwd at the root of a Git work tree that has a commit, or with isolation: worktree; or use audit mode, which records the gap and does not block",
+		})
+	}
 	if len(node.Secrets) > 0 && !networkDeclared {
 		faults = append(faults, Fault{
 			Code: CodeSecretNetworkUndeclared, Node: node.ID, Path: "nodes." + node.ID + ".config.policy.network",
@@ -88,6 +96,8 @@ func nodeFaults(node NodeReport) []Fault {
 	}
 	return faults
 }
+
+func secretEnvPath(nodeID string) string { return "nodes." + nodeID + ".config.secret_env" }
 
 // policyKeyPath is the graph path of a permission's key.
 func policyKeyPath(nodeID, permission string) string {

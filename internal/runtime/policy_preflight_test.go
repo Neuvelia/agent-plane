@@ -49,6 +49,11 @@ func (p fakeProber) Probe(context.Context) (permissions.Facts, error) {
 	return p.facts, nil
 }
 
+// anyWorkTree is a WorkTreeProber that finds a Git work tree everywhere.
+type anyWorkTree struct{}
+
+func (anyWorkTree) WorkTreeRoot(context.Context, string) bool { return true }
+
 // loggedResolver records that a secret was read, then delegates.
 type loggedResolver struct {
 	*fakeResolver
@@ -90,7 +95,7 @@ func withPolicy(def *graph.Definition, id string, policy map[string]any) *graph.
 
 func policyOptions(resolver SecretResolver, sink *persisted, mode graph.PolicyMode, facts permissions.Facts) Options {
 	options := sink.options(resolver)
-	options.Policy = PolicyOptions{Mode: mode, Prober: fakeProber{facts: facts}, Paths: testRoots{}}
+	options.Policy = PolicyOptions{Mode: mode, Prober: fakeProber{facts: facts}, WorkTrees: anyWorkTree{}, Paths: testRoots{}}
 	return options
 }
 
@@ -163,7 +168,7 @@ func TestEnforceSecretWithoutDeclaredNetworkFailsPreflight(t *testing.T) {
 	sink, exec, resolver := &persisted{}, newReceiver(), ghResolver()
 	def := withPolicy(ghDefinition(), "a", map[string]any{"commands": []any{"true"}})
 	def.Policy = graph.PolicyConfig{"mode": "audit"}
-	options := policyOptions(resolver, sink, graph.PolicyModeEnforce, permissions.Facts{})
+	options := policyOptions(resolver, sink, graph.PolicyModeEnforce, permissions.Facts{GitEvidence: true})
 	options.Policy.Mechanisms = permissions.Mechanisms{ShellLauncherChecks: true}
 	diagnostics := requirePolicyPreflight(t, def, options, sink, exec, "policy_secret_network_undeclared", "secret_policy_denied")
 	if diagnostics[0].Location.Path != "nodes.a.config.policy.network" || !strings.Contains(diagnostics[1].Message, `"gh_token"`) {
@@ -174,7 +179,7 @@ func TestEnforceSecretWithoutDeclaredNetworkFailsPreflight(t *testing.T) {
 	}
 
 	declared := withPolicy(ghDefinition(), "a", map[string]any{"network": "on"})
-	evaluated := policyEvents(t, runPolicyGraph(t, declared, policyOptions(ghResolver(), &persisted{}, graph.PolicyModeEnforce, permissions.Facts{})))
+	evaluated := policyEvents(t, runPolicyGraph(t, declared, policyOptions(ghResolver(), &persisted{}, graph.PolicyModeEnforce, permissions.Facts{GitEvidence: true})))
 	if payload := evaluated["a"]; payload.Mode != "enforce" || !payload.Applied || len(payload.Secrets) != 1 || !payload.Secrets[0].Resolved {
 		t.Fatalf("declared network on admits the secret: %+v", payload)
 	}
@@ -319,7 +324,7 @@ func TestEnforcePreflightFailureEmitsNoEvents(t *testing.T) {
 	sink, exec, resolver := &persisted{}, newReceiver(), ghResolver()
 	def := withPolicy(ghDefinition(), "a", map[string]any{"network": "off"})
 	def.Policy = graph.PolicyConfig{"mode": "enforce"}
-	options := policyOptions(resolver, sink, graph.PolicyModeAudit, permissions.Facts{UserNamespaces: true})
+	options := policyOptions(resolver, sink, graph.PolicyModeAudit, permissions.Facts{UserNamespaces: true, GitEvidence: true})
 	options.Policy.Report = func(permissions.Report) error { t.Error("report shown for a failed preflight"); return nil }
 	requirePolicyPreflight(t, def, options, sink, exec, "policy_unenforceable", "secret_policy_denied")
 	if resolver.callCount() != 0 {

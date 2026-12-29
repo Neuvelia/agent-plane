@@ -39,6 +39,10 @@ type NodeReport struct {
 	// Warnings are audit-mode preflight findings that block nothing; absent
 	// when there is none, so a report without one is unchanged.
 	Warnings []Warning `json:"warnings,omitempty"`
+	// secretsUnobserved is true for a node holding a secret whose workspace this
+	// machine cannot scan for it (F3.8 requirement 13). Only Admit reads it; it
+	// is not part of the report contract.
+	secretsUnobserved bool
 }
 
 // Warning is one audit-mode preflight finding of a node. Its message names the
@@ -84,6 +88,7 @@ func BuildForRunner(definition *graph.Definition, runner graph.PolicyMode, machi
 			return Report{}, err
 		}
 		node.Secrets = secretNames(grants[id])
+		node.secretsUnobserved = len(node.Secrets) > 0 && !machine.observes(id)
 		report.Nodes = append(report.Nodes, node)
 	}
 	return report, nil

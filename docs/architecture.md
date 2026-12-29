@@ -380,7 +380,8 @@ base commit and the merged tree with the previous tip. Either gives a `blocked` 
 node in enforce mode (`scan_unobserved`, a red `execution_policy` Check Result, `policy_blocked`) and is recorded as a
 `scan_unobserved` violation in audit mode, while the F3.8 check stays green `secret_scan_unobserved`. A window closed
 unread after its node ended gives the same violation after `node_finished`, with no red `execution_policy` check and an
-unchanged failure kind (#455).
+unchanged failure kind (#455). In enforce mode preflight already refuses a node that holds a secret where that window
+could not open (`policy_unenforceable`, #455).
 
 ## Run provenance, test commands and abandoned executors (schema 15)
 

@@ -63,6 +63,12 @@ type Machine struct {
 	WorkTrees map[string]bool
 }
 
+// observes reports whether Git evidence can show what node id changed: the rule
+// under which its scan window opens (F3.8 requirement 13).
+func (m Machine) observes(id string) bool {
+	return m.Facts.GitEvidence && m.WorkTrees[id]
+}
+
 // WorkTreeProber tells whether F1.8 Git evidence can observe the writes made
 // in a node's directory. It must be side-effect free and bounded.
 type WorkTreeProber interface {

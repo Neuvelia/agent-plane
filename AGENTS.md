@@ -138,7 +138,8 @@ with the red `execution_policy` Check Result and failure kind `policy_blocked`,
 in audit mode it is only recorded. Audit mode detects Shell `paths.write` when the
 node's cwd is the root of a Git work tree and records out-of-scope writes. A
 secret found in the workspace (`secret_in_workspace`) or a scan window that cannot
-be read (`scan_unobserved`) blocks the node in enforce mode. There is no Landlock
+be read (`scan_unobserved`) blocks the node in enforce mode, and preflight refuses a
+node that holds a secret where that window could not open. There is no Landlock
 or namespace confinement (F3.9b). An isolated Agent's change outside
 `paths.write` is never integrated in enforce mode (F3.9a T7; a check, not a
 sandbox), and the Windows tests have not been run.
