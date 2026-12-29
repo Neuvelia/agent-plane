@@ -924,6 +924,7 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesRemovesOnlyWhatIsHeldElsewhere"
+          - "cmd/tarmind/worktreesinspect_unix_test.go::TestWorktreesRemovesAnUntouchedCheckoutOfAnySettings"
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsEveryKindOfContentUntilAsked"
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesDoesNotCountAReplacementAsAHolder"
           - "internal/app/cleanup/verdict_test.go::TestContentHeldNowhereElseNeedsTheFlag"

@@ -132,7 +132,7 @@ func TestWorktreesSeesChangesThatARepositorySettingWouldHide(t *testing.T) {
 			must(t, os.Chmod(filepath.Join(path, "base.txt"), 0o700))
 		}},
 		"autocrlf": {"core.autocrlf=true", func(t *testing.T, path string) {
-			writeText(t, filepath.Join(path, "base.txt"), "base\r\n")
+			writeText(t, filepath.Join(path, "base.txt"), "base\r\nmore\r\n")
 		}},
 	}
 	for name, tc := range cases {
@@ -144,6 +144,34 @@ func TestWorktreesSeesChangesThatARepositorySettingWouldHide(t *testing.T) {
 			tc.change(t, a.Path)
 			report, _ := f.report(t)
 			wantItem(t, worktreeOf(t, report, "a"), cleanup.Unintegrated, cleanup.Uncommitted)
+		})
+	}
+}
+
+// An untouched worktree is the checkout that the repository's settings for line
+// endings and links wrote, not a change.
+//
+// roadmap: F3.1-AC5
+func TestWorktreesRemovesAnUntouchedCheckoutOfAnySettings(t *testing.T) {
+	for setting, checkedOut := range map[string]string{"core.autocrlf=true": "base\r\n", "core.eol=crlf": "base\r\n", "core.symlinks=false": "base\n"} {
+		t.Run(setting, func(t *testing.T) {
+			f := newCleanupFixture(t)
+			must(t, os.Symlink("base.txt", filepath.Join(f.source, "link")))
+			if setting == "core.eol=crlf" {
+				writeText(t, filepath.Join(f.source, ".gitattributes"), "base.txt text\n")
+			}
+			isolationGit(t, f.source, "add", "--all")
+			isolationGit(t, f.source, "commit", "-q", "-m", "link")
+			key, value, _ := strings.Cut(setting, "=")
+			isolationGit(t, f.source, "config", key, value)
+			_, path := f.unchanged(t)
+			got, err := os.ReadFile(filepath.Join(path, "base.txt"))
+			must(t, err)
+			if string(got) != checkedOut {
+				t.Fatalf("checked out %q, so the case shows nothing", got)
+			}
+			f.report(t, "--remove")
+			mustBeGone(t, path)
 		})
 	}
 }

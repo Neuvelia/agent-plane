@@ -35,8 +35,8 @@ may delete and for what it does when it does not know.
    code and its guards (mounts, replaced directory, changed `.git` file). Tarmind never runs `git worktree prune`,
    and never touches a branch, the index or a worktree that it cannot prove to be a run's. The worktree is walked,
    without following links and ignored directories included, when it is judged and again right before it is
-   removed. Git reads it with settings that the repository's configuration cannot change, and no command runs a
-   program that the configuration names.
+   removed. The repository's settings that would hide a change are overridden; those for line endings and links
+   apply, because the checkout wrote the files with them. No command runs a program that the configuration names.
 7. Every item has its own result. The exit status is non-zero when something that `--remove` set out to remove was
    not removed.
 8. Linux and macOS only, like worktree isolation itself; elsewhere the command says so and does nothing.
@@ -92,6 +92,9 @@ Cons:
   by hand.
 - A merge that rewrites commits (squash, cherry-pick) leaves the run's commits uncontained, so its refs need
   `--include-unintegrated`.
+
+- Something written into a worktree between the last check and the deletion is deleted with it. The run is
+  finished and locked, so only another program can do that.
 
 ## Compatibility and migration
 

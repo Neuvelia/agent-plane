@@ -11,11 +11,12 @@ import (
 )
 
 // inspectionConfig overrides the repository's settings that would hide a
-// difference from an inspection or change what a commit's ancestors are. No
+// difference from an inspection or change what a commit's ancestors are. The
+// settings for line endings and links stay the repository's: the checkout wrote
+// the files with them, so without them an untouched file would look changed. No
 // inspection command reads log.*, so none runs a signature program.
 var inspectionConfig = []string{
-	"-c", "core.ignoreCase=false", "-c", "core.fileMode=true", "-c", "core.symlinks=true",
-	"-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "core.safecrlf=false",
+	"-c", "core.ignoreCase=false", "-c", "core.fileMode=true", "-c", "core.safecrlf=false",
 	"-c", "core.sparseCheckout=false", "-c", "core.untrackedCache=false", "-c", "core.splitIndex=false",
 	"-c", "index.sparse=false", "-c", "add.ignoreErrors=false", "-c", "core.commitGraph=false",
 }
