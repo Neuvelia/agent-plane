@@ -97,7 +97,8 @@ refused. Nothing publishes.
 2. Update `CHANGELOG.md` before that commit, not after the tag.
 3. `git tag -a v0.1.0-alpha.1 -m "Tarmind 0.1.0-alpha.1" COMMIT && git push origin v0.1.0-alpha.1`
 4. Wait for the workflow, open the draft, and download the files from it. Run `sha256sum -c SHA256SUMS` and
-   `gh attestation verify FILE --owner Neuvelia`, and compare with a local `make release-archives` of that commit.
+   `gh attestation verify FILE --repo Neuvelia/agent-plane
+   --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml`, and compare with a local `make release-archives` of that commit.
 5. Edit the notes if needed and publish by hand.
 
 For a trial of the workflow use a version you will not publish, such as `v0.0.1-rc.1`. The draft and the tag can be

@@ -321,7 +321,8 @@ func TestNotesStateTheLimitsAndEveryFile(t *testing.T) {
 	if err := run(&notes, []string{"notes", testTag}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"pre-release for testing", "SHA256SUMS", "not a sandbox", "not signed", "--resumable", "isolation: worktree", "Linux and macOS"}
+	want := []string{"pre-release for testing", "SHA256SUMS", "not a sandbox", "not signed", "--resumable", "isolation: worktree", "Linux and macOS",
+		"--repo Neuvelia/agent-plane --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml"}
 	for _, platform := range targets {
 		want = append(want, "`"+platform.archiveName(testVersion)+".tar.gz`")
 	}
