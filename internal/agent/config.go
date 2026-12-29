@@ -73,6 +73,9 @@ func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeCo
 			return cfg, errors.New(`config.isolation must be "none" or "worktree"`)
 		}
 	}
+	if err := graph.ValidateWorkspaceView(node.Config); err != nil {
+		return cfg, fmt.Errorf("config.%w", err)
+	}
 	if literal, present := node.Config["task"]; present {
 		value, ok := literal.(string)
 		if !ok || strings.TrimSpace(value) == "" {

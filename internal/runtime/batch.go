@@ -44,7 +44,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			m.endUnlogged(ctx, id)
 			continue
 		}
-		if m.isolation.nodes[id] && m.worktrees[id] == nil {
+		if m.needsWorktree(id) {
 			if e := m.prepareIsolated(ctx, id); e != nil {
 				m.endUnprepared(ctx, id, e)
 				continue

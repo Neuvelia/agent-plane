@@ -179,6 +179,8 @@ var _ runtime.NodeWorkspaces = (*gitWorkspaces)(nil)
 
 var _ runtime.ResumeWorkspaces = (*gitWorkspaces)(nil)
 
+var _ runtime.WorkspaceViews = (*gitWorkspaces)(nil)
+
 // nodeWorkspaces is gitWorkspaces working for one node: its Create and
 // Integrate record their Git processes as that node's (ADR-0083).
 type nodeWorkspaces struct {
@@ -215,6 +217,34 @@ func (n nodeWorkspaces) Integrate(ctx context.Context, s runtime.WorkspaceSource
 	}
 	res, err := m.Integrate(ctx, n.source(s), tipRef, recordedTip, worktree.Unit(unit))
 	return runtime.WorkspaceIntegration{Conflict: res.Conflict, ConflictPaths: res.ConflictPaths, Omitted: res.Omitted, TipCommit: res.TipCommit, ChangedPaths: res.ChangedPaths, OutOfScope: res.OutOfScope, OutOfScopeByMerge: res.OutOfScopeByMerge}, err
+}
+
+// ViewRef implements runtime.WorkspaceViews.
+func (*gitWorkspaces) ViewRef(runID, nodeID string) (string, error) {
+	return worktree.ViewRef(runID, nodeID)
+}
+
+// BuildView implements runtime.WorkspaceViews.
+func (n nodeWorkspaces) BuildView(ctx context.Context, s runtime.WorkspaceSource, ref string, units []runtime.ViewUnit) (runtime.WorkspaceView, error) {
+	m, err := n.manager()
+	if err != nil {
+		return runtime.WorkspaceView{}, err
+	}
+	inputs := make([]worktree.ViewUnit, len(units))
+	for i, unit := range units {
+		inputs[i] = worktree.ViewUnit(unit)
+	}
+	result, err := m.BuildView(ctx, n.source(s), ref, inputs)
+	view := runtime.WorkspaceView{Commit: result.Commit}
+	if c := result.Conflict; c != nil {
+		view.Conflict = &runtime.ViewConflict{Unit: c.Unit, TipCommit: c.TipCommit, Paths: c.Paths, Omitted: c.Omitted}
+	}
+	return view, err
+}
+
+// BuildView without a node records nothing, like Integrate.
+func (g *gitWorkspaces) BuildView(ctx context.Context, s runtime.WorkspaceSource, ref string, units []runtime.ViewUnit) (runtime.WorkspaceView, error) {
+	return nodeWorkspaces{gitWorkspaces: g}.BuildView(ctx, s, ref, units)
 }
 
 // ResetIntegration implements runtime.ResumeWorkspaces.

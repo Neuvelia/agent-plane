@@ -228,7 +228,9 @@ func scopeRoot(node graph.NodeDefinition, reported permissions.NodeReport, paths
 	if reported.Type == nodeTypeAgent {
 		kind, base = events.PolicyRootWorkspace, configText(node.Config, "workspace")
 	}
-	if node.Config["isolation"] == "worktree" { // loop Agent (F3.1) or loop Shell (F3.1c)
+	// A loop Agent (F3.1) or loop Shell (F3.1c) with isolation, or a node that
+	// runs in a view (F3.1b).
+	if node.Config["isolation"] == "worktree" || node.Config[graph.WorkspaceViewKey] == graph.WorkspaceViewIntegrated {
 		kind = events.PolicyRootWorktree
 	}
 	rules := declaredWriteRules(reported)

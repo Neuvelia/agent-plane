@@ -222,6 +222,10 @@ type runMachine struct {
 	workspaces map[string]workspaceIdentity
 	isolation  isolationPlan
 	worktrees  map[string]*isolatedWorkspace
+	// integrated and views are what views are built from and what was built
+	// (view_node.go).
+	integrated []integratedUnit
+	views      map[string]builtView
 	// abandoned are the worktrees of node runs given up by a resume that are
 	// still on disk.
 	abandoned  []run.RetainedWorkspace
@@ -375,6 +379,7 @@ func buildRunMachine(ctx context.Context, definition *graph.Definition, options 
 		attemptIDs:  options.IDs,
 		clock:       options.Clock,
 		worktrees:   map[string]*isolatedWorkspace{},
+		views:       map[string]builtView{},
 		limits:      options.TimeLimits,
 		concurrency: effectiveConcurrency(options),
 		shellLogs:   options.ShellLogs,

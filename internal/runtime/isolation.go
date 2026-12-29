@@ -33,7 +33,8 @@ const (
 )
 
 // WorkspaceSource is the repository an isolated run starts from; BaseSHA is
-// resolved once by WorkspaceManager.Preflight.
+// resolved once by WorkspaceManager.Preflight. Create receives the view commit
+// as BaseSHA for a node with a view (F3.1b).
 type WorkspaceSource struct {
 	Root    string
 	BaseSHA string
@@ -78,6 +79,9 @@ type IntegrationUnit struct {
 	// Rules, when set, are the only paths the unit may change (F3.9
 	// requirement 15); nil restricts nothing.
 	Rules *scope.Rules
+	// Base is the merge base of the unit when its worktree was created at a
+	// view commit (F3.1b); empty means the base commit of the run.
+	Base string
 }
 
 // WorkspaceManager is the consumer-owned port to Git worktree isolation. The
@@ -111,8 +115,11 @@ type isolationPlan struct {
 	source  WorkspaceSource
 	nodes   map[string]bool
 	guard   sourceGuard
-	// placements holds the resolved directories of every isolated node.
+	// placements holds the resolved directories of every node with a worktree.
 	placements map[string]nodePlacement
+	// views holds, for each node with workspace_view: integrated, the upstream
+	// units its files include (view.go).
+	views map[string]map[string]bool
 }
 
 func (p isolationPlan) active() bool { return len(p.nodes) > 0 }
@@ -182,11 +189,15 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 	if err != nil {
 		return isolationPlan{}, err
 	}
+	views, err := viewNodes(d, nodes)
+	if err != nil {
+		return isolationPlan{}, err
+	}
 	timeout := options.CleanupTimeout
 	if timeout <= 0 {
 		timeout = defaultCleanupTimeout
 	}
-	plan := isolationPlan{manager: options.Workspaces, policy: policy, timeout: timeout, nodes: nodes}
+	plan := isolationPlan{manager: options.Workspaces, policy: policy, timeout: timeout, nodes: nodes, views: views}
 	if !plan.active() {
 		return plan, nil
 	}
@@ -199,6 +210,9 @@ func preflightIsolation(ctx context.Context, d *graph.Definition, options Option
 		return plan, err
 	}
 	if plan.placements, err = placeNodes(ctx, d, ids, plan); err != nil {
+		return plan, err
+	}
+	if err := placeViews(ctx, d, &plan); err != nil {
 		return plan, err
 	}
 	plan.guard = captureSourceGuard(gitstate.WithLineEndings(ctx, plan.source.LineEndings), plan.source.Root)
@@ -281,6 +295,10 @@ type isolatedWorkspace struct {
 	// doubt is why a directory of an earlier process is not provably the node
 	// run's own (F3.3); it is then never removed.
 	doubt error
+	// base is the view commit the worktree was created at, empty for the base
+	// commit of the run; view marks an ephemeral view, never integrated.
+	base string
+	view bool
 }
 
 // isolationError carries a fixed, safe diagnostic code; the wrapped manager
@@ -297,11 +315,20 @@ func (e *isolationError) DiagnosticCode() string { return e.code }
 // prepareIsolated creates the node's worktree and records it. It runs on the
 // coordinator, serially, so event order is deterministic.
 func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
-	handle, err := m.isolation.managerFor(id).Create(ctx, m.isolation.source, string(m.result.RunID), string(m.nodes[id].NodeRunID))
+	source, view := m.isolation.source, builtView{}
+	if m.isolation.views[id] != nil {
+		built, err := m.buildView(ctx, id)
+		if err != nil {
+			return err
+		}
+		view, source.BaseSHA = built, built.commit
+	}
+	handle, err := m.isolation.managerFor(id).Create(ctx, source, string(m.result.RunID), string(m.nodes[id].NodeRunID))
 	if err != nil {
 		return &isolationError{code: "E_WORKSPACE_CREATE", err: fmt.Errorf("creating isolated workspace for node %q: %w", id, err)}
 	}
 	prepared := events.WorkspacePreparedPayload{BaseSHA: m.isolation.source.BaseSHA, Mode: events.WorkspaceModeWorktree, Path: handle.Path(), SourceRoot: m.isolation.source.Root}
+	view.describe(&prepared)
 	if err := prepared.Validate(); err != nil {
 		// A handle the trace cannot describe is unusable; give it back.
 		if removeErr := m.removeBounded(ctx, handle); removeErr != nil {
@@ -309,7 +336,7 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 		}
 		return &isolationError{code: "E_WORKSPACE_CREATE", err: fmt.Errorf("creating isolated workspace for node %q: %w", id, err)}
 	}
-	m.worktrees[id] = &isolatedWorkspace{handle: handle, path: handle.Path()}
+	m.worktrees[id] = &isolatedWorkspace{handle: handle, path: handle.Path(), base: view.commit, view: m.isolation.ephemeral(id)}
 	m.appendEvent(events.Event{Type: events.WorkspacePrepared, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, Payload: prepared})
 	return nil
 }
@@ -358,6 +385,7 @@ func (m *runMachine) integrateIsolated(ctx context.Context, id string, attempt e
 	}
 	state.integrated = true
 	m.tipRef, m.tipCommit = tipRef, result.TipCommit
+	m.integrated = append(m.integrated, integratedUnit{nodeID: id, commit: snapshot.Commit, base: state.base})
 	m.appendEvent(events.Event{Type: events.WorkspaceIntegrated, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: attempt, Payload: integrated})
 	return true
 }
@@ -406,81 +434,6 @@ func nonNegative(n int) uint64 {
 	return uint64(n)
 }
 
-// releaseIsolated applies the retention policy to every isolated node run that
-// has reached a terminal state and not been released yet, in sorted node order.
-// It runs on the coordinator after workers have returned, so no agent process
-// of a released node is alive. It uses a context detached from cancellation:
-// a cancelled run must still clean up. Cleanup failure never changes status.
-func (m *runMachine) releaseIsolated(ctx context.Context) {
-	for _, id := range m.ids {
-		w := m.worktrees[id]
-		if w == nil || w.released {
-			continue
-		}
-		switch m.nodes[id].State {
-		case run.NodeSucceeded, run.NodeFailed, run.NodeCancelled:
-		default:
-			continue
-		}
-		w.released = true
-		remove, reason := m.retention(id, w)
-		released := events.WorkspaceReleasedPayload{Action: events.WorkspaceRetained, Reason: reason, Path: w.path}
-		if remove {
-			m.removeInto(ctx, w, &released)
-		}
-		w.retained, w.reason = released.Action == events.WorkspaceRetained, released.Reason
-		m.appendEvent(events.Event{Type: events.WorkspaceReleased, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, Payload: released})
-	}
-}
-
-// isolationResult summarizes coordinator-owned state for the run result.
-func (m *runMachine) isolationResult() *run.IsolationResult {
-	if !m.isolation.active() {
-		return nil
-	}
-	result := &run.IsolationResult{BaseSHA: m.isolation.source.BaseSHA, IntegratedRef: m.tipRef, IntegratedCommit: m.tipCommit}
-	for _, id := range m.ids {
-		w := m.worktrees[id]
-		if w == nil {
-			continue
-		}
-		if w.unitCommit != "" {
-			result.Units = append(result.Units, run.IsolatedUnit{NodeID: id, Ref: w.unitRef, Commit: w.unitCommit, Integrated: w.integrated})
-		}
-		if w.retained {
-			result.Retained = append(result.Retained, run.RetainedWorkspace{NodeID: id, Path: w.path, Reason: w.reason, CleanupAdvice: w.advice})
-		}
-	}
-	result.Retained = append(result.Retained, m.abandoned...)
-	return result
-}
-
-// retention decides whether a terminal node run's worktree is removed and why.
-func (m *runMachine) retention(id string, w *isolatedWorkspace) (remove bool, reason string) {
-	node := m.nodes[id]
-	why := events.ReleaseError
-	switch {
-	case w.integrated && node.State == run.NodeSucceeded:
-		why = events.ReleaseIntegrated
-	case w.conflict:
-		why = events.ReleaseConflict
-	case node.State == run.NodeCancelled:
-		why = events.ReleaseCancelled
-	case node.Failure != nil && node.Failure.Kind == run.FailureNeedsIntervention:
-		why = events.ReleaseExhausted
-	}
-	switch m.isolation.policy {
-	case RetainNever:
-		if why != events.ReleaseIntegrated {
-			why = events.ReleasePolicyNever
-		}
-		return true, why
-	case RetainAlways:
-		return false, events.ReleasePolicyAlways
-	}
-	return why == events.ReleaseIntegrated, why
-}
-
 // endUnprepared ends a node whose worktree could not be created: cancelled when
 // the run is being cancelled, an executor failure otherwise.
 func (m *runMachine) endUnprepared(ctx context.Context, id string, err error) {
@@ -488,6 +441,10 @@ func (m *runMachine) endUnprepared(ctx context.Context, id string, err error) {
 		m.stopNode(id)
 		return
 	}
-	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureExecutor, Err: err}
+	kind := run.FailureExecutor
+	if errors.As(err, &viewConflictError{}) {
+		kind = run.FailureNeedsIntervention
+	}
+	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: kind, Err: err}
 	m.transitionNode(id, run.NodeFailed)
 }

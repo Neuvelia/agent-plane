@@ -126,6 +126,17 @@ type IsolationResult struct {
 	IntegratedCommit string
 	Units            []IsolatedUnit
 	Retained         []RetainedWorkspace
+	// Views lists the views of nodes with workspace_view: integrated (F3.1b).
+	Views []IsolatedView
+}
+
+// IsolatedView is the view one node run read: the run base plus the units of
+// Units, merged in that order.
+type IsolatedView struct {
+	NodeID string
+	Ref    string
+	Commit string
+	Units  []string
 }
 
 // IsolatedUnit is the commit recorded for an accepted unit. Integrated is false

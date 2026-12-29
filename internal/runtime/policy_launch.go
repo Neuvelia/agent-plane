@@ -191,6 +191,11 @@ func (m *runMachine) launchFor(id string, node graph.NodeDefinition, record func
 		return LaunchRestrictions{}
 	}
 	plan.Recorded = record
+	if m.isolation.ephemeral(id) && plan.Enforce.Writes.Declared {
+		// The command runs in its view: its writes are limited there, never in
+		// the source directory preflight resolved.
+		plan.Enforce.WritesRoot = configText(node.Config, "cwd")
+	}
 	return plan
 }
 

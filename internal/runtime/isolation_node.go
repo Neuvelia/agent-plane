@@ -28,6 +28,9 @@ type nodePlacement struct {
 func (p nodePlacement) apply(n graph.NodeDefinition, path string) graph.NodeDefinition {
 	n.Config = cloneConfig(n.Config)
 	n.Config[p.key] = filepath.Join(path, p.producer)
+	if n.Loop == nil {
+		return n // a node that only reads a view (view.go)
+	}
 	loop := *n.Loop
 	loop.Gate.Config = cloneConfig(loop.Gate.Config)
 	for key, relative := range p.gate {

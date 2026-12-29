@@ -329,7 +329,7 @@ outputs only, with usage and raw provider metadata absent. See
 
 Event schema 3 added `text_delta`, `tool_call_started/finished`,
 `command_started/finished`, `file_changed`, `status` and `progress_omitted`; events are now written at
-schema 26. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
+schema 27. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
 `attempt_id`. The
 optional normalized adapter interface preserves legacy adapters and callbacks.
 Codex projects supported JSONL public item fields: completed assistant text,

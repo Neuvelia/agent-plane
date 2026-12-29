@@ -41,6 +41,7 @@ func TestConfigFieldsEqualTheExecutorForEveryKind(t *testing.T) {
 		"gate.config.command.cwd":                       dir,
 		"gate.config.command.left_input":                "left",
 		"gate.config.command.right_input":               "right",
+		"gate.config.command.workspace_view":            "integrated",
 		"gate.config.json_predicate.input":              "doc",
 		"gate.config.json_predicate.field":              []any{"result", "status"},
 		"gate.config.json_predicate.operator":           "ne",
@@ -106,5 +107,5 @@ func TestOutputPortsEqualTheExecutor(t *testing.T) {
 func TestConfigKeysArePinnedToTheSpec(t *testing.T) {
 	fieldstest.PinKeys(t, ConfigFields(), "check_id", "kind", "command", "cwd", "left_input", "right_input",
 		"input", "field", "operator", "expected", "expected_json", "allowed_paths", "mode", "workspace",
-		"args", "env_allowlist", "env", "side_effects")
+		"args", "env_allowlist", "env", "side_effects", "workspace_view")
 }

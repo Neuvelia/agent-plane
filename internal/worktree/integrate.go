@@ -18,12 +18,12 @@ type Unit struct {
 	// Commit is the snapshot of the unit, a child of the commit its worktree
 	// was created at.
 	Commit string
-	// Base is that commit, the merge base of the unit, when it is a view
-	// (F3.1b); empty means the base commit of the run.
-	Base string
 	// Rules, when set, are the only paths the unit may change (F3.9
 	// requirement 15). Empty rules allow no change; nil restricts nothing.
 	Rules *scope.Rules
+	// Base is that commit, the merge base of the unit, when it is a view
+	// (F3.1b); empty means the base commit of the run.
+	Base string
 }
 
 // base is the merge base of the unit.
