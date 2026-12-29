@@ -86,7 +86,9 @@ demos:
     status: met
     evidence:
       - "desktop/e2e/demo.cjs"
-    note: "Input i output w node detail (F2.7), diff w Attempt Compare (F2.8b) i w panelu zatwierdzenia (F2.10) są gotowe. Met by owner decision (2026-12-29, #495 D3 = A) on the Linux e2e with a fake agent CLI; macOS is #24."
+      - "desktop/test/compare-diff.test.tsx"
+      - "desktop/test/approval-diff.test.tsx"
+    note: "Input i output w node detail (F2.7), diff w Attempt Compare (F2.8b) i w panelu zatwierdzenia (F2.10) są gotowe. Met by owner decision (2026-12-29, #495 D3 = A) on the Linux e2e with a fake agent CLI; macOS is #24. The e2e records no file diffs: the diff views are covered by the component tests, not by the e2e."
   - id: D
     name: "Produkcyjność lokalna"
     text: "W połowie runa proces runnera zostaje zabity. Po restarcie accepted work nie jest powtarzany, niepewny side effect wymaga decyzji, a trace zachowuje historię sprzed awarii."
