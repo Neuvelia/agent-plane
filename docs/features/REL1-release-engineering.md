@@ -1,6 +1,6 @@
 # REL1 - Release engineering (alpha binaries and desktop installers)
 
-**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384) and the public documents (#502) implemented; the release workflow and every other target remain
+**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384) and the public documents (#502) implemented, actions pinned by commit (#501); the release workflow and every other target remain
 **Priority:** P0 for the first public preview (not a roadmap F-ID; see "Roadmap placement")
 **Target phase:** between v0.3 (Local IDE) and v0.4 (Local Production Ready)
 
@@ -240,6 +240,20 @@ Still open from #502: `docs/provider-terms.md` and the CLA (text from the owner 
 lawyer), `CODE_OF_CONDUCT.md` (owner's choice of text), and turning on GitHub private
 vulnerability reporting (owner, repository settings).
 
+## Third step: actions pinned by commit (#501)
+
+The first sentence of requirement 9, and nothing else of it: the release workflow, the
+`npm ci` rules of a release build and the provenance attestations do not exist yet, and no
+check covers workflow `permissions`.
+
+- REL1-AC9: every `uses:` in a YAML file under `.github/` and in any composite action of
+  the repository names a full 40-character commit SHA with the exact version in a comment
+  on the same line (`# v4.3.1`), or is a local `./` path. A Go test in
+  `internal/archtest` fails otherwise; it is part of `make check`, which CI runs when only
+  a workflow file changes.
+
+How to update a pin: `docs/development-workflow.md`, "CI matrix".
+
 Left for later REL1 steps (still open above): the tagged
 release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
 universal build; Linux `AppImage` and `.deb`; Developer ID signing and
@@ -301,7 +315,7 @@ spellchecker.
 - [ ] Observed with a packet capture or proxy log during the smoke test, the app
       makes no outbound request except to the loopback sidecar.
 - [ ] Workflow lint passes: all third-party actions pinned by SHA; only the
-      release job requests `contents: write`.
+      release job requests `contents: write`. (The pinning half is REL1-AC9.)
 - [ ] No Windows artifact is published and the README and release notes list
       supported platforms exactly as this spec does.
 
