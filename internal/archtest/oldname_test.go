@@ -19,8 +19,9 @@ var oldName = regexp.MustCompile("(?i)agent" + "[-_ ]?plane")
 // the command that exists.
 var oldNameRecords = regexp.MustCompile(`^(docs/adr/(00[0-8]\d|009[0-3])-|docs/adr/README\.md$|docs/validation/(F1\.2-codex-smoke|F1\.7-real-codex-demo|F2\.14-desktop-agents|F3\.1-codex-worktree-spike|F3\.1-real-codex-demo|REL1-macos-dmg)\.md$|docs/audits/|docs/roadmap/audit/|docs/superpowers/|docs/reference/full-roadmap-features\.md$|docs/features/REL1-release-engineering\.md$|experiments/run-log\.csv$|experiments/spikes/)`)
 
-// repositoryAddress is the GitHub address until the owner renames the repository.
-var repositoryAddress = regexp.MustCompile(`(?i)github\.com/neuvelia/agent` + `-plane`)
+// repositoryAddress is the GitHub repository until the owner renames it: in a
+// URL and in the arguments of `gh attestation verify`.
+var repositoryAddress = regexp.MustCompile(`(?i)(github\.com/|--repo |--signer-workflow )neuvelia/agent` + `-plane`)
 
 // oldStoreRule is the one line of .gitignore with the old name: it keeps run
 // logs of stores made before the rename out of a commit.
