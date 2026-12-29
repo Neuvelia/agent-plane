@@ -1,0 +1,72 @@
+import type { Diagnostic } from './types'
+
+// F3.9c (ADR-0039): the answer of POST /graphs/permissions, as received. The
+// engine decides every permission, source, state and blocker; this module only
+// reads the answer and derives nothing about what a permission may do.
+
+export interface Permission {
+  name: string
+  request: string
+  value: string[]
+  state: string
+  applied: boolean
+}
+
+export interface NodePermissions {
+  id: string
+  type: string
+  permissions: Permission[]
+  secrets: string[]
+  warnings?: { code: string; message: string }[]
+}
+
+export interface PermissionsReport {
+  version: number
+  mode: string
+  nodes: NodePermissions[]
+}
+
+export interface Blocker {
+  code: string
+  node: string
+  path: string
+  message: string
+  suggestion: string
+}
+
+export type Sources = Record<string, Record<string, string>>
+
+export interface PermissionsReady {
+  kind: 'ready'
+  report: PermissionsReport
+  blockers: Blocker[]
+  sources: Sources
+}
+
+/** `unsupported`: an engine without the route. Both views are then hidden. */
+export type PermissionsOutcome = PermissionsReady | { kind: 'invalid' } | { kind: 'failed' } | { kind: 'unsupported' }
+
+interface Body {
+  status?: string
+  report?: PermissionsReport
+  blockers?: Blocker[]
+  sources?: Sources
+  diagnostics?: Diagnostic[]
+}
+
+export function permissionsOutcome(status: number, body: unknown): PermissionsOutcome {
+  if (status === 404 || status === 405) return { kind: 'unsupported' }
+  const b = body as Body | null
+  if (status !== 200 || !b) return { kind: 'failed' }
+  if (b.status === 'invalid') return { kind: 'invalid' }
+  if (!Array.isArray(b.report?.nodes)) return { kind: 'failed' }
+  return { kind: 'ready', report: b.report, blockers: b.blockers ?? [], sources: b.sources ?? {} }
+}
+
+// The F3.9 report's word for a permission the graph says nothing about.
+const NOT_DECLARED = 'unrestricted (not declared)'
+
+/** How many steps say something about their permissions or hold a secret or a warning. */
+export function declaringSteps(report: PermissionsReport): number {
+  return report.nodes.filter((n) => n.secrets.length > 0 || (n.warnings?.length ?? 0) > 0 || n.permissions.some((p) => p.request !== NOT_DECLARED)).length
+}

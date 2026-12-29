@@ -41,6 +41,8 @@ export interface GraphStory {
   opened?: OpenResponse
   /** Answers a validation of typed text. */
   validate?: (text: string) => ValidateResponse
+  /** The recorded answer of POST /graphs/permissions for a text; without it the engine has no such route (404). */
+  permissions?: (text: string) => unknown
   /** Answers an operation batch with a recorded response; undefined means "the engine could not be reached". */
   edit?: (ops: { op: string }[], text: string) => { status: number; body: unknown } | undefined
   /** Validation of typed text never answers (the "validating" state). */
@@ -162,6 +164,7 @@ export function createBridge(input: BridgeData): Window['agentplane'] {
         if (g.validateFails) throw new Error('the agentplane sidecar is not running')
         return respond(200, g.validate ? g.validate(text) : { status: 'valid', diagnostics: [] }) as ApiResponse<T>
       }
+      if (method === 'POST' && path === '/graphs/permissions' && g?.permissions) return respond(200, g.permissions((body as { text: string }).text)) as ApiResponse<T>
       if (method === 'POST' && path === '/graphs/edit' && g) {
         const b = body as { ops?: { op: string }[]; text?: string }
         const answer = g.edit?.(b.ops ?? [], b.text ?? '')

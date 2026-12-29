@@ -1,0 +1,155 @@
+{
+ "blockers": [
+  {
+   "code": "policy_unenforceable",
+   "node": "build",
+   "path": "nodes.build.config.policy.paths.write",
+   "message": "node \"build\": permission paths_write is unenforceable on this machine and cannot be enforced",
+   "suggestion": "Shell write confinement needs the Landlock helper (F3.9b) on a kernel with Landlock; run in audit mode until then"
+  },
+  {
+   "code": "policy_unenforceable",
+   "node": "build",
+   "path": "nodes.build.config.policy.network",
+   "message": "node \"build\": permission network is unenforceable on this machine and cannot be enforced",
+   "suggestion": "Shell network isolation needs user and network namespaces (F3.9b); run in audit mode until then"
+  },
+  {
+   "code": "secret_policy_denied",
+   "node": "build",
+   "path": "nodes.build.config.secret_env",
+   "message": "node \"build\": secret \"token\" is not delivered because the node fails policy preflight",
+   "suggestion": "fix the policy findings of this node; nothing is resolved for a denied secret"
+  },
+  {
+   "code": "policy_unenforceable",
+   "node": "notes",
+   "path": "nodes.notes.config.policy.network",
+   "message": "node \"notes\": permission network is unenforceable on this machine and cannot be enforced",
+   "suggestion": "Shell network isolation needs user and network namespaces (F3.9b); run in audit mode until then"
+  }
+ ],
+ "diagnostics": [
+  {
+   "severity": "warning",
+   "code": "W_DECLARED_OUTPUT_UNUSED",
+   "message": "output \"decision\" on node \"review\" is not consumed",
+   "graph_id": "release-check",
+   "location": {
+    "node_id": "review",
+    "path": "nodes.review.outputs.decision"
+   },
+   "suggestion": "remove the output or bind it to an edge or graph output",
+   "line": 29
+  }
+ ],
+ "report": {
+  "version": 1,
+  "mode": "enforce",
+  "nodes": [
+   {
+    "id": "build",
+    "type": "shell",
+    "permissions": [
+     {
+      "name": "paths_write",
+      "request": "requested",
+      "value": [
+       "bin/"
+      ],
+      "state": "unenforceable",
+      "applied": false
+     },
+     {
+      "name": "network",
+      "request": "requested",
+      "value": [
+       "off"
+      ],
+      "state": "unenforceable",
+      "applied": false
+     },
+     {
+      "name": "shell",
+      "request": "requested",
+      "value": [
+       "off"
+      ],
+      "state": "prevented",
+      "applied": true
+     },
+     {
+      "name": "commands",
+      "request": "requested",
+      "value": [
+       "/usr/bin/make"
+      ],
+      "state": "prevented",
+      "applied": true
+     }
+    ],
+    "secrets": [
+     "token"
+    ]
+   },
+   {
+    "id": "notes",
+    "type": "shell",
+    "permissions": [
+     {
+      "name": "paths_write",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unenforceable",
+      "applied": false
+     },
+     {
+      "name": "network",
+      "request": "requested",
+      "value": [
+       "off"
+      ],
+      "state": "unenforceable",
+      "applied": false
+     },
+     {
+      "name": "shell",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "prevented",
+      "applied": false
+     },
+     {
+      "name": "commands",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "prevented",
+      "applied": false
+     }
+    ],
+    "secrets": []
+   },
+   {
+    "id": "review",
+    "type": "human",
+    "permissions": [],
+    "secrets": []
+   }
+  ]
+ },
+ "sources": {
+  "build": {
+   "commands": "node",
+   "network": "graph_default",
+   "paths_write": "node",
+   "shell": "node"
+  },
+  "notes": {
+   "commands": "not_declared",
+   "network": "graph_default",
+   "paths_write": "not_declared",
+   "shell": "not_declared"
+  }
+ },
+ "status": "valid"
+}

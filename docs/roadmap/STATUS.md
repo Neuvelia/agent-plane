@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 6/9 (66%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
+| 2 | Local IDE | 7/9 (77%) +2 diverged | 1/3 (33%) +1 diverged | - | partial |
 | 3 | Local Production Ready | 4/9 (44%) | 0/2 (0%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -60,7 +60,7 @@ Note: E2e obejmuje grafy shell + human oraz node Agent uruchomiony z desktopu na
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
 | [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | done | 2/2 |  |
-| [F2.2](../../docs/features/F2.2-node-inspector.md) | Node Inspector | P0 | partial | 2/2 | #184 |
+| [F2.2](../../docs/features/F2.2-node-inspector.md) | Node Inspector | P0 | done | 2/2 | #184 |
 | [F2.3](../../docs/features/F2.3-edge-data-mapping-editor.md) | Edge/Data Mapping Editor | P0 | diverged | 2/2 | #185 |
 | [F2.4](../../docs/features/F2.4-graph-validation-ui.md) | Graph Validation UI | P0 | done | 2/2 |  |
 | [F2.5](../../docs/features/F2.5-live-map.md) | Live Execution Map | P0 | done | 2/2 |  |
@@ -88,7 +88,7 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 | F3.6 | Graph Versioning i Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
-| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 12/14 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
+| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 13/14 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
 | [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | in_progress | 0/1 |  |
 
@@ -180,7 +180,7 @@ Note: Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; pol
 | [F2.3b](../../docs/features/F2.3b-json-field-selection.md) | JSON field selection in data bindings | derived | F2.3 | done | Decyzja właściciela 2026-11-29: selektor JSON Pointer (ADR-0040 opcja B), wybrana wartość nagrywana w event schema 16. |
 | [F3.1b](../../docs/features/F3.1b-downstream-file-visibility.md) | Downstream file visibility | derived | F3.1 | not_started | Baza = baza runu + zaakceptowane unity upstream (ADR-0024, decyzja 5). Spec draft, ADR-0077 proposed; proponowany opt-in `workspace_view` i brak widoków dla Human, do potwierdzenia przez właściciela. |
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | partial | ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux and macOS (CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)); AC10 stays open for Windows only (#324). |
-| [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | in_progress | ADR-0039 accepted (2026-12-29). Slice S1 done: POST /graphs/permissions (internal/api/permissions_test.go, cmd/agentplane/permissions_route_test.go). Slice S2 (desktop) open; S3 (editing) later. |
+| [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | done | ADR-0039 accepted (2026-12-29). S1: POST /graphs/permissions. S2: the inspector section and the New run panel (desktop/test/permissions.test.tsx, desktop/e2e/demo.cjs). |
 | [F1.6b](../../docs/features/F1.6b-tiered-model-ladder.md) | Tiered model ladder with a tool-less edit adapter | derived | F1.6 | in_progress | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0066 accepted przez właściciela 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers na istniejących adapterach i pola tieru w attempt_started (event schema 22); AC1 zostaje open, bo jego tekst wymaga tieru `model`, a dowody pokazują tylko drabinę na fałszywych adapterach. Brak adaptera `model`, endpointów, egress, usage i nowych rodzajów Check Result; zgoda na egress jest per node (F1.6b-Q1 = A, 2026-12-22), więc część B/C jest odblokowana decyzyjnie. Inspektor uruchomienia w desktopie pokazuje przy wybranym attempcie tier, adapter i powód eskalacji (desktop/test/attempt-tier.test.tsx). Akceptowany tier w summary.json jeszcze nie istnieje. Slice 2 (2026-12-23): parser i applier odpowiedzi SEARCH/REPLACE w internal/agent/model, jeszcze nigdzie nie podpięte; AC3 zostaje open, bo wymaga też czerwonego Check Result i feedbacku. Slice 3 (2026-12-23): prompt, kontrola egressu (zgoda i skan sekretów) i klient HTTP w internal/agent/model, nadal niepodpięte (żaden graf, flaga ani komenda nie wywoła żądania); dowody AC4-AC7 to tylko część biblioteczna, więc kryteria zostają open do czasu podpięcia. |
 | [F1.4c](../../docs/features/F1.4c-baseline-and-golden-preflight.md) | Baseline and golden preflight for loop checks | derived | F1.4 | in_progress | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0067 accepted przez właściciela 2026-12-21 (PR #208). Baseline zaimplementowany 2026-12-22 (event schema 23, poprawka ADR-0067 z tego dnia); AC4 zostaje open: golden_patch jest odrzucany w walidacji kodem E_BASELINE_GOLDEN_UNSUPPORTED. |
 | [F3.9f](../../docs/features/F3.9f-check-confinement.md) | Fail-closed confinement for test_command checks | derived | F3.9 | not_started | Z analizy adopcji vs agent-control-plane; spec (draft) i ADR-0068 accepted przez właściciela 2026-12-21 (PR #208); dzieli helper z F3.9. |
@@ -225,7 +225,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | --- | --- | --- | --- |
 | F2.12-AC3 | Grafy dla Windows uruchamiają się bez zmian na prawdziwym Windows (TestWindowsTemplatesRunUnedited, pomijany poza Windows). |  |  |
 | F3.9-AC1 | Node nie może pisać poza allowed paths w trybie enforce. |  | Częściowo (F3.9a T4 i T7): enforce odmawia w preflight (policy_unenforceable, exit 3, bez zdarzeń) zapisu Shella i Agenta bez isolation: worktree; zmiana izolowanego Agenta spoza paths.write nie trafia na ref integracji, a węzeł kończy się policy_blocked. Kryterium pozostaje otwarte: worktree nie jest sandboxem (zapis pod ścieżką bezwzględną poza nim nie jest widziany), a blokowanie samego zapisu wymaga F3.9b. |
-| F3.9-AC2 | UI pokazuje requested permissions przed runem. |  |  |
 | F3.10-AC2 | Eksport zawiera usage metadata. |  | Spełnione tylko warunkowo (F3.7 T5): eksport (runs export, JSON i kolumny usage_* CSV) zawiera usage zaakceptowanej próby wyłącznie gdy (1) run użył --record-values, (2) node Agent deklaruje output usage i (3) adapter raportuje usage. Żaden produkcyjny adapter nie raportuje usage, więc dowód używa adaptera testowego; bez któregokolwiek warunku usage jest unknown (puste). Zostaje open do decyzji o zdarzeniu z usage (F3.7-Q1, cel F3.10) i pierwszego adaptera raportującego usage; docs/features/F3.7-export.md, ADR-0075. |
 | F3.11-AC1 | Bundle nie zawiera repo contents ani sekretów domyślnie. |  | są tylko GET /capabilities i Copy diagnostics w oknie About (wersje i liczba runów, bez ścieżek; desktop/src/ui/dialogs.tsx); brak bundle'a diagnostycznego; spec docs/features/F3.11-local-diagnostics.md i ADR-0076 (proposed) opisują allowlistowy plik JSON |
 | F1.2b-AC10 | Smoke z prawdziwym CLI (wersja, run/node ID, changed path, node_evidence, pętla korekty, isolation: worktree). |  | Nie wykonany: brak CLI i klucza API; wymaga spike'u docs/validation/F1.2b-claude-code-spike.md. |
@@ -257,7 +256,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.3 | Surowy event providera nie jest dołączany jako debug payload; limity pamięci dotyczą progressu, nie logów Shell. | ADR-0011 |  |  |
 | F1.4 | Test command tylko jako Gate w pętli (test_command); samodzielny Gate zostaje read-only (diff). | ADR-0042 |  |  |
 | F1.5 | scope oznacza checked inputs; pełny output jako artifact odroczony; F3.5 (done) go nie dostarcza, nowy cel czeka na decyzję. | ADR-0013 | #496 |  |
-| F2.2 | Brak sekcji permissions w inspectorze. |  | #184 | F3.9c |
 | F2.3 | Wartość na edge'u tylko przy włączonym --record-values. | ADR-0023 |  |  |
 | F2.9 | JSONL zamiast SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) tylko gdy decyzja trafia wyłącznie do outputów grafu (żaden rodzaj Gate nie porównuje wartości tekstowej). | ADR-0043 |  |  |

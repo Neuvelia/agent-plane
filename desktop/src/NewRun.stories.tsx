@@ -4,6 +4,11 @@ import demoOpen from '../test/fixtures/graph-open-demo.json'
 import fixIssueOpen from '../test/fixtures/graph-open-fix-issue.json'
 import pairOpen from '../test/fixtures/graph-open-pair.json'
 import inputsOpen from '../test/fixtures/graph-open-with-inputs.json'
+import permissionsOpen from '../test/fixtures/graph-open-permissions.json'
+import permissionsValidate from '../test/fixtures/graph-validate-permissions.json'
+import permissionsAudit from '../test/fixtures/permissions-audit.json'
+import permissionsEnforce from '../test/fixtures/permissions-enforce.json'
+import permissionsQuiet from '../test/fixtures/permissions-quiet.json'
 import configErrorValidate from '../test/fixtures/graph-validate-config-error.json'
 import fixIssueValidate from '../test/fixtures/graph-validate-fix-issue.json'
 import pairValidate from '../test/fixtures/graph-validate-pair.json'
@@ -187,3 +192,9 @@ export const AgentRefusedUnavailable = summaryStory('claude', confirmAndStart, '
 export const AgentRefusedWorkspace = summaryStory('claude', confirmAndStart, 'workspaceNotRegistered')
 /** Start refused: a key the node names is set but not redacted (ADR-0058). */
 export const AgentRefusedNotRedacted = summaryStory('claude', confirmAndStart, 'notRedacted')
+
+// F3.9c: the permissions panel before a run; it informs and Run stays as it is.
+const withPermissions = (answer: unknown) => story({ runs: [], graph: { opened: opened(permissionsOpen), permissions: () => answer }, validate: permissionsValidate }, choose)
+export const PermissionsDeclared = withPermissions(permissionsAudit)
+export const PermissionsBlocked = withPermissions(permissionsEnforce)
+export const PermissionsNothingDeclared = withPermissions(permissionsQuiet)

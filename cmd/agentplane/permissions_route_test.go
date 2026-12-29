@@ -53,6 +53,7 @@ func cliReport(t *testing.T, path string) json.RawMessage {
 }
 
 // roadmap: F3.9-AC2
+// roadmap: F3.9c-AC1
 func TestPermissionsRouteReportIsByteEqualToTheCLI(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")
@@ -113,6 +114,7 @@ outputs: {}
 }
 
 // roadmap: F3.9-AC2
+// roadmap: F3.9c-AC1
 func TestPermissionsRouteBlockersAreThoseOfTheRunPreflight(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX commands")

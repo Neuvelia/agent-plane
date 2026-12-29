@@ -875,3 +875,18 @@ main:has(>.nr){padding:0}
 /* F2.7 Data tab: one block per declared port. */
 .data-port { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
 .data-value > summary { cursor: pointer; }
+/* F3.9c requested permissions: the inspector section and the New run panel. */
+.perm-panel{display:grid;gap:var(--space-8)}
+.perm-list{display:grid;gap:var(--space-8);margin:0}
+.perm-row{display:grid;gap:2px;min-width:0}
+.perm-row dt{font-weight:600}
+.perm-row dd{display:grid;gap:2px;margin:0;min-width:0;overflow-wrap:anywhere}
+.perm-meta{color:var(--muted);font-size:var(--type-small-size);line-height:1.5}
+.perm-value{margin-right:4px;max-width:100%;height:auto;min-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
+.perm-note{margin:0;overflow-wrap:anywhere}
+.perm-warn,.perm-blockers{padding:8px 12px;border-radius:var(--radius-10);background:var(--warn-soft)}
+.perm-blockers ul{margin:4px 0 0;padding-left:18px;overflow-wrap:anywhere}
+.perm-details summary{cursor:pointer;color:var(--muted)}
+.perm-steps{max-height:min(360px,40vh);overflow:auto}
+.perm-step{display:grid;gap:6px;padding-top:var(--space-12)}
+.perm-step h3{margin:0;font-size:var(--type-small-size);font-weight:600}

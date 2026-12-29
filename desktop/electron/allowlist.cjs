@@ -16,6 +16,8 @@ const RULES = [
   ['GET', /^\/approvals$/],
   ['POST', /^\/graphs\/(validate|open|stat|edit)$/],
   ['PUT', /^\/graphs\/save$/],
+  // Read-only requested permissions of a graph (F3.9c, ADR-0039).
+  ['POST', /^\/graphs\/permissions$/],
   // Read-only capability report (F2.11, ADR-0025).
   ['GET', /^\/capabilities$/],
   ['POST', /^\/capabilities\/check$/],
@@ -38,6 +40,8 @@ const BODY_RULES = [
   // max_concurrency: the per-run, lower-only bound of ADR-0064; the engine checks its value.
   ['POST', /^\/runs$/, ['graph_grant', 'graph_version', 'inputs', 'max_concurrency']],
   ['POST', /^\/graphs\/validate$/, ['grant', 'text']],
+  // No policy_mode: the view shows what the engine's own mode and the graph give.
+  ['POST', /^\/graphs\/permissions$/, ['grant', 'text']],
   ['POST', new RegExp(`^/runs/${ID}/cancel$`), []],
 ]
 

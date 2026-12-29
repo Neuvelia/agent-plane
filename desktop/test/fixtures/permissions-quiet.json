@@ -1,0 +1,114 @@
+{
+ "blockers": [],
+ "diagnostics": [
+  {
+   "severity": "warning",
+   "code": "W_DECLARED_OUTPUT_UNUSED",
+   "message": "output \"decision\" on node \"review\" is not consumed",
+   "graph_id": "release-check",
+   "location": {
+    "node_id": "review",
+    "path": "nodes.review.outputs.decision"
+   },
+   "suggestion": "remove the output or bind it to an edge or graph output",
+   "line": 22
+  }
+ ],
+ "report": {
+  "version": 1,
+  "mode": "audit",
+  "nodes": [
+   {
+    "id": "build",
+    "type": "shell",
+    "permissions": [
+     {
+      "name": "paths_write",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unobserved",
+      "applied": false
+     },
+     {
+      "name": "network",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unobserved",
+      "applied": false
+     },
+     {
+      "name": "shell",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "prevented",
+      "applied": false
+     },
+     {
+      "name": "commands",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "prevented",
+      "applied": false
+     }
+    ],
+    "secrets": []
+   },
+   {
+    "id": "notes",
+    "type": "shell",
+    "permissions": [
+     {
+      "name": "paths_write",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unobserved",
+      "applied": false
+     },
+     {
+      "name": "network",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unobserved",
+      "applied": false
+     },
+     {
+      "name": "shell",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "prevented",
+      "applied": false
+     },
+     {
+      "name": "commands",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "prevented",
+      "applied": false
+     }
+    ],
+    "secrets": []
+   },
+   {
+    "id": "review",
+    "type": "human",
+    "permissions": [],
+    "secrets": []
+   }
+  ]
+ },
+ "sources": {
+  "build": {
+   "commands": "not_declared",
+   "network": "not_declared",
+   "paths_write": "not_declared",
+   "shell": "not_declared"
+  },
+  "notes": {
+   "commands": "not_declared",
+   "network": "not_declared",
+   "paths_write": "not_declared",
+   "shell": "not_declared"
+  }
+ },
+ "status": "valid"
+}

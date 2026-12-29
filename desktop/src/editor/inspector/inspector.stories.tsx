@@ -3,6 +3,9 @@ import configErrorOpen from '../../../test/fixtures/inspector-open-config-error.
 import loopsOpen from '../../../test/fixtures/inspector-open-loops.json'
 import shellOpen from '../../../test/fixtures/inspector-open-shell.json'
 import typesOpen from '../../../test/fixtures/inspector-open-types.json'
+import permissionsOpen from '../../../test/fixtures/graph-open-permissions.json'
+import permissionsAudit from '../../../test/fixtures/permissions-audit.json'
+import permissionsEnforce from '../../../test/fixtures/permissions-enforce.json'
 import diagnosticsOpen from '../../../test/fixtures/inspector-open-diagnostics.json'
 import removePort from '../../../test/fixtures/inspector-edit-remove-port.json'
 import renameInput from '../../../test/fixtures/inspector-edit-rename-input.json'
@@ -295,3 +298,13 @@ export const LoopBindingChoicesAreTheEnginesAnswers: S = story(graph(loopsOpen, 
   const message = (editRefused as unknown as { body: { error: { message: string } } }).body.error.message
   if (!(await waitFor(() => !!document.querySelector('[data-testid="loop-bindings"] [data-testid="inspector-diagnostics"]')?.textContent?.includes(message)))) throw new Error('the refusal is not shown')
 })
+
+// F3.9c: the Permissions section over recorded answers of POST /graphs/permissions.
+const permissionsStory = (answer: unknown, node: string): S =>
+  story(graph(permissionsOpen, { permissions: () => answer }), async (root) => {
+    await inspect(root, node)
+    ;(await until(root, '[data-testid="section-permissions"] dl, [data-testid="section-permissions"] p')).scrollIntoView()
+  })
+export const PermissionsAudit: S = permissionsStory(permissionsAudit, 'build')
+export const PermissionsEnforce: S = permissionsStory(permissionsEnforce, 'build')
+export const PermissionsOfAHumanStep: S = permissionsStory(permissionsAudit, 'review')
