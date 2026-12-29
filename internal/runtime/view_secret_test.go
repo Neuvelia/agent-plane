@@ -17,7 +17,7 @@ func (receivingShellRunner) ReceivesSecrets(nodeType string) bool { return nodeT
 // those of the source repository.
 // roadmap: F3.1b-AC7
 func TestSecretScanOfAViewNodeCoversItsView(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	d := twoWriters(src, "true")
 	d.Secrets = map[string]graph.SecretDefinition{"gh_token": {SecretRef: "env/GITHUB_TOKEN"}}
 	d.Nodes["n"].Config["secret_env"] = map[string]any{"GH_TOKEN": "gh_token"}

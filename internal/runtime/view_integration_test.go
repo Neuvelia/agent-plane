@@ -19,6 +19,13 @@ import (
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
+// viewRepo is isoRepo for the tests here, which all need a POSIX shell.
+func viewRepo(t *testing.T) string {
+	t.Helper()
+	testenv.RequireExecutable(t, "/bin/sh")
+	return isoRepo(t)
+}
+
 // writerNode is an isolated loop Shell that runs script and is accepted.
 func writerNode(src, script string) graph.NodeDefinition {
 	return isolatedShell(src, script+accept, 1)
@@ -128,7 +135,7 @@ func TestViewShellSeesBothUpstreamWritersAndItsWritesAreDiscarded(t *testing.T) 
 		runtime.RetainNever: events.ReleaseViewCompleted, runtime.RetainFailed: events.ReleaseViewCompleted, runtime.RetainAlways: events.ReleasePolicyAlways,
 	} {
 		t.Run(string(policy), func(t *testing.T) {
-			src := isoRepo(t)
+			src := viewRepo(t)
 			before := sourceFingerprint(t, src)
 			manager := newGitWorkspaces(t)
 			result := runView(t, twoWriters(src, "cat a.txt new.txt; echo junk >junk.txt; echo overwritten >a.txt"), manager, policy)
@@ -175,7 +182,7 @@ func TestViewShellSeesBothUpstreamWritersAndItsWritesAreDiscarded(t *testing.T) 
 func TestViewOfAFailedNodeFollowsRetention(t *testing.T) {
 	for policy, want := range map[runtime.RetainPolicy]string{runtime.RetainNever: events.ReleasePolicyNever, runtime.RetainFailed: events.ReleaseError} {
 		t.Run(string(policy), func(t *testing.T) {
-			src := isoRepo(t)
+			src := viewRepo(t)
 			result := runView(t, twoWriters(src, "exit 3"), newGitWorkspaces(t), policy)
 			released := releasedOf(t, result, "n")
 			if result.State != run.RunFailed || released.Reason != want || !released.View {
@@ -194,7 +201,7 @@ func TestViewOfAFailedNodeFollowsRetention(t *testing.T) {
 // roadmap: F3.1b-AC1
 func TestViewCommandGateReadsIntegratedFilesThroughAPlainNode(t *testing.T) {
 	testenv.RequireExecutable(t, "/usr/bin/diff")
-	src := isoRepo(t)
+	src := viewRepo(t)
 	name := func(file string) graph.NodeDefinition {
 		return graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "/usr/bin/printf", "args": []string{file}}, Outputs: map[string]graph.PortDefinition{"stdout": {Type: graph.ValueTypeString}}}
 	}
@@ -217,7 +224,7 @@ func TestViewCommandGateReadsIntegratedFilesThroughAPlainNode(t *testing.T) {
 
 // roadmap: F3.1b-AC2
 func TestConflictingWritersStopTheRunBeforeAnyView(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	d := viewGraph(map[string]graph.NodeDefinition{
 		"a": writerNode(src, "printf 'one\\nA\\nthree\\n' >shared.txt"),
 		"b": writerNode(src, "printf 'one\\nB\\nthree\\n' >shared.txt"),
@@ -249,7 +256,7 @@ func chain(src string) *graph.Definition {
 
 // roadmap: F3.1b-AC3, F3.1b-AC4, F3.1b-AC7
 func TestViewChainBuildsAndIntegratesASequentialEdit(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	before := sourceFingerprint(t, src)
 	var seen string
 	a, _ := editAdapter(t, func(t *testing.T, in agent.AgentExecutionInput, _ int) bool {
@@ -294,7 +301,7 @@ func TestViewChainBuildsAndIntegratesASequentialEdit(t *testing.T) {
 
 // roadmap: F3.1b-AC5
 func TestViewExcludesAnIsolatedSiblingThatIsNotUpstream(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	d := viewGraph(map[string]graph.NodeDefinition{
 		"a":       writerNode(src, "printf 'a\\n' >from-a.txt"),
 		"sibling": writerNode(src, "printf 's\\n' >from-sibling.txt"),
@@ -309,7 +316,7 @@ func TestViewExcludesAnIsolatedSiblingThatIsNotUpstream(t *testing.T) {
 
 // roadmap: F3.1b-AC10
 func TestViewTreeIsTheSameInTwentyRuns(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	trees := map[string]bool{}
 	for range 20 {
 		result := runView(t, twoWriters(src, "true"), newGitWorkspaces(t), runtime.RetainNever)
@@ -323,7 +330,7 @@ func TestViewTreeIsTheSameInTwentyRuns(t *testing.T) {
 // An upstream unit can replace the directory of the view consumer with a link
 // to the source checkout; the consumer then never starts there.
 func TestViewConsumerNeverStartsInAReplacedDirectory(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	sub := filepath.Join(src, "sub")
 	if err := os.Mkdir(sub, 0o700); err != nil {
 		t.Fatal(err)
@@ -383,7 +390,7 @@ func TestViewThatCannotBeBuiltNeverStartsItsNode(t *testing.T) {
 		}, "", "", run.RunCancelled},
 	} {
 		t.Run(name, func(t *testing.T) {
-			src := isoRepo(t)
+			src := viewRepo(t)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			manager := &scriptedViews{gitWorkspaces: newGitWorkspaces(t)}
@@ -419,7 +426,7 @@ func TestViewThatCannotBeBuiltNeverStartsItsNode(t *testing.T) {
 
 // roadmap: F3.1b-AC8
 func TestIsolatedAgentViewIsBuiltOnceAcrossAttempts(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	d := chain(src)
 	n := d.Nodes["d"]
 	n.Loop.MaxAttempts = 2
@@ -455,7 +462,7 @@ func TestIsolatedAgentViewIsBuiltOnceAcrossAttempts(t *testing.T) {
 // roadmap: F3.1b-AC9
 func TestViewOfACancelledNodeIsKept(t *testing.T) {
 	testenv.RequireExecutable(t, "/usr/bin/mkfifo")
-	src := isoRepo(t)
+	src := viewRepo(t)
 	started := filepath.Join(t.TempDir(), "started")
 	if out, err := exec.Command("/usr/bin/mkfifo", started).CombinedOutput(); err != nil {
 		t.Fatalf("mkfifo: %v %s", err, out)

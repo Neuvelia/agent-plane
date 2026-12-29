@@ -13,7 +13,7 @@ import (
 
 // roadmap: F3.1b-AC12
 func TestViewPreflightRefusesEveryNodeThatCannotHaveOne(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	writer := func() graph.NodeDefinition { return writerNode(src, "true") }
 	configured := func(n graph.NodeDefinition, key string, value any) graph.NodeDefinition {
 		config := graph.NodeConfig{key: value}
@@ -53,6 +53,8 @@ func TestViewPreflightRefusesEveryNodeThatCannotHaveOne(t *testing.T) {
 		"no upstream unit":         {viewGraph(map[string]graph.NodeDefinition{"a": writer(), "n": viewShell(src, "true")}), "upstream"},
 		"relative directory":       {pair(viewShell("relative", "true")), "cwd"},
 		"no directory":             {pair(viewShell("", "true")), "cwd"},
+		"outside the repository":   {pair(viewShell(t.TempDir(), "true")), "cwd"},
+		"test_command Gate":        {pair(gate("test_command")), "test_command"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			result, err := runtime.Run(context.Background(), tc.d, nil, shellRunner{agents: compose(newLoopAdapter())}, gitOptions(newGitWorkspaces(t), ""))
@@ -85,7 +87,7 @@ func TestViewPreflightNeedsAViewBuilder(t *testing.T) {
 // Without the key nothing about views appears, and no view is built.
 // roadmap: F3.1b-AC6
 func TestRunWithoutViewsRecordsNothingAboutThem(t *testing.T) {
-	src := isoRepo(t)
+	src := viewRepo(t)
 	for name, set := range map[string]any{"no key": nil, "source": "source"} {
 		t.Run(name, func(t *testing.T) {
 			consumer := viewShell(src, "cat a.txt")
