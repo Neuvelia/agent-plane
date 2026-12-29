@@ -104,6 +104,9 @@ It does not judge the rule above; it keeps the labels consistent:
 - on `opened`, takes the form's "Autonomy" choice when no class label is set;
   "Claude can take it" counts only when the issue's author has write access (not
   the person who transferred it), otherwise the issue stays in `triage`;
+- when someone without write access edits the title or text of a `claude-ready`
+  issue, removes `claude-ready` and adds `triage`, because the label approved
+  the old text. Any edit counts, also a corrected typo;
 - a blocking label removes `claude-ready` and adds `needs-owner`;
 - with both class labels, the one added by the current event wins; otherwise
   `needs-owner` wins;

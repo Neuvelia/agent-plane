@@ -127,6 +127,12 @@ function answeredText({ eventName, payload }) {
   return decisions.ticksChanged(from || '', edited.body || '') ? edited.body : null;
 }
 
+// contentEdited says whether this event changed the title or the text of the issue.
+function contentEdited({ eventName, payload }) {
+  const changes = payload.changes || {};
+  return eventName === 'issues' && payload.action === 'edited' && Boolean(changes.body || changes.title);
+}
+
 async function postOnce(github, repo, number, note) {
   const key = note.split('\n')[0];
   const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
@@ -156,7 +162,10 @@ async function run({ github, context, core }) {
   let labels = current;
   let note = null;
   const text = answeredText(context);
-  if (text && (await userTrusted(github, repo, context.payload.sender))) {
+  if (contentEdited(context) && current.includes(READY) && !(await userTrusted(github, repo, context.payload.sender))) {
+    // claude-ready approved the old text; the issue has to be classified again.
+    labels = current.filter((name) => name !== READY);
+  } else if (text && (await userTrusted(github, repo, context.payload.sender))) {
     ({ labels, note } = decide({ labels: current, text }));
   }
   const asksReady = context.eventName === 'issues' && context.payload.action === 'opened' && autonomyChoice(issue.body) === READY;

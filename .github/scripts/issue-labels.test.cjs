@@ -214,9 +214,9 @@ test('decisions on an issue that is not needs-owner change nothing', () => {
   });
 });
 
-// editText sends one edit of a needs-owner issue body, or of a comment on it.
-async function editText({ eventName = 'issues', before, after, current = after, changes = { body: { from: before } }, permission = 'write', failure }) {
-  const labels = [{ name: 'needs-owner' }];
+// editText sends one edit of an issue (needs-owner unless labels says otherwise), or of a comment on it.
+async function editText({ eventName = 'issues', before, after, current = after, changes = { body: { from: before } }, permission = 'write', failure, labels: names = ['needs-owner'] }) {
+  const labels = names.map((name) => ({ name }));
   const fake = fakeGitHub({ issue: { number: 1, body: current, labels }, permission, failure });
   const payload = { action: 'edited', changes, issue: { number: 1, body: after, labels }, sender: { login: 'editor' } };
   if (eventName === 'issue_comment') {
@@ -284,4 +284,33 @@ test('a failed permission lookup for ticked decisions fails the run', async () =
   const fake = await editText({ before: twoDecisions(' ', ' '), after: twoDecisions('x', 'x'), failure: 500 });
   assert.equal(fake.error.status, 500);
   assert.deepEqual([fake.added, fake.removed, fake.notes], [[], [], []]);
+});
+
+const readyEdit = (extra) => editText({ before: 'approved text', after: 'other text', labels: ['bug', 'claude-ready'], ...extra });
+
+test('an edit of the text or title by someone without write access sends a claude-ready issue back to triage', async () => {
+  for (const changes of [{ body: { from: 'approved text' } }, { title: { from: 'approved title' } }]) {
+    for (const how of [{ permission: 'read' }, { failure: 404 }]) {
+      const fake = await readyEdit({ changes, ...how });
+      assert.equal(fake.error, null);
+      assert.deepEqual([fake.added, fake.removed, fake.notes], [['triage'], ['claude-ready'], []]);
+    }
+  }
+});
+
+test('an edit by someone with write access keeps claude-ready', async () => {
+  assertUntouched(await readyEdit({ permission: 'write' }));
+});
+
+test('an edited comment does not change a claude-ready issue', async () => {
+  assertUntouched(await readyEdit({ eventName: 'issue_comment', permission: 'read' }));
+});
+
+test('an untrusted edit of an issue that is not claude-ready changes nothing', async () => {
+  assertUntouched(await readyEdit({ labels: ['needs-owner'], permission: 'read' }));
+});
+
+test('a failed permission lookup for an edited claude-ready issue fails the run', async () => {
+  const fake = await readyEdit({ failure: 500 });
+  assert.equal(fake.error.status, 500);
 });
