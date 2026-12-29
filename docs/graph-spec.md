@@ -787,9 +787,9 @@ this build cannot prevent, contain or delegate fails preflight with
 `policy_unenforceable` (exit 3, no events; under `serve`, `POST /runs`
 refuses the run with 422 and writes no store entry). Enforced today: Shell
 `shell` and `commands` (the launcher, F3.9a T6a), Shell `paths.write` on Linux
-with Landlock (`prevented`, F3.9b T8, below) and Agent `paths.write` under
-`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `network` (F3.9b T9),
-Shell `paths.write` that the kernel cannot hold exactly, Agent `paths.write` without
+with Landlock (`prevented`, F3.9b T8, below), Shell `network: off` on Linux where an
+ordinary user can create namespaces (`prevented`, F3.9b T9, below) and Agent `paths.write` under
+`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `paths.write` that the kernel cannot hold exactly, Agent `paths.write` without
 `isolation: worktree`, and Agent `network`, `shell` and `commands`. A node holding a secret in
 enforce must declare `network` (`policy_secret_network_undeclared`) and work
 where Git can show what it changed: a `cwd` at the root of a Git work tree with
@@ -822,6 +822,17 @@ full. `sudo` and other setuid programs gain no
 privileges, and shared memory in `/dev/shm` cannot be written. A tool with
 a cache in the home directory needs it moved, for example `GOCACHE` in `env`.
 In audit mode nothing is confined.
+
+**`network: off` of a Shell node (F3.9b T9, ADR-0096).** In enforce mode the
+command and everything it starts have no network interface: IP sockets, loopback
+included, and abstract Unix sockets reach nothing, and a connection fails like any
+other error of the command. Unix sockets with a file path, and sockets outside
+network namespaces (vsock), are not limited. The user and group IDs are unchanged,
+so files the step creates keep their owner. It runs without capabilities, so
+`sudo` and other setuid programs gain nothing, and it has no terminal. This needs
+Linux that lets an ordinary user create user and network namespaces; where it
+does not, as under some restrictions of distributions, the step is refused. A loop with a `test_command` Gate is refused with
+`policy_unenforceable`. `network: on` and audit mode take nothing away.
 
 **`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
 `config.policy.paths.write` (with `policy.defaults`), not `allowed_paths`; the

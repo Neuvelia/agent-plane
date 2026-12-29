@@ -46,7 +46,8 @@ type Prober interface {
 // (owner decision D2=A of #376, 2026-12-21, and D2=A of #407, 2026-12-22); T7 sets AgentWorktreeIntegrationChecks together with the
 // integration refusal of an isolated Agent's out-of-scope change (owner
 // decision 2026-12-22 on PR #401, the same rule for Agent writes); F3.9b T8 sets
-// ShellWriteConfinement with the Landlock helper, and T9 adds the namespaces.
+// ShellWriteConfinement with the Landlock helper, and T9 sets
+// ShellNetworkIsolation with the start in new namespaces.
 type Mechanisms struct {
 	ShellLauncherChecks            bool
 	ShellWriteConfinement          bool
@@ -167,6 +168,36 @@ func ProbeFacts(ctx context.Context, prober Prober) Facts {
 	return facts
 }
 
+// NetworkSkipper is a Prober that can leave the network untried.
+type NetworkSkipper interface {
+	WithoutNetwork() Prober
+}
+
+// ProbeFactsFor is ProbeFacts for one graph. The network is tried only when a
+// Shell node asks for network: off: nothing else reads that fact, and finding
+// it out starts a process.
+func ProbeFactsFor(ctx context.Context, prober Prober, definition *graph.Definition) Facts {
+	if skipper, ok := prober.(NetworkSkipper); ok && !asksNoNetwork(definition) {
+		prober = skipper.WithoutNetwork()
+	}
+	return ProbeFacts(ctx, prober)
+}
+
+// asksNoNetwork reports whether a Shell node of definition asks for network:
+// off. A policy that cannot be read counts as asking.
+func asksNoNetwork(definition *graph.Definition) bool {
+	for id, node := range definition.Nodes {
+		if node.Type != nodeTypeShell {
+			continue
+		}
+		effective, err := graph.NodePolicy(definition, id)
+		if err != nil || effective.Network == graph.ToggleOff {
+			return true
+		}
+	}
+	return false
+}
+
 // subject is one node as the decision table sees it.
 type subject struct {
 	nodeType string
@@ -176,8 +207,11 @@ type subject struct {
 	// confinable is true for a Shell node whose paths.write the kernel can hold
 	// exactly (confinableWrites).
 	confinable bool
-	facts      Facts
-	mechanism  Mechanisms
+	// offline is true for a Shell node that asks for network: off and whose
+	// whole work that would cover (isolatable).
+	offline   bool
+	facts     Facts
+	mechanism Mechanisms
 }
 
 // state is the enforcement state of one requested permission on this machine,
@@ -198,11 +232,18 @@ func (s subject) state(permission string) string {
 		}
 		return s.unconfined(s.afterTheFact())
 	default:
-		if s.mechanism.ShellNetworkIsolation && s.facts.UserNamespaces {
+		if s.mode == events.PolicyModeEnforce && s.offline && s.mechanism.ShellNetworkIsolation && s.facts.UserNamespaces {
 			return events.PolicyStatePrevented
 		}
 		return s.unconfined(events.PolicyStateUnobserved) // nothing sees a connection
 	}
+}
+
+// isolatable reports whether taking the network from a Shell node's own command
+// covers all the node runs from the graph: a test_command Gate runs a second
+// command that nothing would isolate.
+func isolatable(node graph.NodeDefinition) bool {
+	return node.Loop == nil || node.Loop.Gate.Config["kind"] != "test_command"
 }
 
 // confinableWrites reports whether the kernel can hold exactly what a Shell node
@@ -211,7 +252,7 @@ func (s subject) state(permission string) string {
 // cwd, since the patterns of an isolated node start at its worktree; and no
 // test_command Gate runs a second command that nothing would confine.
 func confinableWrites(node graph.NodeDefinition, writes graph.PathSet) bool {
-	if node.Config["isolation"] == "worktree" || node.Loop != nil && node.Loop.Gate.Config["kind"] == "test_command" {
+	if node.Config["isolation"] == "worktree" || !isolatable(node) {
 		return false
 	}
 	for _, rule := range writes.Rules {

@@ -163,10 +163,12 @@ func TestShellDecisionTable(t *testing.T) {
 		{"network is prevented with namespaces and their helper", enforce, false, Facts{UserNamespaces: true}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStatePrevented},
 		{"enforce: network stays unenforceable where namespaces are restricted", enforce, false, Facts{}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStateUnenforceable},
 		{"audit: network is unobserved where namespaces are restricted", audit, false, Facts{}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStateUnobserved},
+		{"audit takes no network away", audit, false, Facts{UserNamespaces: true}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStateUnobserved},
+		{"enforce: a node with no network: off to apply", enforce, false, Facts{UserNamespaces: true}, Mechanisms{ShellNetworkIsolation: true}, events.PolicyPermissionNetwork, events.PolicyStateUnenforceable},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			subj := subject{nodeType: "shell", mode: tc.mode, workTree: tc.workTree, confinable: !strings.Contains(tc.name, "cannot hold"), facts: tc.facts, mechanism: tc.mechanisms}
+			subj := subject{nodeType: "shell", mode: tc.mode, workTree: tc.workTree, confinable: !strings.Contains(tc.name, "cannot hold"), offline: !strings.Contains(tc.name, "no network: off"), facts: tc.facts, mechanism: tc.mechanisms}
 			if got := subj.state(tc.permission); got != tc.want {
 				t.Errorf("state = %s, want %s", got, tc.want)
 			}
@@ -343,6 +345,43 @@ func TestFailingProbeIsUnenforceable(t *testing.T) {
 	}
 }
 
+type skippingProber struct{ skipped bool }
+
+func (p *skippingProber) Probe(context.Context) (Facts, error) {
+	return Facts{UserNamespaces: !p.skipped}, nil
+}
+
+func (*skippingProber) WithoutNetwork() Prober { return &skippingProber{skipped: true} }
+
+// The network is tried only for a graph where a Shell node asks for it, by its
+// own policy or the graph's.
+func TestNetworkIsProbedOnlyWhenAskedFor(t *testing.T) {
+	shell := func(policy any) graph.NodeDefinition {
+		node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "true"}}
+		if policy != nil {
+			node.Config["policy"] = policy
+		}
+		return node
+	}
+	off := map[string]any{"network": "off"}
+	for name, tc := range map[string]struct {
+		definition graph.Definition
+		probed     bool
+	}{
+		"nothing asked": {graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": shell(nil)}}, false},
+		"network on":    {graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": shell(map[string]any{"network": "on"})}}, false},
+		"node off":      {graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": shell(nil), "b": shell(off)}}, true},
+		"graph off":     {graph.Definition{Policy: off, Nodes: map[string]graph.NodeDefinition{"a": shell(nil)}}, true},
+		"unreadable":    {graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": shell("off")}}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if facts := ProbeFactsFor(context.Background(), &skippingProber{}, &tc.definition); facts.UserNamespaces != tc.probed {
+				t.Errorf("probed = %v, want %v", facts.UserNamespaces, tc.probed)
+			}
+		})
+	}
+}
+
 func TestAuditPermissionsAreNeverApplied(t *testing.T) {
 	audit := strings.Replace(reportGraph, "mode: enforce", "mode: audit", 1)
 	everything := Facts{Landlock: true, UserNamespaces: true, GitEvidence: true}
@@ -416,5 +455,29 @@ func TestAgentWorktreeWritesAreNeverAppliedBeforeIntegrationChecks(t *testing.T)
 	}
 	if p.State != events.PolicyStateUnenforceable || p.Applied {
 		t.Errorf("isolated agent paths_write = %+v, want unenforceable and not applied", p)
+	}
+}
+
+// Network off is held only when nothing the node runs from the graph is left
+// with the network: a test_command Gate would be (ADR-0096).
+func TestIsolatableNetwork(t *testing.T) {
+	loop := func(kind string) *graph.LoopDefinition {
+		return &graph.LoopDefinition{Gate: graph.LoopGateDefinition{Config: graph.NodeConfig{"kind": kind}}}
+	}
+	cases := map[string]struct {
+		node graph.NodeDefinition
+		want bool
+	}{
+		"plain":                {graph.NodeDefinition{}, true},
+		"isolated worktree":    {graph.NodeDefinition{Config: graph.NodeConfig{"isolation": "worktree"}}, true},
+		"a read-only check":    {graph.NodeDefinition{Loop: loop("schema")}, true},
+		"a test_command check": {graph.NodeDefinition{Loop: loop("test_command")}, false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := isolatable(tc.node); got != tc.want {
+				t.Errorf("isolatable = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
