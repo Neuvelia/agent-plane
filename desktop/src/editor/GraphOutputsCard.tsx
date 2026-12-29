@@ -23,6 +23,8 @@ export function GraphOutputsCard({ g, def, readOnly }: Props) {
   const choices = outputChoices(def)
   const [entry, setEntry] = useState({ name: '', from: '' })
   const { name, from } = entry
+  // From the state as it is then: an answer or another change may come before the next render.
+  const change = (part: Partial<typeof entry>) => setEntry((now) => ({ ...now, ...part }))
   const [refusal, setRefusal] = useState<string | null>(null)
   const errorId = `${uid}-error`
 
@@ -78,8 +80,8 @@ export function GraphOutputsCard({ g, def, readOnly }: Props) {
               })
             }}
           >
-            <input data-entry className="input mono" value={name} onChange={(e) => setEntry({ name: e.target.value, from })} aria-label={t('editor.graphOutputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphOutputs.newName')} data-testid="add-graph-output-name" />
-            <select className="input mono" value={from} onChange={(e) => setEntry({ name, from: e.target.value })} aria-label={t('editor.graphOutputs.source')} data-testid="add-graph-output-source">
+            <input data-entry className="input mono" value={name} onChange={(e) => change({ name: e.target.value })} aria-label={t('editor.graphOutputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphOutputs.newName')} data-testid="add-graph-output-name" />
+            <select className="input mono" value={from} onChange={(e) => change({ from: e.target.value })} aria-label={t('editor.graphOutputs.source')} data-testid="add-graph-output-source">
               <option value="">{t('editor.graphOutputs.sourcePlaceholder')}</option>
               {choices.map((ref) => (
                 <option key={ref} value={ref}>

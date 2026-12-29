@@ -200,7 +200,7 @@ function Bindings(p: Props) {
           </select>
           {from && !checks && <span className="mu">{t('editor.connect.checking')}</span>}
           {from && checks && (
-            <select className="input mono" value="" aria-label={t('inspector.loop.bindingTo')} onChange={(e) => e.target.value && void set([...bindings, { from, to: e.target.value }]).then((ok) => ok === true && void pickSource(''))} data-testid="binding-to">
+            <select className="input mono" value="" aria-label={t('inspector.loop.bindingTo')} onChange={(e) => e.target.value && void set([...bindings, { from, to: e.target.value }]).then((ok) => ok === true && setFrom(clearSubmitted(from)))} data-testid="binding-to">
               <option value="">{Object.values(checks).some((c) => c.ok) ? t('inspector.loop.bindingTo') : t('inspector.loop.noTargets')}</option>
               {Object.entries(checks)
                 .filter(([, c]) => c.ok)
