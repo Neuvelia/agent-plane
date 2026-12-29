@@ -192,7 +192,7 @@ func decodeNextEvent(rec *Record, line []byte, finished bool) (events.Event, err
 	if err != nil {
 		return events.Event{}, fmt.Errorf("corrupt event log %s: %w", runID, err)
 	}
-	if len(rec.Events) == 0 && e.Type != events.RunStarted {
+	if rec.Summary.LastSequence == 0 && e.Type != events.RunStarted {
 		return events.Event{}, fmt.Errorf("corrupt event log %s: first event is %q, not run_started", runID, e.Type)
 	}
 	if finished {

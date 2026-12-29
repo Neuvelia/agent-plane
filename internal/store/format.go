@@ -46,6 +46,12 @@ func (s Store) ReadFormat() (Format, error) {
 	if err != nil {
 		return Format{}, fmt.Errorf("read %s: %w", formatFile, err)
 	}
+	return parseFormat(data)
+}
+
+// parseFormat checks the content of store.json; a newer format is returned
+// together with its *FormatError.
+func parseFormat(data []byte) (Format, error) {
 	var f Format
 	if err := json.Unmarshal(data, &f); err != nil {
 		return Format{}, fmt.Errorf("parse %s: %w", formatFile, err)
