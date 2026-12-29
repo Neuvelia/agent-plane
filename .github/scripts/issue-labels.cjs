@@ -34,12 +34,14 @@ function autonomyChoice(body) {
 }
 
 // plan returns the labels to add and remove so that the issue ends with
-// exactly one of claude-ready / needs-owner, or with triage when neither.
-function plan({ labels, action, eventLabel, body }) {
+// exactly one of claude-ready / needs-owner, or with triage when neither. The
+// repository is public, so a form answer of claude-ready counts only when
+// authorTrusted says that the person who opened the issue has write access.
+function plan({ labels, action, eventLabel, body, authorTrusted = false }) {
   const have = new Set(labels);
   if (action === 'opened' && !have.has(READY) && !have.has(OWNER)) {
     const choice = autonomyChoice(body);
-    if (choice) have.add(choice);
+    if (choice === OWNER || (choice === READY && authorTrusted)) have.add(choice);
   }
   if (BLOCKING.some((name) => have.has(name))) {
     have.delete(READY);
@@ -84,8 +86,8 @@ function decide({ labels, text }) {
   return { labels: next, note: `${key}\nAll owner decisions are ticked and lead to \`claude-ready\`. The issue is now \`claude-ready\`.` };
 }
 
-// TRUSTED is the minimum permission of the person whose edit may change the
-// class: ticking boxes in a comment is open to anyone who can edit it.
+// TRUSTED is the minimum permission of the person whose edit or new issue may
+// make it claude-ready: anyone can open an issue or tick boxes in their own text.
 const TRUSTED = new Set(['admin', 'maintain', 'write']);
 
 async function ensureLabels(github, repo) {
@@ -100,8 +102,13 @@ async function ensureLabels(github, repo) {
 }
 
 async function senderTrusted(github, repo, username) {
-  const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...repo, username });
-  return TRUSTED.has(data.permission);
+  try {
+    const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...repo, username });
+    return TRUSTED.has(data.permission);
+  } catch (error) {
+    if (error.status === 404) return false;
+    throw error;
+  }
 }
 
 // decisionText returns the text whose ticked boxes count for this event: an
@@ -145,11 +152,14 @@ async function run({ github, context, core }) {
   if (text && decisions.parse(text) && (await senderTrusted(github, repo, context.payload.sender.login))) {
     ({ labels, note } = decide({ labels: current, text }));
   }
+  const asksReady = context.eventName === 'issues' && context.payload.action === 'opened' && autonomyChoice(issue.body) === READY;
+  const authorTrusted = asksReady && (await senderTrusted(github, repo, context.payload.sender.login));
   const fix = plan({
     labels,
     action: labels === current ? context.payload.action : 'labeled',
     eventLabel: labels === current ? (context.payload.label ? context.payload.label.name : null) : READY,
     body: issue.body,
+    authorTrusted,
   });
   const after = labels.filter((name) => !fix.remove.includes(name)).concat(fix.add);
   const changed = await applyLabels(github, repo, number, current, after);

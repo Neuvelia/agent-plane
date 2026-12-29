@@ -1,7 +1,7 @@
 // Run with: node --test .github/scripts/issue-labels.test.cjs .github/scripts/owner-decisions.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { plan, autonomyChoice } = require('./issue-labels.cjs');
+const { plan, autonomyChoice, run } = require('./issue-labels.cjs');
 
 const event = (labels, extra = {}) => plan({ labels, action: 'labeled', eventLabel: null, body: '', ...extra });
 
@@ -60,7 +60,7 @@ test('removing the last class label brings triage back', () => {
 const formBody = (choice) => `### Feature ID\n\nF2.5b\n\n### Autonomy\n\n${choice}\n\n### Details\n\nx`;
 
 test('the form choice classifies a new issue', () => {
-  assert.deepEqual(plan({ labels: ['triage'], action: 'opened', body: formBody('Claude can take it autonomously') }), {
+  assert.deepEqual(plan({ labels: ['triage'], action: 'opened', body: formBody('Claude can take it autonomously'), authorTrusted: true }), {
     add: ['claude-ready'],
     remove: ['triage'],
   });
@@ -71,24 +71,82 @@ test('the form choice classifies a new issue', () => {
 });
 
 test('the form choice does not override a label already set', () => {
-  assert.deepEqual(plan({ labels: ['needs-owner'], action: 'opened', body: formBody('Claude can take it autonomously') }), {
+  assert.deepEqual(plan({ labels: ['needs-owner'], action: 'opened', body: formBody('Claude can take it autonomously'), authorTrusted: true }), {
     add: [],
     remove: [],
   });
 });
 
 test('the form choice is ignored after the issue was opened', () => {
-  assert.deepEqual(plan({ labels: [], action: 'edited', body: formBody('Claude can take it autonomously') }), {
+  assert.deepEqual(plan({ labels: [], action: 'edited', body: formBody('Claude can take it autonomously'), authorTrusted: true }), {
     add: ['triage'],
     remove: [],
   });
 });
 
 test('the form choice cannot make a blocked issue claude-ready', () => {
-  assert.deepEqual(plan({ labels: ['feature'], action: 'opened', body: formBody('Claude can take it autonomously') }), {
+  assert.deepEqual(plan({ labels: ['feature'], action: 'opened', body: formBody('Claude can take it autonomously'), authorTrusted: true }), {
     add: ['needs-owner'],
     remove: [],
   });
+});
+
+test('a claude-ready form choice by an untrusted author leaves the issue in triage', () => {
+  assert.deepEqual(plan({ labels: [], action: 'opened', body: formBody('Claude can take it autonomously') }), {
+    add: ['triage'],
+    remove: [],
+  });
+});
+
+// fakeGitHub answers the calls run makes for one new issue and records the labels it adds.
+function fakeGitHub({ body, permission }) {
+  const added = [];
+  const lookups = [];
+  const github = {
+    rest: {
+      issues: {
+        getLabel: async () => ({}),
+        get: async () => ({ data: { body, labels: [] } }),
+        addLabels: async ({ labels }) => added.push(...labels),
+      },
+      repos: {
+        getCollaboratorPermissionLevel: async ({ username }) => {
+          lookups.push(username);
+          if (permission === null) throw Object.assign(new Error('not a user'), { status: 404 });
+          return { data: { permission } };
+        },
+      },
+    },
+  };
+  return { github, added, lookups };
+}
+
+async function openIssue({ choice, permission }) {
+  const fake = fakeGitHub({ body: formBody(choice), permission });
+  const payload = { action: 'opened', issue: { number: 1 }, sender: { login: 'author' } };
+  const context = { repo: { owner: 'o', repo: 'r' }, eventName: 'issues', payload };
+  await run({ github: fake.github, context, core: { info() {} } });
+  return fake;
+}
+
+test('a new issue becomes claude-ready from the form only for an author with write access', async () => {
+  const cases = { admin: 'claude-ready', maintain: 'claude-ready', write: 'claude-ready', read: 'triage', none: 'triage' };
+  for (const [permission, label] of Object.entries(cases)) {
+    const { added, lookups } = await openIssue({ choice: 'Claude can take it autonomously', permission });
+    assert.deepEqual(added, [label], permission);
+    assert.deepEqual(lookups, ['author']);
+  }
+});
+
+test('an author GitHub knows no permission for is not trusted', async () => {
+  const { added } = await openIssue({ choice: 'Claude can take it autonomously', permission: null });
+  assert.deepEqual(added, ['triage']);
+});
+
+test('anyone may send a new issue to the owner', async () => {
+  const { added, lookups } = await openIssue({ choice: 'Needs me (decision, environment or review)', permission: 'read' });
+  assert.deepEqual(added, ['needs-owner']);
+  assert.deepEqual(lookups, []);
 });
 
 test('an unknown or missing autonomy answer is no choice', () => {

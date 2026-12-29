@@ -102,6 +102,8 @@ It does not judge the rule above; it keeps the labels consistent:
 
 - creates `claude-ready`, `needs-owner` and `triage` when they are missing;
 - on `opened`, takes the form's "Autonomy" choice when no class label is set;
+  "Claude can take it" counts only when the author has write access, otherwise
+  the issue stays in `triage`;
 - a blocking label removes `claude-ready` and adds `needs-owner`;
 - with both class labels, the one added by the current event wins; otherwise
   `needs-owner` wins;
