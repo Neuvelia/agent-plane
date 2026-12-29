@@ -2616,6 +2616,8 @@ features:
           - "internal/agent/grok/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
           - "internal/agent/grok/adapter_test.go::TestBadWorkspaceIsNodeScoped"
           - "internal/agent/grok/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/grok/detect_test.go::TestDetectReadsTheRecordedVersionLine"
+          - "internal/agent/grok/detect_test.go::TestDetectRefusesTheRecordedVersionWithoutTheTelemetrySwitch"
           - "cmd/tarmind/grok_adapter_test.go::TestCLIMissingGrokBinaryIsNodeScopedAndNamesTheBinary"
           - "cmd/tarmind/grok_adapter_test.go::TestGrokRemediesNameTheEntryPointFlags"
       - id: F1.2e-AC5
@@ -2730,6 +2732,7 @@ features:
           - "internal/agent/copilot/adapter_test.go::TestMissingFlagIsUnsupportedCapability"
           - "internal/agent/copilot/adapter_test.go::TestBadWorkspaceIsNodeScoped"
           - "internal/agent/copilot/detect_test.go::TestDetectProbesRunInAPrivateHome"
+          - "internal/agent/copilot/detect_test.go::TestDetectRefusesTheRecordedVersionSentence"
           - "cmd/tarmind/copilot_adapter_test.go::TestCLIMissingCopilotBinaryIsNodeScopedAndNamesTheBinary"
           - "cmd/tarmind/copilot_adapter_test.go::TestCopilotRemediesNameTheEntryPointFlags"
       - id: F1.2f-AC5
@@ -2792,7 +2795,7 @@ features:
     decisions: ["ADR-0056"]
     divergences: []
     tasks: [265]
-    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open. Static part of the spike on 1.0.129 (2026-12-29, no session): Detect accepts the real binary; .claude/agents, which the CLI reads, is now refused too (ADR-0056 amendment 2026-12-29, awaiting the owner). Skills, commands, telemetry and the cache directory are undecided (#265)."
+    note: "The owner accepted D1-D4 = A on #265 on 2026-11-30 (ADR-0056 accepted; protocol pending spike); home-directory configuration follows owner decision A (2026-11-30). The CLI protocol (flags, record shapes, tool names, workspace configuration paths, version format) is assumed and unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions; AC10 is open. Static part of the spike on 1.0.129 (2026-12-29, no session): Detect refuses the real version line, on purpose until the open points are decided; .claude/agents, which the CLI reads, is now refused too (ADR-0056 amendment 2026-12-29, awaiting the owner). Skills, commands, telemetry, environment variables, the prompt form, denial codes and the cache directory are undecided, as is the skip of the Claude settings files in the real home (#265)."
   - id: F1.2g
     name: "OpenCode adapter"
     kind: derived
