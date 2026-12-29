@@ -25,9 +25,9 @@ Read these files before making architectural changes:
 
 ## Current product phase
 
-As of 2026-11-26: Phase 2 (Local IDE) is being completed and Phase 3 (Local
-Production Ready) is in progress; Phases 0 and 1 meet their exit criteria with
-open acceptance gaps listed in `docs/roadmap/audit/AUDIT-2026-11-25.md`.
+As of 2026-12-29: Phases 0, 1 and 2 meet their exit criteria and Phase 3 (Local
+Production Ready) is in progress; `docs/roadmap/STATUS.md` lists the features
+that are still partial.
 
 Phase 0: Execution Core is implemented on `main` through F0.7. F1.1 Agent
 Adapter Contract and F1.2 installed-Codex execution are implemented, including
