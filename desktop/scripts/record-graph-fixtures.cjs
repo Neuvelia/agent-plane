@@ -296,6 +296,10 @@ outputs: {}
   'parse-error': 'schema_version: 0\nid: [\nnodes: {}\n',
 }
 
+// YAML the engine can read with a field it does not know: the answer has a column.
+// The text is the one of TestParseColumnFixtureMatchesEngineOutput.
+const PARSE_COLUMN = 'schema_version: 0\nid: g\nnodes:\n  a:\n    type: shell\n    colour: red\n'
+
 ;(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-fixtures-'))
   // Set so that the recorded answers can be checked never to hold a secret's value.
@@ -371,6 +375,9 @@ outputs: {}
     for (const info of Object.values(fixValidated.node_info ?? {})) delete info.workspace_state
     write('graph-validate-fix-issue.json', fixValidated)
     if (process.env.AP_RECORD === 'newrun') return
+    // AP_RECORD=parse-column records only the answer to an unknown field (F2.4).
+    if (!process.env.AP_RECORD || process.env.AP_RECORD === 'parse-column') write('graph-validate-parse-column.json', (await call('POST', '/graphs/validate', { text: PARSE_COLUMN })).body)
+    if (process.env.AP_RECORD === 'parse-column') return
     // F2.11: this machine's capability report; stories derive the other states from it.
     if (process.env.AP_RECORD !== 'editor-v2') fs.writeFileSync(path.join(out, 'capabilities-linux.json'), JSON.stringify((await call('GET', '/capabilities')).body, null, 2) + '\n')
     if (process.env.AP_RECORD === 'capabilities') return

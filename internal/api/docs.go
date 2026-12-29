@@ -257,9 +257,8 @@ func (s *Server) diagnostics(def *graph.Definition) []graph.Diagnostic {
 	return diags
 }
 
-// parseErrorMessage is the text shown to the user. The YAML library cuts long
-// scalars at a byte count, which can split a multi-byte character; the position
-// lookups keep using the raw message because they match that cut.
+// parseErrorMessage is the text shown to the user. A message can quote the file,
+// so bytes that are not UTF-8 are replaced.
 func parseErrorMessage(err error) string {
 	return strings.ToValidUTF8(err.Error(), "�")
 }
@@ -277,7 +276,7 @@ func (s *Server) document(g *grant, text []byte, allTypes bool) docResponse {
 	if err != nil {
 		res.ParseError = parseErrorMessage(err)
 		res.ParseLine = edit.ParseErrorLine(err.Error())
-		res.ParseColumn = edit.ParseErrorColumn(text, err.Error())
+		res.ParseColumn = edit.ParseErrorColumn(text, err)
 		return res
 	}
 	res.Definition = toDefinitionDTO(def)

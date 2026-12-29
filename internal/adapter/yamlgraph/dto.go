@@ -5,7 +5,6 @@ package yamlgraph
 
 import (
 	"fmt"
-	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -324,42 +323,3 @@ func nodeToDTO(n graph.NodeDefinition) nodeDTO {
 }
 
 func portToDTO(p graph.PortDefinition) portDTO { return portDTO(p) }
-
-// domainTypeNames maps DTO type names, which the YAML decoder prints in its
-// errors, back to the domain names users have always seen. Parse error text is
-// part of the CLI/API contract (and the editor derives line numbers from it).
-var domainTypeNames = strings.NewReplacer(
-	"yamlgraph.definitionDTO", "graph.Definition",
-	"yamlgraph.secretDTO", "graph.SecretDefinition",
-	"yamlgraph.inputDTO", "graph.InputDefinition",
-	"yamlgraph.nodeDTO", "graph.NodeDefinition",
-	"yamlgraph.portDTO", "graph.PortDefinition",
-	"yamlgraph.edgeDTO", "graph.EdgeDefinition",
-	"yamlgraph.graphInputBindingDTO", "graph.GraphInputBindingDefinition",
-	"yamlgraph.outputDTO", "graph.OutputDefinition",
-	"yamlgraph.limitsDTO", "graph.LimitsDefinition",
-	"yamlgraph.loopDTO", "graph.LoopDefinition",
-	"yamlgraph.loopTierDTO", "graph.LoopTier",
-	"yamlgraph.loopBaselineDTO", "graph.LoopBaseline",
-	"yamlgraph.loopGateDTO", "graph.LoopGateDefinition",
-	"yamlgraph.loopBindingDTO", "graph.LoopBinding",
-)
-
-type renamedError struct {
-	message string
-	cause   error
-}
-
-func (e *renamedError) Error() string { return e.message }
-func (e *renamedError) Unwrap() error { return e.cause }
-
-func renameDTOTypes(err error) error {
-	if err == nil {
-		return nil
-	}
-	renamed := domainTypeNames.Replace(err.Error())
-	if renamed == err.Error() {
-		return err
-	}
-	return &renamedError{message: renamed, cause: err}
-}
