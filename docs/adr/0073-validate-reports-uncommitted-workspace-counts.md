@@ -112,8 +112,13 @@ Decided in chat on 2026-12-29, confirmed by merging. Amends decision 6.
   `unknown` with reason `timeout`, a folder is `unobserved`.
 - Git work of runs, repository registration, the capability probe and the CLI
   `graph permissions` do not take a slot.
-- A Git that ignores SIGTERM keeps its slot until it is killed, so other
-  requests may report `timeout` meanwhile.
+- Known limit: a Git that ignores SIGTERM keeps its slot until it is killed. One
+  hung folder can so make the checks of healthy folders time out for some
+  seconds: their count is `unknown`, their folder `unobserved`, and the
+  permissions preview may show a predicted blocker for them.
+- Known limit: a Git that even SIGKILL cannot end (for example on a dead network
+  mount) keeps its slot until `serve` is restarted. Four of them stop all these
+  checks: each then reports a timeout.
 - A stopping server cancels these checks at once, kills what is left 3 s after
   the start of the stop (at once on a second interrupt) and waits at most 2 s
   more: 5 s in total, independent of `--cancel-grace` (F3.4 spec).
