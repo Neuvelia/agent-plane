@@ -4782,7 +4782,7 @@ features:
           - "scripts/versionstamp/main_test.go::TestSourceDateEpochReplacesTheCommitDate"
           - "scripts/versionstamp/main_test.go::TestChangedWorkTreeIsMarkedDirty"
           - "desktop/test/sidecar.test.ts::REL1-AC10"
-        note: "One item of #503 (requirement 2). make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; not run yet with this change."
+        note: "One item of #503 (requirement 2). make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092"]
     divergences: []
