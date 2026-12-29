@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fontProblems, packageProblems, textProblems } from '../scripts/license-policy.mjs';
+import { fontProblems, packageProblems, shippedDevDependencies, textProblems } from '../scripts/license-policy.mjs';
 
 const desktop = resolve(__dirname, '..');
 const read = (path: string) => readFileSync(resolve(desktop, path), 'utf8').replace(/\r\n/g, '\n');
@@ -63,6 +63,12 @@ describe('licenses of shipped software [REL1-AC16]', () => {
     expect(approvedEntries).toHaveLength(1 + requiredModules.length + licenses('src/design/fonts').length);
     expect(textProblems(approvedEntries)).toEqual([]);
     expect(fontProblems(readdirSync(resolve(desktop, 'src/design/fonts')))).toEqual([]);
+  });
+
+  it('checks Electron, which is shipped although it is a development dependency', () => {
+    expect(shippedDevDependencies).toContain('electron');
+    const checked = shippedDevDependencies.map((name) => ({ name, license: lock.packages[`node_modules/${name}`]?.license }));
+    expect(packageProblems(checked)).toEqual([]);
   });
 
   it('refuses a license that is not accepted, a missing one and an expression', () => {

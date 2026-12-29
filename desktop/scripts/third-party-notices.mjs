@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fontProblems, packageProblems, textProblems } from './license-policy.mjs';
+import { fontProblems, packageProblems, shippedDevDependencies, textProblems } from './license-policy.mjs';
 
 const desktop = fileURLToPath(new URL('..', import.meta.url));
 const root = join(desktop, '..');
@@ -53,13 +53,15 @@ function goEntries() {
   return texts.map(({ name, text }) => entry(name, text));
 }
 
-// Every package the lock file does not mark as development-only.
+// Every package the lock file does not mark as development-only. The licenses of
+// shipped development dependencies are checked and not listed.
 function npmEntries() {
   const lock = JSON.parse(readFileSync(join(desktop, 'package-lock.json'), 'utf8'));
   const shipped = Object.entries(lock.packages)
     .filter(([path, meta]) => path !== '' && !meta.dev)
     .sort(([a], [b]) => (a < b ? -1 : 1));
-  refuse(packageProblems(shipped.map(([name, { license }]) => ({ name, license }))));
+  const checked = [...shipped, ...shippedDevDependencies.map((name) => [name, lock.packages[`node_modules/${name}`]])];
+  refuse(packageProblems(checked.map(([name, { license }]) => ({ name, license }))));
   return shipped
     .map(([path, meta]) => {
       const name = path.split('node_modules/').pop();

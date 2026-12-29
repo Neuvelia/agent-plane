@@ -3,11 +3,15 @@ import { createHash } from 'node:crypto';
 // Which licenses of shipped software may be redistributed with Tarmind (REL1
 // requirement 1). test/third-party-notices.test.ts applies it to the current
 // dependencies and `npm run notices` refuses to write a file against it.
-// Development-only packages are not shipped and not checked.
+// Development-only packages are not shipped and not checked, except those in
+// shippedDevDependencies.
 
 // SPDX IDs, matched exactly: an expression such as "(MIT OR GPL-3.0)" or a
 // missing license needs a person to decide.
 const accepted = ['0BSD', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'MIT'];
+
+// Development dependencies in package.json that the desktop package ships.
+export const shippedDevDependencies = ['electron'];
 
 // Go modules and fonts declare no license ID, so a person reads the text once
 // and lists its hash here with the license it is. A text that is not here is
