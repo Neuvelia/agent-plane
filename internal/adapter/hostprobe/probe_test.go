@@ -36,3 +36,12 @@ func TestProbeIsRepeatable(t *testing.T) {
 		t.Fatalf("probe changed between calls: %+v then %+v", first, second)
 	}
 }
+
+func TestHostWithoutNetworkDoesNotTryIt(t *testing.T) {
+	tried := false
+	host := Host{NetworkIsolation: func(context.Context) error { tried = true; return nil }}
+	facts, err := host.WithoutNetwork().Probe(context.Background())
+	if err != nil || tried || facts.UserNamespaces {
+		t.Fatalf("tried %v, facts %+v, %v", tried, facts, err)
+	}
+}

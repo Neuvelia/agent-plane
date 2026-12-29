@@ -3,11 +3,12 @@
 package confine
 
 import (
+	"context"
 	"errors"
 	"os/exec"
 )
 
-var errUnsupported = errors.New("only Linux can limit where a command writes")
+var errUnsupported = errors.New("only Linux can limit what a command writes or reaches")
 
 // Available reports that this platform has no such mechanism.
 func Available() error { return errUnsupported }
@@ -19,7 +20,10 @@ func RunHelper() {}
 type Start struct{}
 
 // Confine always fails, so the command is never started unconfined.
-func Confine(*exec.Cmd, string, []string) (*Start, error) { return nil, errUnsupported }
+func Confine(*exec.Cmd, Limits) (*Start, error) { return nil, errUnsupported }
+
+// NetworkAvailable reports that this platform cannot take the network away.
+func NetworkAvailable(context.Context) error { return errUnsupported }
 
 // Await reports that nothing was confined.
 func (*Start) Await() (confined bool, err error) { return false, errUnsupported }

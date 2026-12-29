@@ -18,6 +18,7 @@ import (
 // The test binary is the helper, as the tarmind binary is in production.
 func TestMain(m *testing.M) {
 	RunHelper()
+	playNetworkRole(os.Getenv(roleVariable))
 	playRole(os.Getenv(roleVariable))
 	os.Exit(m.Run())
 }
@@ -46,7 +47,7 @@ func runConfined(t *testing.T, root string, directories []string, environment []
 	command.Dir, command.Env = root, environment
 	var output bytes.Buffer
 	command.Stdout, command.Stderr = &output, &output
-	start, err := Confine(command, resolvedPath(t, root), directories)
+	start, err := Confine(command, writesOnly(resolvedPath(t, root), directories...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +62,10 @@ func runConfined(t *testing.T, root string, directories []string, environment []
 		t.Fatal(err)
 	}
 	return result
+}
+
+func writesOnly(root string, directories ...string) Limits {
+	return Limits{Writes: &WriteLimit{Root: root, Directories: directories}}
 }
 
 func resolvedPath(t *testing.T, path string) string {
@@ -178,7 +183,7 @@ func requireRefused(t *testing.T, cwd, root string, directories ...string) {
 	t.Helper()
 	command := exec.Command("/bin/true")
 	command.Dir = cwd
-	if start, err := Confine(command, root, directories); err == nil {
+	if start, err := Confine(command, writesOnly(root, directories...)); err == nil {
 		_ = start.Close()
 		t.Errorf("%v of %s was granted for a command in %s", directories, root, cwd)
 	}
@@ -235,7 +240,7 @@ func TestHelperIsStartedWithoutTheNodesValues(t *testing.T) {
 	root := resolvedPath(t, t.TempDir())
 	command := exec.Command("/bin/true", "argument-value")
 	command.Dir, command.Env = root, []string{"TOKEN=secret-value"}
-	start, err := Confine(command, root, nil)
+	start, err := Confine(command, writesOnly(root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,6 +304,9 @@ func TestLandlockHelperRejectsATamperedRequest(t *testing.T) {
 		"relative path": `{"path":"dHJ1ZQ==","args":["dHJ1ZQ=="],"env":[],"grants":1}`,
 		"no arguments":  `{"path":"L2Jpbi90cnVl","args":[],"env":[],"grants":1}`,
 		"no scratch":    `{"path":"L2Jpbi90cnVl","args":["dHJ1ZQ=="],"env":[],"grants":0}`,
+		"no limit":      `{"path":"L2Jpbi90cnVl","args":["dHJ1ZQ=="],"env":[],"grants":0,"offline":false}`,
+		"negative":      `{"path":"L2Jpbi90cnVl","args":["dHJ1ZQ=="],"env":[],"grants":-1,"offline":true}`,
+		"online probe":  `{"path":"","args":[],"env":[],"grants":1,"probe":true}`,
 		"two requests":  `{"path":"L2Jpbi90cnVl","args":["dHJ1ZQ=="],"env":[],"grants":1}{}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -349,7 +357,7 @@ func TestMissingTemporaryDirectoryIsToldWithoutItsPath(t *testing.T) {
 	root := resolvedPath(t, t.TempDir())
 	command := exec.Command("/bin/true")
 	command.Dir = root
-	_, err := Confine(command, root, nil)
+	_, err := Confine(command, writesOnly(root))
 	if err == nil || strings.Contains(err.Error(), "private-name") || !strings.Contains(err.Error(), "TMPDIR") {
 		t.Fatalf("err = %v, want a fixed text that names TMPDIR only", err)
 	}

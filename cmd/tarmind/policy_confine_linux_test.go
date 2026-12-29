@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/confine"
-	"github.com/Neuvelia/tarmind/internal/adapter/hostprobe"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/testenv"
@@ -210,7 +209,7 @@ func TestConfinedChildIsCancelled(t *testing.T) {
 // The probe and the helper must agree on what the machine offers, or preflight
 // would promise what a launch refuses.
 func TestLandlockProbeAgreesWithTheHelper(t *testing.T) {
-	facts, err := (hostprobe.Host{}).Probe(context.Background())
+	facts, err := hostFacts().Probe(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1023,6 +1023,7 @@ export const en = {
   'permissions.request.shellOff': 'Off: this step cannot start its command',
   'permissions.request.shellOffAudit': 'Off: in enforce mode this step could not start its command',
   'permissions.note.commands': 'Programs that this command starts are not limited.',
+  'permissions.note.network': 'A service reached through a socket file is not limited.',
   'permissions.request.none': 'None',
   'permissions.request.only': 'Only',
   'permissions.sourceLabel': 'From:',
