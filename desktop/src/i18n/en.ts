@@ -155,6 +155,7 @@ export const en = {
   'runPanel.start': 'Start run',
   'runPanel.cancel': 'Cancel',
   'runPanel.unsaved': 'The editor has newer changes that are not saved. This run uses the saved file.',
+  'runPanel.conflict': 'Press Cancel to choose in the editor which version to keep.',
   'runPanel.changed': 'the graph file changed since its permissions were shown. Press Save and run again.',
   'editor.runFailed': 'The run could not be started: {message}',
   'editor.opFailed': 'The change was not applied: {message}',

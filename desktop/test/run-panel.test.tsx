@@ -39,14 +39,16 @@ let asked: number
 let saves: number
 let answer: (() => Answer | Promise<Answer>) | null
 let startAnswer: () => Answer | Promise<Answer>
-let saveAnswer: (() => Answer) | null
+let saveAnswer: (() => Answer | Promise<Answer>) | null
+/** Holds or replaces the answer of a read of the file. */
+let openAnswer: (() => Answer | Promise<Answer>) | null
 let lose: () => void
 let engine: (s: EngineStateName) => void
 
 function request(method: string, path: string, body: never): Promise<Answer> | Answer {
   switch (method === 'GET' ? 'GET' : path) {
     case '/graphs/open':
-      return { status: 200, body: { ...opened, ...disk } }
+      return openAnswer ? openAnswer() : { status: 200, body: { ...opened, ...disk } }
     case '/graphs/stat':
       return { status: 200, body: { exists: true, hash: disk.hash } }
     case '/graphs/validate':
@@ -106,6 +108,7 @@ beforeEach(async () => {
   saves = 0
   answer = answerWith(audit)
   saveAnswer = null
+  openAnswer = null
   startAnswer = () => ({ status: 202, body: { run_id: 'r1' } })
   localStorage.clear()
   const lost: ((grants: string[]) => void)[] = []
@@ -371,5 +374,186 @@ describe('[F3.9c-AC3] while the panel is open', () => {
     await run(() => engine('running'))
     expect(el('run-panel-start')).not.toBeNull()
     expect(runs).toEqual([])
+  })
+})
+
+describe('[F3.9c-AC3] an attempt that is over', () => {
+  const changeOnDisk = () => (disk = { hash: 'outside', text: `${opened.text}# outside\n`, version: 'outside version' })
+  const focusWindow = () => run(() => window.dispatchEvent(new Event('focus')))
+  const onDisk = () => ({ status: 200, body: { ...opened, ...disk } })
+  const savedNow = () => ({ status: 200, body: { hash: 'saved late' } })
+  const shortcut = () => run(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true })))
+  /** The panel says "changed on disk", and Retry waits for the file. */
+  const retryHeld = async () => {
+    changeOnDisk()
+    await pressSaveAndRun()
+    const read = held()
+    openAnswer = read.wait
+    await press('permissions-retry')
+    return read
+  }
+
+  it.each(['Cancel', 'Escape'])('%s while Retry reads the file: the late answer opens no panel and starts nothing', async (how) => {
+    const read = await retryHeld()
+    if (how === 'Cancel') await press('run-panel-cancel')
+    else await run(() => el('run-panel')!.dispatchEvent(new Event('cancel', { cancelable: true })))
+    expect(document.activeElement).toBe(el('editor-save-run'))
+    answer = null // the engine lacks the route by now: a panel that opened would start at once
+    await read.release(onDisk())
+    await settle()
+    expect(el('run-panel')).toBeNull()
+    expect(runs).toEqual([])
+  })
+
+  it('a late answer drops nothing typed after Cancel and reports nothing', async () => {
+    const read = await retryHeld()
+    await press('run-panel-cancel')
+    await type('mine')
+    await read.release({ status: 500, body: { error: { code: 'read_failed', message: 'unreadable' } } })
+    expect(g.doc?.draft).toContain('# mine')
+    expect(el('editor-error')).toBeNull()
+  })
+
+  it('a late answer does not replace the panel of a later Save and run', async () => {
+    const read = await retryHeld()
+    await press('run-panel-cancel')
+    openAnswer = null
+    await pressSaveAndRun()
+    await press('permissions-retry')
+    expect(said('run-panel-status')).toBe('Ready to run')
+    await read.release({ status: 500, body: { error: { code: 'read_failed', message: 'unreadable' } } })
+    expect(said('run-panel-status')).toBe('Ready to run')
+  })
+
+  it('Start run does nothing while Retry reads the file, and starts the version read after it', async () => {
+    const read = await retryHeld()
+    expect(el('run-panel-start')!.getAttribute('aria-disabled')).toBe('true')
+    expect(said('run-panel-status')).toBe('Checking…')
+    await press('run-panel-start')
+    expect(el('editor-error')).toBeNull()
+    await read.release(onDisk())
+    expect(said('run-panel-status')).toBe('Ready to run')
+    expect(runs).toEqual([])
+    await press('run-panel-start')
+    expect(runs).toEqual([expect.objectContaining({ graph_version: 'outside version' })])
+  })
+
+  it('a file that Retry cannot read closes the panel and says so', async () => {
+    const read = await retryHeld()
+    await read.release({ status: 500, body: { error: { code: 'read_failed', message: 'unreadable' } } })
+    expect(el('run-panel')).toBeNull()
+    expect(said('editor-error')).toContain('unreadable')
+  })
+
+  it('Retry moves the focus to the heading', async () => {
+    changeOnDisk()
+    await pressSaveAndRun()
+    el('permissions-retry')!.focus()
+    await press('permissions-retry')
+    expect(el('permissions-retry')).toBeNull()
+    expect(document.activeElement).toBe(document.getElementById('run-panel-title'))
+  })
+
+  it('a leave question asked during the save comes first: no panel, and it can still be answered', async () => {
+    await type('mine')
+    await checked()
+    const save = held()
+    saveAnswer = save.wait
+    await pressSaveAndRun()
+    await run(() => g.close())
+    expect(el('leave-prompt')).not.toBeNull()
+    answer = null
+    await save.release(savedNow())
+    await settle()
+    expect([el('run-panel'), runs]).toEqual([null, []])
+    await press('leave-cancel')
+    expect([el('run-panel'), runs]).toEqual([null, []])
+    expect(g.doc?.savedHash).toBe('saved late')
+  })
+
+  it('a leave question already answered with Cancel when the save ends has ended the attempt too', async () => {
+    await type('mine')
+    await checked()
+    const save = held()
+    saveAnswer = save.wait
+    await pressSaveAndRun()
+    await run(() => g.close())
+    await press('leave-cancel')
+    await save.release(savedNow())
+    expect([el('run-panel'), asked, runs]).toEqual([null, 0, []])
+  })
+
+  it('a graph left during the save opens no panel and starts nothing', async () => {
+    await type('mine')
+    await checked()
+    const save = held()
+    saveAnswer = save.wait
+    await pressSaveAndRun()
+    await run(() => g.close())
+    await press('leave-discard')
+    answer = null
+    await save.release(savedNow())
+    expect(el('editor-empty')).not.toBeNull()
+    expect([el('run-panel'), runs]).toEqual([null, []])
+  })
+
+  it('Save and run is off while the leave question is open: nothing is saved, and the question stays', async () => {
+    await type('mine')
+    await checked()
+    await run(() => g.close())
+    const button = el('editor-save-run')!
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toBe('You have unsaved changes.')
+    await pressSaveAndRun()
+    await shortcut()
+    expect([saves, asked, runs]).toEqual([0, 0, []])
+    expect(el('leave-prompt')).not.toBeNull()
+    await press('leave-cancel')
+    await pressSaveAndRun()
+    expect([saves, said('run-panel-status')]).toEqual([1, 'Ready to run'])
+  })
+
+  it('a conflict left open shows no panel, also when the draft is the saved text again', async () => {
+    await type('mine')
+    changeOnDisk()
+    await focusWindow()
+    expect(el('conflict-banner')).not.toBeNull()
+    await run(() => g.undo())
+    await checked()
+    expect(g.doc?.draft).toBe(g.doc?.savedText)
+    await pressSaveAndRun()
+    expect(el('run-panel')).toBeNull()
+    expect(el('conflict-banner')).not.toBeNull()
+    expect([asked, runs]).toEqual([0, []])
+  })
+
+  it('a change only the engine noticed brings the conflict banner when the draft has unsaved changes', async () => {
+    const late = held()
+    answer = late.wait
+    await pressSaveAndRun()
+    await type('late')
+    changeOnDisk()
+    await late.release(answerWith(audit)())
+    await settle()
+    expect(said('run-panel-status')).toContain('changed on disk')
+    expect(said('run-panel-conflict')).toContain('Press Cancel to choose')
+    expect(el('permissions-retry')).toBeNull()
+    await press('run-panel-cancel')
+    expect(el('conflict-banner')).not.toBeNull()
+    expect(g.doc?.draft).toContain('# late')
+  })
+
+  it('unsaved changes stay when Retry reads another version', async () => {
+    const late = held()
+    answer = late.wait
+    await pressSaveAndRun()
+    await type('late')
+    // The file is the saved one when the editor looks, and another one when Retry reads it.
+    await late.release({ status: 200, body: { ...audit, hash: 'outside' } })
+    changeOnDisk()
+    await press('permissions-retry')
+    expect(g.doc?.conflict).toEqual({ kind: 'changed', currentHash: 'outside' })
+    expect(g.doc?.draft).toContain('# late')
+    expect(el('permissions-retry')).toBeNull()
   })
 })

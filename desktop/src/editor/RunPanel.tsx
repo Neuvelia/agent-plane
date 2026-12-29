@@ -18,11 +18,16 @@ interface Props {
   ready: RunReady
   /** What had the focus when Save and run was pressed. */
   returnTo: Element | null
+  /** The file is being read again: what is on screen is about to be replaced, so nothing starts. */
+  rereading: boolean
   onStart: () => void
   /** Reads the file again and shows the version found. */
   onReread: () => void
   onClose: () => void
 }
+
+/** Reading again: neither the last answer nor one that arrives meanwhile is about the file being read. */
+const READING: Pick<Permissions, 'view' | 'pending'> = { view: { kind: 'checking' }, pending: true }
 
 /** The answer for the file shown. When the editor holds another version by now, or the file no longer validates, it is another file. */
 function shownPermissions(permissions: Permissions, doc: DocState, ready: RunReady): Pick<Permissions, 'view' | 'pending'> {
@@ -31,12 +36,12 @@ function shownPermissions(permissions: Permissions, doc: DocState, ready: RunRea
   return { view: view ?? (pending ? { kind: 'checking' } : null), pending }
 }
 
-export function RunPanel({ g, doc, ready, returnTo, onStart, onReread, onClose }: Props) {
+export function RunPanel({ g, doc, ready, returnTo, rereading, onStart, onReread, onClose }: Props) {
   const { t } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const permissions = usePermissions(ready, onReread)
-  const { view, pending } = shownPermissions(permissions, doc, ready)
+  const { view, pending } = rereading ? READING : shownPermissions(permissions, doc, ready)
   const head = permissionsHead({ view, pending })
 
   useEffect(() => {
@@ -60,7 +65,7 @@ export function RunPanel({ g, doc, ready, returnTo, onStart, onReread, onClose }
 
   const started = useRef(false)
   const start = () => {
-    if (started.current) return
+    if (started.current || rereading) return
     started.current = true
     onStart()
   }
@@ -72,14 +77,25 @@ export function RunPanel({ g, doc, ready, returnTo, onStart, onReread, onClose }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [permissions.view, permissions.unsupported])
 
+  // Only the engine has seen the change: the editor looks too, so that its conflict banner has the choices.
+  const unsaved = isDirty(doc)
+  const unseen = !rereading && unsaved && !doc.conflict && permissions.view?.kind === 'changed'
+  useEffect(() => {
+    if (unseen) void g.checkFile()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unseen])
+
+  const starting = g.busy === 'starting'
   const retry = () => {
+    if (started.current) return
+    // Its button goes away while the answer is awaited.
+    heading.current?.focus()
     // `permissions.retry` reads the file again only when the engine's answer was about another version.
     if (view?.kind === 'changed' && permissions.view?.kind !== 'changed') onReread()
     permissions.retry()
   }
-  // Reading the file again would drop unsaved changes: the editor's conflict banner has the choices.
-  const mayReread = view?.kind !== 'changed' || !isDirty(doc)
-  const starting = g.busy === 'starting'
+  // Nothing to read again: the conflict banner has the choices, or the editor holds the new version with unsaved changes on it.
+  const mayRetry = view?.kind !== 'changed' || !(doc.conflict || (unsaved && doc.savedHash !== ready.hash))
   return (
     <dialog
       ref={dialog}
@@ -102,19 +118,24 @@ export function RunPanel({ g, doc, ready, returnTo, onStart, onReread, onClose }
         <p className="run-panel-head" role="status" data-testid="run-panel-status" data-state={head ? (head.note ?? 'checking') : 'ready'}>
           {head ? t(head.head.key, head.head.params) : t('newrun.head.ready')}
         </p>
-        {isDirty(doc) && view?.kind !== 'changed' && (
+        {unsaved && view?.kind !== 'changed' && (
           <p className="perm-note perm-warn" role="status" data-testid="run-panel-unsaved">
             {t('runPanel.unsaved')}
           </p>
         )}
-        <PermissionsPanel view={view} retry={mayReread ? retry : undefined} />
+        <PermissionsPanel view={view} retry={mayRetry ? retry : undefined} />
+        {doc.conflict && (
+          <p className="perm-note" data-testid="run-panel-conflict">
+            {t('runPanel.conflict')}
+          </p>
+        )}
       </div>
       <div className="row picker-actions">
         <Button onClick={onClose} data-testid="run-panel-cancel">
           {t('runPanel.cancel')}
         </Button>
         {/* aria-disabled, not disabled: the pressed button keeps the keyboard focus. */}
-        <Button variant="primary" aria-disabled={starting || undefined} onClick={start} data-testid="run-panel-start">
+        <Button variant="primary" aria-disabled={starting || rereading || undefined} onClick={start} data-testid="run-panel-start">
           {t(starting ? 'editor.starting' : 'runPanel.start')}
         </Button>
       </div>

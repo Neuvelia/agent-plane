@@ -86,7 +86,8 @@ before changing a document, operation or save flow.
   failure starts nothing. `prepareRun` saves and names the file (grant, hash,
   version); `RunPanel` shows its permissions; only its start button calls
   `startRun`, which refuses another version than the one shown. Do not start a
-  run from the editor in another way. The run uses the granted file's saved bytes, never
+  run from the editor in another way. `EditorScreen` counts the attempts: await
+  nothing there without checking that the attempt is still the current one. The run uses the granted file's saved bytes, never
   unsaved editor text. Do not infer a run result from the start response;
   run state belongs to the event-derived renderer view.
 - Keep text, diagnostic and error output as untrusted display data. UI labels

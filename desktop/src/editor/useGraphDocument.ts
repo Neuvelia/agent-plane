@@ -75,6 +75,13 @@ export interface GraphDocument {
   keepMine: () => Promise<void>
   /** Reads the file again in place of the draft; false when it could not be read, which is then said. */
   reload: () => Promise<boolean>
+  /**
+   * Reads the file again for the run panel and never drops unsaved changes: with those, another version on disk
+   * becomes the conflict banner. True when the draft is the file as read. An answer no longer `wanted` changes nothing.
+   */
+  reread: (wanted: () => boolean) => Promise<boolean>
+  /** Looks at the file on disk: a clean draft follows it, one with unsaved changes gets the conflict banner. */
+  checkFile: () => Promise<void>
   dismissError: () => void
   /** Leave prompt answers. */
   saveAndLeave: () => Promise<void>
@@ -484,12 +491,14 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
       if (!(await settleAndWrite(grant, 'skip'))) return null
       const current = docRef.current
       if (current?.grant !== grant || current.savedHash === null) return null
+      // Nothing to save, but the file on disk is another one: the conflict banner asks about it.
+      if (current.conflict) return null
       if (grant === cutRef.current) {
         setError({ kind: 'run', message: en['editor.cut.field'] })
         return null
       }
       const version = await savedVersion(current)
-      if (version === null || docRef.current?.grant !== grant) return null
+      if (version === null || docRef.current?.grant !== grant || docRef.current.conflict) return null
       setError(null)
       return { grant, hash: current.savedHash, version }
     })
@@ -549,6 +558,26 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     rewrite((d) => (d.grant === current.grant ? reloaded(d, opened.doc) : d))
     return true
   }, [rewrite])
+
+  const reread = useCallback(async (wanted: () => boolean) => {
+    const asked = docRef.current
+    if (!asked) return false
+    const opened = await openDocument(asked.grant)
+    const now = docRef.current
+    if (!wanted() || now?.grant !== asked.grant) return false
+    if (!opened.ok) {
+      setError({ kind: 'open', message: opened.message })
+      return false
+    }
+    // The document took another version meanwhile; this answer may be the older one.
+    if (now.savedHash !== asked.savedHash) return !isDirty(now)
+    if (!isDirty(now)) {
+      rewrite((d) => reloaded(d, opened.doc))
+      return true
+    }
+    if (opened.doc.hash !== now.savedHash) setDoc((d) => (d ? withConflict(d, { kind: 'changed', currentHash: opened.doc.hash }) : d))
+    return false
+  }, [rewrite, setDoc])
 
   const dismissError = useCallback(() => setError(null), [])
 
@@ -638,32 +667,34 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     return () => clearTimeout(timer)
   }, [draft, grant, stale, tick, setDoc])
 
-  // On window focus, look at the file: a clean draft follows the file silently, a
-  // dirty one is told about the change and chooses (spec F2.1, requirement 18).
+  // A clean draft follows the file silently, a dirty one is told about the change
+  // and chooses (spec F2.1, requirement 18).
+  const checkFile = useCallback(async () => {
+    const grant = docRef.current?.grant
+    if (grant === undefined) return
+    const stat = await statDocument(grant)
+    if (!stat) return
+    const now = docRef.current
+    if (!now || now.grant !== grant) return
+    const changed = stat.exists ? stat.hash !== now.savedHash : !now.isNew
+    if (!changed) return
+    if (stat.exists && !isDirty(now)) {
+      const opened = await openDocument(grant)
+      if (opened.ok) rewrite((d) => (d.grant === grant && !isDirty(d) ? reloaded(d, opened.doc) : d))
+      return
+    }
+    setDoc((d) => (d && d.grant === grant ? withConflict(d, stat.exists ? (now.isNew ? { kind: 'exists' } : { kind: 'changed', currentHash: stat.hash ?? '' }) : { kind: 'gone' }) : d))
+  }, [rewrite, setDoc])
+  // On window focus, look at the file.
   useEffect(() => {
     if (!grant) return
-    const onFocus = async () => {
-      const current = docRef.current
-      if (!current || current.grant !== grant) return
-      const stat = await statDocument(grant)
-      if (!stat) return
-      const now = docRef.current
-      if (!now || now.grant !== grant) return
-      const changed = stat.exists ? stat.hash !== now.savedHash : !now.isNew
-      if (!changed) return
-      if (stat.exists && !isDirty(now)) {
-        const opened = await openDocument(grant)
-        if (opened.ok) rewrite((d) => (d.grant === grant && !isDirty(d) ? reloaded(d, opened.doc) : d))
-        return
-      }
-      setDoc((d) => (d && d.grant === grant ? withConflict(d, stat.exists ? (now.isNew ? { kind: 'exists' } : { kind: 'changed', currentHash: stat.hash ?? '' }) : { kind: 'gone' }) : d))
-    }
+    const onFocus = () => void checkFile()
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [grant, rewrite, setDoc])
+  }, [grant, checkFile])
 
   // Shown as saving from the press on. Only of the graph on screen: another one is not held up by it.
   const waiting = doc !== null && doc.grant === waitingGrant
-  return { doc, busy: busy ?? (waiting ? 'saving' : null), error, recent, disconnected: doc !== null && doc.grant === cutGrant, typed, leave, open, create, openRecent, close, type, applyOps, previewOps, revalidate, undo, redo, save, prepareRun, startRun, keepMine, reload, dismissError, saveAndLeave, discardAndLeave, cancelLeave }
+  return { doc, busy: busy ?? (waiting ? 'saving' : null), error, recent, disconnected: doc !== null && doc.grant === cutGrant, typed, leave, open, create, openRecent, close, type, applyOps, previewOps, revalidate, undo, redo, save, prepareRun, startRun, keepMine, reload, reread, checkFile, dismissError, saveAndLeave, discardAndLeave, cancelLeave }
 }
 
