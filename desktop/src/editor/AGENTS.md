@@ -60,7 +60,7 @@ before changing a document, operation or save flow.
   presents a conflict. Save, Save and run and Save on the way out write only through
   `settleAndWrite`: it waits for the changes of that graph already sent, stops with the reason
   when one was refused, and stops silently when another graph is open by then. `Keep mine` takes a turn in the
-  same queue (`saveQueue.ts`, #553) and writes nothing when a save succeeded while it waited. It uses the reported current hash for a
+  same queue (`saveQueue.ts`, #553); when a save succeeded while it waited, it writes only text typed since then. It uses the reported current hash for a
   changed file, `null` to recreate a missing file, or a fresh stat result
   when another file appeared. `Reload` replaces draft and history. Guard
   leaving with unsaved text.

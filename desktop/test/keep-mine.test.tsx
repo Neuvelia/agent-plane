@@ -18,6 +18,8 @@ let g: GraphDocument
 /** The file: a write from another hash than this one is a conflict, as in the engine. */
 let disk: string
 let writes: (string | null)[]
+/** The text of the file, once written. */
+let written: string
 /** Writes and stats not yet let through. */
 let held: (() => void)[]
 let hold: boolean
@@ -25,12 +27,13 @@ let reads: number
 
 const wait = () => (hold ? new Promise<void>((go) => held.push(go)) : Promise.resolve())
 
-async function request(method: string, path: string, body: { base_hash: string | null }): Promise<Answer> {
+async function request(method: string, path: string, body: { base_hash: string | null; text: string }): Promise<Answer> {
   if (method === 'PUT') {
     writes.push(body.base_hash)
     await wait()
     if (body.base_hash !== disk) return { status: 409, body: { error: { code: 'conflict', message: 'changed' }, current_hash: disk } }
     disk = `written-${writes.length}`
+    written = body.text
     return { status: 200, body: { hash: disk } }
   }
   if (path === '/graphs/stat') {
@@ -158,6 +161,24 @@ describe('Keep mine', () => {
     await release()
     await act(() => save)
     expect(writes).toEqual(['theirs'])
+    expect(banner()).toBeNull()
+  })
+
+  it('asked again after more typing: a Save that joins it writes the newer text', async () => {
+    await act(async () => void g.keepMine())
+    await sent(1)
+    await act(async () => g.type(`${open.text}# newer\n`))
+    let save!: Promise<void>
+    await act(async () => {
+      void g.keepMine()
+      save = g.save()
+    })
+    await release()
+    await sent(2)
+    await release()
+    await act(() => save)
+    expect(writes).toEqual(['theirs', 'written-1'])
+    expect(written).toBe(`${open.text}# newer\n`)
     expect(banner()).toBeNull()
   })
 })

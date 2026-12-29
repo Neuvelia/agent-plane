@@ -482,9 +482,12 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     if (grant === undefined || !docRef.current?.conflict) return
     await saves.run(grant, async (begin, again) => {
       begin()
-      const conflict = docRef.current?.conflict
-      // `again`: a save succeeded while this one waited. A conflict found since is shown, and asked about anew.
-      if (again || !conflict) return true
+      const current = docRef.current
+      const conflict = current?.conflict
+      // A save succeeded while this one waited. Only text typed since is left to write; a Save may have joined this turn.
+      if (!conflict) return current?.grant === grant && (!isDirty(current) || saveWith(current.savedHash))
+      // A conflict found since is shown, and asked about anew.
+      if (again) return false
       let base = conflict.kind === 'changed' ? conflict.currentHash : null
       if (conflict.kind === 'exists') {
         setBusy('saving')
