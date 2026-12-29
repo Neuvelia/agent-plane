@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
@@ -219,9 +220,8 @@ func TestDiagnosticsCommandOnThisMachine(t *testing.T) {
 // Every value the capability report can hold must pass the allowlist, or it
 // would read as unknown in the file.
 func TestDiagnosticsAdmitsEveryCapabilityValue(t *testing.T) {
-	statuses := []capability.Status{capability.StatusAvailable, capability.StatusMissing, capability.StatusNotConfigured, capability.StatusUnsupportedPlatform, capability.StatusUnsupportedVersion, capability.StatusDetectedNoAdapter, capability.StatusError}
 	var tools []diagnostics.Tool
-	for _, status := range statuses {
+	for _, status := range capability.Statuses {
 		for _, reason := range capability.Reasons {
 			tools = append(tools, diagnostics.Tool{ID: "cursor-agent", Kind: "agent_cli", Status: string(status), Reason: reason})
 		}
@@ -243,5 +243,34 @@ func TestSelfCheckReasonCodes(t *testing.T) {
 	got := selfCheckPort{}.SelfCheck(cancelled)
 	if got.Passed || (got.Reason != diagnostics.SelfCheckRunNotSucceeded && got.Reason != diagnostics.SelfCheckInternal) {
 		t.Fatalf("self-check %+v", got)
+	}
+}
+
+func TestDiagnosticsOutputMustNotTakeTheAbsentStorePath(t *testing.T) {
+	store := filepath.Join(t.TempDir(), "runs")
+	for _, output := range []string{store, store + string(os.PathSeparator)} {
+		var out, errOut bytes.Buffer
+		code := diagnosticsWith(context.Background(), diagDeps(), []string{"--store-dir", store + string(os.PathSeparator), "--output", output}, &out, &errOut)
+		if code != exitUsage {
+			t.Errorf("%q: exit=%d stderr=%q", output, code, errOut.String())
+		}
+	}
+	if _, err := os.Lstat(store); !os.IsNotExist(err) {
+		t.Fatalf("something was created at the store path: %v", err)
+	}
+}
+
+func TestAFailedWriteRemovesTheNewFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.json")
+	broken := errors.New("disk full")
+	err := writeNewFile(path, func(f *os.File) error {
+		_, writeErr := f.WriteString("part")
+		return errors.Join(writeErr, f.Close(), broken)
+	})
+	if !errors.Is(err, broken) {
+		t.Fatalf("err %v", err)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("partial file left: %v", err)
 	}
 }

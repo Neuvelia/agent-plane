@@ -21,12 +21,13 @@ var (
 	goVersionPattern    = regexp.MustCompile(`^go[0-9]{1,3}(\.[0-9]{1,3}){0,2}((rc|beta)[0-9]{1,3})?`)
 	// toolVersionPattern keeps only the leading numbers of a version a tool
 	// printed: a suffix can be any text, such as a host name.
-	toolVersionPattern = regexp.MustCompile(`^[0-9]{1,6}(\.[0-9]{1,6}){0,3}`)
+	toolVersionPattern = regexp.MustCompile(`^[0-9]{1,6}(\.[0-9]{1,6}){0,2}`)
 	toolIDPattern      = regexp.MustCompile(`^[a-z][a-z-]{0,31}$`)
 )
 
 // The closed sets of the capability report (ADR-0025). A test of the
-// composition root fails when the report gains a value missing here.
+// composition root fails when capability.Statuses or capability.Reasons gains a
+// value missing here; the kinds have no list there.
 var (
 	toolKinds    = []string{"tool", "agent_adapter", "agent_cli"}
 	toolStatuses = []string{"available", "missing", "not_configured", "unsupported_platform", "unsupported_version", "detected_no_adapter", "error"}

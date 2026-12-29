@@ -40,6 +40,9 @@ const (
 	StatusError             Status = "error"
 )
 
+// Statuses lists every status, for tests and clients.
+var Statuses = []Status{StatusAvailable, StatusMissing, StatusNotConfigured, StatusUnsupportedPlatform, StatusUnsupportedVersion, StatusDetectedNoAdapter, StatusError}
+
 // Reason codes are a closed set; a new one needs a spec change.
 const (
 	ReasonNone                  = ""

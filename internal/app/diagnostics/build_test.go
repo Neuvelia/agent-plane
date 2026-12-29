@@ -104,6 +104,15 @@ func TestBuildFailsWhenTheStoreInspectionDoes(t *testing.T) {
 	}
 }
 
+func TestToolVersionKeepsAtMostThreeNumbers(t *testing.T) {
+	got := checkCapabilities(Capabilities{Tools: []Tool{{Version: "10.20.30.40"}, {Version: "2.45.1.windows.1"}, {Version: "v2"}}})
+	for i, want := range []string{"10.20.30", "2.45.1", ""} {
+		if got.Tools[i].Version != want {
+			t.Errorf("row %d: %q, want %q", i, got.Tools[i].Version, want)
+		}
+	}
+}
+
 func TestBuildDropsWhatJSONCannotCarry(t *testing.T) {
 	var detected, checked int
 	far := time.Date(9999, 12, 31, 23, 0, 0, 0, time.FixedZone("", -5*3600))

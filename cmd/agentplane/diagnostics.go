@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	goruntime "runtime"
+	"strings"
 	"time"
 
 	"agentplane/internal/app/diagnostics"
@@ -59,6 +61,9 @@ func diagnosticsWith(ctx context.Context, deps diagnosticsDeps, args []string, s
 	if errors.Is(err, errOutputInStore) {
 		err = errDiagnosticsInStore
 	}
+	if err == nil && namesAbsentStore(output, req.storeDir) {
+		err = errors.New("--output must not be the --store-dir path")
+	}
 	if err != nil {
 		return usageError(diagnosticsName, err, req.jsonMode, stdout, stderr)
 	}
@@ -89,12 +94,31 @@ func parseDiagnosticsArgs(args []string) (diagnosticsRequest, error) {
 	return req, parseNoArgs(fs, args)
 }
 
+// namesAbsentStore reports whether output is where a store that does not exist
+// yet would be: a file there would stop every later run from being stored.
+func namesAbsentStore(output, storeDir string) bool {
+	if _, err := os.Stat(storeDir); output == "" || !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	for len(storeDir) > 1 && os.IsPathSeparator(storeDir[len(storeDir)-1]) {
+		storeDir = storeDir[:len(storeDir)-1]
+	}
+	dir, base, err := splitOutput(storeDir)
+	if err != nil {
+		return false
+	}
+	storeParent, storeErr := os.Stat(dir)
+	outputParent, outputErr := os.Stat(filepath.Dir(output))
+	return storeErr == nil && outputErr == nil && os.SameFile(storeParent, outputParent) && strings.EqualFold(base, filepath.Base(output))
+}
+
 // presentDiagnostics writes the report. The bytes are the same compact JSON in
 // a file, on stdout and inside the --json envelope.
 func presentDiagnostics(req diagnosticsRequest, output string, bundle []byte, stdout, stderr io.Writer) int {
 	ok := cliDocument{Command: diagnosticsName, Status: "ok", Diagnostics: nonNilDiagnostics(nil)}
 	if output != "" {
-		if err := writeNewFile(output, append(bundle, '\n')); err != nil {
+		write := func(f *os.File) error { return writeAndClose(f, append(bundle, '\n')) }
+		if err := writeNewFile(output, write); err != nil {
 			return commandError(diagnosticsName, "error", "internal", err, nil, req.jsonMode, stdout, stderr, exitInternal)
 		}
 		if _, err := fmt.Fprintf(stderr, "diagnostics written to %s\n", output); err != nil {
@@ -116,13 +140,13 @@ func presentDiagnostics(req diagnosticsRequest, output string, bundle []byte, st
 }
 
 // writeNewFile creates path, owner-only, and never replaces an existing file or
-// link. A failed write removes the file it created.
-func writeNewFile(path string, data []byte) error {
+// link. write fills and closes it; when it fails the file is removed.
+func writeNewFile(path string, write func(*os.File) error) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("create diagnostics file: %w", err)
 	}
-	if err := writeAndClose(f, data); err != nil {
+	if err := write(f); err != nil {
 		return errors.Join(fmt.Errorf("write diagnostics file %q: %w", path, err), removeIfPresent(path))
 	}
 	return nil

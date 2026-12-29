@@ -61,7 +61,8 @@ copied. The choice is durable because users will attach these files to public is
    listing mode of `store.Store` (no layout change).
 
 8. **The capability report is checked too.** A version a tool printed may carry any suffix that fits the
-   ADR-0025 pattern, such as a host name, so the bundle keeps only its leading numbers. IDs, kinds, statuses
+   ADR-0025 pattern, such as a host name, so the bundle keeps at most its first three dotted numbers (four would let an
+   IP address through). IDs, kinds, statuses
    and reasons outside their sets are replaced. The ADR-0025 DTO does not change.
 
 ## Alternatives considered
