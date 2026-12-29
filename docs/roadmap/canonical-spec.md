@@ -63,7 +63,8 @@ tarmind version
 - An exhausted correction loop leaves the node `failed`, with failure kind
   `needs_intervention`.
 - A baseline that stops a loop before attempt 1 leaves the node `failed`, with
-  failure kind `baseline_green` or `check_broken` (ADR-0067).
+  failure kind `baseline_green` or `check_broken`; a golden proof that fails
+  after a red baseline leaves it `golden_broken` or `check_unproven` (ADR-0067).
 - `queued` does not exist until a feature adds queued runs through an ADR.
 
 ### 2.2 Derived statuses (computed by readers, never written as events)
@@ -247,7 +248,8 @@ rejects the type below schema 23, an unknown classification and an exit code tha
 contradicts it. A baseline that gave no classification (check timeout, signal,
 unusable result) emits no `baseline_check`; the node fails as `executor` with
 `E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR` in
-`node_finished.diagnostic_codes`. The golden proof of ADR-0067 is not implemented and has no field.
+`node_finished.diagnostic_codes`. The golden proof of ADR-0067 has no field
+yet: a node it stops has a `red` `baseline_check` and its failure kind on `node_finished`.
 
 Schema 24 (ADR-0086, F3.9a, #448 decisions 1 and 2 = A) widens `policy_violation`:
 the permission value `secrets` (added by F3.9a T6b inside schema 14 and moved here)

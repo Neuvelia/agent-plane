@@ -22,14 +22,15 @@ import (
 )
 
 // isolationFlags are the F3.1 options shared by `run` and `serve`. Both are
-// optional: they only matter to a graph that sets isolation: worktree.
+// optional: they only matter to a graph that sets isolation: worktree or, for
+// the root, golden_patch.
 type isolationFlags struct {
 	root   string
 	retain string
 }
 
 func (f *isolationFlags) register(fs *flag.FlagSet) {
-	fs.StringVar(&f.root, "worktree-root", "", "create isolated worktrees under `ABSOLUTE_PATH` (default: the user cache directory)")
+	fs.StringVar(&f.root, "worktree-root", "", "create isolated worktrees and those of golden patches under `ABSOLUTE_PATH` (default: the user cache directory)")
 	fs.StringVar(&f.retain, "retain-worktrees", string(runtime.RetainFailed), "keep isolated worktrees `WHEN`: never, failed or always")
 }
 
@@ -54,15 +55,15 @@ func (f isolationFlags) policy() (runtime.RetainPolicy, error) {
 }
 
 // configure sets the retention policy and, only when the graph asks for
-// isolation, the workspace manager. A graph without isolation never reaches Git
-// or the worktree root.
+// isolation or a golden proof, the workspace manager. Any other graph never
+// reaches Git or the worktree root.
 func (f isolationFlags) configure(def *graph.Definition, options *runtime.Options) error {
 	policy, err := f.policy()
 	if err != nil {
 		return err
 	}
 	options.RetainWorktrees = policy
-	if usesIsolation(def) {
+	if usesIsolation(def) || usesGoldenPatch(def) {
 		options.Workspaces = &gitWorkspaces{root: f.root}
 	}
 	return nil
@@ -71,6 +72,16 @@ func (f isolationFlags) configure(def *graph.Definition, options *runtime.Option
 func usesIsolation(def *graph.Definition) bool {
 	for _, n := range def.Nodes {
 		if agent.RequestsWorktreeIsolation(n) || shell.RequestsWorktreeIsolation(n) {
+			return true
+		}
+	}
+	return false
+}
+
+// usesGoldenPatch reports whether a loop asks for the golden proof of F1.4c.
+func usesGoldenPatch(def *graph.Definition) bool {
+	for _, n := range def.Nodes {
+		if n.Loop.GoldenPatch() != "" {
 			return true
 		}
 	}
@@ -109,6 +120,26 @@ func (g *gitWorkspaces) PreflightAt(ctx context.Context, sourceWorkspace, baseSH
 	return g.preflight(func(root string) (worktree.Source, error) {
 		return worktree.PreflightAt(ctx, sourceWorkspace, root, baseSHA)
 	})
+}
+
+// PreflightGolden implements runtime.GoldenWorkspaces.
+func (g *gitWorkspaces) PreflightGolden(ctx context.Context, directory string) (runtime.WorkspaceSource, error) {
+	return g.preflight(func(root string) (worktree.Source, error) {
+		return worktree.PreflightGolden(ctx, directory, root)
+	})
+}
+
+// ApplyPatch implements runtime.GoldenWorkspaces.
+func (g *gitWorkspaces) ApplyPatch(ctx context.Context, w runtime.Workspace, patch string) error {
+	m, err := g.manager()
+	if err != nil {
+		return err
+	}
+	gw, ok := w.(gitWorkspace)
+	if !ok {
+		return errors.New("workspace was not created by this manager")
+	}
+	return m.ApplyPatch(ctx, gw.handle, patch)
 }
 
 // preflight runs check against the worktree root and builds the manager once
@@ -178,6 +209,8 @@ func (g *gitWorkspaces) manager() (*worktree.Manager, error) {
 var _ runtime.NodeWorkspaces = (*gitWorkspaces)(nil)
 
 var _ runtime.ResumeWorkspaces = (*gitWorkspaces)(nil)
+
+var _ runtime.GoldenWorkspaces = (*gitWorkspaces)(nil)
 
 // nodeWorkspaces is gitWorkspaces working for one node: its Create and
 // Integrate record their Git processes as that node's (ADR-0083).

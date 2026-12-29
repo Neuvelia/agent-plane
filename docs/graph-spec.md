@@ -1203,8 +1203,28 @@ nodes:
   and bind the candidate to a second Gate input **without** `required`, as above. The
   values only order the check; they never reach the command. A required Gate input
   bound to a candidate output is `E_BASELINE_NEEDS_CANDIDATE`.
-- `golden_patch` is reserved for the golden proof of ADR-0067, which is not
-  implemented: `E_BASELINE_GOLDEN_UNSUPPORTED`.
+- `golden_patch` (optional) is the canonical absolute path of a unified diff that is known to
+  be correct. After a red baseline the runner applies it with `git apply` in a temporary worktree of the
+  repository at `HEAD` and runs the check there, in the same directory. Attempt 1 starts only when that check is
+  green. The source checkout and its index are not changed, uncommitted changes are not part of the proof,
+  and the worktree is removed again. It holds only what `HEAD` holds: a check that needs ignored or
+  uncommitted files, such as installed dependencies (`node_modules`, a virtual environment) or a new test
+  file, does not turn green there.
+
+  | Golden proof | Result |
+  | --- | --- |
+  | check exits 0 | attempt 1 starts |
+  | check exits otherwise or cannot start | node `failed`, `failure_kind: check_unproven`, exit 4 |
+  | patch file missing, unreadable or not applicable | node `failed`, `failure_kind: golden_broken`, exit 4 |
+
+  It needs Linux or macOS and a Git repository without submodules and filter drivers whose
+  `HEAD` contains the `cwd` of the check; otherwise the run fails preflight, with
+  `E_BASELINE_GOLDEN_NO_GIT` when there is no repository. `command` and `args` are not rewritten: use relative
+  paths in them, because an absolute path leads to the source checkout. A relative `command` names a file of
+  the temporary worktree, whose path differs in every run, so a `policy.commands` list cannot hold it and in
+  `enforce` mode the proof is `policy_blocked`. With such a list, run the script through a listed interpreter:
+  `command: /bin/sh`, `args: [./check.sh]`. The proof has no event
+  of its own yet; `node_finished` carries the failure kind.
 - The baseline is not an attempt and does not use `max_attempts` or a tier. The run
   records one `baseline_check` event (event schema 23) without an attempt ID:
 

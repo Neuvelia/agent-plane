@@ -30,7 +30,7 @@ func TestEveryFailureKindIsKnown(t *testing.T) {
 	kinds := []FailureKind{
 		FailureNeedsIntervention, FailureExecutor, FailureRejected, FailureBinding, FailureOutputContract,
 		FailureGraphOutput, FailureScheduler, FailureTimeout, FailureShutdown, FailurePolicyBlocked,
-		FailureBaselineGreen, FailureCheckBroken,
+		FailureBaselineGreen, FailureCheckBroken, FailureGoldenBroken, FailureCheckUnproven,
 	}
 	if n := declared(t, "result.go", "FailureKind"); n != len(kinds) {
 		t.Fatalf("result.go declares %d failure kinds; add the new one here and to Known", n)

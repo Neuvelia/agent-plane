@@ -22,6 +22,14 @@ func (c *worktreeCleaner) judgeWorktree(ctx context.Context, listed worktree.Lis
 	run, verdict, ok := c.ofRun(ctx, &item, owner.runID)
 	node := run.record.NodeRuns[owner.nodeRunID]
 	item.NodeID = node.NodeID
+	if owner.golden {
+		// The directory and the unit the run recorded for the node run are those
+		// of its own worktree. What this one holds was never integrated.
+		node = cleanup.NodeRun{NodeID: node.NodeID}
+		if !ok && verdict.Reason == cleanup.RunUnknown {
+			verdict = goldenNotRecorded
+		}
+	}
 	if !ok {
 		return verdictOn(item, verdict), nil
 	}
@@ -39,6 +47,11 @@ func (c *worktreeCleaner) judgeWorktree(ctx context.Context, listed worktree.Lis
 	verdict = found.judge(ctx, run.record, node)
 	return verdictOn(item, verdict), found.remove
 }
+
+// goldenNotRecorded is the verdict on the worktree of a golden proof whose run
+// recorded no source repository: its name belongs to the run, which proves
+// nothing about where it came from.
+var goldenNotRecorded = cleanup.Keep(cleanup.NotProven, "it has the name of the temporary worktree of a golden patch of this run, which records no source repository to prove that with; check what it holds, then remove this directory with `git worktree remove --force`")
 
 // expectedPlace reports whether path is the recorded directory of the node run
 // or, when none was recorded, lies where the run made its worktrees.
@@ -67,7 +80,7 @@ func adopt(ctx context.Context, run runInStore, owner nodeRunRef, path string) (
 		return adopted{}, cleanup.Keep(cleanup.NotProven, err.Error()), false
 	}
 	src := worktree.Source{Root: run.record.SourceRoot, BaseSHA: run.record.BaseSHA}
-	handle, err := manager.Adopt(ctx, src, worktree.Abandoned{RunID: owner.runID, NodeRunID: owner.nodeRunID, RecordedPath: path})
+	handle, err := manager.Adopt(ctx, src, worktree.Abandoned{RunID: owner.runID, NodeRunID: owner.directoryID(), RecordedPath: path})
 	switch {
 	case err != nil:
 		return adopted{}, cleanup.Keep(cleanup.NotProven, err.Error()), false

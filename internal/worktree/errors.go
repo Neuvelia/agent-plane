@@ -13,25 +13,29 @@ type Code string
 
 // Failure codes of this package.
 const (
-	CodeWorkspace    Code = "workspace"     // source is not a usable non-bare Git worktree root
-	CodeGitVersion   Code = "git_version"   // Git missing or older than 2.38
-	CodeDirtyTracked Code = "dirty_tracked" // tracked files have uncommitted changes
-	CodeSubmodule    Code = "submodule"     // source contains a gitlink
-	CodeFilterDriver Code = "filter_driver" // repository configures a Git filter or merge driver
-	CodeWorktreeRoot Code = "worktree_root" // unsafe or unusable worktree root
-	CodePathTooLong  Code = "path_too_long" // a tracked path does not fit below the worktree root (Windows)
-	CodeCreate       Code = "worktree_create"
-	CodeSnapshot     Code = "snapshot"
-	CodeNestedRepo   Code = "nested_repository" // a unit's worktree contains a nested repository
-	CodeIntegrate    Code = "integrate"
-	CodeRemove       Code = "worktree_remove"
-	CodeReplaced     Code = "directory_replaced"  // a worktree directory no longer leads to itself
-	CodeMounted      Code = "mounted"             // something is mounted inside the worktree
-	CodeMountTable   Code = "mount_table"         // the list of mounts cannot be read
-	CodeNotProven    Code = "worktree_not_proven" // a directory of an earlier process cannot be proven to be its worktree
-	CodeInvalidInput Code = "invalid_input"
-	CodeDirectory    Code = "directory"            // a working directory cannot be mapped into a worktree
-	CodePlatform     Code = "unsupported_platform" // isolation is not supported on this operating system
+	CodeWorkspace     Code = "workspace"     // source is not a usable non-bare Git worktree root
+	CodeGitVersion    Code = "git_version"   // Git missing or older than 2.38
+	CodeDirtyTracked  Code = "dirty_tracked" // tracked files have uncommitted changes
+	CodeSubmodule     Code = "submodule"     // source contains a gitlink
+	CodeFilterDriver  Code = "filter_driver" // repository configures a Git filter or merge driver
+	CodeWorktreeRoot  Code = "worktree_root" // unsafe or unusable worktree root
+	CodePathTooLong   Code = "path_too_long" // a tracked path does not fit below the worktree root (Windows)
+	CodeCreate        Code = "worktree_create"
+	CodeSnapshot      Code = "snapshot"
+	CodeNestedRepo    Code = "nested_repository" // a unit's worktree contains a nested repository
+	CodeIntegrate     Code = "integrate"
+	CodeRemove        Code = "worktree_remove"
+	CodeReplaced      Code = "directory_replaced"  // a worktree directory no longer leads to itself
+	CodeMounted       Code = "mounted"             // something is mounted inside the worktree
+	CodeMountTable    Code = "mount_table"         // the list of mounts cannot be read
+	CodeNotProven     Code = "worktree_not_proven" // a directory of an earlier process cannot be proven to be its worktree
+	CodeInvalidInput  Code = "invalid_input"
+	CodeDirectory     Code = "directory"            // a working directory cannot be mapped into a worktree
+	CodePlatform      Code = "unsupported_platform" // isolation is not supported on this operating system
+	CodeNotRepository Code = "not_repository"       // the workspace of a golden proof is not in a Git worktree
+	CodePatchFile     Code = "patch_file"           // the patch cannot be read
+	CodePatch         Code = "patch"                // Git refused to apply the patch
+	CodeApply         Code = "apply"                // Git could not run to apply the patch
 )
 
 // Error is the error type of this package.
@@ -47,6 +51,18 @@ func (e *Error) Unwrap() error { return e.cause }
 // DirectoryRefused reports whether the failure is about a directory the graph
 // names, which the runtime answers with its own suggestion.
 func (e *Error) DirectoryRefused() bool { return e.Code == CodeDirectory }
+
+// NotRepository reports whether a golden proof has no Git repository to use.
+func (e *Error) NotRepository() bool { return e.Code == CodeNotRepository }
+
+// PatchRefusal says why a patch file could not be read or applied, and is "" for
+// a failure that says nothing about the patch.
+func (e *Error) PatchRefusal() string {
+	if e.Code == CodePatchFile || e.Code == CodePatch {
+		return e.Message
+	}
+	return ""
+}
 
 // CleanupAdvice returns what the user must know before removing by hand a
 // worktree that Remove kept because of a mount, because mounts could not be ruled
