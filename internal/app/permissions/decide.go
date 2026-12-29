@@ -7,9 +7,16 @@ package permissions
 
 import (
 	"context"
+	"sync"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
+)
+
+// The node types that have permissions.
+const (
+	nodeTypeShell = "shell"
+	nodeTypeAgent = "agent"
 )
 
 // Facts are what the machine can do, as reported by a Prober. The zero value
@@ -68,10 +75,12 @@ type WorkTreeProber interface {
 
 // ObserveWorkTrees decides, per Shell and Agent node, whether its writes land
 // in a Git work tree: the Shell cwd or the Agent workspace is asked of prober,
-// and an isolated node (isolation: worktree) works in a linked Git worktree by
-// construction. A nil prober observes nothing but isolated nodes.
+// once per distinct directory, and an isolated node (isolation: worktree) works
+// in a linked Git worktree by construction. A nil prober observes nothing but
+// isolated nodes. A directory not reached before ctx ends is not observed.
 func ObserveWorkTrees(ctx context.Context, definition *graph.Definition, prober WorkTreeProber) map[string]bool {
 	observed := map[string]bool{}
+	waiting := map[string][]string{} // directory to the IDs of its nodes
 	for id, node := range definition.Nodes {
 		key := rootKey(node.Type)
 		if key == "" {
@@ -83,18 +92,50 @@ func ObserveWorkTrees(ctx context.Context, definition *graph.Definition, prober 
 		}
 		if prober != nil {
 			dir, _ := node.Config[key].(string)
-			observed[id] = prober.WorkTreeRoot(ctx, dir)
+			waiting[dir] = append(waiting[dir], id)
+		}
+	}
+	for dir, root := range askWorkTrees(ctx, prober, waiting) {
+		for _, id := range waiting[dir] {
+			observed[id] = root
 		}
 	}
 	return observed
 }
 
+// workTreeWorkers bounds the directories asked at once (as ADR-0073).
+const workTreeWorkers = 4
+
+// askWorkTrees asks prober about each directory, workTreeWorkers at a time, and
+// waits for every answer. Once ctx ends nothing more is asked and the answer is
+// false: an unreached directory is never reported as better than unobserved.
+func askWorkTrees(ctx context.Context, prober WorkTreeProber, directories map[string][]string) map[string]bool {
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	roots := make(map[string]bool, len(directories))
+	slots := make(chan struct{}, workTreeWorkers)
+	for dir := range directories {
+		wg.Add(1)
+		go func(dir string) {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			root := ctx.Err() == nil && prober.WorkTreeRoot(ctx, dir)
+			mu.Lock()
+			roots[dir] = root
+			mu.Unlock()
+		}(dir)
+	}
+	wg.Wait()
+	return roots
+}
+
 // rootKey is the config key holding the directory a node writes in.
 func rootKey(nodeType string) string {
 	switch nodeType {
-	case "shell":
+	case nodeTypeShell:
 		return "cwd"
-	case "agent":
+	case nodeTypeAgent:
 		return "workspace"
 	}
 	return ""
@@ -126,7 +167,7 @@ type subject struct {
 // state is the enforcement state of one requested permission on this machine,
 // following the platform matrix of the spec (section D, "F3.9a consequences").
 func (s subject) state(permission string) string {
-	if s.nodeType == "agent" {
+	if s.nodeType == nodeTypeAgent {
 		return s.agentState(permission)
 	}
 	switch permission {

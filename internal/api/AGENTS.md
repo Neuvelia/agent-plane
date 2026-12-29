@@ -12,6 +12,7 @@ document or event contract.
 | Live event replay and pending human decisions | `hub.go` |
 | Graph grants, open/edit/stat/save and file checks | `docs.go` |
 | Graph document response types | `docs_dto.go` |
+| Requested permissions of a graph, `POST /graphs/permissions` (F3.9c, ADR-0039): `{grant, policy_mode?}` for the saved file only (no `text`, ADR-0073 decision 3), read-only, no write trust; an invalid graph answers diagnostics and no report | `permissions.go`; the report, sources and blockers behind `Server.Permissions` in `cmd/tarmind/permissions.go` |
 | Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0073) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/tarmind/workspacecount.go` |
 | Inspector data: node-type descriptors, Advanced entries, independence (F2.2) | `inspector.go`, `inspector_dto.go` |
 | Read-only capability report routes (ADR-0025) | `capabilities.go`; detection in `internal/capability` |
@@ -169,6 +170,8 @@ authentication mechanism.
   `unsupported_schema`): `runstate_test.go`. The hub overlay only ever upgrades
   a store status to `running`; keep it that way.
 - Grants, edit/save conflicts, path safety, limits and DTOs: `docs_test.go`.
+- Permissions route: `permissions_test.go`; CLI equality, server mode and preflight blockers:
+  `cmd/tarmind/permissions_route_test.go`.
 - Workspace counts in a granted validate: `workspace_state_test.go`; real repositories:
   `internal/gitstate/count_test.go`.
 - Inspector descriptors, Advanced entries and independence: `docs_inspector_test.go`;

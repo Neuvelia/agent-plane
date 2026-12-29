@@ -75,7 +75,7 @@ func nodeFaults(node NodeReport) []Fault {
 		}
 		faults = append(faults, Fault{
 			Code: CodeUnenforceable, Node: node.ID, Path: policyKeyPath(node.ID, permission.Name),
-			Message:    fmt.Sprintf("node %q: permission %s is %s on this machine and cannot be enforced", node.ID, permission.Name, permission.State),
+			Message:    fmt.Sprintf("node %q: permission %s cannot be enforced on this machine", node.ID, permission.Name),
 			Suggestion: remedy(node.Type, permission.Name),
 		})
 	}
@@ -99,25 +99,27 @@ func policyKeyPath(nodeID, permission string) string {
 }
 
 // remedy says what would make a permission enforceable, following the platform
-// matrix and "F3.9a consequences" of the spec. It never claims a mechanism is
-// present; audit mode is always the fallback, because it records without blocking.
+// matrix and "F3.9a consequences" of the spec. It is shown to users, so it
+// names no feature or decision ID. It never claims a mechanism is present;
+// audit mode is always the fallback, because it records without blocking.
 func remedy(nodeType, permission string) string {
-	if nodeType == "agent" {
+	const audit = "use audit mode, which records the request and does not block"
+	if nodeType == nodeTypeAgent {
 		switch permission {
 		case events.PolicyPermissionPathsWrite:
-			return "set isolation: worktree on this node (a loop Agent listed in units), so that a change outside paths.write is refused at integration, or run in audit mode"
+			return "set isolation: worktree on this node (a loop Agent listed in units), so that a change outside paths.write is refused at integration, or " + audit
 		case events.PolicyPermissionNetwork:
-			return "Agent network needs the pinned Codex sandbox setting (F3.9b); run in audit mode until then"
+			return "this version cannot limit the network of an Agent step; " + audit
 		}
-		return "an Agent node's shell and commands cannot be enforced in v0; remove the key or run in audit mode"
+		return "this version cannot limit which programs an Agent step runs; remove the key, or " + audit
 	}
 	switch permission {
 	case events.PolicyPermissionPathsWrite:
-		return "Shell write confinement needs the Landlock helper (F3.9b) on a kernel with Landlock; run in audit mode until then"
+		return "this version cannot limit where a Shell step writes; " + audit
 	case events.PolicyPermissionNetwork:
-		return "Shell network isolation needs user and network namespaces (F3.9b); run in audit mode until then"
+		return "this version cannot limit the network of a Shell step; " + audit
 	}
-	return "this runner does not build the launcher check for shell and commands (tarmind enables it since F3.9a T6a); use a runner that does, or run in audit mode"
+	return "this runner cannot check which programs a step starts; use a runner that can, or " + audit
 }
 
 // WarnUnheldWrites records, in audit mode, that a node's paths.write cannot be

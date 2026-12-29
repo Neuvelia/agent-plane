@@ -113,7 +113,7 @@ func TestShellPathsWriteOutsideGitIsUnobserved(t *testing.T) {
 	}
 	freshRepo, freshPlain := scanRepo(t), plainDir(t)
 	code, _, stderr = invoke(t, context.Background(), "run", writeGraph(t, writesGraphText(freshRepo, freshPlain)), "--policy-mode", "enforce")
-	if code != exitGraph || strings.Count(stderr, "policy_unenforceable") != 2 || !strings.Contains(stderr, `node "outside": permission paths_write is unenforceable`) {
+	if code != exitGraph || strings.Count(stderr, "policy_unenforceable") != 2 || !strings.Contains(stderr, `node "outside": permission paths_write cannot be enforced`) {
 		t.Fatalf("enforce exit=%d stderr=%s, want both nodes policy_unenforceable at preflight", code, stderr)
 	}
 	for _, dir := range []string{freshRepo, freshPlain} {

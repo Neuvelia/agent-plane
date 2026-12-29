@@ -127,6 +127,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(serveAgents.bins, adapters, *concurrency).Detect},
 		ValidateRepository: gitstate.CanonicalWorkspace,
 		WorkspaceCount:     countWorkspace,
+		Permissions:        permissionsPreview(policyMode),
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
 	config := serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode, warnings: stderr}
@@ -288,7 +289,8 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		configureSecretScan(&opts)
 		opts.StoredMaterial = storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}
 		// Served runs evaluate a policy like `run` does, in the --policy-mode
-		// mode, and show no report (the desktop view is F3.9c). A preflight
+		// mode, and show no report (the desktop reads it from
+		// POST /graphs/permissions). A preflight
 		// failure is the 422 StartError below, before any store entry exists.
 		opts.Policy = runPolicy(config.policyMode, nil)
 		if err := config.isolation.configure(def, &opts); err != nil {

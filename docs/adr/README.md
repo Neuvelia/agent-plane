@@ -72,7 +72,7 @@ F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendm
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
 
 Owner-decision gaps (Q17, 2026-11-26):
-[ADR-0039 - Requested permissions in the desktop](0039-requested-permissions-in-desktop.md) (F3.9c; proposed),
+[ADR-0039 - Requested permissions in the desktop](0039-requested-permissions-in-desktop.md) (F3.9c; accepted 2026-12-29, confirmed by merging),
 [ADR-0040 - JSON field selection in data bindings](0040-json-field-selection-in-bindings.md) (F2.3b),
 [ADR-0041 - Workspace isolation for Shell nodes](0041-shell-node-workspace-isolation.md) (F3.1c; accepted 2026-12-22, #189 D1 = A; extends ADR-0024 and amends ADR-0015).
 

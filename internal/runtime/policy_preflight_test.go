@@ -219,7 +219,7 @@ func TestEnforceShellPathsWriteWithoutMechanismFailsPreflight(t *testing.T) {
 			diagnostics := requirePolicyPreflight(t, def, policyOptions(nil, sink, graph.PolicyModeEnforce, facts), sink, exec, "policy_unenforceable")
 			d := diagnostics[0]
 			if d.Location.NodeID != "a" || d.Location.Path != "nodes.a.config.policy.paths.write" ||
-				!strings.Contains(d.Message, "paths_write") || !strings.Contains(d.Suggestion, "Landlock") {
+				!strings.Contains(d.Message, "paths_write") || !strings.Contains(d.Suggestion, "where a Shell step writes") {
 				t.Fatalf("diagnostic must name node, permission and remedy: %+v", d)
 			}
 		})
@@ -234,7 +234,7 @@ func TestEnforceShellLauncherKeysAreUnenforceableBeforeLauncherChecks(t *testing
 		sink, exec := &persisted{}, newReceiver()
 		def := withPolicy(definition(map[string]graph.NodeDefinition{"a": {Type: "shell", Config: map[string]any{"command": "/bin/true"}}}), "a", policy)
 		diagnostics := requirePolicyPreflight(t, def, policyOptions(nil, sink, graph.PolicyModeEnforce, permissions.Facts{}), sink, exec, "policy_unenforceable")
-		if !strings.Contains(diagnostics[0].Suggestion, "T6") {
+		if !strings.Contains(diagnostics[0].Suggestion, "which programs a step starts") {
 			t.Errorf("remedy must name the launcher check: %+v", diagnostics[0])
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
@@ -204,9 +205,12 @@ func TestAgentDecisionTable(t *testing.T) {
 type directories struct {
 	roots map[string]bool
 	asked *[]string
+	mu    *sync.Mutex
 }
 
 func (d directories) WorkTreeRoot(_ context.Context, dir string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	*d.asked = append(*d.asked, dir)
 	return d.roots[dir]
 }
@@ -250,7 +254,7 @@ outputs: {}
 func TestShellPathsWriteDetectionIsDecidedPerNode(t *testing.T) {
 	definition := parse(t, workTreeGraph)
 	var asked []string
-	machine := Machine{Facts: Facts{GitEvidence: true}, WorkTrees: ObserveWorkTrees(context.Background(), definition, directories{roots: map[string]bool{"/repo": true}, asked: &asked})}
+	machine := Machine{Facts: Facts{GitEvidence: true}, WorkTrees: ObserveWorkTrees(context.Background(), definition, directories{roots: map[string]bool{"/repo": true}, asked: &asked, mu: &sync.Mutex{}})}
 	report, err := Build(definition, machine)
 	if err != nil {
 		t.Fatal(err)
@@ -261,8 +265,8 @@ func TestShellPathsWriteDetectionIsDecidedPerNode(t *testing.T) {
 			t.Errorf("%s paths_write = %+v, want %s and not applied", node, p, state)
 		}
 	}
-	if len(asked) != 3 {
-		t.Errorf("asked %v, want the cwd of inside and outside and the workspace of coder", asked)
+	if len(asked) != 2 {
+		t.Errorf("asked %v, want each distinct directory once", asked)
 	}
 	enforce, err := BuildForRunner(definition, graph.PolicyModeEnforce, machine)
 	if err != nil {

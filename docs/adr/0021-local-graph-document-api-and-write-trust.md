@@ -5,6 +5,10 @@
 **Amended by:** [ADR-0073](0073-validate-reports-uncommitted-workspace-counts.md)
 (2026-12-03): a granted `POST /graphs/validate` also returns a read-only `workspace_state` count per
 shared Agent node.
+[ADR-0039](0039-requested-permissions-in-desktop.md) (2026-12-29): the read-only
+`POST /graphs/permissions {grant, policy_mode?}` joins the routes of this API. The renderer cannot reach it
+yet: the desktop allowlist refuses it, and it joins the routes the renderer may reach with the desktop slice
+(F3.9c S2).
 
 ## Context
 

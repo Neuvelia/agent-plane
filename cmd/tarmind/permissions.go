@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/hostprobe"
+	"github.com/Neuvelia/tarmind/internal/api"
 	"github.com/Neuvelia/tarmind/internal/app/permissions"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/runtime"
@@ -33,10 +35,7 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 	if validation.HasErrors() {
 		return invalidGraphResult("graph permissions", def.ID, validation.Diagnostics, *jsonMode, stdout, stderr)
 	}
-	report, err := permissions.Build(def, permissions.Machine{
-		Facts: permissions.ProbeFacts(ctx, hostprobe.Host{}), Mechanisms: builtMechanisms(),
-		WorkTrees: permissions.ObserveWorkTrees(ctx, def, gitWorkTrees{}),
-	})
+	report, _, err := buildPermissions(ctx, def, graph.PolicyModeAudit)
 	if err != nil {
 		return commandError("graph permissions", "error", "graph", err, nil, *jsonMode, stdout, stderr, exitGraph)
 	}
@@ -50,6 +49,53 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 		return presentationError(err, stderr)
 	}
 	return exitOK
+}
+
+// previewWorkTreeBudget is the whole Git work tree step of one report, as for
+// the workspace counts of ADR-0073.
+const previewWorkTreeBudget = 5 * time.Second
+
+// buildPermissions is the permissions report of this machine in the effective
+// mode of runner and graph, after the run preflight's admission step, with the
+// faults that would stop such a run. `graph permissions` and the serve route use
+// it.
+func buildPermissions(ctx context.Context, def *graph.Definition, runner graph.PolicyMode) (permissions.Report, []permissions.Fault, error) {
+	report, err := permissions.BuildForRunner(def, runner, permissions.Machine{
+		Facts: permissions.ProbeFacts(ctx, hostprobe.Host{}), Mechanisms: builtMechanisms(),
+		WorkTrees: observeWorkTreesWithin(ctx, previewWorkTreeBudget, def, gitWorkTrees{}),
+	})
+	if err != nil {
+		return permissions.Report{}, nil, err
+	}
+	return report, runtime.AdmitReport(def, &report, hostprobe.Roots{}), nil
+}
+
+// observeWorkTreesWithin asks prober about the graph's directories inside one
+// shared time budget; what the budget does not reach is unobserved.
+func observeWorkTreesWithin(ctx context.Context, budget time.Duration, def *graph.Definition, prober permissions.WorkTreeProber) map[string]bool {
+	ctx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	return permissions.ObserveWorkTrees(ctx, def, prober)
+}
+
+// permissionsPreview answers POST /graphs/permissions (F3.9c) for a server in
+// the given --policy-mode: a request can raise the mode and never lower it.
+func permissionsPreview(server graph.PolicyMode) api.PermissionsFunc {
+	return func(ctx context.Context, def *graph.Definition, requested graph.PolicyMode) (api.PermissionsPreview, error) {
+		report, blockers, err := buildPermissions(ctx, def, graph.EffectiveMode(server, requested))
+		if err != nil {
+			return api.PermissionsPreview{}, err
+		}
+		sources, err := permissions.Sources(def)
+		if err != nil {
+			return api.PermissionsPreview{}, err
+		}
+		// A cancelled probe answers "nothing observed": never send that as fact.
+		if err := ctx.Err(); err != nil {
+			return api.PermissionsPreview{}, err
+		}
+		return api.PermissionsPreview{Report: report, Blockers: blockers, Sources: sources}, nil
+	}
 }
 
 // builtMechanisms is the one place that says which enforcement this build

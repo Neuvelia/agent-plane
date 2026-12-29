@@ -330,7 +330,7 @@ func TestAuditMarksUnobservablePermissions(t *testing.T) {
 	for _, diagnostic := range preflight.Diagnostics.Diagnostics {
 		messages = append(messages, diagnostic.Code+": "+diagnostic.Message)
 	}
-	for _, want := range []string{`node "inside": permission paths_write is unenforceable`, `node "inside": permission network is unenforceable`, `node "outside": permission paths_write is unenforceable`} {
+	for _, want := range []string{`node "inside": permission paths_write cannot be enforced`, `node "inside": permission network cannot be enforced`, `node "outside": permission paths_write cannot be enforced`} {
 		if !strings.Contains(strings.Join(messages, "\n"), "policy_unenforceable: "+want) {
 			t.Errorf("diagnostics = %q, want %q", messages, want)
 		}
