@@ -1,0 +1,38 @@
+{{if .Prerelease}}This is a pre-release for testing. Commands, files and formats can still change.
+
+{{end}}## Download
+
+| Platform | File |
+| --- | --- |
+| Linux, x86-64 | `tarmind-{{.Version}}-linux-amd64.tar.gz` |
+| Linux, ARM64 | `tarmind-{{.Version}}-linux-arm64.tar.gz` |
+| macOS, Apple silicon | `tarmind-{{.Version}}-darwin-arm64.tar.gz` |
+| macOS, Intel | `tarmind-{{.Version}}-darwin-amd64.tar.gz` |
+
+Check the file before you use it. In the directory with the download and `SHA256SUMS`:
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS        # Linux
+shasum -a 256 --ignore-missing -c SHA256SUMS    # macOS
+```
+
+With the GitHub CLI you can also check that this repository's release workflow built it:
+
+```bash
+gh attestation verify FILE --owner Neuvelia
+```
+
+Unpack it and run `./tarmind version`. The `README` in the archive has the first steps.
+
+## Limits
+
+- Tarmind is not a sandbox. Commands and agents run with your user rights.
+- The files are not signed with a Developer ID and not notarized. macOS blocks a copy downloaded with a
+  browser until you approve it; the `README` in the archive says how, for this one file.
+- Steps share one workspace unless a step with a correction loop opts in to `isolation: worktree`
+  (Linux and macOS; not a sandbox).
+- An interrupted run can be resumed only if it was started with `--resumable`, and not from the desktop app.
+- Supported platforms are Linux and macOS, on amd64 and arm64.
+
+Tarmind is source-available under the PolyForm Noncommercial License 1.0.0. Commercial use needs a separate
+license: hello@neuvelia.com.

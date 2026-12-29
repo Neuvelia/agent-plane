@@ -1,0 +1,10 @@
+# A step that fails: the run must end with exit code 4 (docs/cli.md).
+schema_version: 0
+id: release-smoke-failure
+inputs: {}
+nodes:
+  fails:
+    type: shell
+    config: {command: /bin/sh, args: [-c, "exit 7"]}
+edges: []
+outputs: {}

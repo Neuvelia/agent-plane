@@ -327,7 +327,7 @@ the Go toolchain of `go.mod` and writes the same bytes to `dist/`.
   cache. `build` checks the tag, builds everything twice, the second time with an empty
   cache, and compares; `smoke` verifies, extracts and runs the archive on each
   of the four platforms (`scripts/release/smoke.sh`: `graph validate` and `run` of a
-  three-node Shell graph, and a failing `run` that must exit 1); `attest` writes the
+  three-node Shell graph, and a failing `run` that must exit 4); `attest` writes the
   build-provenance attestation; `release` creates the draft. Each needs the one before it, so one failed target
   stops the release before a draft exists. If uploading fails, the draft is deleted. A
   second release for the same tag is refused. Nothing publishes.

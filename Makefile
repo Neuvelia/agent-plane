@@ -1,7 +1,7 @@
-.PHONY: fmt test vet check roadmap verify-changes lint metrics build clean desktop-check desktop-e2e desktop-stories desktop-package
+.PHONY: fmt test vet check roadmap verify-changes lint metrics build clean desktop-check desktop-e2e desktop-stories desktop-package release-archives
 
 fmt:
-	gofmt -w ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck ./scripts/versionstamp
+	gofmt -w ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck ./scripts/versionstamp ./scripts/release
 
 test:
 	go test ./...
@@ -72,3 +72,9 @@ desktop-package:
 		-o desktop/release-sidecar/tarmind ./cmd/tarmind
 	cd desktop && npm ci --ignore-scripts && npm run build && \
 		npx --no-install electron-builder --mac dmg --arm64 --publish never
+
+# The CLI archives and SHA256SUMS of a release, in dist/ (REL1, docs/release.md).
+# The Go version is the one in go.mod, because another one gives other bytes. It
+# creates no tag and publishes nothing.
+release-archives:
+	GOTOOLCHAIN="go$$(sed -n 's/^go //p' go.mod)" go run ./scripts/release build "$$TAG" dist
