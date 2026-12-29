@@ -50,7 +50,7 @@ func scannedCases(t *testing.T) map[string]scannedCase {
 	t.Helper()
 	repo := t.TempDir()
 	return map[string]scannedCase{
-		"enforce secrets": {definition: workspaceGraph(t, "{mode: enforce, defaults: {network: on}}", grantedNode("a"))},
+		"enforce secrets": {definition: workspaceGraph(t, "{mode: enforce, defaults: {network: on}}", grantedNode("a")), trees: namedWorkTrees{"": true}},
 		"audit secrets":   {definition: workspaceGraph(t, "{mode: audit}", grantedNode("a"))},
 		"audit writes":    {definition: workspaceGraph(t, "{mode: audit}", pathsNode("a", repo)), trees: namedWorkTrees{repo: true}},
 	}

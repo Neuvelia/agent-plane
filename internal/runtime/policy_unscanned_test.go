@@ -42,7 +42,7 @@ func runUnscanned(t *testing.T, ctx context.Context, policy string, configure fu
 	options := deliveryOptions(tokenResolver{}, &sink)
 	options.MaxConcurrency = 2
 	options.WorkspaceScanner = &fakeScanner{}
-	options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, Paths: absoluteRoots{}}
+	options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, WorkTrees: everyWorkTree{}, Paths: absoluteRoots{}}
 	configure(&options)
 	result, err := runtime.Run(ctx, def, nil, &brokenSiblingExecutor{recordingExecutor{greenAfter: 4}}, options)
 	if err != nil {
@@ -169,7 +169,7 @@ func TestLoopWhoseNextAttemptCannotBeginRecordsItsOpenScanWindow(t *testing.T) {
 				options := deliveryOptions(tokenResolver{}, &sink)
 				options.IDs = &secondAttemptIDs{err: idErr}
 				options.WorkspaceScanner = &fakeScanner{}
-				options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, Paths: absoluteRoots{}}
+				options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, WorkTrees: everyWorkTree{}, Paths: absoluteRoots{}}
 				result, err := runtime.Run(context.Background(), def, nil, &recordingExecutor{greenAfter: 4}, options)
 				if err != nil {
 					t.Fatal(err)

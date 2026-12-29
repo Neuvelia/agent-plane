@@ -78,15 +78,16 @@ type policyPreparation struct {
 // permission or an escaping root in enforce mode is a preflight error, so no
 // secret is read and no event is written for such a run. In audit mode an
 // escaping root blocks nothing: it is recorded as a warning (owner decision
-// 2026-12-22 on PR #401).
-func preflightPolicy(ctx context.Context, definition *graph.Definition, plan graph.SecretPlan, options PolicyOptions) (policyPreparation, error) {
+// 2026-12-22 on PR #401). idle lists the nodes a resume keeps.
+func preflightPolicy(ctx context.Context, definition *graph.Definition, options PolicyOptions, idle []string) (policyPreparation, error) {
+	plan := graph.PlanSecrets(definition)
 	declared := graph.DeclaresExecutionPolicy(definition)
 	if !declared && plan.Empty() {
 		return policyPreparation{}, nil
 	}
 	machine := permissions.Machine{
 		Facts: permissions.ProbeFacts(ctx, options.Prober), Mechanisms: options.Mechanisms,
-		WorkTrees: permissions.ObserveWorkTrees(ctx, definition, options.WorkTrees),
+		WorkTrees: permissions.ObserveWorkTrees(ctx, definition, options.WorkTrees), Idle: idle,
 	}
 	report, err := permissions.BuildForRunner(definition, options.Mode, machine)
 	if err != nil {
@@ -94,6 +95,11 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, plan gra
 	}
 	roots, faults := admitPolicy(definition, &report, options.Paths)
 	if len(faults) > 0 {
+		// A cancelled probe answers "nothing observed", so the faults may be
+		// false: report the cancel. Without faults the run starts and records it.
+		if err := ctx.Err(); err != nil {
+			return policyPreparation{}, err
+		}
 		return policyPreparation{}, policyFailure(definition.ID, faults)
 	}
 	launch, err := launchPlans(definition, report)
