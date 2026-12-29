@@ -39,7 +39,8 @@ version or run IDs (`docs/validation/F2.14-desktop-agents.md`). The live spike a
 smoke are NOT RUN (`docs/validation/F1.2b-claude-code-spike.md`,
 `docs/validation/F1.2b-claude-code-smoke.md`). The static part of the spikes (help, shipped files and
 `Detect` on the real binaries, no session) was done on 2026-12-29 for Claude Code, Gemini, Grok, Copilot and
-OpenCode: `Detect` accepts the real Claude Code and Copilot binaries and refuses the other three, and each spike
+OpenCode: `Detect` accepts the real Claude Code binary and refuses the other four (Copilot on purpose, until
+its open points are decided, ADR-0056), and each spike
 file lists the contradicted assumptions. F1.2d adds an installed Cursor CLI
 adapter (ADR-0053; Read/Write only, Shell and MCP denied), tested with a
 fake CLI only, spike and smoke NOT RUN

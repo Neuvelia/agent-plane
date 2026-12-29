@@ -40,6 +40,8 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
 - Execution is an explicit CLI choice and an absolute binary. `Detect` checks an
   executable file, the first line of `--version` and the required flags in
   `--help` with 10 s bounded probes in a fresh private HOME; Darwin/Linux only.
+  Only a bare version token is accepted: the sentence the real CLI prints stays
+  refused until the open points are decided (ADR-0056, amendment 2026-12-29).
   A missing flag is `copilot_unsupported_capability`; a missing
   `--disable-builtin-mcps` has its own message (D3: no switch, no run).
   `UsageReporting` is false; usage and raw metadata stay nil.

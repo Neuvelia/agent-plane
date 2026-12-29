@@ -49,16 +49,17 @@ var workspaceConfigPaths = []string{
 // unknown, so every ancestor is checked for every workspace configuration path.
 var ancestorConfigPaths = workspaceConfigPaths
 
-// userLevelConfigFiles are the ancestorConfigPaths the CLI also reads from
-// $HOME: its user-level `~/.copilot` directory (settings, MCP configuration,
-// custom agents) and the user-level Claude settings. The adapter gives the CLI a private HOME, so in the real home
-// directory it is not read through HOME, and the ancestor walk skips it there
-// and only there (owner decision A, 2026-11-30; ADR-0056 "Workspace
-// configuration"). `.github/agents`, `.github/hooks`, `.mcp.json` and
-// `.vscode/mcp.json` are project-style and are still checked in the home
-// directory. So is `.claude/agents`: the CLI documents no user-level use of it,
-// only a project lookup through parent directories, and under a private HOME the
-// real home is one of those parents.
+// userLevelConfigFiles are the ancestorConfigPaths that the ancestor walk skips
+// in the real home directory, and only there, as user-level configuration: the
+// adapter gives the CLI a private HOME, so they are not read through HOME
+// (owner decision A, 2026-11-30; ADR-0056 "Workspace configuration").
+// The help of copilot 1.0.129 does not confirm that ~/.claude/settings.json is
+// read as a personal file; whether the skip of the Claude settings files stays
+// is an open owner question (ADR-0056, amendment 2026-12-29).
+// `.github/agents`, `.github/hooks`, `.mcp.json` and `.vscode/mcp.json` are
+// project-style and are checked in the home directory. So is `.claude/agents`:
+// the CLI documents no user-level use of it, only a project lookup through
+// parent directories.
 // ASSUMED(spike): the CLI reads `<real home>/.copilot` only through HOME (or
 // XDG_CONFIG_HOME, which the private home also replaces), not by another path
 // such as its own ancestor lookup; if it does, this skip lets the directory
