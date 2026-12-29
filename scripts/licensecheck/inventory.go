@@ -134,4 +134,3 @@ func npmPackages(root string) ([]dependency, error) {
 	slices.SortFunc(packages, func(a, b dependency) int { return strings.Compare(a.name, b.name) })
 	return packages, nil
 }
-
