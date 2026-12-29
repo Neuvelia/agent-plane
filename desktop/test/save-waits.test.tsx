@@ -147,6 +147,20 @@ describe('with a change on its way', () => {
     expect(runs).toEqual([expect.objectContaining({ inputs: ['a=1'] })])
   })
 
+  it('Save and run does not ask for the version of a change answered during the write', async () => {
+    heldWrites = []
+    await sendEdit()
+    const run = await start(() => g.saveAndRun([]))
+    await accept()
+    await vi.waitFor(() => expect(heldWrites).toHaveLength(1))
+    await sendEdit()
+    await answer(1, { status: 200, body: { ...open, text: `${editedText}# later\n`, version: 'later', results: [] } })
+    await releaseWrite(0)
+    expect(await finish(run)).toEqual(['r1'])
+    expect(disk.text).toBe(editedText)
+    expect(JSON.stringify(runs[0])).not.toContain('later')
+  })
+
   it('a preview that leads to an edit is waited for together with that edit', async () => {
     await act(async () => void edits.intend(rename, 'port'))
     const run = await start(() => g.saveAndRun([]))

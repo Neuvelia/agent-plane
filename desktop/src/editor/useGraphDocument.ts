@@ -447,7 +447,9 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
         return null
       }
       setBusy('starting')
-      const r = await runGrant(grant, inputs, shownVersion(current.analysis)).finally(() => setBusy(null))
+      // A change answered during the write is not in the file: its version would be refused as another graph.
+      const version = isDirty(current) ? undefined : shownVersion(current.analysis)
+      const r = await runGrant(grant, inputs, version).finally(() => setBusy(null))
       if (!r.ok) {
         setError({ kind: 'run', message: r.message })
         return null
