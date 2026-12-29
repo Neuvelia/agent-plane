@@ -80,6 +80,7 @@ const rootOnlyRule = "R7 secret providers and the secret scanner are imported on
 var rootOnlyPackages = map[string]bool{
 	"internal/adapter/envsecrets": true,
 	"internal/adapter/secretscan": true,
+	"internal/adapter/confine":    true, // kernel write confinement (F3.9b, ADR-0094)
 	"internal/adapter/hostprobe":  true, // platform enforcement facts (F3.9a, criterion 18)
 }
 

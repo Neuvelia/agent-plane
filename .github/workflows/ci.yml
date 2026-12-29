@@ -116,9 +116,13 @@ jobs:
       # A lint failure must not hide test evidence: every later step still runs.
       - name: Check
         if: ${{ !cancelled() }}
+        env: # the Landlock tests fail here instead of skipping (ADR-0094)
+          TARMIND_REQUIRE_LANDLOCK: "1"
         run: ./scripts/check.sh
       - name: Race
         if: ${{ !cancelled() }}
+        env: # the Landlock tests fail here instead of skipping (ADR-0094)
+          TARMIND_REQUIRE_LANDLOCK: "1"
         run: go test -race ./...
       - name: Build CLI
         if: ${{ !cancelled() }}

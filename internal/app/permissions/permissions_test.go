@@ -154,6 +154,8 @@ func TestShellDecisionTable(t *testing.T) {
 		{"enforce: detected writes are unenforceable", enforce, true, git, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnenforceable},
 		{"enforce: unobserved writes are unenforceable", enforce, false, Facts{}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateUnenforceable},
 		{"writes are prevented with Landlock and its helper", enforce, false, Facts{Landlock: true}, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStatePrevented},
+		{"writes the kernel cannot hold exactly are unenforceable", enforce, true, Facts{Landlock: true, GitEvidence: true}, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStateUnenforceable},
+		{"audit confines nothing and keeps detecting", audit, true, Facts{Landlock: true, GitEvidence: true}, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
 		{"a Landlock fact without the helper prevents nothing", audit, true, Facts{Landlock: true, GitEvidence: true}, Mechanisms{}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
 		{"the helper without Landlock falls back to detection", audit, true, git, Mechanisms{ShellWriteConfinement: true}, events.PolicyPermissionPathsWrite, events.PolicyStateDetected},
 		{"audit: network is unobserved without a mechanism", audit, true, Facts{UserNamespaces: true}, Mechanisms{}, events.PolicyPermissionNetwork, events.PolicyStateUnobserved},
@@ -164,9 +166,36 @@ func TestShellDecisionTable(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			subj := subject{nodeType: "shell", mode: tc.mode, workTree: tc.workTree, facts: tc.facts, mechanism: tc.mechanisms}
+			subj := subject{nodeType: "shell", mode: tc.mode, workTree: tc.workTree, confinable: !strings.Contains(tc.name, "cannot hold"), facts: tc.facts, mechanism: tc.mechanisms}
 			if got := subj.state(tc.permission); got != tc.want {
 				t.Errorf("state = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// The kernel holds exactly what a node requests only for directories of the
+// node's own cwd, and only when no test_command Gate runs beside it (ADR-0094).
+func TestConfinableWrites(t *testing.T) {
+	loop := func(kind string) *graph.LoopDefinition {
+		return &graph.LoopDefinition{Gate: graph.LoopGateDefinition{Config: graph.NodeConfig{"kind": kind}}}
+	}
+	cases := map[string]struct {
+		rules []string
+		node  graph.NodeDefinition
+		want  bool
+	}{
+		"directories":          {[]string{"./", "src/"}, graph.NodeDefinition{}, true},
+		"nothing allowed":      {nil, graph.NodeDefinition{}, true},
+		"a single file":        {[]string{"src/", "notes.txt"}, graph.NodeDefinition{}, false},
+		"isolated worktree":    {[]string{"src/"}, graph.NodeDefinition{Config: graph.NodeConfig{"isolation": "worktree"}}, false},
+		"a read-only check":    {[]string{"src/"}, graph.NodeDefinition{Loop: loop("schema")}, true},
+		"a test_command check": {[]string{"src/"}, graph.NodeDefinition{Loop: loop("test_command")}, false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := confinableWrites(tc.node, graph.PathSet{Declared: true, Rules: tc.rules}); got != tc.want {
+				t.Errorf("confinable = %v, want %v", got, tc.want)
 			}
 		})
 	}

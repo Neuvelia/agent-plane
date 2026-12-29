@@ -4,9 +4,12 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/Neuvelia/tarmind/internal/adapter/confine"
 )
 
 func main() {
+	confine.RunHelper() // a confined launch of this binary never reaches the CLI
 	os.Exit(runMain())
 }
 

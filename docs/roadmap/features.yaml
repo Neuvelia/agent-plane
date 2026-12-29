@@ -1340,7 +1340,14 @@ features:
           - "internal/runtime/policy_contained_test.go::TestEnforceAgentPathsWriteRequiresIsolation"
           - "internal/runtime/policy_contained_test.go::TestIsolatedAgentOutOfScopeWriteIsNotIntegrated"
           - "cmd/tarmind/policy_contained_test.go::TestCLIIsolatedAgentPathsWriteIsHeldAtIntegration"
-        note: "Partial (F3.9a T4 and T7): enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking the write itself needs F3.9b."
+          - "cmd/tarmind/policy_confine_linux_test.go::TestLandlockConfinesShellWrites"
+          - "cmd/tarmind/policy_confine_linux_test.go::TestEnforceRefusesWritesItCannotHoldExactly"
+          - "cmd/tarmind/policy_confine_linux_test.go::TestNeighbourCannotMoveTheGrantOfAConfinedNode"
+          - "internal/adapter/confine/confine_linux_test.go::TestConfinedCommandWritesOnlyBelowItsDirectories"
+          - "internal/adapter/confine/confine_linux_test.go::TestLandlockHelperRejectsTamperedArgv"
+          - "internal/adapter/confine/terminal_linux_test.go::TestConfinedStepCannotTypeIntoTheTerminal"
+          - "internal/adapter/confine/terminal_linux_test.go::TestStepWithoutControllingTerminalCannotTypeIntoIt"
+        note: "Partial (F3.9a T4 and T7, F3.9b T8): on Linux with Landlock the kernel refuses a Shell node's write outside its directories; enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell that the kernel cannot hold and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking an Agent's write itself needs its sandbox pinned (T10)."
       - id: F3.9-AC2
         text: "The UI shows requested permissions before the run."
         status: met
@@ -3886,15 +3893,15 @@ features:
     parent: F3.9
     phase: 3
     priority: P0
-    status: not_started
+    status: in_progress
     owner_package: workspace-manager
     spec: docs/features/F3.9-execution-policy-v0.md
     depends_on: ["F3.9a"]
     out_of_scope: []
-    decisions: ["ADR-0029"]
+    decisions: ["ADR-0029", "ADR-0094"]
     divergences: []
     tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A)."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9-T11 not started."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
