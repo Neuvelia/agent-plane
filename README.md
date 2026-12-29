@@ -44,7 +44,8 @@ is published.
    ```
 
    With the GitHub CLI you can also check where the file was built:
-   `gh attestation verify tarmind_<version>_<os>_<arch>.tar.gz --repo Neuvelia/agent-plane`.
+   `gh attestation verify tarmind_<version>_<os>_<arch>.tar.gz --repo <owner>/<repository>`, with the owner
+   and repository name from the address of the Releases page.
 3. Extract it and run the program:
 
    ```bash
