@@ -150,7 +150,7 @@ func placeViews(ctx context.Context, d *graph.Definition, plan *isolationPlan) e
 		}
 		relative, err := plan.directory(ctx, "config.cwd", cwd)
 		if err != nil {
-			return placementFailure(d, id, "", err)
+			return viewFailure(d, id, fmt.Sprintf("node %q: %v", id, err), directorySuggestion)
 		}
 		plan.placements[id] = nodePlacement{key: "cwd", producer: relative}
 	}

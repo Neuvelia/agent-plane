@@ -1,13 +1,16 @@
 package runtime_test
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
@@ -41,25 +44,31 @@ func TestViewPreflightRefusesEveryNodeThatCannotHaveOne(t *testing.T) {
 	for name, tc := range map[string]struct {
 		d       *graph.Definition
 		mention string
+		code    string // E_WORKSPACE_VIEW when empty
 	}{
-		"invalid value":            {pair(configured(viewShell(src, "true"), "workspace_view", "both")), "both"},
-		"not text":                 {pair(configured(viewShell(src, "true"), "workspace_view", true)), "workspace_view"},
-		"shared Agent, source":     {pair(configured(sharedAgent, "workspace_view", "source")), "workspace_view"},
-		"shared Agent, integrated": {pair(configured(sharedAgent, "workspace_view", "integrated")), "workspace_view"},
-		"Gate without a command":   {pair(gate("json_predicate")), "workspace_view"},
-		"Human":                    {pair(human), "workspace_view"},
-		"loop Shell":               {pair(loopShell), "F3.1c"},
-		"Gate inside a loop":       {pair(gateInLoop), "workspace_view"},
-		"no upstream unit":         {viewGraph(map[string]graph.NodeDefinition{"a": writer(), "n": viewShell(src, "true")}), "upstream"},
-		"relative directory":       {pair(viewShell("relative", "true")), "cwd"},
-		"no directory":             {pair(viewShell("", "true")), "cwd"},
-		"outside the repository":   {pair(viewShell(t.TempDir(), "true")), "cwd"},
-		"test_command Gate":        {pair(gate("test_command")), "test_command"},
+		"invalid value":            {pair(configured(viewShell(src, "true"), "workspace_view", "both")), "both", ""},
+		"not text":                 {pair(configured(viewShell(src, "true"), "workspace_view", true)), "workspace_view", ""},
+		"shared Agent, source":     {pair(configured(sharedAgent, "workspace_view", "source")), "workspace_view", ""},
+		"shared Agent, integrated": {pair(configured(sharedAgent, "workspace_view", "integrated")), "workspace_view", ""},
+		"Gate without a command":   {pair(gate("json_predicate")), "workspace_view", ""},
+		"Human":                    {pair(human), "workspace_view", "E_HUMAN_INVALID"},
+		"loop Shell":               {pair(loopShell), "F3.1c", ""},
+		"Gate inside a loop":       {pair(gateInLoop), "workspace_view", "E_LOOP_PREFLIGHT"},
+		"no upstream unit":         {viewGraph(map[string]graph.NodeDefinition{"a": writer(), "n": viewShell(src, "true")}), "upstream", ""},
+		"relative directory":       {pair(viewShell("relative", "true")), "cwd", ""},
+		"no directory":             {pair(viewShell("", "true")), "cwd", ""},
+		"outside the repository":   {pair(viewShell(t.TempDir(), "true")), "cwd", ""},
+		"test_command Gate":        {pair(gate("test_command")), "test_command", "E_GATE_KIND_LOOP_ONLY"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			result, err := runtime.Run(context.Background(), tc.d, nil, shellRunner{agents: compose(newLoopAdapter())}, gitOptions(newGitWorkspaces(t), ""))
 			if err == nil {
 				t.Fatalf("want a refusal before the run, got %v with %d events", err, len(result.Events))
+			}
+			var refused *run.PreflightError
+			want := cmp.Or(tc.code, "E_WORKSPACE_VIEW")
+			if !errors.As(err, &refused) || refused.Diagnostics.Diagnostics[0].Code != want {
+				t.Fatalf("want %s, got %v", want, err)
 			}
 			if !strings.Contains(err.Error(), tc.mention) {
 				t.Fatalf("error does not mention %q: %v", tc.mention, err)
