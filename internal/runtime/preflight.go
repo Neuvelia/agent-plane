@@ -76,10 +76,23 @@ func preflightRun(ctx context.Context, definition *graph.Definition, inputs map[
 	return preflight(ctx, preflightRequest{definition: definition, inputs: inputs, executor: executor, options: options, bind: compileRunBindings, asks: firstHumanNode(definition)})
 }
 
+// preflight checks request under the owner of its processes, if it has one.
 func preflight(ctx context.Context, request preflightRequest) (runPreparation, error) {
 	if err := checkRequest(ctx, request); err != nil {
 		return runPreparation{}, err
 	}
+	if own := request.options.OwnPreflight; own != nil {
+		owned, done, ok := own(ctx)
+		if !ok {
+			return runPreparation{}, context.Canceled
+		}
+		defer done()
+		ctx = owned
+	}
+	return prepareRun(ctx, request)
+}
+
+func prepareRun(ctx context.Context, request preflightRequest) (runPreparation, error) {
 	definition, executor, options := request.definition, request.executor, request.options
 	redactions := append([]string(nil), options.LogRedactions...)
 	redactionTemplate, err := preflightRedactions(executor, options, redactions)

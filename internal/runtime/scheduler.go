@@ -150,6 +150,11 @@ type Options struct {
 	// F3.6). Optional and best effort: it must degrade to empty fields when Git
 	// or a repository is absent and can never fail or delay a run beyond ctx.
 	RunMetadata func(context.Context) RunMetadata
+	// OwnPreflight gives the processes of preflight (Git) an owner that outlives
+	// the caller's wait for the run (F3.4, #555): preflight uses the returned
+	// context and calls done when it ended, before run_started. It does not start
+	// when ok is false. Nil means no such owner.
+	OwnPreflight func(context.Context) (owned context.Context, done func(), ok bool)
 	// TimeLimits tunes the authored-second unit and the abandon bound of
 	// timeouts (F3.4). The zero value is the production behaviour.
 	TimeLimits TimeLimits

@@ -5,6 +5,7 @@ package gitstate
 import (
 	"context"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 	"github.com/Neuvelia/tarmind/internal/testenv"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ import (
 // fakeGit installs a git replacement that spawns a background grandchild,
 // reports its pid through a FIFO and blocks. The FIFO synchronizes the test
 // with the existence of the tree; there is no sleep.
-func fakeGit(t *testing.T) (fifo string) {
+func fakeGit(t *testing.T, prelude ...string) (fifo string) {
 	t.Helper()
 	dir := t.TempDir()
 	fifo = filepath.Join(dir, "pid")
@@ -26,7 +27,7 @@ func fakeGit(t *testing.T) (fifo string) {
 		t.Fatal(err)
 	}
 	script := filepath.Join(dir, "git")
-	body := "#!/bin/sh\n/bin/sleep 300 &\necho $! > " + fifo + "\nwait\n"
+	body := "#!/bin/sh\n" + strings.Join(prelude, "") + "/bin/sleep 300 &\necho $! > " + fifo + "\nwait\n"
 	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -113,5 +114,28 @@ func TestGitRunCancelKillsGrandchildAndKeepsClass(t *testing.T) {
 	}
 	if alive(pid) {
 		t.Fatalf("grandchild %d survived cancellation", pid)
+	}
+}
+
+// The owner of the context can end the grace: a Git that ignores SIGTERM is
+// then killed at once.
+func TestRunKillsAtOnceWhenTheContextOwnerSaysSo(t *testing.T) {
+	fifo := fakeGit(t, "trap '' TERM\n")
+	kill := make(chan struct{})
+	close(kill)
+	ctx, cancel := context.WithCancel(proctree.WithEscalation(context.Background(), kill))
+	defer cancel()
+	done := runFake(ctx, RunOptions{Timeout: time.Minute})
+	grandchild := readPID(t, fifo)
+	start := time.Now()
+	cancel()
+	if re := awaitRun(t, done); re.Class != RunCancelled {
+		t.Fatalf("class = %s", re.Class)
+	}
+	if elapsed := time.Since(start); elapsed >= proctree.DefaultGrace {
+		t.Errorf("the grace was waited out: %s", elapsed)
+	}
+	if alive(grandchild) {
+		t.Error("the grandchild is left")
 	}
 }

@@ -83,7 +83,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189, #324, #404, #425, #434, #554 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207, #533 |
-| [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation and Timeouts | P0 | done | 2/2 | #190, #278, #334, #335, #412, #509, #533 |
+| [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation and Timeouts | P0 | done | 2/2 | #190, #278, #334, #335, #412, #509, #533, #555 |
 | [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | done | 2/2 | #200, #328, #329, #369 |
 | F3.6 | Graph Versioning and Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
