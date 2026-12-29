@@ -70,7 +70,7 @@ func (m *Manager) ApplyPatch(ctx context.Context, h *Handle, patch string) error
 	// The repository's own apply.* settings must not decide what applies.
 	_, err := gitstate.Run(h.src.context(ctx), h.path, h.src.mutating(), "-c", "apply.whitespace=nowarn", "-c", "apply.ignoreWhitespace=no", "apply", patch)
 	if gitExited(err) {
-		return fail(CodePatch, "git could not apply the patch to the base commit", err)
+		return fail(CodePatch, "git could not apply the patch to the commit the node starts from", err)
 	}
 	if err != nil {
 		return fail(CodeApply, "git could not run to apply the patch", err)

@@ -79,7 +79,7 @@ func explainGolden(d *graph.Definition, id string, err error) error {
 }
 
 // prepareGolden takes the source of an isolated node from its isolation, so
-// that the proof and the attempts start from one commit.
+// that the proof and the attempts start from one repository and commit.
 func prepareGolden(ctx context.Context, d *graph.Definition, id string, manager WorkspaceManager, isolation isolationPlan) (goldenProof, error) {
 	n := d.Nodes[id]
 	patches, ok := manager.(GoldenWorkspaces)
@@ -122,6 +122,11 @@ func (m *runMachine) proveGolden(ctx context.Context, check goldenCheck, work co
 		return work
 	}
 	place := proof.place
+	// The proof starts where the attempts of the node start: in its view when
+	// it has one (F3.1b), else at the commit preflight resolved.
+	if base := check.request.isolated.base; base != "" {
+		place.source.BaseSHA = base
+	}
 	workspace, err := place.managerFor(id).Create(ctx, place.source, string(m.result.RunID), string(m.nodes[id].NodeRunID)+run.GoldenNodeRunSuffix)
 	if err != nil {
 		work.err = firstError(ctx, &isolationError{code: "E_WORKSPACE_CREATE", err: fmt.Errorf("creating the worktree of the golden proof for node %q: %w", id, err)})

@@ -16,6 +16,9 @@ type isolatedDirectories struct {
 	id        string
 	workspace Workspace
 	placement nodePlacement
+	// base is the view commit the worktree was created at, empty for the base
+	// commit of the run.
+	base string
 }
 
 // directoriesOf reads coordinator-owned state, so only the coordinator calls it.
@@ -24,7 +27,7 @@ func (m *runMachine) directoriesOf(id string) isolatedDirectories {
 	if w == nil {
 		return isolatedDirectories{}
 	}
-	return isolatedDirectories{id: id, workspace: w.handle, placement: m.isolation.placements[id]}
+	return isolatedDirectories{id: id, workspace: w.handle, placement: m.isolation.placements[id], base: w.base}
 }
 
 // check reports the first directory of the node that no longer leads to its

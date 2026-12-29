@@ -1220,7 +1220,8 @@ nodes:
   green. The source checkout and its index are not changed, uncommitted changes are not part of the proof,
   and the worktree is removed again. It holds only what `HEAD` holds: a check that needs ignored or
   uncommitted files, such as installed dependencies (`node_modules`, a virtual environment) or a new test
-  file, does not turn green there.
+  file, does not turn green there. A node with `workspace_view: integrated` is proven in its view instead of at
+  `HEAD`, so its patch is written against the files of the view.
 
   | Golden proof | Result |
   | --- | --- |
