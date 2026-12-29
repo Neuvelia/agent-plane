@@ -122,6 +122,7 @@ func (s schedule) runBatch(ctx context.Context, batch []string) {
 		if m.anyFailed() || ctx.Err() != nil {
 			for _, id := range retry {
 				m.stopNode(id)
+				m.closeUnscannedWindow(ctx, id) // earlier attempts left it open for this retry
 			}
 			return
 		}

@@ -66,14 +66,12 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 		if l := m.definition.Nodes[id].Loop; l != nil {
 			aid, e := m.attemptIDs.NewAttemptID()
 			if e != nil {
-				m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureScheduler, Err: e}
-				m.transitionNode(id, run.NodeFailed)
+				m.endUnstartedAttempt(ctx, id, e)
 				continue
 			}
 			if m.units[id] != nil {
 				if e := m.units.begin(id, aid); e != nil {
-					m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureScheduler, Err: e}
-					m.transitionNode(id, run.NodeFailed)
+					m.endUnstartedAttempt(ctx, id, e)
 					continue
 				}
 			}
@@ -110,6 +108,14 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].id < results[j].id })
 	return results
+}
+
+// endUnstartedAttempt fails a running node whose next attempt could not begin
+// and closes the scan window that its baseline or earlier attempts left open.
+func (m *runMachine) endUnstartedAttempt(ctx context.Context, id string, err error) {
+	m.nodes[id].Failure = &run.Failure{NodeID: id, Kind: run.FailureScheduler, Err: err}
+	m.transitionNode(id, run.NodeFailed)
+	m.closeUnscannedWindow(ctx, id)
 }
 
 // ranFor is the duration_ms of an attempt: from its attempt_started until its
