@@ -158,6 +158,20 @@ it('new map and port rows keep what was typed', async () => {
   expect(byId('add-port-inputs-name').value).toBe('port')
 })
 
+it('a new map row keeps what was typed when the engine refuses it', async () => {
+  await mount()
+  request.mockResolvedValue({ status: 422, body: { error: { code: 'refused', message: 'no' }, detail: { message: 'no' } } })
+  const control = (n: string) => host.querySelector<HTMLInputElement>(`[data-testid="map-env"] [name="${n}"]`)!
+  await type(control('key'), 'K')
+  await type(control('value'), 'v')
+  await submit(control('key').closest('form')!)
+  await vi.waitFor(async () => {
+    await turn()
+    expect(host.textContent).toMatch(/not applied/i)
+  })
+  expect([control('key').value, control('value').value]).toEqual(['K', 'v'])
+})
+
 describe('a new map row, once the engine took it', () => {
   // Env names are typed; input_env's are picked from the inputs not in the map yet.
   const config = opened.definition.nodes.build.config

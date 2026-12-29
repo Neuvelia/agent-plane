@@ -280,8 +280,9 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
               return void refuseTaken(key)
             }
             p.setLocal(undefined)
-            // Without a verdict the row keeps what was typed.
-            if ((await p.onCommit(obj([...rows, [key, typedValue]]))) === KEPT) return
+            // Refused or without a verdict, the row keeps what was typed.
+            const applied = await p.onCommit(obj([...rows, [key, typedValue]]))
+            if (applied === KEPT || applied === false) return
             // Nor is the next entry erased when it was begun before the answer.
             const now = new FormData(form)
             // A picker is empty by itself once the name it showed is taken.
