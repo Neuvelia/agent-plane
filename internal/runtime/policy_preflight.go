@@ -243,9 +243,8 @@ func scopeRoot(node graph.NodeDefinition, reported permissions.NodeReport, paths
 	if escapingRule(paths, root, rules) {
 		fault = rootFault(true, "a paths.write pattern leaves its scope root through a symbolic link")
 	}
-	if fault == nil && heldByKernel(reported) && linkedRule(paths, root, rules) {
-		fault = &permissions.Fault{Code: permissions.CodeUnenforceable, Message: "a paths.write pattern goes through a symbolic link, and a Shell step cannot be held to one",
-			Suggestion: "name the directory the link leads to, or use audit mode, which records the request and does not block"}
+	if fault == nil && heldByKernel(reported) {
+		fault = unholdableRule(paths, root, rules)
 	}
 	if kind == events.PolicyRootWorktree {
 		return kind, policyScopeRootUnavailable, fault
@@ -288,6 +287,33 @@ func heldByKernel(reported permissions.NodeReport) bool {
 	for _, p := range reported.Permissions {
 		if p.Name == events.PolicyPermissionPathsWrite {
 			return p.Applied && p.State == events.PolicyStatePrevented
+		}
+	}
+	return false
+}
+
+// unholdableRule finds a rule that the launcher would refuse for what exists
+// now, so that the run does not start and block after its neighbours ran.
+func unholdableRule(paths PathResolver, root string, rules []string) *permissions.Fault {
+	const audit = ", or use audit mode, which records the request and does not block"
+	switch {
+	case linkedRule(paths, root, rules):
+		return &permissions.Fault{Code: permissions.CodeUnenforceable, Message: "a paths.write pattern goes through a symbolic link, and a Shell step cannot be held to one",
+			Suggestion: "name the directory the link leads to" + audit}
+	case fileRule(paths, root, rules):
+		return &permissions.Fault{Code: permissions.CodeUnenforceable, Message: "a paths.write pattern names a directory, and something that is not a usable directory has that name",
+			Suggestion: "remove or rename it, or name another directory" + audit}
+	}
+	return nil
+}
+
+// fileRule reports whether a rule names something that exists and is not a
+// directory. The resolver answers for a path below a directory that exists or
+// is missing, and fails for one below a file.
+func fileRule(paths PathResolver, root string, rules []string) bool {
+	for _, rule := range rules {
+		if _, err := paths.Resolve(filepath.Join(root, filepath.FromSlash(rule), ".tarmind-below")); err != nil {
+			return true
 		}
 	}
 	return false

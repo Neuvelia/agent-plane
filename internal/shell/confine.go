@@ -77,6 +77,16 @@ func unconfined(cause error) *LaunchRefusal {
 	return &LaunchRefusal{Permission: events.PolicyPermissionPathsWrite, Reason: events.PolicyReasonEnforcementUnavailable, Cause: cause}
 }
 
+// startFailure classifies a process that could not be started. With a confined
+// start that process is the helper, not the node's command, so the mechanism is
+// what failed; a command that does not exist was found out before.
+func startFailure(start ConfinedStart, cause error) *ExecutionError {
+	if start == nil {
+		return &ExecutionError{Kind: FailureStart, Cause: cause}
+	}
+	return &ExecutionError{Kind: FailurePolicy, Cause: unconfined(cause)}
+}
+
 // awaitConfined waits until the started process runs the command confined. A nil
 // start has nothing to wait for.
 func awaitConfined(start ConfinedStart) *ExecutionError {

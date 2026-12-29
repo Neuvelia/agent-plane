@@ -151,7 +151,9 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 	defer closeConfined(confined, stderr)
 	tree, err := proctree.StartRecorded(cmd, nil, e.recorderFor(nodeID))
 	if err != nil {
-		return result, &ExecutionError{NodeID: nodeID, Kind: FailureStart, Result: result, Cause: err}
+		launchErr = startFailure(confined, err)
+		launchErr.NodeID, launchErr.Result = nodeID, result
+		return result, launchErr
 	}
 	result.StartedAt = time.Now()
 

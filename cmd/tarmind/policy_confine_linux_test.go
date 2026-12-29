@@ -151,7 +151,11 @@ func TestEnforceRefusesWritesItCannotHoldExactly(t *testing.T) {
 	if err := os.Symlink("inside", filepath.Join(dir, "alias")); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "file"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for name, text := range map[string]string{
+		"a file of that name":  strings.Replace(confinedGraphText(dir, "true"), "out/**", "file/**", 1),
 		"a link inside":        strings.Replace(confinedGraphText(dir, "true"), "out/**", "alias/**", 1),
 		"a single file":        strings.Replace(confinedGraphText(dir, "true"), "out/**", "out/a.txt", 1),
 		"a test_command check": strings.Replace(launchGateGraphText(dir, marker, false), "{commands: [/bin/echo]}", policy, 1),

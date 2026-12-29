@@ -17,12 +17,16 @@ import (
 type fakeConfiner struct {
 	refuse, await error
 	unapplied     bool
+	helper        string // replaces the program that is started
 	directories   []string
 	closed        int
 }
 
-func (f *fakeConfiner) Confine(_ *exec.Cmd, _ string, directories []string) (ConfinedStart, error) {
+func (f *fakeConfiner) Confine(command *exec.Cmd, _ string, directories []string) (ConfinedStart, error) {
 	f.directories = directories
+	if f.helper != "" {
+		command.Path = f.helper
+	}
 	if f.refuse != nil {
 		return nil, f.refuse
 	}
@@ -109,5 +113,25 @@ func TestMissingDirectoryIsAStartFailureNotARefusal(t *testing.T) {
 	var failure *ExecutionError
 	if !errors.As(err, &failure) || failure.Kind == FailurePolicy {
 		t.Fatalf("err = %v, want no policy refusal", err)
+	}
+}
+
+// The process that is started is the helper: when that fails, the mechanism is
+// lost and the node is refused, not the node's command missing.
+func TestHelperThatCannotBeStartedIsARefusal(t *testing.T) {
+	confiner := &fakeConfiner{helper: t.TempDir() + "/no-helper"}
+	requireUnconfinedRefusal(t, runHeld(t, Executor{Confiner: confiner}, heldTo("out/")))
+	if confiner.closed != 1 {
+		t.Fatalf("closed %d", confiner.closed)
+	}
+}
+
+func TestMissingCommandOfAHeldNodeStaysAStartFailure(t *testing.T) {
+	confiner := &fakeConfiner{}
+	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": t.TempDir() + "/no-command"}}
+	_, err := (Executor{Confiner: confiner}).Run(context.Background(), Request{NodeID: "make", Node: node, Launch: heldTo("out/")})
+	var failure *ExecutionError
+	if !errors.As(err, &failure) || failure.Kind != FailureStart {
+		t.Fatalf("err = %v, want a start failure", err)
 	}
 }
