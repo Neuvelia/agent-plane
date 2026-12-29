@@ -134,6 +134,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	// Start is set after the literal because it captures server.RegisteredRepositories.
 	config := serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, server: server, policyMode: policyMode, warnings: stderr}
 	server.Start, server.Resume = starter(runStore, config), resumer(runStore, config)
+	server.Resumability = resumability(runStore)
 	if onServe != nil {
 		onServe(server)
 	}

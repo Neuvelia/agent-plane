@@ -1,4 +1,5 @@
 import type { OpenResponse, ValidateResponse } from '../editor/types'
+import type { ResumeAvailability } from '../resumeModel'
 import type { AgentChangeResult, AgentSettings, ApEvent, ApiResponse, ArtifactRead, ExecutionSaveResult, ExecutionSettings, GraphSummary, PendingApproval, RecentGraph, RecordingSettings, RepositoryAddResult, RepositoryEntry, RunArtifact, RunSummary } from '../types'
 
 // In-memory stand-in for the Electron preload bridge (window.tarmind).
@@ -23,6 +24,21 @@ export interface BridgeRun {
   artifactReads?: Record<string, ArtifactRead>
   /** How POST /runs/{id}/cancel answers (ADR-0079); default 202. */
   cancel?: CancelStory
+  /** What the engine says about resuming this run and how POST /runs/{id}/resume answers (F3.3a). */
+  resume?: ResumeStory
+}
+
+export interface ResumeStory {
+  /** The `resume` member of GET /runs/{id} while the run is interrupted; absent: the engine says nothing. */
+  availability?: ResumeAvailability
+  /** The answers in order; past the last one a resume is accepted. */
+  answers?: { status: number; body: unknown }[]
+  /** What the engine says of the run once an answer was not an acceptance: it moved on. */
+  moved?: { status: string; events?: ApEvent[] }
+  /** An accepted resume that ends as interrupted again, with this reason. */
+  stopsAgain?: string
+  /** run_resumed onward, part of the log once a resume is accepted; the stream then stays open. */
+  after?: ApEvent[]
 }
 
 /** A cancel in a story: the engine's answer and the recorded events that follow it on the live stream. */
@@ -144,6 +160,26 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
     queueMicrotask(() => listeners.get(runId)?.forEach((on) => events.forEach(on)))
     return Promise.resolve(respond(story.status ?? 202, story.body ?? { cancel: { run_id: runId, reason: 'user_cancel', already_requested: false } }))
   }
+  // The engine's answer to a resume (F3.3a): once accepted the run is running and its log goes on.
+  const resumed = (runId: string): ApiResponse<unknown> => {
+    const r = data.runs.find((x) => x.summary.run_id === runId)
+    if (!r) return respond(404, { error: { code: 'not_found', message: 'unknown run' } })
+    const answer = r.resume?.answers?.shift()
+    if (answer && answer.status !== 202) {
+      const moved = r.resume?.moved
+      if (moved) {
+        r.summary = { ...r.summary, status: moved.status }
+        r.events = [...r.events, ...(moved.events ?? [])]
+        r.ending = moved.status === 'running' ? 'open' : 'end'
+      }
+      return respond(answer.status, answer.body)
+    }
+    r.events = [...r.events, ...(r.resume?.after ?? [])]
+    const again = r.resume?.stopsAgain
+    r.summary = { ...r.summary, status: again === undefined ? 'running' : 'interrupted', error: again }
+    r.ending = again === undefined ? 'open' : 'end'
+    return respond(202, answer?.body ?? { run_id: runId, warnings: [] })
+  }
   return {
     appVersion: '0.0.0-story',
     request: async <T,>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<ApiResponse<T>> => {
@@ -188,7 +224,7 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
       if (method === 'GET' && path === '/runs') return respond(200, { runs: data.runs.map((r) => r.summary) }) as ApiResponse<T>
       if (method === 'GET' && run) {
         const r = data.runs.find((x) => x.summary.run_id === decodeURIComponent(run[1]!))
-        return (r && !r.unreadable ? respond(200, { run: r.summary, graph: r.yaml, graph_summary: r.graph, artifacts: r.artifacts ?? [] }) : respond(404, null)) as ApiResponse<T>
+        return (r && !r.unreadable ? respond(200, { run: r.summary, graph: r.yaml, graph_summary: r.graph, artifacts: r.artifacts ?? [], ...(r.summary.status === 'interrupted' && r.resume?.availability ? { resume: r.resume.availability } : {}) }) : respond(404, null)) as ApiResponse<T>
       }
       if (method === 'GET' && path === '/approvals') {
         approvalReads += 1
@@ -200,6 +236,8 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
       }
       if (method === 'POST' && path === '/graphs/validate') return respond(200, data.validate ?? { status: 'valid', diagnostics: [] }) as ApiResponse<T>
       if (method === 'POST' && path === '/runs') return respond(202, { run_id: data.runs[0]?.summary.run_id ?? 'story' }) as ApiResponse<T>
+      const resume = /^\/runs\/([^/]+)\/resume$/.exec(path)
+      if (method === 'POST' && resume) return resumed(decodeURIComponent(resume[1]!)) as ApiResponse<T>
       const cancel = /^\/runs\/([^/]+)\/cancel$/.exec(path)
       if (method === 'POST' && cancel) return cancelled(decodeURIComponent(cancel[1]!)) as Promise<ApiResponse<T>>
       if (method === 'POST' && path.startsWith('/runs/') && data.decisionFailure) return respond(data.decisionFailure.status, { error: { message: data.decisionFailure.message } }) as ApiResponse<T>
@@ -260,7 +298,7 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
     },
     recordingSettings: async () => {
       if (data.recordingLoadFails) throw new Error('the recording preference could not be read')
-      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] })
+      return structuredClone(data.recording ?? { enabled: false, redactEnv: [], diffs: false, shellLogs: false, resumable: false, active: false, diffsActive: false, shellLogsActive: false, resumableActive: false, resumableSupported: true, missing: [] })
     },
     // Settings, Agents (F2.14): the story's view; every change answers the story's result. No path, no value.
     agentSettings: async () => structuredClone(data.agents?.settings ?? noAgents),
@@ -292,8 +330,8 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
       if (data.recordingSaveFails) return { ok: false, code: 'save_failed' }
       const bad = s.redactEnv.find((n) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(n))
       if (bad !== undefined) return { ok: false, code: 'invalid', name: bad }
-      const current = data.recording ?? { enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, missing: [] }
-      data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs, shellLogs: s.shellLogs }
+      const current = data.recording ?? { enabled: false, redactEnv: [], diffs: false, shellLogs: false, resumable: false, active: false, diffsActive: false, shellLogsActive: false, resumableActive: false, resumableSupported: true, missing: [] }
+      data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs, shellLogs: s.shellLogs, resumable: s.resumable }
       return { ok: true, settings: structuredClone(data.recording) }
     },
     readArtifact: async (runId, artifactId) => {

@@ -23,6 +23,14 @@ type cliError struct {
 	PIDs   []int       `json:"pids,omitempty"`
 	Values []cliValue  `json:"values,omitempty"`
 	Paths  []cliPath   `json:"paths,omitempty"`
+	Steps  []cliStep   `json:"steps,omitempty"`
+}
+
+// cliStep is what --retry of one uncertain node does besides running it.
+type cliStep struct {
+	NodeID          string `json:"node_id"`
+	DeletesWorktree string `json:"deletes_worktree,omitempty"`
+	Decision        string `json:"decision,omitempty"`
 }
 
 // cliValue is one value a refusal names; NodeID is empty for a graph input.

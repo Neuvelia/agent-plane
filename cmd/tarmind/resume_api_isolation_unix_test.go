@@ -55,6 +55,10 @@ func TestResumeAPIOfAnIsolatedRunAfterACrashOfServe(t *testing.T) {
 		!strings.Contains(refused.Error.Message, "deletes its worktree "+strconv.Quote(abandoned[0])) {
 		t.Fatalf("%s", refused.body)
 	}
+	// roadmap: F3.3a-AC4
+	if want := []cliStep{{NodeID: "a", DeletesWorktree: abandoned[0]}}; !slices.Equal(refused.Steps, want) {
+		t.Fatalf("steps %+v, want %+v", refused.Steps, want)
+	}
 	answer := postResume(t, served, id, `{"retry":["a"]}`)
 	discards := func(w cliWarning) bool {
 		return w.Code == resume.WarnWorktreeDiscard && strings.Contains(w.Text, strconv.Quote(abandoned[0]))

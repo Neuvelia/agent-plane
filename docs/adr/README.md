@@ -155,3 +155,4 @@ REL1: [ADR-0092 - The product, command and module are named Tarmind](0092-rename
 F0.6: [ADR-0093 - An attempt records its own duration; event schema 26](0093-attempt-own-duration-and-schema-26.md) (accepted 2026-12-29 by the owner, #534, D1 = A; follows #511).
 F3.9b: [ADR-0094 - Landlock confines the writes of a Shell node](0094-landlock-confines-shell-writes.md) (accepted 2026-12-29; amends ADR-0029).
 F3.1: [ADR-0095 - A command that lists and removes the worktrees and refs runs left](0095-cleanup-of-run-worktrees-and-refs.md) (proposed, #554; follows ADR-0076 decision 6).
+F3.3a: [ADR-0097 - Resume in the desktop app](0097-resume-in-the-desktop-app.md) (proposed; amends ADR-0070 on the desktop control).

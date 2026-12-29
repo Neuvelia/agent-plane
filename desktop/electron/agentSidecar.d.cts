@@ -9,7 +9,7 @@ export interface SidecarPlan {
   args: string[]
   /** The sidecar's whole environment. */
   env: Record<string, string | undefined>
-  recording: { recording: boolean; diffs: boolean; shellLogs: boolean; missing: string[] }
+  recording: { recording: boolean; diffs: boolean; shellLogs: boolean; resumable: boolean; missing: string[] }
   configured: { id: string; source: AgentBinarySource; hasOption: boolean }[]
 }
 
@@ -21,6 +21,8 @@ export interface PlanInput {
   exclude: Set<string>
   /** The `--max-concurrency N` pair of F2.5i, or none. */
   concurrency?: string[]
+  /** The platform of the app; a resume exists only outside Windows. */
+  platform?: string
   /** Values the login shell gave for agent environment names `env` lacks (ADR-0080); used only for those names. */
   login?: Record<string, string>
 }

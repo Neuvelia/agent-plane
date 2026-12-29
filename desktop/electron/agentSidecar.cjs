@@ -65,13 +65,13 @@ function sidecarPlan(input) {
   const agentNames = [...new Set(rows.flatMap((r) => r.names))]
   const providerNames = input.catalogue ? catalogueNames(input.catalogue) : KNOWN_PROVIDER_ENV
   const env = sidecarEnv(input.env, input.login ?? {}, providerNames, agentNames)
-  const recording = serveFlags(input.recording, env)
+  const recording = serveFlags(input.recording, env, input.platform)
   const already = redactedBy(recording.args)
   const redact = agentNames.filter((name) => isSet(env, name) && !already.includes(name))
   return {
     args: [...recording.args, ...(input.concurrency ?? []), ...rows.flatMap((r) => r.args), ...redact.flatMap((name) => ['--redact-env', name])],
     env,
-    recording: { recording: recording.recording, diffs: recording.diffs, shellLogs: recording.shellLogs, missing: recording.missing },
+    recording: { recording: recording.recording, diffs: recording.diffs, shellLogs: recording.shellLogs, resumable: recording.resumable, missing: recording.missing },
     configured: rows.map(({ id, source, hasOption }) => ({ id, source, hasOption })),
   }
 }

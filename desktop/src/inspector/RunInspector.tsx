@@ -6,6 +6,7 @@ import { useRunStream } from '../hooks'
 import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n'
 import { RunCancel, type RunCancelLook } from '../RunCancel'
+import { RunResume } from '../RunResume'
 import { InspectorBody } from './Body'
 import { Check, Cross, Spinner } from './glyphs'
 import { clock, runAdapter, runDuration, steps, verdict, type Verdict } from './model'
@@ -29,6 +30,7 @@ export interface RunInspectorProps {
 }
 
 const CANCEL_LOOK: RunCancelLook = { danger: 'btn danger hit', plain: 'btn hit' }
+const RESUME_LOOK = { primary: 'btn pr hit', plain: 'btn hit' }
 
 function VerdictIcon({ tone }: { tone: Verdict['tone'] }) {
   return (
@@ -85,7 +87,7 @@ function CopyId({ id }: { id: string }) {
 
 export function RunInspector({ runId, onBack, returnToSource, onRunAgain, onOpenEditor, onOpenSettings }: RunInspectorProps) {
   const { t } = useI18n()
-  const { run, graph, yaml, following, notFound, unsupported, lost, reconnect } = useRunStream(runId)
+  const { run, graph, yaml, following, notFound, unsupported, lost, reconnect, resume, engineError } = useRunStream(runId)
   const list = useMemo(() => steps(run, graph), [run, graph])
   useConnectionReport('run', lost !== null)
   const v = verdict(run, list, lost !== null)
@@ -187,6 +189,7 @@ export function RunInspector({ runId, onBack, returnToSource, onRunAgain, onOpen
           </div>
         </div>
       </section>
+      <RunResume runId={runId} interrupted={run.status === 'interrupted'} availability={resume} engineError={engineError} look={RESUME_LOOK} onResumed={reconnect} onOpenSettings={onOpenSettings} />
       <InspectorBody run={run} graph={graph} yaml={yaml} lost={lost !== null} onOpenSettings={onOpenSettings} />
     </section>
   )
