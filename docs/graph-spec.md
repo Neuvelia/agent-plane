@@ -808,10 +808,17 @@ patterns name (`src/**`, or `./` for the whole `cwd`), to a private temporary di
 that is removed when the node ends, and to `/dev/null`, `/dev/zero` and
 `/dev/full`. A missing directory is created first. A write elsewhere fails with a
 permission error, like any other failure of the command. This needs Linux 6.2 or
-newer with Landlock. A pattern that names one file or goes through a symbolic link, `isolation: worktree` on the
+newer with Landlock. A pattern that names one file, names a directory where a file
+is, or goes through a symbolic link, `isolation: worktree` on the
 Shell node and a loop with a `test_command` Gate are refused with
 `policy_unenforceable`. Reading, the network and file mode, owner, times
-and extended attributes are not limited. `sudo` and other setuid programs gain no
+and extended attributes are not limited, nor flags set as `chattr` does. The
+command can signal the user's other processes, the runner included, and can ask a
+service to write for it (tmux, Docker, the user's systemd). A bind mount or hard link
+inside an allowed directory leads outside. `./` at a repository root includes
+`.git`, so the command can write hooks that a later `git` command runs. The
+command has no terminal: `/dev/tty` cannot be opened. ADR-0094 lists the limits in
+full. `sudo` and other setuid programs gain no
 privileges, and shared memory in `/dev/shm` cannot be written. A tool with
 a cache in the home directory needs it moved, for example `GOCACHE` in `env`.
 In audit mode nothing is confined.
