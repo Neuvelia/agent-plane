@@ -59,19 +59,27 @@ type backgroundRun struct {
 	accepted func() any
 }
 
+// admit counts one unit of work in wg unless shutdown began; Serve waits for
+// what was counted.
+func (s *Server) admit(wg *sync.WaitGroup) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.draining {
+		return false
+	}
+	wg.Add(1)
+	return true
+}
+
 // dispatch runs a run in the background and answers when its first event is
 // durable, or when it ended without one.
 func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, run backgroundRun) {
 	slot := run.slot
 	failed := make(chan error, 1)
-	s.mu.Lock()
-	if s.draining {
-		s.mu.Unlock()
+	if !s.admit(&s.active) {
 		writeError(w, http.StatusServiceUnavailable, codeShuttingDown, "the server is shutting down")
 		return
 	}
-	s.active.Add(1)
-	s.mu.Unlock()
 	// A client that leaves before the run began abandons it: the checks that
 	// still run see a cancelled context and nothing is appended. The work calls
 	// BeginRun right before it writes the run; from then on the run outlives

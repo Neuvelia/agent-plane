@@ -117,6 +117,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		awaitInputEnd(serveCtx, stdin, wait)
 		cancel(run.CancelCause{Reason: run.CancelInterrupt})
 	}()
+	checks := newGitChecks() // shared by every request; runs do not use it
 	server := &api.Server{
 		Token: token, Store: runStore, Hub: api.NewHub(),
 		MaxConcurrency:     *concurrency,
@@ -126,8 +127,8 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		DrainBound:         term.drainBound(),
 		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(serveAgents.bins, adapters, *concurrency).Detect},
 		ValidateRepository: gitstate.CanonicalWorkspace,
-		WorkspaceCount:     countWorkspace,
-		Permissions:        permissionsPreview(policyMode),
+		WorkspaceCount:     checks.limitCount(countWorkspace),
+		Permissions:        permissionsPreview(policyMode, checks),
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
 	config := serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode, warnings: stderr}

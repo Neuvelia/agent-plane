@@ -1037,6 +1037,8 @@ features:
         status: met
         evidence:
           - "internal/proctree/proctree_test.go::TestTerminateKillsGrandchild"
+          - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeLeavesNoGitProcessOfARequest"
+          - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeWithTenRequestsLeavesNoGitProcess"
           - "internal/shell/executor_unix_test.go::TestExecuteCancellationKillsGrandchild"
           - "internal/proctree/thread_linux_test.go::TestTerminateKillsAProcessWhoseMainThreadExited"
           - "internal/proctree/count_linux_test.go::TestTaskLivenessOfAZombieLeader"

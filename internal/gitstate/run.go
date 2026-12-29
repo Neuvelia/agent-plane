@@ -202,6 +202,9 @@ func runOwned(ctx context.Context, cmd *exec.Cmd, recorder proctree.Recorder) (e
 	if err != nil {
 		return err, nil
 	}
+	// The grace is cut short only when the context's owner says so (a stopping
+	// server).
+	policy := proctree.Policy{Escalate: proctree.EscalationFrom(ctx)}
 	exited := make(chan struct{})
 	stopped := make(chan termination, 1)
 	go func() {
@@ -209,7 +212,7 @@ func runOwned(ctx context.Context, cmd *exec.Cmd, recorder proctree.Recorder) (e
 		select {
 		case <-ctx.Done():
 			c.requested = true
-			_, c.err = tree.Terminate(context.Background(), proctree.Policy{})
+			_, c.err = tree.Terminate(context.Background(), policy)
 		case <-exited:
 		}
 		stopped <- c
@@ -218,7 +221,7 @@ func runOwned(ctx context.Context, cmd *exec.Cmd, recorder proctree.Recorder) (e
 	close(exited)
 	c := <-stopped
 	if !c.requested {
-		_, c.err = tree.Terminate(context.Background(), proctree.Policy{})
+		_, c.err = tree.Terminate(context.Background(), policy)
 	}
 	tree.Settle()
 	return err, c.err

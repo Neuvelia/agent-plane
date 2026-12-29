@@ -35,6 +35,7 @@ graph semantics, scheduler transitions or event schemas.
 | The process facts of the resume preconditions (F3.4 O6) | `resumeprocesses.go` |
 | Loopback server setup, persistence and start callback | `serve.go` |
 | `serve` refuses an Agent node whose workspace is not a registered repository (ADR-0060 4.2, F2.14) | `workspacecheck.go` |
+| Shared limit of Git checks across all requests of `serve` (not for runs; ADR-0073 amendment) | `gitchecks.go` |
 
 ## Preserve these contracts
 

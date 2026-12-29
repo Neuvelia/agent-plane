@@ -246,7 +246,7 @@ func TestPermissionsPreviewRefusesACancelledRequest(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	def := &graph.Definition{ID: "g", Nodes: map[string]graph.NodeDefinition{"a": {Type: "shell", Config: map[string]any{"command": "/usr/bin/true"}}}}
-	if _, err := permissionsPreview(graph.PolicyModeAudit)(ctx, def, ""); !errors.Is(err, context.Canceled) {
+	if _, err := permissionsPreview(graph.PolicyModeAudit, newGitChecks())(ctx, def, ""); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }

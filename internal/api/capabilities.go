@@ -2,9 +2,12 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
+
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // Capability report routes (F2.11, ADR-0025). Both are read-only: they run the
@@ -16,7 +19,7 @@ func (s *Server) getCapabilities(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "capabilities_unavailable", "capability detection is not configured")
 		return
 	}
-	report, err := s.Capabilities.Latest(s.baseCtx, r.Context())
+	report, err := s.Capabilities.Latest(s.detectContext(), r.Context())
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "capabilities_unavailable", "capability detection did not finish")
 		return
@@ -32,12 +35,17 @@ func (s *Server) checkCapabilities(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "capabilities_unavailable", "capability detection is not configured")
 		return
 	}
-	report, err := s.Capabilities.Check(s.baseCtx, r.Context())
+	report, err := s.Capabilities.Check(s.detectContext(), r.Context())
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "capabilities_unavailable", "capability detection did not finish")
 		return
 	}
 	writeJSON(w, http.StatusOK, report)
+}
+
+// detectContext bounds a detection: it ends with the server, not the request.
+func (s *Server) detectContext() context.Context {
+	return proctree.WithEscalation(s.baseCtx, s.killOwned)
 }
 
 // readOptionalEmptyObject accepts an empty body or `{}` and rejects anything
