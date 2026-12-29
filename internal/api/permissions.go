@@ -12,7 +12,7 @@ import (
 // Requested permissions of a graph (F3.9c, ADR-0039): read-only, no write
 // trust, no run and no event.
 
-// PermissionsPreview is what a run of a graph started by this server would
+// PermissionsPreview is what a run of a saved graph started by this server would
 // request and what would stop it.
 type PermissionsPreview struct {
 	// Report is the F3.9 report, the one `graph permissions --json` prints.
@@ -27,10 +27,11 @@ type PermissionsPreview struct {
 // may raise the server's policy mode and never lowers it; it may be empty.
 type PermissionsFunc func(ctx context.Context, def *graph.Definition, requested graph.PolicyMode) (PermissionsPreview, error)
 
+// permissionsBody takes a granted file only: the report probes the directories
+// the graph names, and unsaved text is never probed (ADR-0073 decision 3).
 type permissionsBody struct {
-	Text       *string `json:"text"`
-	Grant      string  `json:"grant"`
-	PolicyMode string  `json:"policy_mode"`
+	Grant      string `json:"grant"`
+	PolicyMode string `json:"policy_mode"`
 }
 
 type blockerDTO struct {
@@ -42,8 +43,8 @@ type blockerDTO struct {
 }
 
 func (b permissionsBody) problem() string {
-	if (b.Text != nil) == (b.Grant != "") {
-		return "exactly one of text and grant is required"
+	if b.Grant == "" {
+		return "grant is required"
 	}
 	switch graph.PolicyMode(b.PolicyMode) {
 	case "", graph.PolicyModeAudit, graph.PolicyModeEnforce:
@@ -65,17 +66,18 @@ func (s *Server) graphPermissions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "the permissions report is not available")
 		return
 	}
-	text, ok := s.submittedText(w, body.Text, body.Grant)
+	text, ok := s.submittedText(w, nil, body.Grant)
 	if !ok {
 		return
 	}
 	s.answerPermissions(w, r, text, graph.PolicyMode(body.PolicyMode))
 }
 
-// answerPermissions answers an invalid graph with its diagnostics and no part
-// of a report.
+// answerPermissions answers for the bytes read from the granted file and names
+// their hash, so that a client never shows the answer beside another version. An
+// invalid graph is answered with its diagnostics and no part of a report.
 func (s *Server) answerPermissions(w http.ResponseWriter, r *http.Request, text []byte, mode graph.PolicyMode) {
-	out := map[string]any{"diagnostics": []diagnosticDTO{}}
+	out := map[string]any{"diagnostics": []diagnosticDTO{}, "hash": hashOf(text)}
 	def, err := yamlgraph.Parse(text)
 	if err != nil {
 		describeParseError(out, text, err)

@@ -33,9 +33,12 @@ Constraints that bind the decision:
 Option **B**: expose the F3.9 requested-permissions report through a **read-only** loopback route and
 show it in the desktop in two places, with **no editing** in the first slice.
 
-1. A read-only route returns the F3.9 permissions report for the open graph text (the same Go function behind
-   `agentplane graph permissions --json`; one implementation, two consumers). It evaluates against a
-   caller-supplied policy mode (`audit` or `enforce`, default as the CLI) and the sidecar's own platform probe.
+1. A read-only route, `POST /graphs/permissions {grant, policy_mode?}`, returns the F3.9 permissions report of
+   the saved graph file behind a grant (the same Go function behind `agentplane graph permissions --json`; one
+   implementation, two consumers). It takes no graph text: unsaved text is never probed (ADR-0073 decision 3), so
+   the editor shows permissions for the saved file only and says so while there are unsaved changes. It evaluates
+   against a caller-supplied policy mode (`audit` or `enforce`, default as the CLI) and the sidecar's own platform
+   probe.
 2. The node inspector gets a **Permissions** section, read-only, listing for the selected node the requested
    permissions (shell, commands, paths.write, network), their effective source (graph default, node override),
    the assigned secret names, and the enforcement state per permission with the closed vocabulary of ADR-0029.
