@@ -1,7 +1,11 @@
 # Releasing
 
-There is no release yet: no tag, no release workflow and nothing to download. The requirements are in
-[REL1](features/REL1-release-engineering.md). This page says what can be done today and what is missing.
+There is no release yet: no tag and nothing to download. The requirements are in
+[REL1](features/REL1-release-engineering.md). This page says what can be done today, how the release
+workflow works, and what is missing.
+
+The first release is `v0.1.0-alpha.1`, a pre-release, unsigned, and with the desktop packages for macOS and
+Linux (owner, #503). They do not exist yet, so do not publish a draft that has only the CLI.
 
 ## What can be done today
 
@@ -51,21 +55,78 @@ After a change of dependencies, regenerate the third-party notices and commit th
 cd desktop && npm ci --ignore-scripts && npm run notices
 ```
 
+The command and the desktop tests refuse a shipped dependency or font whose license nobody has accepted, also
+when an upgrade changed the text. Read the license, then add it, or the hash from the message, to `desktop/scripts/license-policy.mjs`, or do not use the dependency.
+
+## Build the CLI archives locally
+
+```bash
+make release-archives TAG=v0.1.0-alpha.1
+scripts/release/smoke.sh dist v0.1.0-alpha.1 "$(git rev-parse HEAD)"
+```
+
+This needs a clean checkout and an empty `dist/`. The tag does not have to exist, and none is created. The result
+is one `tarmind-<version>-<os>-<arch>.tar.gz` for linux and darwin on amd64 and arm64, and
+`SHA256SUMS`. The second command checks and runs the archive of your own platform.
+
+The tool builds from the files of the commit: ignored files and local changes that Git was told to skip are
+not used.
+
+The same commit and tag give the same bytes on every machine. For that the make target uses the exact Go version
+of `go.mod` (the go command downloads it if needed), and the tool refuses another one.
+
+A tag is `v` and a semantic version: `v0.1.0-alpha.1`, `v1.0.0-rc.1`, `v1.0.0`. A part after `-` makes it
+a pre-release. Build metadata (`+...`) is refused.
+
+## What the release workflow does
+
+`.github/workflows/release.yml` runs only when a `v*` tag is pushed. **It has never run**: only a real tag starts it.
+
+1. `build` checks the tag, builds the archives, builds them again with an empty cache and compares the bytes.
+2. `smoke` checks and runs the archive on Linux amd64 and arm64 and on macOS arm64 and amd64.
+3. `attest` writes a build-provenance attestation for every file.
+4. `release` creates a **draft** GitHub release with the archives, `SHA256SUMS` and the notes from
+   `scripts/release/notes.tmpl`. A version with a pre-release part is marked as a pre-release.
+
+Any failure stops the run before a draft exists. If an upload fails, the draft is deleted. A run that is
+cancelled, times out or loses its runner during the upload can leave a partial draft: delete it (see "Undo a
+draft") before the next run, which refuses a second release for the tag. A second release for a tag is
+refused. Nothing publishes.
+
+## Cut a release
+
+1. Choose a commit on `main` whose CI passed. The workflow does not repeat `make check`.
+2. Update `CHANGELOG.md` before that commit, not after the tag.
+3. `git tag -a v0.1.0-alpha.1 -m "Tarmind 0.1.0-alpha.1" COMMIT && git push origin v0.1.0-alpha.1`
+4. Wait for the workflow, open the draft, and download the files from it. Run `sha256sum -c SHA256SUMS` and
+   `gh attestation verify FILE --repo Neuvelia/agent-plane
+   --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml`, and compare with a local `make release-archives` of that commit.
+5. Edit the notes if needed and publish by hand.
+
+For a trial of the workflow use a version you will not publish, such as `v0.0.1-rc.1`. The draft and the tag can be
+deleted afterwards. The attestation goes to a public transparency log and stays there.
+
+## Undo a draft
+
+```bash
+gh release delete v0.1.0-alpha.1 --yes
+git push --delete origin v0.1.0-alpha.1
+git tag -d v0.1.0-alpha.1
+```
+
+Do this only before publishing. After that, never move or reuse a tag: fix the problem in a new version.
+
 ## What is missing
 
-- A workflow that turns a `v*` tag into a draft GitHub Release, with release notes that state the limits
-  of REL1 requirement 11.
-- CLI archives for Linux and macOS, `SHA256SUMS`, build provenance and a reproducibility check.
-- macOS x64 or universal and Linux `AppImage` and `.deb` packages.
+- A first run of the release workflow (REL1-AC15).
+- Desktop packages in the release: macOS arm64 and amd64 `.dmg`, Linux `AppImage` and `.deb`, with their smoke
+  tests (REL1-AC17 to AC21).
+- `npm audit` findings in the build tooling and a Go vulnerability check (REL1-AC22).
 - Developer ID signing and notarization.
-- `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and the font licenses inside the packages, and a check that
-  fails on a license that cannot be redistributed.
-- The full text of the Apache License 2.0 beside `THIRD_PARTY_NOTICES`, before a binary is distributed.
-  `go.yaml.in/yaml/v3` is partly under that license and its own `LICENSE` file, which the notices repeat, only
-  links to the text.
-- Electron's `LICENSE` and `LICENSES.chromium.html` in the packages. `desktop/electron-builder.cjs` adds no
-  license file of its own (its only extra resource is the engine), and no built package was inspected for
-  the files Electron ships.
+- A check of the license files in a built desktop package (REL1-AC18). The configuration puts `LICENSE`, `NOTICE`
+  and `THIRD_PARTY_NOTICES` (with the font licenses) into the app's resources. `electron-builder` keeps
+  Electron's `LICENSE.electron.txt` and `LICENSES.chromium.html` there on macOS and beside the executable on
+  Linux; no built package was inspected.
 - A packet capture or proxy log in the release smoke test (requirement 8).
 - Download and checksum instructions in the README.
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.

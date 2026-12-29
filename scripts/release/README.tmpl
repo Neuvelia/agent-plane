@@ -1,0 +1,43 @@
+Tarmind {{.Version}}{{if .Prerelease}} (pre-release){{end}}
+
+Tarmind runs AI coding agents and ordinary commands as a graph on your own
+machine, checks what they produce, and records every step.
+
+Check the download, in the directory that holds the archive and SHA256SUMS:
+{{if .MacOS}}
+  shasum -a 256 --ignore-missing -c SHA256SUMS
+{{else}}
+  sha256sum --ignore-missing -c SHA256SUMS
+{{end}}
+Start:
+
+  tar -xzf {{.Archive}}.tar.gz
+  cd {{.Archive}}
+  ./tarmind version
+  ./tarmind help
+{{if .MacOS}}
+The command is not signed with a Developer ID and not notarized. When macOS
+blocks a copy downloaded with a browser, remove the quarantine attribute from this
+one file, after you checked it:
+
+  xattr -d com.apple.quarantine ./tarmind
+
+Do not turn off Gatekeeper.
+{{end}}
+Git is needed for steps that work on a repository, version 2.38 or newer for
+"isolation: worktree". Agent steps need the agent's own command-line tool and your
+own account with its provider; none is included.
+
+Limits:
+
+- Tarmind is not a sandbox. Commands and agents run with your user rights.
+- Steps share one workspace unless a step with a correction loop opts in to
+  "isolation: worktree".
+- An interrupted run can be resumed only if it was started with --resumable.
+- Supported platforms are Linux and macOS, on amd64 and arm64.
+
+License: PolyForm Noncommercial 1.0.0, see LICENSE and NOTICE. Tarmind is
+source-available, not open source. Commercial use needs a separate license:
+hello@neuvelia.com. Third-party software: THIRD_PARTY_NOTICES.
+
+Documentation and issues: https://github.com/Neuvelia/agent-plane

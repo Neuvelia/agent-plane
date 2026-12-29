@@ -163,8 +163,8 @@ or `~/.zprofile` reach a configured agent when the app is started from the
 Finder or the Dock: the app asks the login shell, once per app run, for the
 agent environment names its own environment lacks.
 `launchctl setenv` or a terminal start stay as overrides, since the app's own
-environment wins; Settings → Agents shows why a name reads not set. Limits: macOS arm64 only, no release workflow
-or downloads, no auto-update (the app makes no update request).
+environment wins; Settings → Agents shows why a name reads not set. Limits: macOS arm64 only, no published
+downloads, no auto-update (the app makes no update request).
 
 ## Command reference
 
