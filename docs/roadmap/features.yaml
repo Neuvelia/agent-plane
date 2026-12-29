@@ -4045,8 +4045,15 @@ features:
           - "cmd/tarmind/baseline_test.go::TestCLIBaselineExitCodeAndRunsShow"
       - id: F1.4c-AC4
         text: "A golden patch gives a pass, check_unproven or golden_broken; the source workspace and index are unchanged, no worktree is left."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/golden_test.go::TestGoldenPatchThatTurnsTheCheckGreenLetsAttemptOneRun"
+          - "internal/runtime/golden_test.go::TestGoldenProofThatFailsStopsTheLoopWithoutStartingTheProducer"
+          - "internal/runtime/golden_test.go::TestCancellationDuringTheGoldenProofCancelsTheNodeAndRemovesTheWorktree"
+          - "internal/runtime/golden_test.go::TestGoldenPatchPreflight"
+          - "internal/worktree/golden_test.go::TestApplyPatchChangesOnlyTheFilesOfItsWorktree"
+          - "internal/worktree/golden_test.go::TestApplyPatchRefusesWithoutShowingThePatch"
+          - "cmd/tarmind/baseline_test.go::TestCLIGoldenPatchExitCodeAndRunsShow"
       - id: F1.4c-AC5
         text: "Without a baseline the F1.4b tests pass unchanged and the semantic hash is identical."
         status: met
@@ -4061,9 +4068,11 @@ features:
     out_of_scope:
       - "A baseline for other Gate kinds, a success of the already satisfied type, detection of flaky checks."
     decisions: ["ADR-0067"]
-    divergences: []
+    divergences:
+      - text: "The golden Check Result is not in baseline_check (ADR-0067 decision 6): it needs a new event schema."
+        issue: 204
     tasks: [204]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); AC4 stays open: golden_patch is rejected in validation with code E_BASELINE_GOLDEN_UNSUPPORTED."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); the golden proof (AC4) on 2026-12-29 without an event of its own, which keeps the feature in progress."
   - id: F3.9f
     name: "Fail-closed confinement for test_command checks"
     kind: derived

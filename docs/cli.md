@@ -259,8 +259,8 @@ not a SIGTERM.
   `isolation: worktree`; otherwise the run is refused before it starts. See [graph-spec](graph-spec.md).
 - `--record-diffs` (`run`, `serve`; off by default) records bounded, redacted file diffs of each attempt of Agent
   loop nodes as `attempt_diff` events. See [F2.8](features/F2.8-attempt-compare.md).
-- `--worktree-root ABSOLUTE_PATH` (`run`, `serve`) is where the worktrees of `isolation: worktree` nodes are
-  created; the default is under the user cache directory.
+- `--worktree-root ABSOLUTE_PATH` (`run`, `serve`) is where the worktrees of `isolation: worktree` nodes and
+  the temporary ones of `golden_patch` are created; the default is under the user cache directory.
 - `--retain-worktrees never|failed|always` (`run`, `serve`; default `failed`) says which worktrees stay after a
   node ends. `failed` removes those of accepted and integrated units. The run's Git refs are always kept.
 - `runs list` lists the stored runs, newest first. If a given `--store-dir` does not exist or is empty text, it warns on
