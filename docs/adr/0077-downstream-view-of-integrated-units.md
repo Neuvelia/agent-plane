@@ -54,9 +54,13 @@ source checkout. ADR-0024 gets a follow-up note pointing here when this ADR is a
    discarded and never integrated; confinement stays with F3.9, whose `paths.write` limit and whose secret
    scan apply to the directory in the view.
 6. **Resume.** A run of a graph with views is refused with `E_RESUME_WORKSPACE_VIEW` before anything is
-   written: a resume does not rebuild views or unit merge bases.
+   written: a resume does not rebuild views or unit merge bases. For the same reason a hangup cancels a
+   `--resumable` run of such a graph instead of suspending it (ADR-0091).
 7. **Cleanup.** `runs worktrees` (ADR-0095) treats view refs as refs of the run and compares a view worktree
    with its view commit.
+8. **Golden proof (F1.4c, ADR-0067).** The golden patch of a node with a view is applied and checked in a
+   temporary worktree at the view commit, not at the run base, so the proof starts from the files the
+   attempts of the node start from.
 
 ## Alternatives considered
 

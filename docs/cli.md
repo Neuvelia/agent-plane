@@ -286,7 +286,8 @@ not a SIGTERM.
   Tarmind's, stay. Exit codes: 0, 1 when something could not be removed, 2 usage, 4 `--repo` is not a Git
   repository, 130 interrupted. Run it before `runs prune`: what a pruned run left is no longer proven and stays.
   States, reasons and the JSON form:
-  [F3.1 worktree cleanup](features/F3.1-worktree-cleanup.md).
+  [F3.1 worktree cleanup](features/F3.1-worktree-cleanup.md). A run of a graph with `workspace_view` cannot be
+  resumed; if it stopped without an end, [remove what it left with Git](features/F3.1b-downstream-file-visibility.md#known-limitations).
 - `runs prune [--dry-run]` removes finished runs beyond the store's retention. Retention is off until you add, by
   hand, `"retention": {"max_runs": 0, "max_age_days": 0, "max_total_bytes": 0}` to `store.json` in the store
   directory (0 means no limit). Unfinished runs are never removed, and Git worktrees and refs are not touched.

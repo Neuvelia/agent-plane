@@ -3928,6 +3928,7 @@ features:
         status: met
         evidence:
           - "internal/runtime/view_integration_test.go::TestViewChainBuildsAndIntegratesASequentialEdit"
+          - "internal/runtime/view_golden_test.go::TestViewGoldenPatchIsProvenInTheView"
       - id: F3.1b-AC5
         text: "A node sees only the units it depends on through edges: an isolated sibling that is not an ancestor never reaches its view."
         status: met
@@ -3947,6 +3948,7 @@ features:
           - "internal/runtime/view_integration_test.go::TestViewShellSeesBothUpstreamWritersAndItsWritesAreDiscarded"
           - "internal/runtime/view_secret_test.go::TestSecretScanOfAViewNodeCoversItsView"
           - "cmd/tarmind/view_linux_test.go::TestLandlockConfinesAShellInItsView"
+          - "cmd/tarmind/view_linux_test.go::TestNetworkOffInAView"
       - id: F3.1b-AC8
         text: "The view is materialized once per node run; a write by a Shell into the view is discarded and not integrated."
         status: met
@@ -3961,6 +3963,9 @@ features:
           - "internal/runtime/view_integration_test.go::TestViewOfAFailedNodeFollowsRetention"
           - "internal/runtime/view_integration_test.go::TestViewOfACancelledNodeIsKept"
           - "cmd/tarmind/view_cleanup_unix_test.go::TestWorktreesKnowsViews"
+          - "internal/runtime/view_integration_test.go::TestViewHangupCancelsAResumableRun"
+          - "internal/app/cleanup/record_test.go::TestRecordDoesNotCountTheUnitOfAViewConflict"
+          - "cmd/tarmind/worktreesview_test.go::TestAViewRefAtAnotherCommitIsMoved"
       - id: F3.1b-AC10
         text: "Determinism: the view tree is identical in 20 runs of the same graph."
         status: met
@@ -3972,6 +3977,7 @@ features:
         evidence:
           - "internal/worktree/view_test.go"
           - "internal/runtime/view_integration_test.go::TestViewThatCannotBeBuiltNeverStartsItsNode"
+          - "internal/runtime/view_node_internal_test.go::TestNoViewIsBuiltWhileAnUpstreamUnitIsNotIntegrated"
       - id: F3.1b-AC12
         text: "Preflight rejects: an invalid value, the key on a node that may not have it (Human, Shell with a loop naming F3.1c, a test_command Gate), an empty upstream set, a missing cwd, a cwd outside the source repository."
         status: met
