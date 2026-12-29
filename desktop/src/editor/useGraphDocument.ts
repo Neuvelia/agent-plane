@@ -378,13 +378,39 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     [refreshRecent, setDoc, track],
   )
 
-  const save = useCallback(async () => {
-    const current = docRef.current
-    if (current) await saveWith(current.savedHash)
-  }, [saveWith])
+  /** Waits for the changes already sent and the render that follows each answer. */
+  const settle = useCallback(async () => {
+    await afterRender()
+    while (inFlight.current.size > 0) {
+      await Promise.allSettled([...inFlight.current])
+      await afterRender()
+    }
+  }, [afterRender])
+  /** True when every change sent before the call is in the draft; else says why and the file is left alone. */
+  const settleChanges = useCallback(async (): Promise<boolean> => {
+    const before = refused.current
+    // Not `settle`: that waits for a render, which never comes while the caller sits inside one scope of updates.
+    // An answer writes docRef before it resolves, so the draft read after this is current.
+    while (inFlight.current.size > 0) await Promise.allSettled([...inFlight.current])
+    if (refused.current === before) return true
+    setError({ kind: 'save', message: t('editor.saveFailed.notInGraph') })
+    return false
+  }, [t])
+  // A second Save while the first waits or writes is the same save (#547).
+  const pendingSave = useRef<Promise<void> | null>(null)
+  const save = useCallback(() => {
+    pendingSave.current ??= (async () => {
+      if (!(await settleChanges())) return
+      const current = docRef.current
+      if (current) await saveWith(current.savedHash)
+    })().finally(() => (pendingSave.current = null))
+    return pendingSave.current
+  }, [saveWith, settleChanges])
 
-  const saveAndRun = useCallback(
+  const pendingRun = useRef<Promise<string | null> | null>(null)
+  const startRun = useCallback(
     async (inputs: string[]): Promise<string | null> => {
+      if (!(await settleChanges())) return null
       const current = docRef.current
       if (!current) return null
       // A refused save (conflict, gone, error) stops here: nothing runs from a file the person did not mean.
@@ -396,14 +422,22 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
         return null
       }
       setBusy('starting')
-      const r = await runGrant(current.grant, inputs, shownVersion(current.analysis)).finally(() => setBusy(null))
+      const r = await runGrant(current.grant, inputs, shownVersion(docRef.current?.analysis ?? current.analysis)).finally(() => setBusy(null))
       if (!r.ok) {
         setError({ kind: 'run', message: r.message })
         return null
       }
       return r.runId
     },
-    [saveWith],
+    [saveWith, settleChanges],
+  )
+  // A second Save and run while the first waits starts nothing more (#547).
+  const saveAndRun = useCallback(
+    (inputs: string[]): Promise<string | null> => {
+      pendingRun.current ??= startRun(inputs).finally(() => (pendingRun.current = null))
+      return pendingRun.current
+    },
+    [startRun],
   )
 
   // "Keep mine": overwrite what is on disk now, knowing its hash. If the file is
@@ -445,13 +479,6 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
   const attemptSave = useCallback(async (): Promise<boolean> => {
     const before = askedAt.current ?? refused.current
     askedAt.current = null
-    const settle = async () => {
-      await afterRender()
-      while (inFlight.current.size > 0) {
-        await Promise.allSettled([...inFlight.current])
-        await afterRender()
-      }
-    }
     // What is already on its way first, so a field commits onto its result.
     await settle()
     // A field commits when it loses focus.
@@ -467,7 +494,7 @@ export function useGraphDocument({ onSaveRefused }: GraphDocumentOptions = {}): 
     const done = await saveWith(current.savedHash)
     await afterRender()
     return done
-  }, [afterRender, saveWith, t])
+  }, [afterRender, saveWith, settle, t])
   // Asked again while a save still runs, the same attempt answers.
   const attempt = useRef<Promise<boolean> | null>(null)
   const saveBeforeLeave = useCallback(() => {
