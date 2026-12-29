@@ -91,11 +91,17 @@ func (a adopted) remove(ctx context.Context) error {
 // a ref still holds that, and with the base commit otherwise.
 func (a adopted) judge(ctx context.Context, record cleanup.Record, node cleanup.NodeRun) cleanup.Verdict {
 	root, against := record.SourceRoot, record.BaseSHA
-	integrated := false
+	integrated, view := false, false
+	if node.View != "" {
+		held, _, err := worktree.Holders(ctx, root, node.View)
+		if err == nil && held {
+			against, view = node.View, true
+		}
+	}
 	if node.Integrated != "" {
 		held, _, err := worktree.Holders(ctx, root, node.Integrated)
 		if err == nil && held {
-			against, integrated = node.Integrated, true
+			against, integrated, view = node.Integrated, true, false
 		}
 	}
 	contents, err := a.manager.Contents(ctx, a.handle, against)
@@ -111,7 +117,7 @@ func (a adopted) judge(ctx context.Context, record cleanup.Record, node cleanup.
 		unfamiliar[i] = strconv.Quote(name)
 	}
 	return cleanup.JudgeWorktree(cleanup.Worktree{Empty: contents.Empty, Unfamiliar: unfamiliar, Changed: contents.Changed,
-		Deleted: contents.Deleted, Partial: contents.Partial, Unreferenced: unreferenced, Integrated: integrated})
+		Deleted: contents.Deleted, Partial: contents.Partial, Unreferenced: unreferenced, Integrated: integrated, View: view})
 }
 
 func notInspected(err error) cleanup.Verdict {
@@ -177,6 +183,9 @@ func refOfRun(record cleanup.Record, runID string, ref worktree.Ref) runRef {
 	for nodeID := range record.NodeIDs {
 		if name, err := worktree.UnitRef(runID, nodeID); err == nil && name == ref.Name {
 			return runRef{Ref: cleanup.Ref{Expected: true, Moved: moved(record.UnitCommits[nodeID], ref.Commit)}, nodeID: nodeID}
+		}
+		if name, err := worktree.ViewRef(runID, nodeID); err == nil && name == ref.Name {
+			return runRef{Ref: cleanup.Ref{Expected: true, Moved: moved(record.ViewCommits[nodeID], ref.Commit)}, nodeID: nodeID}
 		}
 	}
 	return runRef{}
