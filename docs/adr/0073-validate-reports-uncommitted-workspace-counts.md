@@ -114,3 +114,6 @@ Decided in chat on 2026-12-29, confirmed by merging. Amends decision 6.
   `graph permissions` do not take a slot.
 - A Git that ignores SIGTERM keeps its slot until it is killed, so other
   requests may report `timeout` meanwhile.
+- A stopping server cancels these checks at once, kills what is left 3 s after
+  the start of the stop (at once on a second interrupt) and waits at most 2 s
+  more: 5 s in total, independent of `--cancel-grace` (F3.4 spec).

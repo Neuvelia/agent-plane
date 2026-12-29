@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/Neuvelia/tarmind/internal/capability"
 	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // serving starts s.Serve on a loopback listener and returns how to call and
@@ -26,52 +28,163 @@ func serving(t *testing.T, s *Server) (addr string, stop context.CancelFunc, ret
 	return l.Addr().String(), cancel, done
 }
 
-func ask(addr, method, path, body string) {
-	req, err := http.NewRequest(method, "http://"+addr+path, strings.NewReader(body))
-	if err != nil {
-		return
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	if resp, err := http.DefaultClient.Do(req); err == nil {
-		_ = resp.Body.Close()
-	}
+// ask sends a request and returns its status and body; status 0 means that the
+// server closed the connection without an answer.
+func ask(addr, method, path, body string) <-chan answered {
+	got := make(chan answered, 1)
+	go func() {
+		req, err := http.NewRequest(method, "http://"+addr+path, strings.NewReader(body))
+		if err != nil {
+			got <- answered{}
+			return
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			got <- answered{}
+			return
+		}
+		defer func() { _ = resp.Body.Close() }()
+		text, _ := io.ReadAll(resp.Body)
+		got <- answered{resp.StatusCode, string(text)}
+	}()
+	return got
 }
 
-func await(t *testing.T, ch <-chan struct{}, what string) {
+type answered struct {
+	status int
+	body   string
+}
+
+func await[T any](t *testing.T, ch <-chan T, what string) T {
 	t.Helper()
 	select {
-	case <-ch:
+	case v := <-ch:
+		return v
 	case <-time.After(10 * time.Second):
 		t.Fatal("never happened: " + what)
+		var zero T
+		return zero
 	}
 }
 
-// A request that owns processes is cancelled by the stop; one that has not
-// ended within the drain bound is told to kill them, and Serve waits for it.
-func TestServeStopCancelsAndThenKillsForAProcessOwningRequest(t *testing.T) {
-	entered, cancelled, ended := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	s := &Server{Token: token, DrainBound: 10 * time.Millisecond, ValidateRepository: func(ctx context.Context, _ string) (string, error) {
+const grantRepository = `{"path":"/repo"}`
+
+// The stop cancels a request at once: it still has its connection to answer on,
+// which the HTTP shutdown closes 2 s later. The cancelled check is not reported
+// as a fact about the folder.
+func TestServeStopCancelsARequestAtOnceAndAnswersShuttingDown(t *testing.T) {
+	entered := make(chan struct{})
+	s := &Server{Token: token, ValidateRepository: func(ctx context.Context, _ string) (string, error) {
 		close(entered)
 		<-ctx.Done()
-		close(cancelled)
-		<-proctree.EscalationFrom(ctx)
-		close(ended)
 		return "", ctx.Err()
 	}}
 	addr, stop, returned := serving(t, s)
-	go ask(addr, "POST", "/repositories/grants", `{"path":"/repo"}`)
+	got := ask(addr, "POST", "/repositories/grants", grantRepository)
 	await(t, entered, "the request")
 	stop()
-	await(t, cancelled, "the request was cancelled")
-	select {
-	case <-returned:
-	case <-time.After(10 * time.Second):
-		t.Fatal("Serve did not return")
+	answer := await(t, got, "an answer")
+	if answer.status != http.StatusServiceUnavailable || !strings.Contains(answer.body, codeShuttingDown) {
+		t.Fatalf("answer %d %q, want 503 %s", answer.status, answer.body, codeShuttingDown)
 	}
+	await(t, returned, "Serve returned")
+}
+
+// stubborn is a repository check that ends only when told to kill, and then
+// reports on ended.
+func stubborn(entered, ended chan struct{}) RepositoryValidator {
+	return func(ctx context.Context, _ string) (string, error) {
+		close(entered)
+		<-proctree.EscalationFrom(ctx)
+		close(ended)
+		return "", ctx.Err()
+	}
+}
+
+// The kill comes within the bound of requests, however long runs may drain, and
+// counted from the start of the stop: its answer beats the HTTP shutdown.
+func TestServeStopKillsAfterItsOwnBound(t *testing.T) {
+	entered, ended := make(chan struct{}), make(chan struct{})
+	s := &Server{Token: token, DrainBound: time.Hour, ownedKillAfter: 10 * time.Millisecond, ownedKillWait: time.Minute, ValidateRepository: stubborn(entered, ended)}
+	addr, stop, returned := serving(t, s)
+	got := ask(addr, "POST", "/repositories/grants", grantRepository)
+	await(t, entered, "the request")
+	stop()
+	if answer := await(t, got, "an answer"); answer.status != http.StatusServiceUnavailable {
+		t.Fatalf("answer %d %q", answer.status, answer.body)
+	}
+	await(t, returned, "Serve returned")
 	select {
 	case <-ended:
 	default:
 		t.Fatal("Serve returned before the request had ended")
+	}
+}
+
+func TestServeStopKillsAtOnceOnASecondInterrupt(t *testing.T) {
+	entered, ended := make(chan struct{}), make(chan struct{})
+	escalate := make(chan struct{})
+	s := &Server{Token: token, Escalate: escalate, ownedKillAfter: time.Hour, ownedKillWait: time.Minute, ValidateRepository: stubborn(entered, ended)}
+	addr, stop, returned := serving(t, s)
+	ask(addr, "POST", "/repositories/grants", grantRepository)
+	await(t, entered, "the request")
+	stop()
+	close(escalate)
+	await(t, returned, "Serve returned")
+	await(t, ended, "the request was told to kill")
+}
+
+// Serve gives up on work that outlasts even the kill.
+func TestServeStopGivesUpAfterTheKillWait(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	s := &Server{Token: token, DrainBound: time.Hour, ownedKillAfter: 10 * time.Millisecond, ownedKillWait: 10 * time.Millisecond, ValidateRepository: func(context.Context, string) (string, error) {
+		close(entered)
+		<-release
+		return "", nil
+	}}
+	addr, stop, returned := serving(t, s)
+	ask(addr, "POST", "/repositories/grants", grantRepository)
+	await(t, entered, "the request")
+	stop()
+	await(t, returned, "Serve returned")
+}
+
+// D1 of #555: 5 s in total.
+func TestStopBoundOfRequestsIsFiveSeconds(t *testing.T) {
+	if ownedKillAfter != 3*time.Second || ownedKillAfter+ownedKillWait != 5*time.Second {
+		t.Fatalf("kill after %s, wait %s", ownedKillAfter, ownedKillWait)
+	}
+}
+
+// A provider that the runtime abandoned is waited for; one first called after
+// the runs ended never starts.
+func TestOwnedMetadataIsWaitedForAndNotStartedLate(t *testing.T) {
+	entered, finish := make(chan struct{}), make(chan struct{})
+	calls := 0
+	s := &Server{}
+	owned := s.OwnMetadata(func(context.Context) runtime.RunMetadata {
+		calls++
+		close(entered)
+		<-finish
+		return runtime.RunMetadata{}
+	})
+	go owned(context.Background())
+	await(t, entered, "the provider")
+	runs := make(chan struct{})
+	close(runs)
+	done := waited(func() { s.waitOwned(runs) })
+	select {
+	case <-done:
+		t.Fatal("not waited for")
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(finish)
+	await(t, done, "the provider ended")
+	owned(context.Background())
+	if calls != 1 {
+		t.Fatalf("the provider ran %d times", calls)
 	}
 }
 
@@ -86,7 +199,7 @@ func TestServeStopWaitsForTheCapabilityDetection(t *testing.T) {
 		return capability.Report{}
 	}}}
 	addr, stop, returned := serving(t, s)
-	go ask(addr, "POST", "/capabilities/check", "")
+	ask(addr, "POST", "/capabilities/check", "")
 	await(t, entered, "the detection")
 	stop()
 	select {
@@ -95,10 +208,6 @@ func TestServeStopWaitsForTheCapabilityDetection(t *testing.T) {
 	case <-time.After(500 * time.Millisecond): // the request itself ends at once
 	}
 	close(release)
-	select {
-	case <-returned:
-	case <-time.After(10 * time.Second):
-		t.Fatal("Serve did not return")
-	}
+	await(t, returned, "Serve returned")
 	await(t, finished, "the detection ended")
 }

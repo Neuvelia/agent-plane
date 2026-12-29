@@ -391,7 +391,7 @@ func runOwned(ctx context.Context, cmd *exec.Cmd) error {
 	if err != nil {
 		return err
 	}
-	policy := proctree.Policy{Escalate: proctree.EscalationFrom(ctx)}
+	policy := proctree.Policy{}.Under(ctx)
 	exited := make(chan struct{})
 	stopped := make(chan error, 1)
 	go func() {

@@ -17,3 +17,12 @@ func EscalationFrom(ctx context.Context) <-chan struct{} {
 	kill, _ := ctx.Value(escalationKey{}).(<-chan struct{})
 	return kill
 }
+
+// Under returns p with the escalation of ctx, when ctx has one, in place of its
+// own: an owner that sets one closes it on every occasion that skips a grace.
+func (p Policy) Under(ctx context.Context) Policy {
+	if kill := EscalationFrom(ctx); kill != nil {
+		p.Escalate = kill
+	}
+	return p
+}

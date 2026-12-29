@@ -20,6 +20,7 @@ import (
 // too, reports both pids through a FIFO and never answers.
 type hungGit struct {
 	t       *testing.T
+	path    string // of the fake, usable as any hung CLI
 	fifo    *os.File
 	reports chan string
 	pids    []int
@@ -28,6 +29,14 @@ type hungGit struct {
 const lastReport = "end"
 
 func newHungGit(t *testing.T) *hungGit {
+	t.Helper()
+	g := newHungCLI(t)
+	t.Setenv("PATH", filepath.Dir(g.path)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return g
+}
+
+// newHungCLI is the same fake outside PATH, so the real Git stays in use.
+func newHungCLI(t *testing.T) *hungGit {
 	t.Helper()
 	dir := t.TempDir()
 	fifo := filepath.Join(dir, "started")
@@ -43,7 +52,7 @@ func newHungGit(t *testing.T) *hungGit {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &hungGit{t: t, fifo: f, reports: make(chan string, 256)}
+	g := &hungGit{t: t, path: filepath.Join(dir, "git"), fifo: f, reports: make(chan string, 256)}
 	go func() {
 		for lines := bufio.NewScanner(f); lines.Scan(); {
 			g.reports <- lines.Text()
@@ -55,7 +64,6 @@ func newHungGit(t *testing.T) *hungGit {
 		}
 		_ = f.Close()
 	})
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return g
 }
 
@@ -98,7 +106,9 @@ func (g *hungGit) started() int {
 // left the moment serve has returned.
 func (g *hungGit) stopAndCheck(s *servedAPI) {
 	g.t.Helper()
+	start := time.Now()
 	s.closeStdin()
+	defer func() { g.t.Logf("stop took %.2fs", time.Since(start).Seconds()) }()
 	select {
 	case code := <-s.exit:
 		if code != exitOK {
@@ -201,4 +211,51 @@ func TestServedGitChecksShareOneLimitAcrossRoutes(t *testing.T) {
 		t.Errorf("%d git checks started, want %d", n, gitCheckLimit)
 	}
 	git.stopAndCheck(s)
+}
+
+// The repository observation of a run start is abandoned by the runtime; serve
+// still ends its Git.
+// roadmap: F3.4-AC1
+func TestStoppingServeLeavesNoGitProcessOfARunStart(t *testing.T) {
+	git := newHungGit(t)
+	s := startServe(t)
+	graph := writeGraph(t, "schema_version: 0\nid: x\ninputs: {}\nnodes:\n  a: {type: shell, config: {command: /usr/bin/true}}\nedges: []\noutputs: {}\n")
+	s.post("/runs", `{"graph_path":`+quote(graph)+`}`)
+	git.awaitStarts(1)
+	git.stopAndCheck(s)
+}
+
+// The bound of a stop does not grow with --cancel-grace, also for the probe of
+// an agent CLI, whose own grace that flag sets.
+// roadmap: F3.4-AC1
+func TestStoppingServeKillsAHungAgentProbeWhateverTheCancelGrace(t *testing.T) {
+	probe := newHungGit(t)
+	s := startServe(t, "--codex-bin", probe.path, "--cancel-grace", "20s")
+	s.post("/capabilities/check", "")
+	probe.awaitStarts(1) // the git probe
+	probe.awaitStarts(1) // the codex probe
+	start := time.Now()
+	probe.stopAndCheck(s)
+	if took := time.Since(start); took > 12*time.Second {
+		t.Errorf("the stop took %s", took)
+	}
+}
+
+// The adapter checks of a run start are a request's work too: they are killed
+// within the same bound, not after the --cancel-grace of runs.
+// roadmap: F3.4-AC1
+func TestStoppingServeKillsAHungAgentCheckOfARunStart(t *testing.T) {
+	repo := wsRepo(t, "hung-check")
+	cli := newHungCLI(t)
+	s := startServe(t, "--codex-bin", cli.path, "--cancel-grace", "20s")
+	if status, body := s.call(t, "POST", "/repositories/grants", `{"path":`+quote(repo)+`}`); status != 200 {
+		t.Fatalf("register: %d %s", status, body)
+	}
+	s.post("/runs", `{"graph_path":`+quote(agentGraph(t, false, "a", repo))+`}`)
+	cli.awaitStarts(1)
+	start := time.Now()
+	cli.stopAndCheck(s)
+	if took := time.Since(start); took > 12*time.Second {
+		t.Errorf("the stop took %s", took)
+	}
 }

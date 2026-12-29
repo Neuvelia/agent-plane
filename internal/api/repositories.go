@@ -102,6 +102,9 @@ func (s *Server) registerRepository(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	root, err := s.ValidateRepository(r.Context(), body.Path)
+	if s.refuseStopped(w) { // and keep the grant: nothing was learnt about the folder
+		return
+	}
 	if err != nil {
 		s.repos.drop(body.Path)
 		writeRepositoryRefusal(w, err)

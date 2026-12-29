@@ -16,7 +16,7 @@ document or event contract.
 | Uncommitted-file count of shared Agent workspaces in a granted validate (ADR-0073) | `workspace_state.go`; counting in `internal/gitstate/count.go`, wiring in `cmd/tarmind/workspacecount.go` |
 | Inspector data: node-type descriptors, Advanced entries, independence (F2.2) | `inspector.go`, `inspector_dto.go` |
 | Read-only capability report routes (ADR-0025) | `capabilities.go`; detection in `internal/capability` |
-| Server stop: routes that start processes are wrapped in `owning` (cancelled at stop, awaited, then killed) | `owned.go` |
+| Server stop: routes that start processes are wrapped in `owning` (cancelled at once, killed 3 s after the stop began, given up at 5 s); a probe calls `refuseStopped` before reading a failure | `owned.go` |
 | Run cancel route `POST /runs/{id}/cancel` (ADR-0079) | `cancel.go`; the record-then-cancel operation in `internal/runtime/cancel_handle.go` |
 | Artifact content route and `artifacts[]` on `GET /runs/{id}` (F3.5 T4, ADR-0074) | `artifacts.go`; the reader and listing in `internal/store/artifact_read.go`, `artifact_list.go` |
 | Resume route `POST /runs/{id}/resume` (F3.3 T9) and background execution of a started or resumed run | `resume.go`, `dispatch.go`; composition and every precondition in `cmd/tarmind/serveresume.go` |

@@ -132,9 +132,18 @@ type Server struct {
 	mu       sync.Mutex
 	draining bool // set once shutdown begins; no new run may be admitted
 
-	owned sync.WaitGroup // requests that may own processes (owned.go)
+	// Escalate is closed on a second interrupt: the processes of requests are
+	// then killed at once. Nil means none.
+	Escalate <-chan struct{}
+
+	owned sync.WaitGroup // work that owns processes (owned.go)
+	// ownedClosed, under mu, is set once a stop takes no further such work.
+	ownedClosed bool
 	// killOwned is closed when the processes of requests must be killed now.
 	killOwned chan struct{}
+	// ownedKillAfter and ownedKillWait replace the bounds of owned.go; only
+	// tests set them.
+	ownedKillAfter, ownedKillWait time.Duration
 }
 
 // ExpectHost pins the Host header that guard accepts. Serve sets it from the
@@ -177,11 +186,15 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 	go func() { errc <- srv.Serve(l) }()
 	select {
 	case <-ctx.Done():
+		runs := make(chan struct{})
+		requests := s.stopRequests(runs) // their bound counts from here
 		shutdown, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
 		_ = srv.Close()
-		s.drain()
+		s.drainRuns()
+		close(runs)
+		<-requests
 		return nil
 	case err := <-errc:
 		return err
@@ -468,6 +481,9 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	out["node_types"] = s.nodeTypesFor(def, false)
 	info := s.nodeInfo(text, def)
 	s.addWorkspaceStates(r.Context(), info, def, body.Grant)
+	if s.refuseStopped(w) {
+		return
+	}
 	out["node_info"] = info
 	out["status"] = "valid"
 	for _, d := range diags {
