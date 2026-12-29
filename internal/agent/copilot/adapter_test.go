@@ -59,8 +59,8 @@ func repo(t *testing.T) string {
 // helpFlags is the fake CLI's --help text. ASSUMED(spike): the real text differs.
 var helpFlags = strings.Join(requiredFlags, " ")
 
-// fakeVersion is the fake CLI's --version output. ASSUMED(spike): the real
-// format is not known.
+// fakeVersion is the fake CLI's --version output: a bare token, the form the
+// adapter accepts. The real CLI prints another form (see detect.go).
 const fakeVersion = "0.0.354"
 
 // finalMessage is the JSON object the fake CLI's model returns as its last message.
