@@ -236,6 +236,13 @@ var baselineErrors = map[string]string{
 	events.CodeBaselineError:   "the check before attempt 1 gave no usable result",
 }
 
+// goldenFailures explains the failure kinds of a golden proof, which has no event
+// of its own.
+var goldenFailures = map[run.FailureKind]string{
+	run.FailureGoldenBroken:  "the golden patch could not be read or applied, so no attempt started",
+	run.FailureCheckUnproven: "the golden patch does not turn the check green, so no attempt started",
+}
+
 func (r *eventRenderer) nodeFinished(node string, p events.NodeFinishedPayload) error {
 	text := r.terminalText(node, p.Status, p.Reason)
 	if p.DurationMS != nil {
@@ -243,6 +250,11 @@ func (r *eventRenderer) nodeFinished(node string, p events.NodeFinishedPayload) 
 	}
 	if _, err := fmt.Fprintf(r.stderr, "%s %s\n", node, text); err != nil {
 		return err
+	}
+	if explanation, ok := goldenFailures[run.FailureKind(p.FailureKind)]; ok {
+		if _, err := fmt.Fprintf(r.stderr, "  %s: %s\n", p.FailureKind, explanation); err != nil {
+			return err
+		}
 	}
 	for _, code := range p.DiagnosticCodes {
 		explanation, ok := baselineErrors[code]
@@ -393,7 +405,10 @@ func renderIsolation(w io.Writer, iso *run.IsolationResult) error {
 	if iso == nil {
 		return nil
 	}
-	lines := []string{fmt.Sprintf("Workspace isolation: base commit %s", iso.BaseSHA)}
+	lines := []string{"Workspace isolation: base commit " + iso.BaseSHA}
+	if iso.BaseSHA == "" { // only the worktree of a golden proof is left (F1.4c)
+		lines[0] = "Worktrees left on disk:"
+	}
 	if iso.IntegratedRef != "" {
 		lines = append(lines, fmt.Sprintf("  integrated ref %s at %s", iso.IntegratedRef, iso.IntegratedCommit))
 	}

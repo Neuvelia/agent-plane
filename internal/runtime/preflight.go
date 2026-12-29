@@ -26,6 +26,7 @@ type runPreparation struct {
 	// (F3.9a T4); its zero value emits nothing.
 	policy    policyPreparation
 	isolation isolationPlan
+	golden    map[string]goldenProof
 	diffs     *diffRecorder
 	limit     int
 	// runCtx is the run context and cancelRun cancels it with a typed cause
@@ -152,7 +153,7 @@ func checkRequest(ctx context.Context, request preflightRequest) error {
 }
 
 // checkNodes validates what the nodes of the graph ask of the run: unit scopes,
-// loops, isolation and human decisions, in that order.
+// loops, isolation, golden proofs and human decisions, in that order.
 func (p *runPreparation) checkNodes(ctx context.Context, request preflightRequest) error {
 	definition, options := request.definition, request.options
 	var err error
@@ -160,10 +161,15 @@ func (p *runPreparation) checkNodes(ctx context.Context, request preflightReques
 	if err != nil {
 		return err
 	}
-	if err := preflightLoops(ctx, executing(definition, request.idle), request.executor); err != nil {
+	running := executing(definition, request.idle)
+	if err := preflightLoops(ctx, running, request.executor); err != nil {
 		return err
 	}
 	p.isolation, err = preflightIsolation(ctx, definition, options)
+	if err != nil {
+		return err
+	}
+	p.golden, err = preflightGolden(ctx, running, options, p.isolation)
 	if err != nil {
 		return err
 	}
@@ -290,6 +296,7 @@ func (machine *runMachine) configure(definition *graph.Definition, options Optio
 	machine.contained = prepared.policy.contained
 	machine.redaction = prepared.redactionTemplate
 	machine.scanner = options.WorkspaceScanner
+	machine.golden = prepared.golden
 }
 
 // enroll registers the units, identifies the workspaces and derives the node

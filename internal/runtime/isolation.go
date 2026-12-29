@@ -435,7 +435,7 @@ func (m *runMachine) releaseIsolated(ctx context.Context) {
 
 // isolationResult summarizes coordinator-owned state for the run result.
 func (m *runMachine) isolationResult() *run.IsolationResult {
-	if !m.isolation.active() {
+	if !m.isolation.active() && len(m.abandoned) == 0 {
 		return nil
 	}
 	result := &run.IsolationResult{BaseSHA: m.isolation.source.BaseSHA, IntegratedRef: m.tipRef, IntegratedCommit: m.tipCommit}
