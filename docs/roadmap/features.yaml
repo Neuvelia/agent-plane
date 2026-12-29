@@ -542,7 +542,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P0
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.2-node-inspector.md
     depends_on: ["F2.1"]
@@ -561,12 +561,9 @@ features:
     out_of_scope:
       - "A form builder for arbitrary plugins later."
     decisions: ["ADR-0020", "ADR-0021"]
-    divergences:
-      - text: "No permissions section in the inspector."
-        issue: 184
-        deferred_to: F3.9c
+    divergences: []
     tasks: [184]
-    note: "Stays partial until F3.9c delivers the permissions section (2026-12-29, #495 D4 = A)."
+    note: "Done (2026-12-29): F3.9c delivers the permissions section in the inspector, read-only; #495 D4 = A kept it partial until then."
   - id: F2.3
     name: "Edge/Data Mapping Editor"
     kind: roadmap
@@ -1351,8 +1348,14 @@ features:
         note: "Partial (F3.9a T4 and T7): enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking the write itself needs F3.9b."
       - id: F3.9-AC2
         text: "The UI shows requested permissions before the run."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/permissions.test.tsx::F3.9-AC2"
+          - "desktop/e2e/demo.cjs"
+          - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteReportIsByteEqualToTheCLI"
+          - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteBlockersAreThoseOfTheRunPreflight"
+        issue: 184
+        note: "Known limitation: the panel is on New run only. The editor's Save and run starts without it; there only the Permissions section of a selected step shows the permissions (F3.9c spec, Known limitations)."
       - id: F3.9-AC3
         text: "A PATH entry in the node's env does not change the checked and launched path."
         status: met
@@ -3895,15 +3898,28 @@ features:
     parent: F3.9
     phase: 3
     priority: P1
-    status: in_progress
+    status: done
     owner_package: ui
     spec: docs/features/F3.9c-requested-permissions-ui.md
     depends_on: ["F3.9"]
-    out_of_scope: []
+    acceptance:
+      - id: F3.9c-AC1
+        text: "The permissions route answers the report of graph permissions --json byte for byte, with no secret value and the blockers of the run preflight."
+        status: met
+        evidence:
+          - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteReportIsByteEqualToTheCLI"
+          - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteBlockersAreThoseOfTheRunPreflight"
+      - id: F3.9c-AC2
+        text: "The inspector and New run show only the engine's permissions, hide both views without the route, never word audit as enforced, and the renderer evaluates no policy."
+        status: met
+        evidence:
+          - "desktop/test/permissions.test.tsx::F3.9c-AC2"
+          - "desktop/test/no-graph-rules.test.ts::F3.9c-AC2"
+    out_of_scope: ["Editing policy in the UI (slice S3, later)"]
     decisions: ["ADR-0039"]
     divergences: []
     tasks: [184]
-    note: "ADR-0039 accepted (2026-12-29). Slice S1 done: POST /graphs/permissions (internal/api/permissions_test.go, cmd/tarmind/permissions_route_test.go). Slice S2 (desktop) open; S3 (editing) later."
+    note: "ADR-0039 accepted (2026-12-29). S1: POST /graphs/permissions. S2: the inspector section and the New run panel (desktop/test/permissions.test.tsx, desktop/e2e/demo.cjs)."
   - id: F1.6b
     name: "Tiered model ladder with a tool-less edit adapter"
     kind: derived

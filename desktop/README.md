@@ -195,7 +195,8 @@ the engine is stopped is only saved; the next start uses it.
   reach the renderer only as opaque grants and file names, never paths
   (ADR-0021). New run validates and starts with the grant; main refuses a
   `graph_path` or `path` in the body of `POST /runs` and `POST /graphs/validate`
-  (the Go API still accepts them for non-renderer clients). Recently opened
+  (the Go API still accepts them for non-renderer clients), and forwards only
+  `grant` to `POST /graphs/permissions` (F3.9c). Recently opened
   graphs, including those chosen on New run, are kept by main in the user data
   directory (`electron/recents.cjs`).
 - **Stop run (ADR-0079).** A running run offers "Stop run…" in the run inspector

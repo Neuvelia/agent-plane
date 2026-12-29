@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import type { CapabilityResult } from './capabilities'
 import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, shownConcurrency } from './concurrency'
 import { useI18n } from './i18n'
+import { PermissionsPanel } from './permissionsView'
 import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, unlistedAgentNodes, type Check, type Tone } from './newRunModel'
 import { canStart, preflightState } from './preflight'
 import type { ChosenGraph, Diagnostic, RecentGraph } from './types'
@@ -13,6 +14,7 @@ import { CheckRow } from './newRunCheckRow'
 import { blockingRowId, RepositoryRows } from './NewRunRepositories'
 import { AgentSummary, StartRefusalRow } from './NewRunSummary'
 import { useNewRun } from './useNewRun'
+import { usePermissions, type Permissions } from './usePermissions'
 import type { Definition } from './editor/types'
 
 // F2.5e: New run with preflight (Tarmind canvas, artboard "New run with preflight").
@@ -26,6 +28,7 @@ export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string)
   const s = useNewRun(initialGraph, onStarted)
   // While a run is starting, or its confirmation summary is open, the choices on the left stay as they are.
   const locked = s.busy || s.reviewing
+  const permissions = usePermissions(s.disconnected || !s.graph || !s.hash ? null : { grant: s.graph.grant, hash: s.hash }, s.recheck)
   return (
     <div className="nr">
       <section className="nr-form" aria-label={t('newrun.setup')}>
@@ -36,11 +39,13 @@ export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string)
       </section>
       {s.reviewing && agentWorkspace(s.def).agents > 0 ? (
         <aside className="nr-pre" aria-label={t('newrun.confirm.title')} data-testid="preflight-card">
-          <AgentSummary s={s} />
+          <AgentSummary s={s}>
+            <PermissionsPanel view={permissions.view} retry={permissions.retry} />
+          </AgentSummary>
           <ul className="nr-chks">{s.startError && <StartRefusalRow failure={s.startError} fallbackTitle={t('newrun.check.start.failed')} />}</ul>
         </aside>
       ) : (
-        <Preflight s={s} />
+        <Preflight s={s} permissions={permissions} />
       )}
     </div>
   )
@@ -246,14 +251,25 @@ function checkDetail(t: ReturnType<typeof useI18n>['t'], c: Check): ReactNode {
   return 'raw' in c.detail ? c.detail.raw : t(c.detail.key, c.detail.params)
 }
 
-function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
+// "Ready" is not said while the engine's permissions answer is awaited, when the
+// file changed on disk or when a refusal is predicted. It informs: Run stays as the checks leave it.
+function withPermissions(head: ReturnType<typeof headline>, permissions: Permissions): { head: ReturnType<typeof headline>; note?: 'changed' | 'predicted' } {
+  if (head.key !== 'newrun.head.ready' && head.key !== 'newrun.head.warnings') return { head }
+  if (permissions.pending) return { head: { key: 'newrun.head.checking' } }
+  if (permissions.view?.kind === 'changed') return { head: { key: 'newrun.head.changed' }, note: 'changed' }
+  const count = permissions.view?.kind === 'ready' ? permissions.view.blockers.length : 0
+  return count === 0 ? { head } : { head: { key: 'newrun.head.predicted', params: { count } }, note: 'predicted' }
+}
+
+function Preflight({ s, permissions }: { s: ReturnType<typeof useNewRun>; permissions: Permissions }) {
   const { t } = useI18n()
   const facts = { chosen: !!s.graph, validating: s.validating, validation: s.validation, validationError: s.validationError, def: s.def, capabilities: s.capabilities, values: s.values }
   const checks = preflightChecks(facts)
   const diagnostics = s.validation?.diagnostics ?? []
   const counts = tally(checks, diagnostics)
   const state = preflightState(s.validation)
-  const head = headline(state, facts, counts.warnings, diagnostics.filter((d) => d.severity === 'error').length)
+  const checked = headline(state, facts, counts.warnings, diagnostics.filter((d) => d.severity === 'error').length)
+  const { head, note } = withPermissions(checked, permissions)
   const summary = [t('newrun.summary.passed', { count: counts.passed }), ...(counts.warnings ? [t('newrun.summary.warnings', { count: counts.warnings })] : []), ...(counts.failed ? [t('newrun.summary.failed', { count: counts.failed })] : [])].join(', ')
   const graphCheck = checks[0]!
   const pending = hasPending(s.def, s.pending)
@@ -265,7 +281,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
     <aside className="nr-pre" aria-label={t('newrun.preflight')} data-testid="preflight-card">
       <div>
         <h2 className="nr-label">{t('newrun.preflight')}</h2>
-        <p className="nr-head" data-testid="preflight-status" data-state={s.graph ? state : 'none'} role="status">
+        <p className="nr-head" data-testid="preflight-status" data-state={!s.graph ? 'none' : (note ?? state)} role="status">
           {t(head.key, head.params)}
         </p>
       </div>
@@ -283,6 +299,7 @@ function Preflight({ s }: { s: ReturnType<typeof useNewRun> }) {
           <DiagnosticRow key={`start-${i}`} d={d} />
         ))}
       </ul>
+      <PermissionsPanel view={permissions.view} retry={permissions.retry} />
       <div className="nr-go">
         <span className="nr-sum mu">{s.graph && !s.validating ? summary : ''}</span>
         <button type="button" className="ib-btn pr" data-testid="run" disabled={!s.graph || !canStart(state) || s.busy || s.saving || pending || blockedBy !== undefined} aria-describedby={pending ? 'nr-repo-pending' : blockedBy} onClick={agents ? s.review : s.run}>

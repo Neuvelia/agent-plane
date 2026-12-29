@@ -34,7 +34,7 @@ function Probe({ screen }: { screen: boolean }) {
   return createElement(
     'div',
     null,
-    createElement(Inspector, { g, doc: g.doc, nodeId: 'build', readOnly: false, onRenamed: () => undefined }),
+    createElement(Inspector, { g, doc: g.doc, nodeId: 'build', permissions: { view: null, pending: false, unsupported: true, retry: () => undefined }, readOnly: false, onRenamed: () => undefined }),
     createElement(GraphInputsCard, { g, def, readOnly: false }),
     createElement(SelectEditor, { g, binding, readOnly: false }),
   )
