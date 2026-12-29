@@ -68,6 +68,9 @@ type Store struct {
 	lockPause    func(time.Duration) // test hook: waits between Reopen's lock attempts
 	// statManifest is a test hook: how Proceed looks for the launch manifest.
 	statManifest func(string) (os.FileInfo, error)
+	// inspectedAll is a test hook: runs after Inspect has read every run and
+	// before it looks again for runs removed meanwhile.
+	inspectedAll func()
 }
 
 // fsOps is the set of filesystem operations a run creation performs, in the

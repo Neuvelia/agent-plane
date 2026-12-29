@@ -1,0 +1,98 @@
+{
+  "diagnostics_version": 1,
+  "generated_at": "2026-12-02T10:00:01Z",
+  "runtime": {
+    "version": "1.2.3",
+    "go_version": "go1.25.1"
+  },
+  "os": {
+    "name": "linux",
+    "arch": "amd64"
+  },
+  "capabilities": {
+    "version": 1,
+    "checked_at": "2026-12-02T10:00:00Z",
+    "engine": {
+      "version": "1.2.3",
+      "os": "linux",
+      "arch": "amd64"
+    },
+    "tools": [
+      {
+        "id": "git",
+        "kind": "tool",
+        "status": "available",
+        "version": "2.43.0",
+        "reason": ""
+      },
+      {
+        "id": "shell",
+        "kind": "tool",
+        "status": "error",
+        "version": "",
+        "reason": "not_executable"
+      }
+    ]
+  },
+  "self_check": {
+    "passed": true
+  },
+  "store": {
+    "present": true,
+    "readable": true,
+    "store_format": 1,
+    "total_bytes": 1951,
+    "runs_by_status": {
+      "running": 0,
+      "interrupted": 1,
+      "succeeded": 1,
+      "failed": 1,
+      "cancelled": 0,
+      "corrupt": 1,
+      "unsupported": 1,
+      "unknown": 0
+    },
+    "interrupted_runs": 1,
+    "unreadable_runs": 2,
+    "event_schema_versions": {
+      "min": 26,
+      "max": 27
+    },
+    "recent_runs": [
+      {
+        "run_id": "00000000-0000-4000-8000-000000000001",
+        "status": "succeeded",
+        "started_at": "2026-12-01T09:00:01Z",
+        "finished_at": "2026-12-01T09:00:02Z",
+        "duration_ms": 1500,
+        "graph_version": "sha256-v0:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      {
+        "run_id": "00000000-0000-4000-8000-000000000002",
+        "status": "failed",
+        "started_at": "2026-12-01T09:00:01Z",
+        "finished_at": "2026-12-01T09:00:02Z",
+        "duration_ms": 1500,
+        "graph_version": "sha256-v0:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "failure_kind": "timeout",
+        "reason": "node_timeout"
+      },
+      {
+        "run_id": "00000000-0000-4000-8000-000000000003",
+        "status": "interrupted",
+        "started_at": "2026-12-01T09:00:01Z",
+        "graph_version": "sha256-v0:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      {
+        "run_id": "00000000-0000-4000-8000-000000000005",
+        "status": "unsupported",
+        "started_at": "2026-12-01T09:00:01Z",
+        "graph_version": "sha256-v0:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      {
+        "run_id": "00000000-0000-4000-8000-000000000004",
+        "status": "corrupt"
+      }
+    ]
+  }
+}

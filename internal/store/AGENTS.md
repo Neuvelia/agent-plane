@@ -12,6 +12,7 @@ it does not execute graphs or define event payloads.
 | Readback, summaries, corruption and run-ID validation | `read.go`: `Read`; `read_log.go`: `readableLog`; `store.go`: `ValidRunID` |
 | Listing and the rebuildable per-run `summary.json` snapshot (F3.2) | `list.go`: `List`; `snapshot.go` |
 | Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer`; `reopen_deferred.go`: `DeferredWriter`, which proceeds on the first event |
+| Read-only health listing for `diagnostics` (F3.11): writes nothing, follows no link inside the store, keeps no events | `inspect.go`, `inspect_log.go` |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
 | Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |

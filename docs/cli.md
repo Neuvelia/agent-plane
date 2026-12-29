@@ -263,6 +263,13 @@ not a SIGTERM.
   node ends. `failed` removes those of accepted and integrated units. The run's Git refs are always kept.
 - `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
   refused. See [F3.7](features/F3.7-export.md).
+- `diagnostics` writes one JSON report to attach to an issue (F3.11, ADR-0076): the engine and Go version, OS, the
+  capability report, the self-check result, the health of the run store and its last 20 runs (ID, status, timings, graph
+  version hash, failure kind and reason). It is built from an allowlist: no repository or graph names, paths, file or
+  log contents, values, diffs or environment names. Read it before you share it. Without `--output` it goes to stdout;
+  `--output` creates a new file (owner-only on Linux and macOS) and never replaces one. With `--json` and no `--output`
+  the report is in `diagnostics_bundle`. It changes nothing in the store, contacts nothing and exits 0 even when a check
+  fails.
 - `self-check` runs a built-in graph with a Shell node, a loop, a Gate and one retry, and stores nothing.
 - `runs prune [--dry-run]` removes finished runs beyond the store's retention. Retention is off until you add, by
   hand, `"retention": {"max_runs": 0, "max_age_days": 0, "max_total_bytes": 0}` to `store.json` in the store

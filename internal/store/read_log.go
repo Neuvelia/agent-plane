@@ -2,9 +2,11 @@ package store
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 )
 
 // logChunk is the first read from the end of the log; each further one doubles,
@@ -20,9 +22,21 @@ const logChunk = 64 << 10
 // found first, and the torn line comes from memory: it holds no newline, so it
 // can never become an event.
 func readableLog(log io.ReaderAt, size int64) (io.Reader, error) {
+	return boundedLog(context.Background(), log, size, math.MaxInt64/2)
+}
+
+// errLineTooLong is a line Inspect refuses to hold in memory.
+var errLineTooLong = errors.New("event log line is too long")
+
+// boundedLog is readableLog that holds at most about limit bytes of a torn
+// line, fails with errLineTooLong beyond it, and stops when ctx ends.
+func boundedLog(ctx context.Context, log io.ReaderAt, size, limit int64) (io.Reader, error) {
 	var torn []byte
 	length := int64(logChunk)
-	for end := size; end > 0; length *= 2 {
+	for end := size; end > 0; length = min(length*2, limit) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		start := max(end-length, 0)
 		chunk := make([]byte, end-start)
 		n, err := log.ReadAt(chunk, start)
@@ -32,6 +46,9 @@ func readableLog(log io.ReaderAt, size int64) (io.Reader, error) {
 		}
 		chunk = chunk[:n]
 		newline := bytes.LastIndexByte(chunk, '\n')
+		if int64(len(chunk)-newline-1+len(torn)) > limit {
+			return nil, errLineTooLong
+		}
 		torn = append(chunk[newline+1:], torn...)
 		if newline >= 0 {
 			complete := io.NewSectionReader(log, 0, start+int64(newline)+1)

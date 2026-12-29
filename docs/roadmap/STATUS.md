@@ -15,7 +15,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
 | 2 | Local IDE | 7/9 (77%) +2 diverged | 1/3 (33%) | - | met |
-| 3 | Local Production Ready | 5/9 (55%) | 0/2 (0%) | - | not_met |
+| 3 | Local Production Ready | 5/9 (55%) | 1/2 (50%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
 | 6 | Managed execution / enterprise | - | - | 0/5 (0%) | not_met |
@@ -80,7 +80,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189, #324, #404, #425, #434 |
+| [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 2/2 | #189, #324, #404, #425, #434, #554 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207, #533 |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation and Timeouts | P0 | done | 2/2 | #190, #278, #334, #335, #412, #509, #533 |
@@ -90,7 +90,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 13/14 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
-| [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | in_progress | 0/1 |  |
+| [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | done | 1/1 |  |
 
 ## Phase 4 - Connected Control Plane (v0.5)
 
@@ -208,9 +208,6 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 - **F3.3-Q13** (F3.3): What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3).
 - **F3.3-Q16** (F3.3): Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit).
-- **F3.11-Q1** (F3.11): Before T1: confirm the command name `tarmind diagnostics` (not `doctor`) and accept or change ADR-0076 (proposed). Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q1).
-- **F3.11-Q2** (F3.11): Confirm that `workspaces prune` is an F3.1 follow-up and not part of F3.11. F3.1 question 5 recommended prune with F3.11. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q2).
-- **F3.11-Q3** (F3.11): Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3).
 - **AUD-2026-12-21-Q3** (F1.5): The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)
 
 ## Open criteria
@@ -222,7 +219,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F2.12-AC3 | The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows). |  |  |
 | F3.9-AC1 | A node cannot write outside allowed paths in enforce mode. |  | Partial (F3.9a T4 and T7): enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking the write itself needs F3.9b. |
 | F3.10-AC2 | The export contains usage metadata. |  | Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. No production adapter reports usage, so the evidence uses a test adapter; if any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first adapter that reports usage; docs/features/F3.7-export.md, ADR-0075. |
-| F3.11-AC1 | The bundle does not contain repo contents or secrets by default. |  | there are only GET /capabilities and Copy diagnostics in the About window (versions and run count, no paths; desktop/src/ui/dialogs.tsx); there is no diagnostic bundle; the spec docs/features/F3.11-local-diagnostics.md and ADR-0076 (proposed) describe an allowlisted JSON file |
 | F1.2b-AC10 | A smoke with the real CLI (version, run/node ID, changed path, node_evidence, correction loop, isolation: worktree). |  | Not performed: no CLI and no API key; needs the spike docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2b-AC15 | A manual test with the real CLI: a token from claude setup-token, ANTHROPIC_API_KEY unset, the graph from docs/validation/F2.14-desktop-agents.md with environment_refs [CLAUDE_CODE_OAUTH_TOKEN] ends successfully, and the token appears neither in the store nor in the workspace. |  | Not performed: needs a Claude account and the real CLI on the owner's computer (#382). A static reading of package 2.1.355 (addendum in docs/validation/F1.2b-claude-code-spike.md) does not replace a run. |
 | F1.2c-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Gemini CLI or API key; needs the spike docs/validation/F1.2c-gemini-cli-spike.md. |
@@ -263,6 +259,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.1 | The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree. | ADR-0024 |  |  |
 | F3.1 | A worktree with a mount inside it, on its root or in its .git/worktrees/<id> is not removed (#434): it stays on disk, and the run result gives the mount and the manual steps; the same when the list of mounts cannot be read. Still open: a mount created between the check and the removal, a mount point not visible in the API (the event has only the class mount_check_failed), macOS without a trial with a real mount, Windows without the check (ADR-0082). | ADR-0024 |  |  |
 | F3.1 | Isolation refuses a repository with filter or merge driver configuration (only the configuration of the repository itself, also an unused driver) and repeats this before every Git command that would run it; merge and commit read objects without refs/replace, but the checkout in Create still honours them. A new .git entry below the workspace rejects the attempt of every adapter with a guard, only in the run in which it appeared. | ADR-0024 |  |  |
+| F3.1 | `workspaces prune` does not exist: worktrees left by a crash and the refs under refs/tarmind are never pruned. It is an open follow-up of F3.1, not part of F3.11 (decision 6). | ADR-0076 | #554 |  |
 | F3.2 | The author of PR #394 ran the store tests natively on Windows on a local machine on 2026-12-22 (according to their report; snapshot replacement with retries, closing handles, an injected fsync error; #324 group 3); TestListFiveThousandRunsMeetsTheBudget failed once with a transient sharing error and passed on retries. A Windows runner on GitHub has not yet run these fixes (the windows-x64 job is manual); a run in the CLI continues after a write error (amendment A1 in the spec). | ADR-0027 |  |  |
 | F3.3 | The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16, open). After a SIGHUP it is kept (ADR-0091). |  | #207 |  |
 | F3.3 | Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen). | ADR-0083 |  | F3.4a |

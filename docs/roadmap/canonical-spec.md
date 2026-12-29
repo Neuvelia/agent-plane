@@ -33,6 +33,7 @@ tarmind runs list|show|prune ...
 tarmind runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... ...  # continues an interrupted --resumable run under the same ID; Linux and macOS (F3.3, ADR-0070)
 tarmind runs orphans [RUN_ID] [--terminate] ...  # reports, or with --terminate stops, processes a run left behind (ADR-0083)
 tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
+tarmind diagnostics [--output FILE] [--store-dir DIR] [--json]  # allowlisted health report as one JSON file, diagnostics_version 1; read-only, local only (F3.11, ADR-0076)
 tarmind self-check                       # runs the embedded check graph, writes nothing (F2.11)
 tarmind version
 ```
