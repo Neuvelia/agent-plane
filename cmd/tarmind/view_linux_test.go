@@ -12,7 +12,7 @@ import (
 // The write limit of a Shell in a view is resolved inside that view: a write
 // outside it is refused there, and nothing reaches the source checkout.
 //
-// roadmap: F3.1b-AC7, F3.1b-AC13
+// roadmap: F3.1b-AC7
 func TestLandlockConfinesAShellInItsView(t *testing.T) {
 	requireLandlock(t)
 	f := newShellIsolationFixture(t)

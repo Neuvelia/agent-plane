@@ -129,7 +129,7 @@ func twoWriters(src, script string) *graph.Definition {
 	}, "a>n", "b>n")
 }
 
-// roadmap: F3.1b-AC1, F3.1b-AC7, F3.1b-AC8, F3.1b-AC9
+// roadmap: F3.1b-AC1, F3.1b-AC7, F3.1b-AC8, F3.1b-AC9, F3.1b-AC13
 func TestViewShellSeesBothUpstreamWritersAndItsWritesAreDiscarded(t *testing.T) {
 	for policy, want := range map[runtime.RetainPolicy]string{
 		runtime.RetainNever: events.ReleaseViewCompleted, runtime.RetainFailed: events.ReleaseViewCompleted, runtime.RetainAlways: events.ReleasePolicyAlways,

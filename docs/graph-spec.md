@@ -1338,7 +1338,7 @@ shared-checkout Agents, and `declared_scope_conflicts` is not reported for them.
 Retention (`never|failed|always`, default `failed`) is described in ADR-0024 and
 `internal/runtime/AGENTS.md`. Untracked and ignored source files are not present
 in a worktree. Isolation is not available for standalone Shell, Gate or Human
-nodes, and downstream isolated nodes do not see upstream file changes.
+nodes, and without `workspace_view` no node sees upstream file changes.
 
 Limitations that remain: isolation is not a sandbox and the agent can still write
 to the source by absolute path. When an isolated node exists, the runtime
@@ -1395,3 +1395,24 @@ unavailable to it. All files left in the worktree by the accepted attempt that
 Git does not ignore are integrated, including those of earlier rejected attempts
 that it did not remove. Ignored files are not integrated: they are deleted with
 the worktree under the default retention.
+
+### Views of upstream units (F3.1b)
+
+`config.workspace_view: integrated` makes a node read the run base plus the accepted, integrated isolated units it
+depends on through edges, directly or through other nodes. `source`, or no key, changes nothing, and the key
+enters the semantic version only when present. Only these nodes may have it:
+
+| Node | With `integrated` |
+| --- | --- |
+| Agent with `isolation: worktree` | its worktree starts at the view; only its own changes are its unit |
+| Shell without `loop` | runs in a temporary worktree of the view, at the same directory as its `cwd` |
+| Gate of kind `command` | the same |
+
+A Shell or Gate with a view needs an absolute `cwd` that is a directory of the source repository at the run base.
+What it writes there is discarded; the worktree is removed or kept by `--retain-worktrees`. A view is not a
+sandbox. Preflight refuses any other node (a Human node, a Shell with a loop (F3.1c), an Agent without
+isolation, a Gate inside a loop or of another kind), any other value, and a node with no upstream unit. An edge is
+a data dependency: do not add one only to see files. A run of a graph with views cannot be resumed.
+
+The view is one commit, kept at `refs/tarmind/<run>/views/`. Upstream units that conflict end the run
+`needs_intervention`; so does a conflict of an upstream unit with another unit on the integrated ref.
