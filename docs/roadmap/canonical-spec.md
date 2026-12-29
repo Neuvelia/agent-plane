@@ -42,12 +42,12 @@ tarmind version
 | Code | Meaning |
 | --- | --- |
 | 0 | success |
-| 1 | internal error or output write error; also a `runs orphans --terminate` that refuses or leaves a confirmed group alive |
+| 1 | internal error or output write error (a run stopped by a signal still exits 130 when only its output fails); also a `runs orphans --terminate` that refuses or leaves a confirmed group alive |
 | 2 | usage error |
 | 3 | invalid graph |
 | 4 | run failure; also an unknown run ID and every `runs resume` refusal |
 | 124 | the run deadline passed (`--run-timeout` or the graph's limit) |
-| 130 | interrupted by Ctrl+C or SIGTERM |
+| 130 | cancelled by Ctrl+C, SIGTERM or SIGHUP, or a resumable run interrupted by a SIGHUP (ADR-0091) |
 
 ## 2. State model (ADR-0032)
 

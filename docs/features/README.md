@@ -83,7 +83,7 @@ feature contract.
 | `F2.5i-settings-default-max-concurrency.md` | Implemented; ADR-0064 amendment |
 | `F2.5j-desktop-navigation.md` | Implemented; ADR-0084 |
 | `F2.13-repository-list.md` | Implemented; ADR-0063 |
-| `F2.14-agent-nodes-in-desktop.md` | In progress; ADR-0060, ADR-0062 |
+| `F2.14-agent-nodes-in-desktop.md` | Implemented (#495); ADR-0060, ADR-0062 |
 | `F2.14a-agent-keys-from-login-shell.md` | Implemented, manual macOS check open (AC9); ADR-0080 |
 
 ## Phase 3 - Local Production Ready

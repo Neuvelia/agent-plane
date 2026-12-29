@@ -32,11 +32,13 @@ that are still partial.
 Phase 0: Execution Core is implemented on `main` through F0.7. F1.1 Agent
 Adapter Contract and F1.2 installed-Codex execution are implemented, including
 Git-derived evidence and a verified real CLI smoke. F1.2b adds an installed
-Claude Code adapter (ADR-0051; file tools only, no Bash in v1) built and tested
-against a fake CLI only; the spike and real smoke are NOT RUN
-(`docs/validation/F1.2b-claude-code-spike.md`,
+Claude Code adapter (ADR-0051; file tools only, no Bash in v1). Its automated tests
+use a fake CLI. The owner ran one graph with the real CLI and an API key by hand on
+macOS on 2026-12-21, from the desktop app and from the CLI, without recording the CLI
+version or run IDs (`docs/validation/F2.14-desktop-agents.md`). The spike and the real
+smoke are NOT RUN (`docs/validation/F1.2b-claude-code-spike.md`,
 `docs/validation/F1.2b-claude-code-smoke.md`). F1.2d adds an installed Cursor CLI
-adapter (ADR-0053; Read/Write only, Shell and MCP denied) in the same state:
+adapter (ADR-0053; Read/Write only, Shell and MCP denied), tested with a
 fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2d-cursor-cli-spike.md`,
 `docs/validation/F1.2d-cursor-cli-smoke.md`). F1.2c adds an installed Gemini CLI
