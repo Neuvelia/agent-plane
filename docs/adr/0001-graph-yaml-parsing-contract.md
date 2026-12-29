@@ -135,3 +135,23 @@ read of it:
 
 A breach is an ordinary parse error with the line. Merge keys and aliases within
 the limits read as before. No graph schema or hash change.
+
+## Amendment 2026-12-29: bounded text of aliases
+
+**Status:** proposed; decision given by the owner on 2026-12-29 (#568, option A), confirmed by
+merging.
+
+**Why.** The limit on values does not count how long they are. The YAML library decodes some repeated text
+again at every use, so the memory for reading a file could grow far beyond its size.
+
+**Decision.** The same check also adds up the text of all scalar values, with every alias expanded, as it is
+written in the file (binary data counts in its Base64 form). The total may be at most 8 MB plus two
+bytes per input byte. The second part covers all text that is written out, also escapes that are longer as text
+than as written, so a document without aliases never reaches this limit. The limit is not configurable.
+
+**Consequence.** A file that was accepted before is refused when its aliases repeat more than about 8 MB of
+text, also plain text, which costs little memory today: one rule that does not depend on the library is easier
+to explain and to keep. The error names the line. No graph schema or hash change.
+
+**Alternatives.** Refusing `!!binary` everywhere, or only as a mapping key: narrower, but tied to what
+the library copies today.

@@ -36,6 +36,7 @@ features:
         evidence:
           - "cmd/tarmind/validation_test.go::TestUnknownNodeTypeIsABlockingDiagnosticWithTheNodeAndPath"
           - "internal/adapter/yamlgraph/bounds_test.go::TestParseBoundsAliasesAndNesting"
+          - "internal/adapter/yamlgraph/bounds_test.go::TestReadingRepeatedTextCostsBoundedMemory"
           - "internal/api/docs_test.go::TestValidateAnswersASelfReferringMergeAndKeepsServing"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateReportsMissingInputAndOutput"
           - "internal/adapter/yamlgraph/validation_test.go::TestValidateDetectsTwoNodeCycle"
