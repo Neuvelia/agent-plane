@@ -98,3 +98,45 @@ func TestEnforceAgentPathsWriteRequiresIsolation(t *testing.T) {
 		}
 	}
 }
+
+// Requirement 10 (#455 decision 1 = A): in enforce mode a node that holds a
+// secret and works where no Git evidence can show what it changed is refused,
+// and its secret denied. A Git work tree root or an isolated worktree is
+// accepted, a node without a secret is not concerned, and audit mode admits all.
+//
+// roadmap: F3.9-AC12
+func TestAdmitRefusesASecretWhoseWorkspaceCannotBeScanned(t *testing.T) {
+	const document = "schema_version: 0\nid: s\ninputs: {}\nsecrets: {tok: {secret_ref: env/TOK}}\npolicy: {defaults: {network: on}}\nnodes:\n" +
+		"  holder: {type: shell, config: {command: /bin/true, secret_env: {TOK: tok}}}\n" +
+		"  plain: {type: shell, config: {command: /bin/true}}\nedges: []\noutputs: {}\n"
+	refused := []string{"holder:policy_unenforceable", "holder:secret_policy_denied"}
+	for name, tc := range map[string]struct {
+		mode    graph.PolicyMode
+		machine Machine
+		want    []string
+	}{
+		"no work tree":          {graph.PolicyModeEnforce, Machine{Facts: Facts{GitEvidence: true}}, refused},
+		"no git evidence":       {graph.PolicyModeEnforce, Machine{WorkTrees: map[string]bool{"holder": true}}, refused},
+		"only the other's tree": {graph.PolicyModeEnforce, Machine{Facts: Facts{GitEvidence: true}, WorkTrees: map[string]bool{"plain": true}}, refused},
+		"observable":            {graph.PolicyModeEnforce, Machine{Facts: Facts{GitEvidence: true}, WorkTrees: map[string]bool{"holder": true}}, []string{}},
+		"audit":                 {graph.PolicyModeAudit, Machine{}, []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			report, err := BuildForRunner(parse(t, document), tc.mode, tc.machine)
+			if err != nil {
+				t.Fatal(err)
+			}
+			admission := Admit(report)
+			if got := admissionCodes(admission); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("faults = %v, want %v", got, tc.want)
+			}
+			if len(tc.want) == 0 {
+				return
+			}
+			fault := admission.Faults[0]
+			if fault.Path != "nodes.holder.config.secret_env" || !strings.Contains(fault.Message, `"holder"`) || !strings.Contains(fault.Suggestion, "root of a Git work tree") || !strings.Contains(fault.Suggestion, "isolation: worktree") {
+				t.Errorf("fault must name the node and the remedy: %+v", fault)
+			}
+		})
+	}
+}

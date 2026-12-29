@@ -433,7 +433,7 @@ func TestSecretFoundAfterABaselineThatStopsBlocksTheNode(t *testing.T) {
 			var sink []events.Event
 			options := deliveryOptions(tokenResolver{}, &sink)
 			options.WorkspaceScanner = &fakeScanner{report: leakReport("leak.txt")}
-			options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, Paths: absoluteRoots{}}
+			options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, WorkTrees: everyWorkTree{}, Paths: absoluteRoots{}}
 			result := runBaselined(t, context.Background(), feedTask(d, "a"), shellRunner{agents: compose(newLoopAdapter())}, options)
 			requireBlocked(t, result, sink, "a", events.PolicyPermissionSecrets, events.PolicyReasonSecretInWorkspace)
 			if checks, attempts := countEvents(result, events.BaselineCheck), countEvents(result, events.AttemptStarted); checks != 1 || attempts != 0 {

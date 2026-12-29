@@ -170,6 +170,27 @@ func TestPermissionsRouteBlockersAreThoseOfTheRunPreflight(t *testing.T) {
 	}
 }
 
+// The one fault of this graph is the secret whose workspace cannot be scanned.
+//
+// roadmap: F3.9-AC12
+func TestPermissionsRoutePredictsASecretThatCannotBeScannedFor(t *testing.T) {
+	s := startServe(t)
+	for name, tc := range map[string]struct {
+		cwd  func(*testing.T) string
+		want []routeFinding
+	}{
+		"outside git": {plainDir, []routeFinding{{Code: "policy_unenforceable", Node: "leaker"}, {Code: "secret_policy_denied", Node: "leaker"}}},
+		"repository":  {scanRepo, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			answer, _ := askPermissions(t, s, writeGraph(t, secretGraphText(leakNodeIn(tc.cwd(t)))), "enforce")
+			if !slices.Equal(answer.Blockers, tc.want) {
+				t.Errorf("blockers = %v, want %v", answer.Blockers, tc.want)
+			}
+		})
+	}
+}
+
 func TestPermissionsRouteRequestRaisesTheModeOfAnAuditServer(t *testing.T) {
 	s := startServe(t)
 	path := writeGraph(t, "schema_version: 0\nid: g\ninputs: {}\noutputs: {}\nnodes:\n  a: {type: shell, config: {command: /usr/bin/true, policy: {network: \"off\"}}}\nedges: []\n")

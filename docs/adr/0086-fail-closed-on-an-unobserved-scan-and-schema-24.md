@@ -65,6 +65,21 @@ could not begin. The violation follows `node_finished`. The settled state and fa
 policy had already blocked gets no second violation, and a cancelled or interrupted run records nothing. The event
 vocabulary and schema do not change.
 
+**Amendment 2026-12-29 (#455 decision 1 = A; decided in chat on 2026-12-29, confirmed by merging).** Enforce preflight
+refuses a node that holds a secret when it can already see that the scan window will not open: the node has no
+`isolation: worktree` and its cwd is not the root of a Git work tree with a commit, or that work tree has a submodule or
+an unresolved merge, or the machine has no Git evidence (Windows). The diagnostics are the existing `policy_unenforceable`, at `nodes.<id>.config.secret_env` and with the
+remedy, and `secret_policy_denied`. Nothing starts, no secret is read and no event is written. The check extends the Git
+answer the permissions report already takes once per run with one listing of the index; it reads no file, because a full
+snapshot would double the cost of the window. Decision 1 therefore stays as the fallback for an untracked nested
+repository, an unreadable file and a window that becomes unreadable later. A node a resume keeps is not checked. The
+report's schema and the event schema do not change. Audit mode still refuses nothing, but uses the same Git answer:
+`paths.write` in a repository with a submodule or an unresolved merge is now `unobserved` and records no violation;
+before, it was `detected` with a recorded `scan_unobserved`. The answer is taken once, before the run: a merge that an
+earlier node resolves does not make later writes `detected`.
+Consequence: a graph whose earlier node creates the repository in which a later node uses a secret is refused in enforce
+mode.
+
 ## Alternatives considered
 
 ### B: enforce only, audit unchanged (#448 decision 1)
@@ -113,9 +128,9 @@ Cons:
 ### Negative / trade-offs
 
 - **An enforce run with secrets now needs an observable workspace.** A granted node whose cwd is not the root of a
-  Git work tree with a commit (a subdirectory, a directory outside Git, Windows) runs and is then blocked. Preflight
-  does not refuse it; the block comes after the process ran. The fix is to run the node at a work tree root or under
-  `isolation: worktree`, or to use audit mode.
+  Git work tree with a commit (a subdirectory, a directory outside Git, Windows) runs and is then blocked. Since the
+  amendment of 2026-12-29 (#455 decision 1) preflight refuses these cases before anything runs. The fix is to run the
+  node at a work tree root or under `isolation: worktree`, or to use audit mode.
 - A graph with secrets and no `policy` (audit, `policy_evaluated` since F3.9a T4) records one `scan_unobserved`
   violation per granted node run whose window could not be read, for example in a directory outside Git.
 - Every event is now stamped 24, so goldens and desktop fixtures that record a run change their schema number.

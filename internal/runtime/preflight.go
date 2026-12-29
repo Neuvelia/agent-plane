@@ -91,7 +91,7 @@ func preflight(ctx context.Context, request preflightRequest) (runPreparation, e
 		return runPreparation{}, err
 	}
 
-	policy, resolution, err := admitAndResolveSecrets(ctx, definition, executor, options, redactions)
+	policy, resolution, err := admitAndResolveSecrets(ctx, request, redactions)
 	if err != nil {
 		return runPreparation{}, err
 	}
@@ -174,8 +174,9 @@ func executing(definition *graph.Definition, idle []string) *graph.Definition {
 // admitAndResolveSecrets is F3.9 requirement 9: the policy stage decides and
 // admits before any secret is read; policy_evaluated is completed by the
 // caller once the redaction set is final.
-func admitAndResolveSecrets(ctx context.Context, definition *graph.Definition, executor Executor, options Options, redactions []string) (policyPreparation, secretResolution, error) {
-	policy, err := preflightPolicy(ctx, definition, graph.PlanSecrets(definition), options.Policy)
+func admitAndResolveSecrets(ctx context.Context, request preflightRequest, redactions []string) (policyPreparation, secretResolution, error) {
+	definition, executor, options := request.definition, request.executor, request.options
+	policy, err := preflightPolicy(ctx, definition, options.Policy, request.idle)
 	if err != nil {
 		return policyPreparation{}, secretResolution{}, err
 	}
