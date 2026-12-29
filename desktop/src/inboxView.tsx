@@ -125,11 +125,12 @@ export interface InboxProps {
   onNewRun: () => void
   onOpenGraph: (graph: ChosenGraph) => void
   onAllRuns: () => void
+  onOpenSettings?: () => void
   /** Pins "now" so stories and tests are deterministic; the app passes nothing. */
   nowOverride?: Date
 }
 
-export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAllRuns, nowOverride }: InboxProps) {
+export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAllRuns, onOpenSettings, nowOverride }: InboxProps) {
   const { t } = useI18n()
   const polledRuns = usePoll(listRuns, 1500)
   const polledApprovals = usePoll(listApprovals, 1000)
@@ -211,6 +212,7 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
             onFocused={() => setFocusKey(null)}
             decidedHere={decisions.here[current.key] !== undefined}
             onOpenRun={(id) => onOpenRun(id, { filter, key: current.key })}
+            onOpenSettings={onOpenSettings}
             onDecided={() => setDecisions((d) => markDecidedHere(d, current))}
             onSettled={(decision) => setDecisions((d) => recordDecision(d, current.key, decision))}
             onNext={next}

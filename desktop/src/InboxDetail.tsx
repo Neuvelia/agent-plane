@@ -11,6 +11,7 @@ import { displayText } from './editor/valueText'
 import { SafeText } from './safeText'
 import { useRunStream } from './hooks'
 import { RunCancel, type RunCancelLook } from './RunCancel'
+import { RunResume } from './RunResume'
 import type { InboxItem, InboxKind } from './inbox'
 import { acceptedNodes, activeNode, failureText, lastAttempt, nodeRows, stopNode } from './inboxRun'
 import type { MessageKey } from './i18n'
@@ -32,6 +33,7 @@ type T = ReturnType<typeof useI18n>['t']
 export const KIND_GLYPH: Record<InboxKind, GlyphKind> = { approval: 'approval', failed: 'bad', interrupted: 'paused', running: 'running' }
 
 const CANCEL_LOOK: RunCancelLook = { danger: 'ib-btn bad', plain: 'ib-btn' }
+const RESUME_LOOK = { primary: 'ib-btn pr', plain: 'ib-btn' }
 
 function Section({ title, children, testId }: { title: ReactNode; children: ReactNode; testId?: string }) {
   return (
@@ -210,7 +212,6 @@ function InterruptedBody({ run }: { run: RunView }) {
           })}
         </ul>
       </Section>
-      <p className="mu inbox-note">{t('inbox.noResume')}</p>
     </>
   )
 }
@@ -327,6 +328,8 @@ export interface InboxDetailProps {
   item: InboxItem
   age: string
   onOpenRun: (id: string) => void
+  /** Opens Settings at Recording, where a later run can be made resumable. */
+  onOpenSettings?: () => void
   onDecided: () => void
   /** The decision as the run's events recorded it (approval_decided), once it arrives. */
   onSettled: (decision: string) => void
@@ -339,9 +342,15 @@ export interface InboxDetailProps {
   decidedHere?: boolean
 }
 
-export function InboxDetail({ item, age, onOpenRun, onDecided, onSettled, onNext, focusOnMount = false, onFocused, decidedHere = false }: InboxDetailProps) {
+export function InboxDetail({ item, age, onOpenRun, onOpenSettings, onDecided, onSettled, onNext, focusOnMount = false, onFocused, decidedHere = false }: InboxDetailProps) {
   const { t } = useI18n()
-  const { run, graph, lost, notFound, unsupported } = useRunStream(item.runId)
+  const { run, graph, lost, notFound, unsupported, reconnect, resume, engineError } = useRunStream(item.runId)
+  // A run that was resumed, here or elsewhere, keeps its row: follow it again.
+  const kindBefore = useRef(item.kind)
+  useEffect(() => {
+    if (kindBefore.current === 'interrupted' && item.kind === 'running') reconnect()
+    kindBefore.current = item.kind
+  }, [item.kind, reconnect])
   const unreadable = notFound || unsupported
   useConnectionReport('inbox-run', lost !== null)
   const { title, lede } = headline(item, run, t)
@@ -382,6 +391,9 @@ export function InboxDetail({ item, age, onOpenRun, onDecided, onSettled, onNext
             {item.kind === 'failed' && <FailedBody run={run} />}
             {item.kind === 'interrupted' && <InterruptedBody run={run} />}
             {item.kind === 'running' && <RunningBody run={run} graph={graph} />}
+            {item.kind !== 'approval' && (
+              <RunResume runId={item.runId} interrupted={run.status === 'interrupted'} availability={resume} engineError={engineError} look={RESUME_LOOK} onResumed={reconnect} onOpenSettings={onOpenSettings} />
+            )}
           </>
         )}
       </div>

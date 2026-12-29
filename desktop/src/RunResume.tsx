@@ -1,0 +1,169 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { displayText } from './editor/valueText'
+import { useI18n } from './i18n'
+import { refusalKey, type ResumeAvailability, type ResumeOutcome } from './resumeModel'
+import { SafeText } from './safeText'
+import { Modal } from './ui/dialogs'
+import { useRunResume, type ResumePhase } from './useRunResume'
+
+// The Resume control of an interrupted run (F3.3a), in the Inbox detail and the
+// run inspector. The engine says whether a resume can be attempted and why it
+// is refused. Steps with an unknown result are run again only after the person
+// says so in the dialog; approvals are left to the normal approval panel.
+
+export interface RunResumeProps {
+  runId: string
+  /** The run's shown status is interrupted. */
+  interrupted: boolean
+  /** The engine's answer; absent until it has given one. */
+  availability?: ResumeAvailability
+  /** Why the engine says the run stopped again, when it does. */
+  engineError?: string
+  /** The classes of the screen's primary and secondary buttons. */
+  look: { primary: string; plain: string }
+  /** The resume was accepted: follow the run again. */
+  onResumed: () => void
+  onOpenSettings?: () => void
+}
+
+export function RunResume(props: RunResumeProps) {
+  const { runId, interrupted, availability, onResumed } = props
+  const resume = useRunResume(runId, interrupted, onResumed)
+  const content = body(props, resume.phase, () => resume.send())
+  const outcome = resume.phase.kind === 'answered' ? resume.phase.outcome : undefined
+  // A refusal belongs to the interrupted run; it goes once the run moves on.
+  const asking = interrupted && resume.phase.kind === 'answered' && !resume.phase.left && outcome?.kind === 'uncertain' ? outcome.nodes : undefined
+  return (
+    <>
+      {content && (
+        <div className="run-resume" data-testid="run-resume">
+          {content}
+        </div>
+      )}
+      {asking && <UncertainDialog nodes={asking} danger={props.look.primary} onClose={resume.dismiss} onConfirm={() => resume.send(asking)} />}
+    </>
+  )
+}
+
+function body(props: RunResumeProps, phase: ResumePhase, send: () => void): ReactNode {
+  const warnings = phase.kind === 'answered' && phase.outcome.kind === 'accepted' ? phase.outcome.warnings : []
+  if (warnings.length > 0) return <Warnings warnings={warnings} />
+  if (!props.interrupted || !props.availability) return null
+  if (phase.kind === 'answered' && phase.outcome.kind === 'accepted' && !phase.left) return null
+  if (!props.availability.available) return <Unavailable {...props} />
+  return <Offer {...props} phase={phase} send={send} />
+}
+
+function Warnings({ warnings }: { warnings: string[] }) {
+  const { t } = useI18n()
+  return (
+    <div role="status" data-testid="run-resume-warnings">
+      <p>{t('resume.warnings')}</p>
+      <ul>
+        {warnings.map((w) => (
+          <li key={w}>
+            <SafeText text={w} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function Unavailable({ availability, look, onOpenSettings }: RunResumeProps) {
+  const { t } = useI18n()
+  const reason = availability?.reason ?? 'unreadable'
+  return (
+    <div data-testid="run-resume-unavailable" data-reason={reason}>
+      <p>{t(`resume.unavailable.${reason}`)}</p>
+      {reason === 'not_resumable' && onOpenSettings && (
+        <button type="button" className={look.plain} onClick={onOpenSettings} data-testid="run-resume-settings">
+          {t('resume.openSettings')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Offer({ look, engineError, phase, send }: RunResumeProps & { phase: ResumePhase; send: () => void }) {
+  const { t } = useI18n()
+  const sending = phase.kind === 'sending'
+  const button = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <div className="run-resume-row">
+        <button ref={button} type="button" className={look.primary} onClick={send} aria-disabled={sending || undefined} data-testid="run-resume-button">
+          {t(sending ? 'resume.sending' : 'resume.button')}
+        </button>
+        <p className="mu">{t('resume.hint')}</p>
+      </div>
+      {engineError && (
+        <p className="mu" data-testid="run-resume-engine-error">
+          <SafeText text={engineError} />
+        </p>
+      )}
+      {phase.kind === 'answered' && <Problem outcome={phase.outcome} />}
+    </>
+  )
+}
+
+function Problem({ outcome }: { outcome: ResumeOutcome }) {
+  const { t } = useI18n()
+  if (outcome.kind === 'unreachable')
+    return (
+      <p className="err" role="alert" data-testid="run-resume-problem">
+        {t('resume.unreachable')}
+      </p>
+    )
+  if (outcome.kind !== 'refused') return null
+  return (
+    <div role="alert" data-testid="run-resume-problem" data-code={outcome.code}>
+      <p className="err">{t(refusalKey(outcome.code))}</p>
+      {outcome.details.length > 0 && (
+        <ul>
+          {outcome.details.map((line) => (
+            <li key={line} className="mono">
+              <SafeText text={line} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mu run-resume-engine">
+        {t('resume.engine', { code: outcome.code })} <SafeText text={outcome.message} />
+      </p>
+    </div>
+  )
+}
+
+/** Closing, by Escape, the button or the backdrop, sends nothing; focus starts there. */
+function UncertainDialog({ nodes, danger, onClose, onConfirm }: { nodes: string[]; danger: string; onClose: () => void; onConfirm: () => void }) {
+  const { t } = useI18n()
+  const previous = useRef<Element | null>(null)
+  useEffect(() => {
+    previous.current = document.activeElement
+    return () => (previous.current as HTMLElement | null)?.focus?.()
+  }, [])
+  return (
+    <Modal
+      title={t('resume.confirm.title')}
+      titleId="resume-confirm-title"
+      testId="resume-confirm"
+      closeLabel={t('resume.confirm.no')}
+      onClose={onClose}
+      actions={
+        <button type="button" className={danger} onClick={onConfirm} data-testid="resume-confirm-yes">
+          {t('resume.confirm.yes')}
+        </button>
+      }
+    >
+      <p className="modal-note">{t('resume.confirm.body')}</p>
+      <ul data-testid="resume-confirm-nodes">
+        {nodes.map((n) => (
+          <li key={n} className="mono">
+            {displayText(n)}
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  )
+}
