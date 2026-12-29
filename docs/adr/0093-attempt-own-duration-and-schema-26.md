@@ -1,6 +1,6 @@
 # ADR-0093 - An attempt records its own duration; event schema 26
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-29)
 **Date:** 2026-12-28
 
 ## Context
@@ -9,7 +9,7 @@
 the `attempt_started` and `attempt_finished` timestamps includes the wait for the slowest peer. Since #527
 `node_finished.duration_ms` is the node's own time, so a loop node could show 3 ms beside its only attempt's 3002 ms
 (#534). Readers derived attempt time from those timestamps. The maintainer chose a recorded value (D1 = A) in chat
-on 2026-12-28; the choice is to be confirmed in #534.
+on 2026-12-28; the owner accepted this ADR on 2026-12-29.
 
 ## Decision
 

@@ -61,7 +61,7 @@ progress and live delivery (ADR-0011). F1.4 adds deterministic read-only Gates
 (ADR-0012). F1.5 adds versioned Check Results with typed references,
 checked-input scope, duration and typed trace lookup (ADR-0013). F1.6 adds bounded
 node-local correction attempts with embedded Gates, typed feedback,
-and schema-6 attempt trace (ADR-0014); since event schema 26 a finished attempt records its own duration (ADR-0093, proposed). F1.7 adds explicit static units,
+and schema-6 attempt trace (ADR-0014); since event schema 26 a finished attempt records its own duration (ADR-0093). F1.7 adds explicit static units,
 Return Envelopes, immutable accepted runtime values/provenance and conservative
 shared-workspace Agent scheduling (ADR-0015). F1.8 adds opt-in Git-observed
 changed-files scope checking (ADR-0016; event schema 8). Shared files are not
