@@ -282,7 +282,8 @@ not a SIGTERM.
   `--include-unintegrated` adds worktrees with changes or commits found nowhere else and refs whose commit no other
   ref contains, so read the list first. Interrupted and running runs, and what no run of the store proves to be
   Tarmind's, stay. Exit codes: 0, 1 when something could not be removed, 2 usage, 4 `--repo` is not a Git
-  repository, 130 interrupted. States, reasons and the JSON form:
+  repository, 130 interrupted. Run it before `runs prune`: what a pruned run left is no longer proven and stays.
+  States, reasons and the JSON form:
   [F3.1 worktree cleanup](features/F3.1-worktree-cleanup.md).
 - `runs prune [--dry-run]` removes finished runs beyond the store's retention. Retention is off until you add, by
   hand, `"retention": {"max_runs": 0, "max_age_days": 0, "max_total_bytes": 0}` to `store.json` in the store

@@ -27,6 +27,7 @@ sandbox.
 | Safe ref names under `refs/tarmind/` | `refs.go` |
 | What a repository holds of runs, which refs hold a commit, deleting a ref of a run (`runs worktrees`, ADR-0095) | `survey.go` |
 | What an adopted worktree holds, read through a private index and object directory (ADR-0095) | `contents.go` |
+| The walk that finds what Git's listings leave out (ADR-0095) | `tree.go` |
 | Typed, actionable, Git-text-free errors | `errors.go` |
 | The single hardened Git runner | `internal/gitstate/run.go` |
 
@@ -36,6 +37,11 @@ sandbox.
   stored run records its process (ADR-0083); a read-only one never does. Add a
   new command to the table of `record_unix_test.go`. `Source.Recorder` is set by
   the caller per unit; this package knows no node and no record.
+  Exception: `DeleteRef` (`runs worktrees`) belongs to no running unit and no
+  run record is open for it, so it records nothing and is not in the table.
+- A read that decides what may be deleted goes through `inspect` and
+  `inspectionOptions` (`survey.go`), so that the repository's configuration
+  neither hides a difference nor starts a program.
 - Every Git call for a source runs under `Source.context(ctx)`, which passes the
   line endings of the source (ADR-0082 section 1a). A forgotten one fails
   silently, and only on Windows. Code that copies a `Source` must copy

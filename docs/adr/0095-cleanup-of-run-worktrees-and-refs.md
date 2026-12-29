@@ -25,13 +25,18 @@ may delete and for what it does when it does not know.
    a worktree the repository's own metadata names the directory back, as the removal at resume requires
    (ADR-0070). Anything else is listed with the reason and kept.
 5. Content that is held nowhere else is kept unless `--include-unintegrated` is given (D2 = A). That is, for a
-   worktree, any modified, untracked or ignored file, an index that differs from what was recorded, and a commit
-   that no ref holds; and for a ref, a commit that no ref outside `refs/tarmind/` contains. The flag covers only
-   such content. It does not widen what is proven to be ours.
+   worktree, any modified, untracked or ignored file, a FIFO, socket or device, an index that differs from what
+   was recorded, and a commit that no ref holds, the base commit included; and for a ref, a commit that no ref
+   outside `refs/tarmind/` contains. The flag covers only such content. It does not widen what is proven to be
+   ours: a worktree that holds an entry named `.git` below its root (a nested repository, another worktree, or
+   anything else of that name), or that cannot be read completely, is kept with or without the flag.
 6. Every removal repeats all of the checks while it holds the run lock, so that no resume starts in between. A ref
    is deleted only while it still has the value that was checked. A worktree is removed with the existing removal
    code and its guards (mounts, replaced directory, changed `.git` file). Tarmind never runs `git worktree prune`,
-   and never touches a branch, the index or a worktree that it cannot prove to be a run's.
+   and never touches a branch, the index or a worktree that it cannot prove to be a run's. The worktree is walked,
+   without following links and ignored directories included, when it is judged and again right before it is
+   removed. Git reads it with settings that the repository's configuration cannot change, and no command runs a
+   program that the configuration names.
 7. Every item has its own result. The exit status is non-zero when something that `--remove` set out to remove was
    not removed.
 8. Linux and macOS only, like worktree isolation itself; elsewhere the command says so and does nothing.
@@ -79,6 +84,12 @@ Cons:
 ### Negative / trade-offs
 
 - Worktrees and refs of runs that are no longer in the store, or in another store, are listed and stay.
+- A run whose recorded source directory is gone (a linked worktree that was removed, a renamed repository) keeps
+  its leftovers: nothing proves any longer that this repository is the one.
+- The source repository is identified by its path. A copy of the repository put at the recorded path is taken for
+  it, so removing from the copy removes the copy's refs of the run.
+- A worktree with a nested repository anywhere below it, for example one that a package manager cloned, is removed
+  by hand.
 - A merge that rewrites commits (squash, cherry-pick) leaves the run's commits uncontained, so its refs need
   `--include-unintegrated`.
 
