@@ -7,17 +7,15 @@ body:
     id: feature_id
     attributes:
       label: Feature ID
+      description: Optional. Leave empty if there is none yet.
       placeholder: F0.1
-    validations:
-      required: true
 
   - type: input
     id: spec
     attributes:
       label: Feature spec
+      description: Optional. Leave empty if there is none yet.
       placeholder: docs/features/F0.1-graph-definition-schema-v0.md
-    validations:
-      required: true
 
   - type: textarea
     id: objective

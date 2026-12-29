@@ -130,9 +130,12 @@ the branch for earlier feedback). A newer push to a pull request cancels its
 older run; on `main` every run completes.
 
 A `detect` job picks the jobs a pull request runs from the paths it changes. A
-change made only of Markdown files runs none, because no test or build reads
-Markdown. `check (linux-x64)` and `check (macos-arm64)` run for any other path
-outside `desktop/` and for `desktop/test/fixtures/`, which Go tests read. `desktop` runs for
+change made only of Markdown files runs none, except under `docs/roadmap/`,
+`docs/features/` and `docs/adr/`, which `scripts/roadmapcheck` reads: those run the
+two `check` jobs. `check (linux-x64)` and `check (macos-arm64)` also run for any
+other non-Markdown path outside `desktop/` and for `desktop/test/fixtures/`,
+`desktop/src/agentVerification.json` and `desktop/electron/knownProviderEnv.json`,
+which Go tests read. `desktop` runs for
 `desktop/`, the sidecar sources (`cmd/`, `internal/`, `go.mod`, `go.sum`,
 `Makefile`), `.agents/` and `.github/`. Pushes to `main`, manual runs and a
 failed `detect` run every job. A skipped job counts as passed for a required
@@ -177,8 +180,9 @@ no `serve`. It publishes nothing, uploads no artifact and uses no secret.
 
 `.github/workflows/ci-other-os.yml` runs `scripts/check.sh` on `windows-x64`
 (`windows-latest`), only when started by hand on a branch (Actions,
-`ci-other-os`, Run workflow). Windows is not yet a supported target because
-main does not pass there. Only that job checks out with LF line endings so
+`ci-other-os`, Run workflow). Windows is not a supported platform: Agent nodes and `runs resume` do not work there, and no validation record covers a run on Windows.
+The job is manual because it has not been
+observed green (below). Only that job checks out with LF line endings so
 `gofmt -l` means the same on every OS. The desktop shell stays outside this
 gate (`make desktop-check`).
 

@@ -53,15 +53,17 @@ a plain build. The package configuration is `electron-builder.cjs`
 is not a Node interpreter, takes no `NODE_OPTIONS` or `--inspect` switch and loads
 code from `app.asar` only (ADR-0030).
 
-Verified platforms:
+Platforms:
 
-| Platform | Status |
+| Platform | What was run |
 | --- | --- |
-| Linux (xvfb) | `npm run check` and `make desktop-e2e` |
-| Windows 11 | engine build, `npm run check`, and the full `e2e/demo.cjs` (with the Windows variant described below) |
-| macOS | not verified |
+| Linux | `npm run check` and `make desktop-e2e` under xvfb (also in CI) |
+| macOS arm64 | the `.dmg` built, installed and started from the Dock (`docs/validation/REL1-macos-dmg.md`); the app built from a checkout (`docs/validation/F2.14-desktop-agents.md`); CI builds and starts the package |
 
-Windows notes (Windows 11, Go 1.27, Node 24, real window, unattended): `go build`
+Windows is not a supported platform: Agent nodes and `runs resume` do not work there, and no validation record covers a run on Windows.
+
+Notes from one unattended run of the desktop checks on Windows 11 (Go 1.27, Node 24,
+real window); they are not a validation record and not a support claim. `go build`
 wrote `bin/tarmind.exe`, `npm ci` and `npm run check` passed, and `node e2e/demo.cjs`
 ran to the end (two consecutive runs). `e2e/demo.cjs` is platform-aware: the engine
 binary comes from `binaryName`, temporary paths from `os.tmpdir()`, and the
