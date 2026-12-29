@@ -268,10 +268,11 @@ function Open({ g, doc, onRun, onNew }: { g: GraphDocument; doc: DocState; onRun
         <div className="v2-banner warn" role="alert" data-testid="conflict-banner">
           <span>{t(doc.conflict.kind === 'changed' ? 'editor.conflict.changed' : doc.conflict.kind === 'gone' ? 'editor.conflict.gone' : 'editor.conflict.exists')}</span>
           <span className="row">
-            <Button size="sm" variant="primary" onClick={() => void g.keepMine()} data-testid="keep-mine">
+            {/* aria-disabled, not disabled: the pressed button keeps the keyboard focus. */}
+            <Button size="sm" variant="primary" aria-disabled={g.busy !== null || undefined} onClick={() => g.busy === null && void g.keepMine()} data-testid="keep-mine">
               {t('editor.keepMine')}
             </Button>
-            <Button size="sm" onClick={() => void g.reload()} disabled={doc.conflict.kind === 'gone'} data-testid="reload">
+            <Button size="sm" aria-disabled={g.busy !== null || undefined} onClick={() => g.busy === null && void g.reload()} disabled={doc.conflict.kind === 'gone'} data-testid="reload">
               {t('editor.reload')}
             </Button>
           </span>
