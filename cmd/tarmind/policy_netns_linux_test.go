@@ -236,6 +236,7 @@ func TestCommandWithoutNetworkThatIgnoresTheStopIsKilled(t *testing.T) {
 // roadmap: F3.9-AC15
 func TestEnforceWithoutNamespacesFailsPreflight(t *testing.T) {
 	requireNetworkNamespaces(t)
+	testenv.RequireNamespacePowers(t)
 	binary := buildGoldenBinary(t)
 	marker := filepath.Join(t.TempDir(), "started")
 	path := writeGraph(t, networkGraphText("touch "+marker, "{network: off}"))

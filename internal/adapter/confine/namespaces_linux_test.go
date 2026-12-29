@@ -175,6 +175,7 @@ func TestFilesOfACommandWithoutNetworkHaveTheUsersOwner(t *testing.T) {
 // back to the runner's.
 func TestNestedNamespacesGiveNoNetworkBack(t *testing.T) {
 	requireNetworkNamespaces(t)
+	testenv.RequireNamespacePowers(t)
 	command := exec.Command(selfExecutable)
 	command.Env = append([]string{roleVariable + "=" + roleNested}, listeners(t)...)
 	var output, failures bytes.Buffer
@@ -200,6 +201,7 @@ func TestNestedNamespacesGiveNoNetworkBack(t *testing.T) {
 // helper has to drop them.
 func TestRootStepWithoutNetworkHoldsNoCapability(t *testing.T) {
 	requireNetworkNamespaces(t)
+	testenv.RequireNamespacePowers(t)
 	output, err := inNewNamespace(roleRunner, listeners(t)).Output()
 	if err != nil {
 		t.Fatalf("%v: %s", err, exitText(err))
@@ -229,6 +231,7 @@ func exitText(err error) string {
 // roadmap: F3.9-AC8
 func TestWithoutNamespacesProbeFailsAndNothingStarts(t *testing.T) {
 	requireNetworkNamespaces(t)
+	testenv.RequireNamespacePowers(t)
 	output, err := inNewNamespace(roleExhausted, nil).Output()
 	if err != nil || strings.Contains(string(output), "ran") {
 		t.Fatalf("%v: %s%s", err, output, exitText(err))

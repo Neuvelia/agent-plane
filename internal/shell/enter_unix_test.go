@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -18,6 +19,10 @@ import (
 func TestDirectoryTheUserCannotEnterIsAStartFailure(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can enter every directory")
+	}
+	program, err := exec.LookPath("true") // /usr/bin on macOS
+	if err != nil {
+		t.Skip(err)
 	}
 	closed := t.TempDir()
 	if err := os.Chmod(closed, 0); err != nil {
@@ -31,7 +36,7 @@ func TestDirectoryTheUserCannotEnterIsAStartFailure(t *testing.T) {
 					t.Skip("this user can enter the directory, or it does not exist")
 				}
 				confiner := &fakeConfiner{}
-				node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "/bin/true", "cwd": directory}}
+				node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": program, "cwd": directory}}
 				_, err := (Executor{Confiner: confiner}).Run(context.Background(), Request{NodeID: "make", Node: node, Launch: policy})
 				var failure *ExecutionError
 				if !errors.As(err, &failure) || failure.Kind != FailureStart || !errors.Is(err, fs.ErrPermission) {
