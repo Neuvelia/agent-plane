@@ -2,7 +2,7 @@
  "definition": {
   "schema_version": 0,
   "id": "fix-issue",
-  "name": "Fix an issue",
+  "name": "AI fixes a bug",
   "metadata": {
    "layout": {
     "nodes": {
@@ -69,7 +69,7 @@
      "context_inputs": [
       "issue"
      ],
-     "prompt": "Start the coding agent on this issue? This may use a paid model."
+     "prompt": "Start the AI agent on this bug? This may use a paid model."
     },
     "outputs": {
      "decision": {
@@ -270,6 +270,58 @@
       "none",
       "worktree"
      ]
+    },
+    {
+     "id": "node.config.policy",
+     "key": "policy",
+     "kind": "group",
+     "fields": [
+      {
+       "id": "node.config.policy.paths",
+       "key": "paths",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "node.config.policy.paths.write",
+         "key": "write",
+         "kind": "path_list",
+         "item": {
+          "id": "node.config.policy.paths.write.item",
+          "kind": "string",
+          "format": "scope_pattern"
+         }
+        }
+       ]
+      },
+      {
+       "id": "node.config.policy.network",
+       "key": "network",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.shell",
+       "key": "shell",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.commands",
+       "key": "commands",
+       "kind": "list",
+       "item": {
+        "id": "node.config.policy.commands.item",
+        "kind": "string",
+        "format": "command"
+       }
+      }
+     ]
     }
    ],
    "outputs": [
@@ -304,6 +356,22 @@
       "default": 3,
       "min": 1,
       "max": 10
+     },
+     {
+      "id": "loop.baseline",
+      "key": "baseline",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "loop.baseline.require",
+        "key": "require",
+        "kind": "enum",
+        "required": true,
+        "enum": [
+         "red"
+        ]
+       }
+      ]
      }
     ],
     "gate": [
@@ -674,6 +742,16 @@
      "kind": "string"
     },
     {
+     "id": "shell.config.isolation",
+     "key": "isolation",
+     "kind": "enum",
+     "default": "none",
+     "enum": [
+      "none",
+      "worktree"
+     ]
+    },
+    {
      "id": "shell.config.env_allowlist",
      "key": "env_allowlist",
      "kind": "list",
@@ -716,6 +794,58 @@
      "key": "stdout_json",
      "kind": "bool",
      "default": false
+    },
+    {
+     "id": "node.config.policy",
+     "key": "policy",
+     "kind": "group",
+     "fields": [
+      {
+       "id": "node.config.policy.paths",
+       "key": "paths",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "node.config.policy.paths.write",
+         "key": "write",
+         "kind": "path_list",
+         "item": {
+          "id": "node.config.policy.paths.write.item",
+          "kind": "string",
+          "format": "scope_pattern"
+         }
+        }
+       ]
+      },
+      {
+       "id": "node.config.policy.network",
+       "key": "network",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.shell",
+       "key": "shell",
+       "kind": "enum",
+       "enum": [
+        "on",
+        "off"
+       ]
+      },
+      {
+       "id": "node.config.policy.commands",
+       "key": "commands",
+       "kind": "list",
+       "item": {
+        "id": "node.config.policy.commands.item",
+        "kind": "string",
+        "format": "command"
+       }
+      }
+     ]
     }
    ],
    "outputs": [
@@ -752,6 +882,22 @@
       "default": 3,
       "min": 1,
       "max": 10
+     },
+     {
+      "id": "loop.baseline",
+      "key": "baseline",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "loop.baseline.require",
+        "key": "require",
+        "kind": "enum",
+        "required": true,
+        "enum": [
+         "red"
+        ]
+       }
+      ]
      }
     ],
     "gate": [
@@ -1005,5 +1151,5 @@
   }
  },
  "status": "valid",
- "version": "sha256-v0:07aad8f7574a0d9d021eccaf0e3fca6a5afd1123ddd094721bbf7e9ede58c115"
+ "version": "sha256-v0:fedb1269c4b5a3c912f7120461bdb2e9898964de737b1fe7f5b96a574daed302"
 }

@@ -4,7 +4,7 @@ import (
 	"sort"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // nodeAccumulator accumulates the events of one node.

@@ -60,7 +60,7 @@ beforeEach(async () => {
   heldWrites = null
   grants = 0
   Object.assign(window, {
-    agentplane: {
+    tarmind: {
       request,
       recentGraphs: async () => [],
       touchRecent: async () => true,

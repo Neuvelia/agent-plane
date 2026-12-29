@@ -4,7 +4,7 @@ import { reduceAll } from '../src/reducer'
 import { filterEvents, runKpis, timeline } from '../src/insight'
 import type { ApEvent } from '../src/types'
 
-// Recorded from `agentplane run .agents/graphs/demo-vertical.yaml --approve approve
+// Recorded from `tarmind run .agents/graphs/demo-vertical.yaml --approve approve
 // --json --record-values` (event schema 10, ADR-0023).
 const withValues = valueEvents as unknown as ApEvent[]
 const withoutValues = withValues.filter((e) => e.type !== 'value_recorded')

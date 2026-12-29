@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/adapter/runexport"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/adapter/runexport"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // cancelledRun is a one-Shell-node run stopped by a run-scoped cancel with the

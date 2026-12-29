@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // isolatedCrash is a run killed after a was integrated and recorded and after b
@@ -390,7 +390,7 @@ func TestRunWithoutAnUnrecordedGraphOutputDoesNotFinish(t *testing.T) {
 }
 
 // F3.3-Q10: a human node that has yet to ask can be decided in advance, as in
-// agentplane run: without a terminal nobody could answer it later.
+// tarmind run: without a terminal nobody could answer it later.
 func TestHumanNodeThatHasYetToAskTakesADecision(t *testing.T) {
 	uncertain := func() *logBuilder { return newLog().start("review", "r1") }
 	decided := uncertain().ask("review", "r1").add("review", "r1", events.ApprovalDecided, events.ApprovalDecidedPayload{Decision: events.ApprovalApproved})

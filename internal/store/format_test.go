@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func TestStoreJSONIsCreatedLazilyOnFirstWrite(t *testing.T) {

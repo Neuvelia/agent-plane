@@ -2,7 +2,7 @@
 
 ## Project mission
 
-AgentPlane is a local-first execution and control plane for AI coding agents.
+Tarmind is a local-first execution and control plane for AI coding agents.
 
 The product is not an agent framework and not a generic workflow builder. It orchestrates existing agents and deterministic tools, records their execution, validates outputs, retries the smallest failed unit, and exposes evidence for debugging and human approval.
 
@@ -32,11 +32,13 @@ that are still partial.
 Phase 0: Execution Core is implemented on `main` through F0.7. F1.1 Agent
 Adapter Contract and F1.2 installed-Codex execution are implemented, including
 Git-derived evidence and a verified real CLI smoke. F1.2b adds an installed
-Claude Code adapter (ADR-0051; file tools only, no Bash in v1) built and tested
-against a fake CLI only; the spike and real smoke are NOT RUN
-(`docs/validation/F1.2b-claude-code-spike.md`,
+Claude Code adapter (ADR-0051; file tools only, no Bash in v1). Its automated tests
+use a fake CLI. The owner ran one graph with the real CLI and an API key by hand on
+macOS on 2026-12-21, from the desktop app and from the CLI, without recording the CLI
+version or run IDs (`docs/validation/F2.14-desktop-agents.md`). The spike and the real
+smoke are NOT RUN (`docs/validation/F1.2b-claude-code-spike.md`,
 `docs/validation/F1.2b-claude-code-smoke.md`). F1.2d adds an installed Cursor CLI
-adapter (ADR-0053; Read/Write only, Shell and MCP denied) in the same state:
+adapter (ADR-0053; Read/Write only, Shell and MCP denied), tested with a
 fake CLI only, spike and smoke NOT RUN
 (`docs/validation/F1.2d-cursor-cli-spike.md`,
 `docs/validation/F1.2d-cursor-cli-smoke.md`). F1.2c adds an installed Gemini CLI
@@ -228,7 +230,7 @@ Do not log secrets. Do not silently widen filesystem or process permissions.
 Expected high-level layout:
 
 ```text
-cmd/agentplane/          CLI entrypoint
+cmd/tarmind/             CLI entrypoint
 internal/domain/         graph (schema, validation, bindings), events and run vocabulary
 internal/adapter/        YAML graph parsing and edit operations, system clock and IDs
 internal/app/            application services shared by the engine (trace collector)
@@ -587,7 +589,7 @@ Tests:
 ## Clean architecture rules
 
 Layers, inside out: domain -> application -> adapters / delivery -> composition
-root (`cmd/agentplane`).
+root (`cmd/tarmind`).
 
 - R1 Dependencies point inward only. Domain imports nothing from this project
   and only the standard library. Application imports domain and never an
@@ -606,18 +608,18 @@ root (`cmd/agentplane`).
 - R6 Only domain and application decide state transitions, retries and
   acceptance. Adapters report facts. The API and CLI observe and steer through
   use cases and contain no scheduling or business rules.
-- R7 `cmd/agentplane` is the only composition root: it builds concrete adapters
+- R7 `cmd/tarmind` is the only composition root: it builds concrete adapters
   and wires them into use cases. `main` stays thin.
 - R8 No global mutable state, no side-effecting `init()`, no import cycles.
   Dependencies are passed explicitly.
 - R9 Export the minimum. Anything not used outside its package is unexported.
 
-The current package layout predates these rules (for example `agent` and `gate`
-import `runtime`). Until the layered refactor lands, new code must not add
-violations of R1-R9, and any move toward the target layout needs a plan and an
-ADR (see `prompts/refactor-clean-architecture.md`). Enforcement
-(architecture test, `golangci-lint` config, metrics script) is introduced by
-that refactor; until then reviewers check these rules by hand.
+New code must not add violations of R1-R9, and any move toward the target layout
+needs a plan and an ADR (see `prompts/refactor-clean-architecture.md`).
+`internal/archtest` enforces the dependency rules; the violations that remain are
+listed in its `baseline.txt`, which may only shrink. `.golangci.yml` holds the lint
+rules, and `scripts/metrics.sh` reports the size and complexity metrics. Reviewers
+check the other rules by hand.
 
 ## Git and commit discipline
 

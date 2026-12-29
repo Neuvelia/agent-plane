@@ -1,0 +1,20 @@
+Usage: tarmind <command> [flags]
+
+Commands:
+  graph validate     Check a graph file without running it
+  graph permissions  Report what a graph requests and what this machine can enforce
+  graph import       Translate an agentctl v1 file into a graph
+  run                Run a graph file
+  runs list          List stored runs
+  runs show          Show the events of a stored run
+  runs resume        Continue an interrupted run
+  runs orphans       Report or stop processes a run left behind
+  runs prune         Remove runs past the store's retention
+  runs export        Export a finished run as JSON or CSV
+  serve              Start the loopback API for local clients
+  adapters           List the supported Agent adapters
+  self-check         Check that the runner works on this machine
+  version            Print the version (also --version)
+  help               Show help for a command (also -h, --help)
+
+Run "tarmind <command> --help" for the flags of a command.

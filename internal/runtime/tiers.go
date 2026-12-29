@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // tierLadder is one node's position on its loop's tiers (F1.6b, ADR-0066

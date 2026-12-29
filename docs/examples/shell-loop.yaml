@@ -1,6 +1,6 @@
 # F1.6a / ADR-0018: a Shell producer with a bounded correction loop.
 # "flaky" reports ready=false on attempt 1 and ready=true on attempt 2 using the
-# reserved AGENTPLANE_ATTEMPT variable; "fast" is an independent branch that is
+# reserved TARMIND_ATTEMPT variable; "fast" is an independent branch that is
 # never re-run. No LLM is involved.
 schema_version: 0
 id: shell-loop-demo
@@ -19,7 +19,7 @@ nodes:
       command: /bin/sh
       args:
         - -c
-        - 'if [ "$AGENTPLANE_ATTEMPT" = 1 ]; then echo "{\"ready\":false}"; else echo "{\"ready\":true}"; fi'
+        - 'if [ "$TARMIND_ATTEMPT" = 1 ]; then echo "{\"ready\":false}"; else echo "{\"ready\":true}"; fi'
       stdout_json: true
     outputs:
       json: {type: json, required: true}

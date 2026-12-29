@@ -4,7 +4,7 @@ import { sha256Hex } from './hash'
 import type { Op, OpError, OpenResponse, SaveOutcome, StatResponse, ValidateResponse } from './types'
 
 // Thin wrappers over the preload bridge for the graph document API (ADR-0021).
-const bridge = () => window.agentplane
+const bridge = () => window.tarmind
 
 interface ErrorBody {
   error?: { code?: string; message?: string }

@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 const (

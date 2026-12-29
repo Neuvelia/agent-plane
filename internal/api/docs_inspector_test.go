@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph/edit"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph/edit"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // testCatalogue stands in for the composition root's catalogue: the API never

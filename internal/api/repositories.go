@@ -11,7 +11,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 const (

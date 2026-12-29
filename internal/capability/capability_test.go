@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/adaptertest"
-	"agentplane/internal/agent/codex"
-	"agentplane/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/adaptertest"
+	"github.com/Neuvelia/tarmind/internal/agent/codex"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 )
 
 // absent is a Git path that never exists, so tests about adapters start no
 // Git process.
-const absent = "/nonexistent/agentplane-capability-test/git"
+const absent = "/nonexistent/tarmind-capability-test/git"
 
 func requirePOSIX(t *testing.T) {
 	t.Helper()

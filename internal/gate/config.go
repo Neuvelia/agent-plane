@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"agentplane/internal/domain/graph"
-	scoperules "agentplane/internal/domain/scope"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	scoperules "github.com/Neuvelia/tarmind/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 type config struct {

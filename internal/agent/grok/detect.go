@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // versionPattern matches `grok --version`.

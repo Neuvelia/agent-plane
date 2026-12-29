@@ -90,7 +90,7 @@ export function useRunStream(runId: string): RunStream {
       setStoreStatus(d.run.status)
       // An engine that is not there ends the stream too, which says so.
     }, () => undefined)
-    const stop = window.agentplane.subscribe(
+    const stop = window.tarmind.subscribe(
       runId,
       (e) => {
         pending.push(e)

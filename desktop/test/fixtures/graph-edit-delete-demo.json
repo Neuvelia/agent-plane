@@ -1,8 +1,8 @@
 {
  "status": 200,
  "body": {
-  "text": "# Phase 2 vertical slice demo (F1.6a, F2.10): two independent branches run\n# concurrently, \"flaky\" is rejected by its Gate on attempt 1 and retried alone,\n# then a human node waits for approval before \"apply\" runs. No LLM involved.\n#   agentplane run .agents/graphs/demo-vertical.yaml --approve approve --watch\nschema_version: 0\nid: demo-vertical\ninputs: {}\nnodes:\n  fast:\n    type: shell\n    config:\n      command: /usr/bin/printf\n      args: [\"fast branch done\"]\n    outputs:\n      stdout: {type: string, required: true}\n  approve:\n    type: human\n    config:\n      prompt: Both branches are green. Approve applying the result?\n      context_inputs: [summary]\n    inputs:\n      summary: {type: string, required: true}\n      evidence: {type: json, required: true}\n    outputs:\n      decision: {type: string, required: true}\n  apply:\n    type: shell\n    config:\n      command: /usr/bin/printf\n      args: [\"applied\\n\"]\n    inputs:\n      decision: {type: string, required: true}\nedges:\n  - {from: fast.outputs.stdout, to: approve.inputs.summary}\n  - {from: approve.outputs.decision, to: apply.inputs.decision}\noutputs: {}\n",
-  "hash": "f9853330d62659f60a769f1354f74658974a015a14b352e519334351b8bd699e",
+  "text": "# Phase 2 vertical slice demo (F1.6a, F2.10): two independent branches run\n# concurrently, \"flaky\" is rejected by its Gate on attempt 1 and retried alone,\n# then a human node waits for approval before \"apply\" runs. No LLM involved.\n#   tarmind run .agents/graphs/demo-vertical.yaml --approve approve --watch\nschema_version: 0\nid: demo-vertical\ninputs: {}\nnodes:\n  fast:\n    type: shell\n    config:\n      command: /usr/bin/printf\n      args: [\"fast branch done\"]\n    outputs:\n      stdout: {type: string, required: true}\n  approve:\n    type: human\n    config:\n      prompt: Both branches are green. Approve applying the result?\n      context_inputs: [summary]\n    inputs:\n      summary: {type: string, required: true}\n      evidence: {type: json, required: true}\n    outputs:\n      decision: {type: string, required: true}\n  apply:\n    type: shell\n    config:\n      command: /usr/bin/printf\n      args: [\"applied\\n\"]\n    inputs:\n      decision: {type: string, required: true}\nedges:\n  - {from: fast.outputs.stdout, to: approve.inputs.summary}\n  - {from: approve.outputs.decision, to: apply.inputs.decision}\noutputs: {}\n",
+  "hash": "71e0a78ad6a9420bbe3dedda5f515034c570fe99efda03b8f8f6bb6829dd12e6",
   "version": "sha256-v0:7fb0f6f579016abc85acba954e2cbb93ae165f36cd1b2fc4c9cc772c4d62e147",
   "definition": {
    "schema_version": 0,
@@ -99,6 +99,497 @@
     "index": 0,
     "op": "remove_node"
    }
-  ]
+  ],
+  "node_types": {
+   "human": {
+    "config": [
+     {
+      "id": "human.config.prompt",
+      "key": "prompt",
+      "kind": "text",
+      "max_bytes": 1024
+     },
+     {
+      "id": "human.config.context_inputs",
+      "key": "context_inputs",
+      "kind": "list",
+      "max_items": 8,
+      "item": {
+       "id": "human.config.context_inputs.item",
+       "kind": "input_name",
+       "input_types": [
+        "string"
+       ]
+      }
+     },
+     {
+      "id": "human.config.on_reject",
+      "key": "on_reject",
+      "kind": "enum",
+      "default": "fail",
+      "enum": [
+       "fail",
+       "continue"
+      ]
+     }
+    ],
+    "outputs": [
+     {
+      "name": "decision",
+      "type": "string",
+      "required": true
+     }
+    ],
+    "outputs_locked": true
+   },
+   "shell": {
+    "config": [
+     {
+      "id": "shell.config.command",
+      "key": "command",
+      "kind": "string",
+      "required": true,
+      "format": "nonempty"
+     },
+     {
+      "id": "shell.config.args",
+      "key": "args",
+      "kind": "list",
+      "item": {
+       "id": "shell.config.args.item",
+       "kind": "string"
+      }
+     },
+     {
+      "id": "shell.config.cwd",
+      "key": "cwd",
+      "kind": "string"
+     },
+     {
+      "id": "shell.config.isolation",
+      "key": "isolation",
+      "kind": "enum",
+      "default": "none",
+      "enum": [
+       "none",
+       "worktree"
+      ]
+     },
+     {
+      "id": "shell.config.env_allowlist",
+      "key": "env_allowlist",
+      "kind": "list",
+      "item": {
+       "id": "shell.config.env_name",
+       "kind": "string",
+       "format": "env_name"
+      }
+     },
+     {
+      "id": "shell.config.env",
+      "key": "env",
+      "kind": "map"
+     },
+     {
+      "id": "shell.config.input_env",
+      "key": "input_env",
+      "kind": "map",
+      "item": {
+       "id": "shell.config.env_name",
+       "kind": "string",
+       "format": "env_name"
+      },
+      "input_types": [
+       "string"
+      ]
+     },
+     {
+      "id": "shell.config.secret_env",
+      "key": "secret_env",
+      "kind": "map",
+      "item": {
+       "id": "shell.config.secret_name",
+       "kind": "string",
+       "format": "secret_name"
+      }
+     },
+     {
+      "id": "shell.config.stdout_json",
+      "key": "stdout_json",
+      "kind": "bool",
+      "default": false
+     },
+     {
+      "id": "node.config.policy",
+      "key": "policy",
+      "kind": "group",
+      "fields": [
+       {
+        "id": "node.config.policy.paths",
+        "key": "paths",
+        "kind": "group",
+        "fields": [
+         {
+          "id": "node.config.policy.paths.write",
+          "key": "write",
+          "kind": "path_list",
+          "item": {
+           "id": "node.config.policy.paths.write.item",
+           "kind": "string",
+           "format": "scope_pattern"
+          }
+         }
+        ]
+       },
+       {
+        "id": "node.config.policy.network",
+        "key": "network",
+        "kind": "enum",
+        "enum": [
+         "on",
+         "off"
+        ]
+       },
+       {
+        "id": "node.config.policy.shell",
+        "key": "shell",
+        "kind": "enum",
+        "enum": [
+         "on",
+         "off"
+        ]
+       },
+       {
+        "id": "node.config.policy.commands",
+        "key": "commands",
+        "kind": "list",
+        "item": {
+         "id": "node.config.policy.commands.item",
+         "kind": "string",
+         "format": "command"
+        }
+       }
+      ]
+     }
+    ],
+    "outputs": [
+     {
+      "name": "stdout",
+      "type": "string"
+     },
+     {
+      "name": "stderr",
+      "type": "string"
+     },
+     {
+      "name": "exit_code",
+      "type": "number"
+     },
+     {
+      "name": "json",
+      "type": "json",
+      "requires": [
+       {
+        "key": "stdout_json",
+        "equals": "true"
+       }
+      ]
+     }
+    ],
+    "outputs_locked": false,
+    "loop": {
+     "fields": [
+      {
+       "id": "loop.max_attempts",
+       "key": "max_attempts",
+       "kind": "int",
+       "default": 3,
+       "min": 1,
+       "max": 10
+      },
+      {
+       "id": "loop.baseline",
+       "key": "baseline",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "loop.baseline.require",
+         "key": "require",
+         "kind": "enum",
+         "required": true,
+         "enum": [
+          "red"
+         ]
+        }
+       ]
+      }
+     ],
+     "gate": [
+      {
+       "id": "gate.config.check_id",
+       "key": "check_id",
+       "kind": "string",
+       "required": true,
+       "max_bytes": 256,
+       "format": "not_blank"
+      },
+      {
+       "id": "gate.config.kind",
+       "key": "kind",
+       "kind": "enum",
+       "required": true,
+       "enum": [
+        "command",
+        "json_predicate",
+        "reported_file_scope",
+        "test_command"
+       ]
+      },
+      {
+       "id": "gate.config.command",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "gate.config.command.command",
+         "key": "command",
+         "kind": "string",
+         "required": true,
+         "locked": {
+          "value": "/usr/bin/diff",
+          "reason": "a command Gate compares two inputs with /usr/bin/diff only"
+         }
+        },
+        {
+         "id": "gate.config.command.cwd",
+         "key": "cwd",
+         "kind": "string",
+         "required": true,
+         "format": "clean_absolute_path"
+        },
+        {
+         "id": "gate.config.command.left_input",
+         "key": "left_input",
+         "kind": "input_name",
+         "required": true,
+         "input_types": [
+          "string"
+         ],
+         "input_required": true
+        },
+        {
+         "id": "gate.config.command.right_input",
+         "key": "right_input",
+         "kind": "input_name",
+         "required": true,
+         "input_types": [
+          "string"
+         ],
+         "input_required": true
+        }
+       ],
+       "requires": [
+        {
+         "key": "kind",
+         "equals": "command"
+        }
+       ]
+      },
+      {
+       "id": "gate.config.json_predicate",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "gate.config.json_predicate.input",
+         "key": "input",
+         "kind": "input_name",
+         "required": true,
+         "input_types": [
+          "json"
+         ],
+         "input_required": true
+        },
+        {
+         "id": "gate.config.json_predicate.field",
+         "key": "field",
+         "kind": "list",
+         "required": true,
+         "item": {
+          "id": "gate.config.json_predicate.field.item",
+          "kind": "string",
+          "format": "nonempty"
+         }
+        },
+        {
+         "id": "gate.config.json_predicate.operator",
+         "key": "operator",
+         "kind": "enum",
+         "required": true,
+         "enum": [
+          "eq",
+          "ne"
+         ]
+        },
+        {
+         "id": "gate.config.json_predicate.expected",
+         "key": "expected",
+         "kind": "scalar",
+         "required": true,
+         "excludes": [
+          {
+           "key": "expected_json"
+          }
+         ]
+        },
+        {
+         "id": "gate.config.json_predicate.expected_json",
+         "key": "expected_json",
+         "kind": "string",
+         "required": true,
+         "format": "json_scalar",
+         "excludes": [
+          {
+           "key": "expected"
+          }
+         ]
+        }
+       ],
+       "requires": [
+        {
+         "key": "kind",
+         "equals": "json_predicate"
+        }
+       ]
+      },
+      {
+       "id": "gate.config.reported_file_scope",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "gate.config.reported_file_scope.input",
+         "key": "input",
+         "kind": "input_name",
+         "required": true,
+         "input_types": [
+          "json"
+         ],
+         "input_required": true
+        },
+        {
+         "id": "gate.config.reported_file_scope.allowed_paths",
+         "key": "allowed_paths",
+         "kind": "path_list",
+         "required": true,
+         "item": {
+          "id": "gate.config.reported_file_scope.allowed_paths.item",
+          "kind": "string",
+          "format": "relative_path"
+         }
+        }
+       ],
+       "requires": [
+        {
+         "key": "kind",
+         "equals": "reported_file_scope"
+        }
+       ]
+      },
+      {
+       "id": "gate.config.test_command",
+       "kind": "group",
+       "fields": [
+        {
+         "id": "gate.config.test_command.command",
+         "key": "command",
+         "kind": "string",
+         "required": true,
+         "format": "nonempty"
+        },
+        {
+         "id": "gate.config.test_command.args",
+         "key": "args",
+         "kind": "list",
+         "item": {
+          "id": "gate.config.test_command.args.item",
+          "kind": "string"
+         }
+        },
+        {
+         "id": "gate.config.test_command.cwd",
+         "key": "cwd",
+         "kind": "string",
+         "required": true,
+         "format": "clean_absolute_path"
+        },
+        {
+         "id": "gate.config.test_command.env_allowlist",
+         "key": "env_allowlist",
+         "kind": "list",
+         "item": {
+          "id": "gate.config.test_command.env_name",
+          "kind": "string",
+          "format": "env_name"
+         }
+        },
+        {
+         "id": "gate.config.test_command.env",
+         "key": "env",
+         "kind": "map"
+        },
+        {
+         "id": "gate.config.test_command.side_effects",
+         "key": "side_effects",
+         "kind": "enum",
+         "required": true,
+         "enum": [
+          "none",
+          "workspace_writes"
+         ]
+        },
+        {
+         "id": "gate.config.test_command.input",
+         "key": "input",
+         "kind": "input_name",
+         "required": true,
+         "input_types": [
+          "string",
+          "json"
+         ],
+         "input_required": true
+        }
+       ],
+       "requires": [
+        {
+         "key": "kind",
+         "equals": "test_command"
+        }
+       ]
+      }
+     ],
+     "gate_kinds": [
+      "command",
+      "json_predicate",
+      "reported_file_scope",
+      "test_command"
+     ]
+    }
+   }
+  },
+  "node_info": {
+   "apply": {
+    "known_type": true,
+    "advanced": [],
+    "independent_of": []
+   },
+   "approve": {
+    "known_type": true,
+    "advanced": [],
+    "independent_of": []
+   },
+   "fast": {
+    "known_type": true,
+    "advanced": [],
+    "independent_of": []
+   }
+  }
  }
 }

@@ -9,7 +9,7 @@ import { demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
 import { en } from '../src/i18n/en'
 
-// demo-approve.json: recorded `agentplane run .agents/graphs/demo-vertical.yaml --approve approve --json`.
+// demo-approve.json: recorded `tarmind run .agents/graphs/demo-vertical.yaml --approve approve --json`.
 const approve = approveEvents as unknown as ApEvent[]
 const started = approve.find((e) => e.type === 'node_started' && e.node_id === 'fast')!
 const abandoned: ApEvent = { ...started, sequence: 1000, type: 'executor_abandoned', payload: { reason: 'node_timeout', bound_ms: 7000 } }

@@ -1,9 +1,0 @@
-Usage: agentplane graph permissions PATH [flags]
-
-Report what a graph requests and what this machine can enforce.
-
-Flags:
-  --json
-        emit one JSON document
-  -h, --help
-        Show this help.

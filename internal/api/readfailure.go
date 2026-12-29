@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"agentplane/internal/store"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 // codeUnsupportedSchema is the stable error code of a run written by a newer

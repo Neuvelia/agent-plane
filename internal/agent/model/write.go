@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	tempPattern              = ".agentplane-edit-*.tmp"
+	tempPattern              = ".tarmind-edit-*.tmp"
 	backupSuffix             = ".bak.tmp"
 	newDirMode   fs.FileMode = 0o755
 	// defaultMode stages a new file with 0666 less the process umask, so that

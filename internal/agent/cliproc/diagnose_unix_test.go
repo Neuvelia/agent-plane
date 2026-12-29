@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // failCall is what a fake fail function was called with.

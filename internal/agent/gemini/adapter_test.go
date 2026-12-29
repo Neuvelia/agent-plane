@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/proctree"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func gitTest(t *testing.T, dir string, args ...string) {
@@ -546,7 +546,7 @@ func assertEnvironment(t *testing.T, path string) {
 }
 
 func TestEnvironmentRefsAreValidated(t *testing.T) {
-	for _, refs := range [][]string{{"MISSING_AGENTPLANE_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"GEMINI_CLI_HOME"}, {"GEMINI_CLI_SYSTEM_SETTINGS_PATH"}, {"GEMINI_CLI_SYSTEM_DEFAULTS_PATH"}} {
+	for _, refs := range [][]string{{"MISSING_TARMIND_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"GEMINI_CLI_HOME"}, {"GEMINI_CLI_SYSTEM_SETTINGS_PATH"}, {"GEMINI_CLI_SYSTEM_DEFAULTS_PATH"}} {
 		if _, err := environment(refs); err == nil {
 			t.Fatalf("refs accepted %v", refs)
 		}

@@ -42,7 +42,7 @@ func TestGitDoesNotOfferANewStore(t *testing.T) {
 		return string(out)
 	}
 	run("init", "-q")
-	s := Store{Dir: filepath.Join(root, ".agentplane", "runs")}
+	s := Store{Dir: filepath.Join(root, ".tarmind", "runs")}
 	write(t, s, runA, started(runA, time.Now().UTC()))
 	if out := run("status", "--porcelain", "--untracked-files=all"); out != "" {
 		t.Errorf("git offers store files:\n%s", out)
@@ -54,10 +54,10 @@ func TestNewStoreIgnoreFileGoesToTheDirectoryCreatedForIt(t *testing.T) {
 		existing, dir, want string
 		absent              []string
 	}{
-		"new .agentplane":      {dir: ".agentplane/runs", want: ".agentplane", absent: []string{".agentplane/runs/.gitignore"}},
-		"existing .agentplane": {existing: ".agentplane", dir: ".agentplane/runs", want: ".agentplane/runs", absent: []string{".agentplane/.gitignore"}},
-		"custom directory":     {dir: "history", want: "history", absent: []string{".gitignore"}},
-		"nested custom":        {dir: "out/history", want: "out/history", absent: []string{"out/.gitignore", ".gitignore"}},
+		"new .tarmind":      {dir: ".tarmind/runs", want: ".tarmind", absent: []string{".tarmind/runs/.gitignore"}},
+		"existing .tarmind": {existing: ".tarmind", dir: ".tarmind/runs", want: ".tarmind/runs", absent: []string{".tarmind/.gitignore"}},
+		"custom directory":  {dir: "history", want: "history", absent: []string{".gitignore"}},
+		"nested custom":     {dir: "out/history", want: "out/history", absent: []string{"out/.gitignore", ".gitignore"}},
 	} {
 		for entry, create := range map[string]func(Store) error{
 			"check": Store.Check,

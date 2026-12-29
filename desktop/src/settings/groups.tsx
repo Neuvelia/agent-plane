@@ -67,7 +67,7 @@ function ProfileNameRow() {
 }
 
 // Execution defaults: the default max concurrency is main's setting passed to
-// `agentplane serve` (F2.5i); the retry budget and workspace are graph fields
+// `tarmind serve` (F2.5i); the retry budget and workspace are graph fields
 // and show today's values, read only.
 export function ExecutionGroup({ view, execution, ring, onRingEnd }: Ring & { view: CapabilityView; execution: ExecutionSettingsState }) {
   const { t } = useI18n()
@@ -102,7 +102,7 @@ export function EngineGroup({ view, lost, ring, onRingEnd }: Ring & { view: Capa
   const label = state === 'ok' ? t('settings.engine.connected') : state === 'checking' ? t('welcome.checking') : t('settings.engine.lost')
   return (
     <Group id="engine" title={t('settings.nav.engine')} ring={ring} onRingEnd={onRingEnd} testId="settings-engine">
-      <Row title={t('settings.engine.status')} hint="agentplane serve · 127.0.0.1" hintMono>
+      <Row title={t('settings.engine.status')} hint="tarmind serve · 127.0.0.1" hintMono>
         <span className={`st-pill ${state}`} data-testid="engine-status" data-state={state}>
           <span className="dot" aria-hidden="true" />
           {label}

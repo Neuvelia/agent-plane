@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
-	"agentplane/internal/fields/fieldstest"
-	"agentplane/internal/gate"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/fields/fieldstest"
+	"github.com/Neuvelia/tarmind/internal/gate"
 )
 
 // validateOne runs graph.Validate on a graph holding n and returns the

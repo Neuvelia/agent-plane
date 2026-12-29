@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // writeVerbatim creates name under dir through a \\?\ path, which keeps the

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sort"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // logRedactor keeps the undecidable tail of each byte stream until a later

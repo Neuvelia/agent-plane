@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // keyTargetName names the endpoint key in a scan finding.

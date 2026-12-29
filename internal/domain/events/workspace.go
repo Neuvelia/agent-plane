@@ -56,7 +56,7 @@ const (
 
 var (
 	workspaceSHA  = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
-	workspaceRef  = regexp.MustCompile(`^refs/agentplane/[A-Za-z0-9/_-]+$`)
+	workspaceRef  = regexp.MustCompile(`^refs/tarmind/[A-Za-z0-9/_-]+$`)
 	workspaceErrC = regexp.MustCompile(`^[a-z][a-z_]{0,63}$`)
 )
 
@@ -191,10 +191,10 @@ func (p WorkspacePreparedPayload) Validate() error {
 	return nil
 }
 
-// Validate checks that the refs are under refs/agentplane and the commits are full ids.
+// Validate checks that the refs are under refs/tarmind and the commits are full ids.
 func (p WorkspaceIntegratedPayload) Validate() error {
 	if !validWorkspaceRef(p.UnitRef) || !validWorkspaceRef(p.IntegratedRef) {
-		return errors.New("workspace refs must be under refs/agentplane")
+		return errors.New("workspace refs must be under refs/tarmind")
 	}
 	if !validWorkspaceSHA(p.UnitCommit) || !validWorkspaceSHA(p.IntegratedCommit) {
 		return errors.New("workspace commits must be full commit ids")
@@ -205,7 +205,7 @@ func (p WorkspaceIntegratedPayload) Validate() error {
 // Validate checks the refs, commits and bounded sorted paths; a conflict names at least one path.
 func (p WorkspaceConflictPayload) Validate() error {
 	if !validWorkspaceRef(p.UnitRef) {
-		return errors.New("workspace unit_ref must be under refs/agentplane")
+		return errors.New("workspace unit_ref must be under refs/tarmind")
 	}
 	if !validWorkspaceSHA(p.UnitCommit) || !validWorkspaceSHA(p.TipCommit) {
 		return errors.New("workspace commits must be full commit ids")

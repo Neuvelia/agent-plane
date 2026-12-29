@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"strings"
 
-	domainrun "agentplane/internal/domain/run"
+	domainrun "github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // GuardResolver resolves the Git control locations of a worktree root. The

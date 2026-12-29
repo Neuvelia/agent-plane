@@ -13,7 +13,7 @@ import (
 	"regexp"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 const (
@@ -45,7 +45,7 @@ var ErrRunStarting = errors.New("run is starting: no durable event yet")
 type UnsupportedSchemaError struct{ Version int }
 
 func (e *UnsupportedSchemaError) Error() string {
-	return fmt.Sprintf("unsupported event schema version %d (this build reads up to %d); upgrade agentplane to read this run", e.Version, events.SchemaVersion)
+	return fmt.Sprintf("unsupported event schema version %d (this build reads up to %d); upgrade tarmind to read this run", e.Version, events.SchemaVersion)
 }
 
 var runIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)

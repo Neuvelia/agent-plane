@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // secretEnvScan carries one node's secret_env state across its entries.
@@ -55,7 +55,7 @@ func (v *definitionValidator) validateNodeSecretEnv(nodeID string, node NodeDefi
 // declared one; a collision is reported but the assignment still counts.
 func (v *definitionValidator) validateSecretEnvEntry(scan *secretEnvScan, index int, variable string) (string, bool) {
 	if !secrets.ValidEnvName(variable) {
-		v.error("E_SECRET_ENV_NAME_INVALID", fmt.Sprintf("node %s: secret_env entry %d has an invalid variable name", quotedKey(scan.nodeID), index), scan.loc, "use a non-empty name without '=' that is not AGENTPLANE_ATTEMPT")
+		v.error("E_SECRET_ENV_NAME_INVALID", fmt.Sprintf("node %s: secret_env entry %d has an invalid variable name", quotedKey(scan.nodeID), index), scan.loc, "use a non-empty name without '=' that is not TARMIND_ATTEMPT")
 		return "", false
 	}
 	if other, dup := scan.seen[strings.ToUpper(variable)]; dup {

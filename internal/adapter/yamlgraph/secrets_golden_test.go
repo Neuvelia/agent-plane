@@ -7,13 +7,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 )
 
 // Pinned on main before the additive secrets fields existed. A graph without
 // them must keep its normalized bytes and its semantic hash exactly.
+// demo-vertical was pinned again by ADR-0092: its script names TARMIND_ATTEMPT.
 var secretsAbsentGolden = map[string]struct{ Marshal, Semantic string }{
-	"demo-vertical.yaml":  {"0b1e58205741205b9565759b21ac3d8a2bb9b71791f8271c7c0349c4d8bbb00e", "sha256-v0:27fe87371c77b373a16f0ff07310c3812ede2ed3d9e4e8ab8b7f13a78a885c08"},
+	"demo-vertical.yaml":  {"7b6d6401f7dd5764029291dc403cb79c0f6e1a8645cb77f9e73abddd1cbee833", "sha256-v0:39f524884ad919c8ca877286c8d00d0c4a0f5a9605e2e7b4ee35b85f967e20eb"},
 	"hello-parallel.yaml": {"3ef09602ec5f741f85b944f0de6d42196dbffdebf2e6422e3706eb5976844a58", "sha256-v0:397ec99bf8ba80835955967cd7470b4227f56a8cdb46a7ed049f012034529010"},
 	"phase0-cli.yaml":     {"ec805370a519e9af0aab0a06a39b765101a5416afd43a16a87f23151bc6a7661", "sha256-v0:4c2397b3eb18f5efb48c7962f26eb5046399cbbee8f55eb2e0f55edf1fa1e4bb"},
 }

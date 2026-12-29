@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/domain/secrets"
-	"agentplane/internal/gitstate"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // An Agent's paths.write (F3.9a T7), with real Git worktrees and a fake
@@ -225,7 +225,7 @@ func TestIsolatedAgentOutOfScopeWriteIsNotIntegrated(t *testing.T) {
 	if len(iso.Units) != 1 || iso.Units[0].NodeID != "a" {
 		t.Fatalf("units = %+v, want only the sibling's ref", iso.Units)
 	}
-	if refs := isoGit(t, src, "for-each-ref", "--format=%(refname)", "refs/agentplane"); strings.Count(refs, "/units/") != 1 {
+	if refs := isoGit(t, src, "for-each-ref", "--format=%(refname)", "refs/tarmind"); strings.Count(refs, "/units/") != 1 {
 		t.Fatalf("refs = %q, want one unit ref", refs)
 	}
 	sibling, _ := nodeOf(result, "a")

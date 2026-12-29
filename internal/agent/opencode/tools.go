@@ -3,8 +3,8 @@ package opencode
 import (
 	"encoding/json"
 
-	"agentplane/internal/agent/cliproc"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // toolCall is the public part of a tool record: never its input or output,

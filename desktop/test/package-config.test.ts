@@ -23,8 +23,8 @@ describe('desktop package configuration', () => {
   })
 
   it('[REL1-AC1] copies the sidecar to the one path a packaged app resolves', () => {
-    expect(config.extraResources).toEqual([{ from: 'release-sidecar/agentplane', to: 'bin/agentplane' }])
-    const resources = join('AgentPlane.app', 'Contents', 'Resources')
+    expect(config.extraResources).toEqual([{ from: 'release-sidecar/tarmind', to: 'bin/tarmind' }])
+    const resources = join('Tarmind.app', 'Contents', 'Resources')
     const r = locateSidecar({ packaged: true, resourcesPath: resources, platform: 'darwin', repoRoot: 'repo', env: {}, exists: () => true })
     expect(r.path).toBe(join(resources, ...config.extraResources[0]!.to.split('/')))
   })

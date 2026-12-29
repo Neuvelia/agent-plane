@@ -2,7 +2,7 @@
 # unconfirmed assumption (docs/validation/F1.2d-cursor-cli-spike.md).
 # Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
 # repository root, then run
-#   agentplane run FILE --adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent \
+#   tarmind run FILE --adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent \
 #     --redact-env CURSOR_API_KEY
 # The binary path may point at `cursor-agent` or `agent`. Authentication is CURSOR_API_KEY, named
 # in environment_refs (ADR-0053 D5). When it is set, run refuses to start

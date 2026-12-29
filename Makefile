@@ -33,7 +33,7 @@ metrics:
 
 build:
 	mkdir -p bin
-	go build -o bin/agentplane$(shell go env GOEXE) ./cmd/agentplane
+	go build -o bin/tarmind$(shell go env GOEXE) ./cmd/tarmind
 
 clean:
 	rm -rf bin tmp
@@ -48,7 +48,7 @@ XVFB ?= $(if $(shell command -v xvfb-run 2>/dev/null),xvfb-run -a,)
 # Directory (relative to desktop/) for e2e screenshots; empty saves none.
 E2E_SHOTS ?=
 
-# Drives the real Electron app against bin/agentplane under a virtual display.
+# Drives the real Electron app against bin/tarmind under a virtual display.
 desktop-e2e: build
 	cd desktop && npm ci && npm run build && $(XVFB) node e2e/demo.cjs $(E2E_SHOTS)
 
@@ -67,7 +67,7 @@ desktop-package:
 	@if [ "$$(uname -s)/$$(uname -m)" != "Darwin/arm64" ]; then \
 		echo "desktop-package builds a macOS arm64 .dmg and needs an Apple silicon Mac (this is $$(uname -s)/$$(uname -m))" >&2; exit 2; fi
 	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath \
-		-ldflags "-X agentplane/internal/version.current=$(DESKTOP_VERSION)" \
-		-o desktop/release-sidecar/agentplane ./cmd/agentplane
+		-ldflags "-X github.com/Neuvelia/tarmind/internal/version.current=$(DESKTOP_VERSION)" \
+		-o desktop/release-sidecar/tarmind ./cmd/tarmind
 	cd desktop && npm ci --ignore-scripts && npm run build && \
 		npx --no-install electron-builder --mac dmg --arm64 --publish never

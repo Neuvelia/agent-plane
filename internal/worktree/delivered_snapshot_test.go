@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Delivered equals what Snapshot would deliver, whatever state an agent left

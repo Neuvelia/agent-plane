@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // fakeMaterial is a hand-written StoredMaterial: it offers fixed texts per

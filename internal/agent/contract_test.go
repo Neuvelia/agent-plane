@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/adaptertest"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/adaptertest"
 )
 
 // roadmap: F1.1-AC1, F3.10-AC1

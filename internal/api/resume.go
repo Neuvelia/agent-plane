@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // POST /runs/{id}/resume (F3.3 FR8, ADR-0070). The route steers: every

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // retriedLeftovers is what the record and Git say about one retried node.

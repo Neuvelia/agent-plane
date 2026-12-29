@@ -95,11 +95,6 @@ function ProgramLine({ row, agents, describedBy, connect, canChoose = true }: { 
             {t('settings.agents.programNone')}
           </span>
         )}
-        {row.source === 'env_fallback' && (
-          <span className="st-tg" data-testid={`agent-fallback-${row.id}`}>
-            {t('settings.agents.fromCodexEnv')}
-          </span>
-        )}
       </span>
       {connect && (
         <Button size="sm" variant="primary" onClick={() => !agents.busy && agents.connectFound(row.id)} aria-disabled={busy} aria-describedby={describedBy} data-testid={`agent-connect-${row.id}`}>

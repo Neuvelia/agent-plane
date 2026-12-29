@@ -4,10 +4,10 @@
 #
 # Manual, authorized, never run by CI. It needs the host's Codex authentication
 # and network access. It uses only a disposable repository under a fresh
-# temporary directory and never touches the AgentPlane checkout.
+# temporary directory and never touches the Tarmind checkout.
 #
 # Codex is started with the SAME argv, sandbox and explicit environment as
-# internal/agent/codex/adapter.go. It does not use AgentPlane code, so the spike
+# internal/agent/codex/adapter.go. It does not use Tarmind code, so the spike
 # can run before F3.1 exists. Recorded evidence: verdicts, exit codes and hashes.
 # Raw Codex output stays in $SPIKE_DIR/private (mode 0700); do not commit or paste it.
 #
@@ -35,7 +35,7 @@ if [ -n "${SPIKE_DIR:-}" ]; then
   [ -z "$(ls -A "$SPIKE_DIR")" ] || die "SPIKE_DIR must be empty"
   DEMO="$(cd "$SPIKE_DIR" && pwd -P)"
 else
-  DEMO="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/agentplane-f31-spike.XXXXXX")" && pwd -P)"
+  DEMO="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tarmind-f31-spike.XXXXXX")" && pwd -P)"
 fi
 chmod 700 "$DEMO"
 SRC="$DEMO/src"
@@ -52,7 +52,7 @@ hgit() {
   env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
     GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 \
     "$GIT" -c core.hooksPath=/dev/null -c core.fsmonitor=false \
-    -c user.name=AgentPlaneSpike -c user.email=spike@example.invalid "$@"
+    -c user.name=TarmindSpike -c user.email=spike@example.invalid "$@"
 }
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi; }
 
@@ -99,7 +99,7 @@ for f in --no-daemon --ask-for-approval; do case "$HELP_GLOBAL" in *"$f"*) ;; *)
 for f in --sandbox --ignore-user-config --ephemeral --json --color --cd --output-schema --output-last-message; do
   case "$HELP_EXEC" in *"$f"*) ;; *) MISSING="$MISSING $f" ;; esac
 done
-if [ -z "$MISSING" ]; then record PASS codex_flags "all flags used by the AgentPlane adapter exist"
+if [ -z "$MISSING" ]; then record PASS codex_flags "all flags used by the Tarmind adapter exist"
 else record FAIL codex_flags "missing:$MISSING"; fi
 
 # ------------------------------------------------------------ disposable repo
@@ -116,8 +116,8 @@ BASE="$(hgit -C "$SRC" rev-parse HEAD)"
 FP0="$(fingerprint)"
 
 mkwt() { # name -> prints path
-  hgit -C "$SRC" worktree add -q --detach "$WT/agentplane-spike-$1" "$BASE"
-  printf '%s\n' "$WT/agentplane-spike-$1"
+  hgit -C "$SRC" worktree add -q --detach "$WT/tarmind-spike-$1" "$BASE"
+  printf '%s\n' "$WT/tarmind-spike-$1"
 }
 W1="$(mkwt one)"
 TOP="$(hgit -C "$W1" rev-parse --show-toplevel)"
@@ -265,12 +265,12 @@ snap() { # worktree ref
   c="$(hgit -C "$1" commit-tree "$t" -p "$BASE" -m unit)"
   hgit -C "$SRC" update-ref "$2" "$c"
 }
-snap "$W1" refs/agentplane/spike/units/one
-snap "$WA" refs/agentplane/spike/units/a
-snap "$WB" refs/agentplane/spike/units/b
+snap "$W1" refs/tarmind/spike/units/one
+snap "$WA" refs/tarmind/spike/units/a
+snap "$WB" refs/tarmind/spike/units/b
 set +e
-OUT_CLEAN="$(hgit -C "$SRC" merge-tree --write-tree --name-only --no-messages --merge-base="$BASE" refs/agentplane/spike/units/one refs/agentplane/spike/units/a)"; RC_CLEAN=$?
-OUT_CONF="$(hgit -C "$SRC" merge-tree --write-tree --name-only --no-messages --merge-base="$BASE" refs/agentplane/spike/units/a refs/agentplane/spike/units/b)"; RC_CONF=$?
+OUT_CLEAN="$(hgit -C "$SRC" merge-tree --write-tree --name-only --no-messages --merge-base="$BASE" refs/tarmind/spike/units/one refs/tarmind/spike/units/a)"; RC_CLEAN=$?
+OUT_CONF="$(hgit -C "$SRC" merge-tree --write-tree --name-only --no-messages --merge-base="$BASE" refs/tarmind/spike/units/a refs/tarmind/spike/units/b)"; RC_CONF=$?
 set -e
 [ "$RC_CLEAN" = 0 ] && record PASS t5_merge_disjoint "disjoint units merge cleanly" || record FAIL t5_merge_disjoint "exit $RC_CLEAN"
 if [ "$RC_CONF" = 1 ] && printf '%s\n' "$OUT_CONF" | grep -qx 'shared.txt'; then
@@ -278,9 +278,9 @@ if [ "$RC_CONF" = 1 ] && printf '%s\n' "$OUT_CONF" | grep -qx 'shared.txt'; then
 else
   record FAIL t5_merge_conflict "exit $RC_CONF"
 fi
-for n in one a b; do hgit -C "$SRC" worktree remove --force "$WT/agentplane-spike-$n"; done
+for n in one a b; do hgit -C "$SRC" worktree remove --force "$WT/tarmind-spike-$n"; done
 LISTED="$(hgit -C "$SRC" worktree list --porcelain | grep -c '^worktree ')"
-REFS="$(hgit -C "$SRC" for-each-ref refs/agentplane | wc -l | tr -d ' ')"
+REFS="$(hgit -C "$SRC" for-each-ref refs/tarmind | wc -l | tr -d ' ')"
 if [ "$LISTED" = 1 ] && [ "$REFS" = 3 ] && [ -z "$(ls -A "$WT")" ]; then
   record PASS t5_cleanup "worktrees removed; 3 unit refs kept"
 else

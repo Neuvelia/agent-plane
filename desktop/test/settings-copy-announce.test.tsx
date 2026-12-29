@@ -23,7 +23,7 @@ afterEach(() => {
 async function mountAbout(writeText: (text: string) => Promise<void>): Promise<HTMLElement> {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   vi.stubGlobal('navigator', { clipboard: { writeText } })
-  Object.assign(window, { agentplane: { request: async () => ({ status: 404, body: null }), subscribe: () => () => undefined } })
+  Object.assign(window, { tarmind: { request: async () => ({ status: 404, body: null }), subscribe: () => () => undefined } })
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

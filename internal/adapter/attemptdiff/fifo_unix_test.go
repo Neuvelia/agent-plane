@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // An ignored symlink to a FIFO blocks forever if followed and opened, so this

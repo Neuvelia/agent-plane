@@ -29,7 +29,7 @@ for details it confirmed.
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice (#273) | `prompt.go` |
 | Structured output validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded stream-json reader, projection, allowlist and skipped-record checks | `progress.go` |
-| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/agentplane/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `grok_*` errors | `git.go` |
+| `Workspaces`/`Observation` aliases of the shared `cliproc` Git evidence port (implemented over `internal/gitstate` in `cmd/tarmind/gitevidence.go`) and `evidence()`, which binds `cliproc.GitEvidence` to `grok_*` errors | `git.go` |
 | Git control-file guard (`grok_git`): shared, lives in `internal/gitstate`; `cliproc.GitEvidence.Guard`/`Verify` map its failures through this package's `fail` | `internal/agent/cliproc/guard.go` |
 | Process launch through `internal/agent/cliproc` and error mapping | `process.go` |
 

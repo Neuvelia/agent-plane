@@ -40,7 +40,7 @@ beforeEach(async () => {
   asked = []
   file = open
   Object.assign(window, {
-    agentplane: {
+    tarmind: {
       request: vi.fn((method: string, path: string, body: { text: string; ops: Op[] }) => {
         if (path === '/graphs/stat') return Promise.resolve<Answer>({ status: 200, body: { exists: true, hash: file.hash } })
         if (path !== '/graphs/edit') return Promise.resolve<Answer>({ status: 200, body: method === 'PUT' ? { hash: 'h2' } : { ...open, ...file } })

@@ -43,6 +43,12 @@ feature contract.
 | `F1.6-correction-loop.md` | Implemented; ADR-0014 |
 | `F1.7-return-envelope-scoped-retry.md` | Implemented; ADR-0015 |
 | `F1.8-changed-files-scope-check.md` | Implemented; ADR-0016 |
+| `F1.2b-claude-code-adapter.md` | In progress; ADR-0051; tested with a fake CLI and one manual macOS run with an API key (`docs/validation/F2.14-desktop-agents.md`); spike and smoke NOT RUN |
+| `F1.2c-gemini-cli-adapter.md` | In progress; ADR-0054; fake CLI only, spike and smoke NOT RUN |
+| `F1.2d-cursor-cli-adapter.md` | In progress; ADR-0053; fake CLI only, spike and smoke NOT RUN |
+| `F1.2e-grok-build-adapter.md` | In progress; ADR-0055; fake CLI only, spike and smoke NOT RUN |
+| `F1.2f-copilot-cli-adapter.md` | In progress; ADR-0056; fake CLI only, spike and smoke NOT RUN |
+| `F1.2g-opencode-adapter.md` | In progress; ADR-0057; fake CLI only, spike and smoke NOT RUN |
 | `F1.4b-test-command-loop-check.md` | Implemented; ADR-0042 (accepted) |
 | `F1.4c-baseline-and-golden-preflight.md` | In progress; ADR-0067 accepted 2026-12-21, amended 2026-12-22; the zero-attempt baseline of `test_command` checks is implemented, the golden-patch proof is not (#204) |
 | `F1.6b-tiered-model-ladder.md` | In progress; ADR-0066 accepted 2026-12-21; loop tiers over the existing adapters are implemented (slice 1), the tool-less `model` adapter is not (#203) |
@@ -66,6 +72,19 @@ feature contract.
 | `F2.8-attempt-compare.md` | Implemented: F2.8a (desktop only, no ADR) and F2.8b (`--record-diffs`, ADR-0026 accepted; the Compare diff panel, #84) |
 | `F2.11-onboarding-capability-detection.md` | Implemented (Go and desktop); ADR-0025 (accepted); Linux native check recorded, macOS verification pending (#24); registry status partial: the desktop self-check is F2.15 |
 | `F2.12-graph-templates.md` | Implemented (four pattern and four domain templates, Go tests and desktop picker); no ADR |
+| `F2.1b-graph-editor-v2.md` | Implemented; ADR-0050 |
+| `F2.5b-inbox-redesign.md` | Implemented; ADR-0046 |
+| `F2.5c-profile-menu-and-light-theme.md` | Implemented; ADR-0047 |
+| `F2.5d-command-palette.md` | Implemented; no ADR |
+| `F2.5e-new-run-preflight.md` | Implemented; ADR-0049 |
+| `F2.5f-settings-redesign.md` | Implemented; no ADR |
+| `F2.5g-run-inspector-revised.md` | Implemented; ADR-0072 |
+| `F2.5h-profile-name.md` | Implemented; no ADR |
+| `F2.5i-settings-default-max-concurrency.md` | Implemented; ADR-0064 amendment |
+| `F2.5j-desktop-navigation.md` | Implemented; ADR-0084 |
+| `F2.13-repository-list.md` | Implemented; ADR-0063 |
+| `F2.14-agent-nodes-in-desktop.md` | Implemented (#495); ADR-0060, ADR-0062 |
+| `F2.14a-agent-keys-from-login-shell.md` | Implemented, manual macOS check open (AC9); ADR-0080 |
 
 ## Phase 3 - Local Production Ready
 
@@ -91,7 +110,7 @@ feature contract.
 
 | Feature | Spec status |
 | --- | --- |
-| `REL1-release-engineering.md` | In progress: first step (local unsigned macOS arm64 `.dmg`, `make desktop-package`, #384); ADR-0030 accepted 2026-12-22; includes the `agentplane` -> `tarmind` rename prerequisite |
+| `REL1-release-engineering.md` | In progress: first step (local unsigned macOS arm64 `.dmg`, `make desktop-package`, #384); ADR-0030 accepted 2026-12-22; the rename to `tarmind` is done (ADR-0092) |
 | `REL2-public-roadmap-status.md` | Draft; ADR-0031 (proposed) |
 
 ## Later phases

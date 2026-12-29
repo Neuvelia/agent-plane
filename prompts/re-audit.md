@@ -1,7 +1,7 @@
 # Prompt - roadmap re-audit
 
 ```text
-Re-audit AgentPlane against its roadmap registry. Read-only for product code and
+Re-audit Tarmind against its roadmap registry. Read-only for product code and
 tests; you may change only docs/roadmap/ (the new audit, features.yaml,
 phases.yaml, STATUS.md) and fix stale documentation statements that the registry
 already settles.
@@ -17,7 +17,7 @@ Follow "Re-audit procedure" in docs/roadmap/README.md:
    feature touched since the previous audit, check each criterion against the
    code and tests. Status comes from evidence (a tagged test), never from spec
    text. Record path:line.
-3. Canonical spec vs code: the CLI usage string (cmd/agentplane/cli.go), the
+3. Canonical spec vs code: the CLI usage string (cmd/tarmind/cli.go), the
    state enums (internal/domain/run/state.go), the event types and the current
    schema version (internal/domain/events), the graph fields (docs/graph-spec.md,
    internal/adapter/yamlgraph) and the adapter interface (internal/agent/contract.go).

@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // roadmap: F3.9d-AC3

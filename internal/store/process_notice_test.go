@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // stuckWarnings is a stderr that nobody reads until release is closed.

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 type fileState struct{ Index, Working string }

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Clock reads the wall clock.

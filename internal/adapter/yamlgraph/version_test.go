@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // roadmap: F2.1-AC2, F3.6-AC2

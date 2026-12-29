@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // errSecretNotGranted is returned when a node configures secret_env but the run

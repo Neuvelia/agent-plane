@@ -3,7 +3,7 @@ package opencode
 import (
 	"context"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // runProcess runs the OpenCode CLI through cliproc, which owns the tree through

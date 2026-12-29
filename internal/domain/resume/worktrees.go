@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Warnings about the worktrees of an isolated run (F3.3 FR6). Paths are quoted:

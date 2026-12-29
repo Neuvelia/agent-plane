@@ -6,7 +6,7 @@ import (
 	"context"
 	"sync"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 type MockAdapter struct {

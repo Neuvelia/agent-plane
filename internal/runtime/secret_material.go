@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // StoredMaterial is what a run may copy or record besides its events: the graph

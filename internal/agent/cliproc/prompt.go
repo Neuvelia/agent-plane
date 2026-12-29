@@ -3,7 +3,7 @@ package cliproc
 import (
 	"encoding/json"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // FinalMessageInstruction asks for the final message that an adapter without a

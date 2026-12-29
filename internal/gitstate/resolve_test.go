@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 )
 
 func TestRunStartsGitFoundOnPath(t *testing.T) {

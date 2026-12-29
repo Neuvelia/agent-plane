@@ -130,8 +130,8 @@ function makeBridge(reports: CapabilityResult[], runAnswer: () => { status: numb
     }
     return { status: 503, body: {} }
   })
-  const agentplane = { request, repositories: async () => ({ items: [], notice: null }), openGraph: vi.fn(), openRecentGraph: vi.fn(), recentGraphs: async () => [], closeGraph: async () => true }
-  return { agentplane, runs, reads: () => reads }
+  const tarmind = { request, repositories: async () => ({ items: [], notice: null }), openGraph: vi.fn(), openRecentGraph: vi.fn(), recentGraphs: async () => [], closeGraph: async () => true }
+  return { tarmind, runs, reads: () => reads }
 }
 
 let root: Root
@@ -152,7 +152,7 @@ const flush = async () => {
   for (let i = 0; i < 4; i++) await act(async () => void (await new Promise<void>((r) => setTimeout(r, 0))))
 }
 const mount = async (bridge: ReturnType<typeof makeBridge>) => {
-  Object.assign(window, { agentplane: bridge.agentplane })
+  Object.assign(window, { tarmind: bridge.tarmind })
   await act(async () =>
     root.render(
       <>

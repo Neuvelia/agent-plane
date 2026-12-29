@@ -2,7 +2,7 @@
 # unconfirmed assumption (docs/validation/F1.2f-copilot-cli-spike.md).
 # Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed
 # repository root, then run
-#   agentplane run FILE --adapter copilot --copilot-bin /absolute/path/to/copilot \
+#   tarmind run FILE --adapter copilot --copilot-bin /absolute/path/to/copilot \
 #     --redact-env COPILOT_GITHUB_TOKEN
 # Authentication is a fine-grained personal access token with only the "Copilot Requests"
 # permission in COPILOT_GITHUB_TOKEN, named in environment_refs (ADR-0056 D2). It is not redacted

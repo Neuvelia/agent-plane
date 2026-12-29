@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	rt "agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	rt "github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // testCommandBound limits one test command run when Executor.TestBound is zero.
@@ -60,7 +60,7 @@ func (e Executor) commandPath(ctx context.Context, c config, restrictions rt.Lau
 var ErrTestCommandStandalone = errors.New("a test_command Gate runs only as a loop's embedded Gate")
 
 // reservedAttemptEnv mirrors the Shell node's reserved variable name.
-const reservedAttemptEnv = "AGENTPLANE_ATTEMPT"
+const reservedAttemptEnv = "TARMIND_ATTEMPT"
 
 // validateTestCommand checks the static configuration of a test_command Gate.
 // Bound inputs only order the check after the candidate: they never reach the

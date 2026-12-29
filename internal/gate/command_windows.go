@@ -10,8 +10,8 @@ import (
 	"io"
 	"os"
 
-	"agentplane/internal/domain/events"
-	rt "agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	rt "github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // compareChunk is the fixed read size; a file is never held in memory whole.

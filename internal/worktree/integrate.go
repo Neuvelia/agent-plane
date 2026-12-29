@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"agentplane/internal/domain/scope"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // MaxConflictPaths bounds the conflicting paths reported for one integration.
@@ -72,7 +72,7 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded stri
 	if stopped != nil {
 		return *stopped, nil
 	}
-	commit, err := src.commitTree(ctx, src.Root, tree, "agentplane integrate unit", tip, unitCommit)
+	commit, err := src.commitTree(ctx, src.Root, tree, "tarmind integrate unit", tip, unitCommit)
 	if err != nil {
 		return IntegrateResult{}, err
 	}

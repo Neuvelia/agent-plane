@@ -13,7 +13,7 @@ import (
 	"slices"
 	"sort"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // readChunk is how often a long read checks for cancellation.

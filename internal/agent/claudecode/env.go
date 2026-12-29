@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // arguments is the exact argv of one invocation for the authentication mode;
@@ -139,7 +139,7 @@ func modeEnvironment(mode authMode, home string) []string {
 // caller removes it after the run. An empty workspace skips the containment
 // check (capability probes have no workspace).
 func newPrivateHome(workspace string) (string, error) {
-	home, err := cliproc.NewPrivateDir("agentplane-claude-", workspace, privateVars)
+	home, err := cliproc.NewPrivateDir("tarmind-claude-", workspace, privateVars)
 	if err != nil {
 		return "", privateFailure(err)
 	}

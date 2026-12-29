@@ -2,7 +2,7 @@
 
 ## Purpose
 
-AgentPlane is a local-first execution layer and debugger for AI coding agents and deterministic tools.
+Tarmind is a local-first execution layer and debugger for AI coding agents and deterministic tools.
 
 The architecture separates the shape of work from the local correction of work:
 
@@ -11,7 +11,7 @@ The architecture separates the shape of work from the local correction of work:
 
 ## Product boundaries
 
-AgentPlane should integrate existing coding agents rather than replace them.
+Tarmind should integrate existing coding agents rather than replace them.
 
 It should not become:
 
@@ -258,11 +258,13 @@ A run's durable state is exactly its append-only event log
   exception is the explicit `runs orphans RUN_ID --terminate`: under the run lock
   it stops the confirmed groups of a runner that is gone, proving each group again
   before every signal, and appends `resolved` lines. No event is written.
-- Retention is explicit: `agentplane runs prune`, and once at `serve` start when
+- Retention is explicit: `tarmind runs prune`, and once at `serve` start when
   configured. It never removes an unterminated run.
 
-Larger artifacts (F3.5), graph versioning (F3.6) and export (F3.7) remain later
-work. Git still supplies graph and repository version context.
+Larger artifacts are stored beside the log (F3.5: full Shell logs with
+`--keep-shell-logs`), a run records the graph snapshot and version it ran (F3.6) and
+`runs export` writes a finished run as JSON or CSV (F3.7). Git supplies repository
+version context.
 
 ## Workspace isolation direction
 
@@ -272,7 +274,8 @@ The progression is:
    standalone Shell nodes use);
 2. Git worktree per unit/node: implemented by F3.1 as opt-in
    `isolation: worktree` on loop Agent units, and by F3.1c on loop Shell units (see "Workspace isolation facts");
-3. process-level restrictions (F3.9, not started);
+3. process-level restrictions (F3.9, in progress: some launches and changes are
+   refused or detected, see "Secret and policy facts"; processes are not confined);
 4. optional container isolation;
 5. ephemeral VM/sandbox for managed execution.
 
@@ -346,8 +349,8 @@ carries `method` (`graceful|forced|already_exited`), `grace_ms`, `elapsed_ms` an
 an optional field of `node_finished`, `node_terminated` and `run_finished`, valid
 only on a `cancelled` status or a `timeout` failure. `attempt_finished.outcome`
 gains `timeout`. Readers of schemas 1-11 are unchanged. The reason is derived from
-a typed `run.CancelCause` read with `run.ReasonOf`, never from error text. This
-change defines the shapes only; the runtime emits them in a later F3.4 task.
+a typed `run.CancelCause` read with `run.ReasonOf`, never from error text. The
+runtime emits these events (`internal/runtime/timeout.go`, `cancel_request.go`).
 
 ## Secret and policy facts (F3.8/F3.9)
 
@@ -530,7 +533,7 @@ Known limits of F3.1: downstream isolated nodes do not see upstream file changes
 Gate and Human nodes are not isolated, Agent task text must not ask the
 agent to stage or commit (Codex's sandbox cannot write the worktree index),
 untracked and ignored source files are absent from worktrees, there is no
-`workspaces prune` (crash leftovers are `agentplane-` prefixed, cleanup is
+`workspaces prune` (crash leftovers are `tarmind-` prefixed, cleanup is
 F3.3/F3.11), and the feature supports Linux and macOS only.
 Readers accept every earlier schema and older streams contain none of these facts. See
 ADR-0024.

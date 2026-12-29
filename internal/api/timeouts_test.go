@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/runtime"
-	"agentplane/internal/store"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 // shortTimeout is the configured bound of the tests; clientPatience only stops

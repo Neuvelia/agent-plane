@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // arguments is the exact argv of one invocation; the task never appears here.
@@ -74,7 +74,7 @@ func adapterEnvironment(home string) []string {
 // caller removes it after the run. An empty workspace skips the containment
 // check (capability probes have no workspace).
 func newPrivateHome(workspace string) (string, error) {
-	home, err := cliproc.NewPrivateDir("agentplane-cursor-", workspace, privateVars)
+	home, err := cliproc.NewPrivateDir("tarmind-cursor-", workspace, privateVars)
 	if err != nil {
 		return "", privateFailure(err)
 	}

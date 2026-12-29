@@ -12,7 +12,7 @@ import type { AgentSettingsState } from './useAgentSettings'
 export { agentRows } from './agentOrder'
 
 // Settings, Agents (F2.5f, F2.14): one card per adapter of the engine's table
-// (read by Electron main with `agentplane adapters --json`), joined with its
+// (read by Electron main with `tarmind adapters --json`), joined with its
 // row of the capability report, then the report's other agent rows. The
 // status is always the engine's `Detect` result; the program, model and extra
 // names are main's `agents.json` (no path or environment value reaches here).

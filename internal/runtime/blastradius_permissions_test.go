@@ -7,13 +7,13 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/domain/secrets"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // The permission inputs of the approval level (F3.9d T5): facts recorded in

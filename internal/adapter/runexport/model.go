@@ -3,7 +3,7 @@ package runexport
 import (
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Input is everything Build needs. The composition root maps a stored run to

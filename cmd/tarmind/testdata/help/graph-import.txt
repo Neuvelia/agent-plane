@@ -1,0 +1,17 @@
+Usage: tarmind graph import SOURCE [flags]
+
+Translate an agentctl v1 file into a graph.
+
+Flags:
+  --allow-weaker
+        import although source restrictions are dropped
+  --from FORMAT
+        source FORMAT: agentctl-v1
+  --json
+        write the report as one JSON document
+  --output FILE
+        write the graph to FILE instead of stdout
+  --workdir DIR
+        resolve a relative cwd against the absolute DIR
+  -h, --help
+        Show this help.

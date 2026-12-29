@@ -1,107 +1,107 @@
 # Phases, exit criteria and demo milestones (ADR-0038). Edit by hand;
 # `make roadmap` validates and regenerates STATUS.md. Exit criteria text is
-# copied 1:1 from docs/reference/full-roadmap-features.md.
+# an English translation of docs/reference/full-roadmap-features.md (Polish).
 schema_version: 1
 phases:
   - id: 0
     name: "Execution Core"
     release: "v0.1"
-    goal: "Udowodnić semantykę graph/node/edge/run bez inwestowania w UI."
-    exit_criterion: "Graph z trzema Shell node'ami wykonuje dwie niezależne gałęzie równolegle, poprawnie przekazuje dane, emituje eventy i kończy się deterministycznym wynikiem."
+    goal: "Prove the graph/node/edge/run semantics without investing in a UI."
+    exit_criterion: "A graph with three Shell nodes executes two independent branches in parallel, passes data correctly, emits events and ends with a deterministic result."
     exit_status: met
     exit_evidence:
-      - "cmd/agentplane/integration_test.go::TestBuiltCLIPhase0DataFlow"
-      - "cmd/agentplane/integration_test.go::TestBuiltCLIStartsIndependentShellProcessesBeforeEitherFinishes"
+      - "cmd/tarmind/integration_test.go::TestBuiltCLIPhase0DataFlow"
+      - "cmd/tarmind/integration_test.go::TestBuiltCLIStartsIndependentShellProcessesBeforeEitherFinishes"
   - id: 1
     name: "Agent Loop"
     release: "v0.2"
-    goal: "Uruchomić prawdziwego coding agenta jako node, wprowadzić deterministyczny gate i umożliwić korektę wyłącznie niepoprawnej jednostki pracy."
-    exit_criterion: "Agent modyfikuje repo, deterministyczny gate wykrywa błąd, runtime zwraca reason/evidence/scope i agent poprawia tylko swoją jednostkę w maksymalnie trzech próbach."
+    goal: "Run a real coding agent as a node, introduce a deterministic gate and allow correction of only the failed unit of work."
+    exit_criterion: "The agent modifies a repo, a deterministic gate detects an error, the runtime returns reason/evidence/scope and the agent corrects only its unit in at most three attempts."
     exit_status: met
     exit_evidence:
-      - "cmd/agentplane/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
+      - "cmd/tarmind/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
       - "docs/validation/F1.7-real-codex-demo.md"
-    note: "Spełnione z gate'em typu diff, nie testem. Test command jako check w pętli jest gotowy (F1.4b, ADR-0042); dowód z agentem i testem obejmuje demo B."
+    note: "Met with a diff-type gate, not a test. The test command as a check in a loop is ready (F1.4b, ADR-0042); the evidence with an agent and a test is covered by demo B."
   - id: 2
     name: "Local IDE"
     release: "v0.3"
-    goal: "Przenieść authoring, obserwację i debugowanie z terminala do lokalnego IDE, zachowując plikowy/wersjonowalny model graphu jako źródło prawdy."
-    exit_criterion: "Developer projektuje graph, uruchamia go, obserwuje live execution, analizuje reason/evidence, obsługuje human gate i wraca do starszego runa bez używania terminala poza uruchomieniem aplikacji."
+    goal: "Move authoring, observation and debugging from the terminal to a local IDE, keeping the file-based, versionable graph model as the source of truth."
+    exit_criterion: "A developer designs a graph, runs it, watches live execution, analyses reason/evidence, handles a human gate and returns to an older run without using a terminal other than to start the application."
     exit_status: met
     exit_evidence:
       - "desktop/e2e/demo.cjs"
-    note: "E2e obejmuje grafy shell + human oraz node Agent uruchomiony z desktopu na atrapie CLI (F2.14); node detail pokazuje input i output (F2.7). Met by owner decision (2026-12-29, #495 D3 = A) on this Linux e2e with a fake agent CLI; the full demo on macOS is #24."
+    note: "The e2e covers shell + human graphs and an Agent node started from the desktop against a stand-in CLI (F2.14); node detail shows input and output (F2.7). Met by owner decision (2026-12-29, #495 D3 = A) on this Linux e2e with a fake agent CLI; the full demo on macOS is #24."
   - id: 3
     name: "Local Production Ready"
     release: "v0.4"
-    goal: "Przekształcić demo IDE w runtime, któremu można powierzyć dłuższe i bardziej ryzykowne zadania bez utraty kontroli po awarii, restarcie lub błędzie agenta."
-    exit_criterion: "Run może być zatrzymany i wznowiony po restarcie, równoległe node'y działają w izolowanych workspace'ach, trace/artifacts są trwałe, a sekrety i permissions mają jawny model."
+    goal: "Turn the demo IDE into a runtime that can be trusted with longer and riskier tasks without losing control after a crash, a restart or an agent error."
+    exit_criterion: "A run can be stopped and resumed after a restart, parallel nodes work in isolated workspaces, trace/artifacts are durable, and secrets and permissions have an explicit model."
     exit_status: not_met
     exit_evidence: []
-    note: "Resume (F3.3, in_progress; Linux i macOS) i artifact store (F3.5) są; policy (F3.9) w toku, anulowanie i timeouty (F3.4) gotowe na Linuksie i macOS, izolacja (F3.1) oraz sekrety (F3.8) częściowe."
+    note: "Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) exist; policy (F3.9) is in progress, cancellation and timeouts (F3.4) are ready on Linux and macOS, isolation (F3.1) and secrets (F3.8) are partial."
   - id: 4
     name: "Connected Control Plane"
     release: "v0.5"
-    goal: "Dodać zdalny nadzór nad lokalnymi runnerami bez obowiązkowego wysyłania kodu repo do chmury."
-    exit_criterion: "Użytkownik może sparować laptop jako runner, zobaczyć jego status, wystartować graph z web, obserwować metadata runa i zatwierdzić human gate. Repo może pozostać wyłącznie lokalnie."
+    goal: "Add remote oversight of local runners without mandatorily sending repo code to the cloud."
+    exit_criterion: "A user can pair a laptop as a runner, see its status, start a graph from the web, watch run metadata and approve a human gate. The repo can stay local only."
     exit_status: not_met
     exit_evidence: []
   - id: 5
     name: "Pro / Team"
     release: "v1.0"
-    goal: "Monetyzować ciągłość, zdalność, historię i współpracę - nie sztuczne limity lokalnego authoringu."
-    exit_criterion: "Produkt obsługuje płatne Pro/Team, harmonogramy i alerty, wspólną historię, organizacje, RBAC i audit. Zespół może zarządzać agentami jak systemem operacyjnym, a nie zestawem prywatnych terminali."
+    goal: "Monetize continuity, remoteness, history and collaboration - not artificial limits on local authoring."
+    exit_criterion: "The product handles paid Pro/Team, schedules and alerts, shared history, organizations, RBAC and audit. A team can manage agents like an operating system, not like a set of private terminals."
     exit_status: not_met
     exit_evidence: []
   - id: 6
     name: "Managed execution / enterprise"
     release: "Post-v1"
-    goal: "Dopiero po potwierdzeniu popytu na control plane dołożyć kosztowną warstwę wykonywania nieufnego kodu klientów i funkcje enterprise."
-    exit_criterion: "Managed execution jest izolowane i mierzalne, a enterprise funkcje nie komplikują local-first core dla pojedynczego developera."
+    goal: "Only after demand for the control plane is confirmed, add the costly layer of executing untrusted customer code and enterprise features."
+    exit_criterion: "Managed execution is isolated and measurable, and enterprise features do not complicate the local-first core for a single developer."
     exit_status: not_met
     exit_evidence: []
 demos:
   - id: A
-    name: "Graph naprawdę ma znaczenie"
-    text: "Dwie niezależne gałęzie wykonują się równolegle; UI/CLI pokazuje oszczędność wall-clock. Ten milestone waliduje model edge jako dependency danych."
+    name: "The graph really matters"
+    text: "Two independent branches execute in parallel; the UI/CLI shows the wall-clock saving. This milestone validates the model of an edge as a data dependency."
     features: [F0.3, F0.4, F2.6]
     status: met
     evidence:
-      - "cmd/agentplane/integration_test.go::TestBuiltCLIStartsIndependentShellProcessesBeforeEitherFinishes"
+      - "cmd/tarmind/integration_test.go::TestBuiltCLIStartsIndependentShellProcessesBeforeEitherFinishes"
       - "desktop/test/insight.test.ts"
   - id: B
-    name: "Loop naprawia unit, nie batch"
-    text: "Agent wprowadza błąd, test go odrzuca, return envelope wskazuje reason/evidence/scope, a drugi attempt poprawia wyłącznie dany unit. Inne accepted node'y nie są uruchamiane ponownie."
+    name: "The loop fixes the unit, not the batch"
+    text: "The agent introduces an error, a test rejects it, the return envelope gives reason/evidence/scope, and the second attempt corrects only the given unit. Other accepted nodes are not run again."
     features: [F1.4, F1.5, F1.6, F1.7, F1.4b]
     status: met
     evidence:
-      - "cmd/agentplane/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
-      - "cmd/agentplane/unit_test_command_test.go::TestCLIAgentUnitRejectedByTestIsCorrectedWithoutRerunningSiblings"
+      - "cmd/tarmind/unit_test.go::TestCLIFakeCodexUnitsRetryOnlyRejectedCandidate"
+      - "cmd/tarmind/unit_test_command_test.go::TestCLIAgentUnitRejectedByTestIsCorrectedWithoutRerunningSiblings"
       - "docs/validation/F1.7-real-codex-demo.md"
-    note: "Spełnione z fake Codex: jednostka agenta odrzucona przez test_command (reason, evidence i scope w return envelope), drugi attempt dostaje feedback i przechodzi, zaakceptowane rodzeństwo uruchomione raz, node za nimi raz (#497). Real-Codex (gate diff, nie test_command): docs/validation/F1.7-real-codex-demo.md."
+    note: "Met with fake Codex: an agent unit rejected by test_command (reason, evidence and scope in the return envelope), the second attempt receives the feedback and passes, accepted siblings run once, the node after them once (#497). Real Codex (diff gate, not test_command): docs/validation/F1.7-real-codex-demo.md."
   - id: C
-    name: "Debugger zamiast terminali"
-    text: "Run Inspector pokazuje input, output, diff, check, attempts i human gate. Użytkownik potrafi wyjaśnić failure bez przeszukiwania surowych logów."
+    name: "A debugger instead of terminals"
+    text: "The Run Inspector shows input, output, diff, check, attempts and human gate. The user can explain a failure without searching raw logs."
     features: [F2.6, F2.7, F2.8, F2.10]
     status: met
     evidence:
       - "desktop/e2e/demo.cjs"
       - "desktop/test/compare-diff.test.tsx"
       - "desktop/test/approval-diff.test.tsx"
-    note: "Input i output w node detail (F2.7), diff w Attempt Compare (F2.8b) i w panelu zatwierdzenia (F2.10) są gotowe. Met by owner decision (2026-12-29, #495 D3 = A) on the Linux e2e with a fake agent CLI; macOS is #24. The e2e records no file diffs: the diff views are covered by the component tests, not by the e2e."
+    note: "Input and output in node detail (F2.7), the diff in Attempt Compare (F2.8b) and in the approval panel (F2.10) are ready. Met by owner decision (2026-12-29, #495 D3 = A) on the Linux e2e with a fake agent CLI; macOS is #24. The e2e records no file diffs: the diff views are covered by the component tests, not by the e2e."
   - id: D
-    name: "Produkcyjność lokalna"
-    text: "W połowie runa proces runnera zostaje zabity. Po restarcie accepted work nie jest powtarzany, niepewny side effect wymaga decyzji, a trace zachowuje historię sprzed awarii."
+    name: "Local production readiness"
+    text: "In the middle of a run the runner process is killed. After a restart accepted work is not repeated, an uncertain side effect requires a decision, and the trace keeps the history from before the crash."
     features: [F3.2, F3.3]
     status: partial
     evidence:
-      - "cmd/agentplane/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
-      - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
-      - "cmd/agentplane/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
-    note: "Zabity runner, resume bez powtarzania zapisanej pracy i decyzja --retry dla niepewnego side effectu działają z CLI (Linux). Ograniczenie: node, który skończył się obok jeszcze działającego, nie ma zapisanego końca i wymaga --retry (F3.3-Q16)."
+      - "cmd/tarmind/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
+      - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
+      - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
+    note: "A killed runner, resume without repeating recorded work and the --retry decision for an uncertain side effect work from the CLI (Linux). Limitation: a node that finished beside one still running has no recorded end and needs --retry (F3.3-Q16)."
   - id: E
-    name: "Cloud nie musi mieć repo"
-    text: "Web control plane startuje graph na lokalnym runnerze, obserwuje metadata i obsługuje approval; kod repo i artifacts pozostają lokalne przy wyłączonym sync."
+    name: "The cloud does not need the repo"
+    text: "A web control plane starts a graph on a local runner, watches metadata and handles approval; repo code and artifacts stay local with sync off."
     features: [F4.3, F4.4, F4.6, F4.7, F4.8]
     status: not_met
     evidence: []

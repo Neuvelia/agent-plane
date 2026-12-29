@@ -19,7 +19,7 @@ export function useListedRepositories(): RepositoryEntry[] | null {
       const seq = ++n
       // Through a promise, so a bridge that cannot answer (or has no such method) only leaves the list unread.
       Promise.resolve()
-        .then(() => window.agentplane.repositories())
+        .then(() => window.tarmind.repositories())
         .then((l) => seq === n && live && setItems(l.items))
         .catch(() => undefined)
     }

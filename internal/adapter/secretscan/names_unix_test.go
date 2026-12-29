@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // The rule: a changed file whose name holds a granted value is reported, and

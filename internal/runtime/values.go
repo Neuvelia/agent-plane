@@ -11,8 +11,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // valueRecorder is coordinator-owned state for opt-in value recording
