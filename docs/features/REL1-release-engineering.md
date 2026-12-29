@@ -1,6 +1,6 @@
 # REL1 - Release engineering (alpha binaries and desktop installers)
 
-**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (#503) implemented, actions pinned by commit (#501); the CLI release (fifth step) and the desktop packages (sixth step) remain
+**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (#503) implemented, actions pinned by commit (#501); the CLI release (fifth step, #503) implemented but not yet run by a real tag; the desktop packages (sixth step) remain
 **Priority:** P0 for the first public preview (not a roadmap F-ID; see "Roadmap placement")
 **Target phase:** between v0.3 (Local IDE) and v0.4 (Local Production Ready)
 
@@ -23,7 +23,7 @@ packaged app would not find its engine. Nobody outside the repository can instal
 Since the first step (#384, below) the version is a link-time variable (still
 `0.0.0-dev` in a plain build) and `make desktop-package` builds a local macOS
 arm64 `.dmg` whose app runs the engine from its own resources; there is still no
-tag, no release workflow and nothing to download.
+tag and nothing to download. The release workflow came with the fifth step.
 
 ## Goal
 
@@ -428,9 +428,9 @@ requirement 13); the CLA and `docs/provider-terms.md` (requirements 12 and 14).
 - [ ] A dependency with a non-redistributable license fails the license check (test
       with a fixture); a text search of README, docs and landing copy finds no claim
       that Tarmind is "open source".
-- [ ] Building the same tag twice produces byte-identical CLI binaries (compare
+- [x] Building the same tag twice produces byte-identical CLI binaries (compare
       SHA-256 in CI).
-- [ ] `tarmind version` from a release archive prints the tag's version; the
+- [x] `tarmind version` from a release archive prints the tag's version; the
       same from a plain `go build` prints `0.0.0-dev`.
 - [ ] A test tag on a branch produces a draft release with one archive per
       supported target and a `SHA256SUMS` that `sha256sum -c` accepts.
