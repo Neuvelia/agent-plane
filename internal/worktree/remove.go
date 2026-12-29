@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
@@ -15,7 +16,8 @@ import (
 // somewhere else, such as the source checkout, a worktree whose .git file or
 // metadata directory is not as it was at creation, and one with a mount in it.
 // On failure the directory is left in place and stays tracked, so the caller
-// can report its path and retry.
+// can report its path and retry. A time limit of ctx bounds this removal alone:
+// the wait for the removals and creations before it does not count.
 //
 // Mounts are checked twice. The first check comes before anything touches the
 // directory: a dead FUSE or network mount over it fails like a replaced root, or
@@ -43,8 +45,11 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 }
 
 func (m *Manager) deleteUnmounted(ctx context.Context, h *Handle) error {
+	restart := limitRestarter(ctx)
 	m.registry.Lock()
 	defer m.registry.Unlock()
+	ctx, cancel := restart()
+	defer cancel()
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}
@@ -52,6 +57,26 @@ func (m *Manager) deleteUnmounted(ctx context.Context, h *Handle) error {
 		return m.removeFailure(h, err)
 	}
 	return nil
+}
+
+// limitRestarter remembers the time limit that ctx has now and returns a
+// function that gives the whole of it again, counted from that call. A
+// cancellation of ctx still cancels. A ctx without a limit stays as it is.
+func limitRestarter(ctx context.Context) func() (context.Context, context.CancelFunc) {
+	deadline, limited := ctx.Deadline()
+	limit := time.Until(deadline)
+	return func() (context.Context, context.CancelFunc) {
+		if !limited {
+			return ctx, func() {}
+		}
+		restarted, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
+		stop := context.AfterFunc(ctx, func() {
+			if errors.Is(ctx.Err(), context.Canceled) {
+				cancel()
+			}
+		})
+		return restarted, func() { stop(); cancel() }
+	}
 }
 
 // delete removes the directory: an empty one without Git, which does not know

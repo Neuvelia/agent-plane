@@ -41,7 +41,7 @@ type Manager struct {
 	// registry is held while Git adds or removes a worktree: either command reads
 	// the metadata of all others, which must not be half-written. A golden proof
 	// (F1.4c) runs on a worker beside those of other nodes.
-	registry sync.Mutex
+	registry sync.Locker
 }
 
 // Handle is one isolated worktree. Its path is derived only from validated
@@ -80,7 +80,7 @@ func NewManager(root string) (*Manager, error) {
 	if err != nil {
 		return nil, fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
-	return &Manager{root: real, mountPoints: readMountPoints, live: map[*Handle]struct{}{}}, nil
+	return &Manager{root: real, mountPoints: readMountPoints, live: map[*Handle]struct{}{}, registry: &sync.Mutex{}}, nil
 }
 
 // ensureRoot creates a missing root private to the user and rejects a root that is
