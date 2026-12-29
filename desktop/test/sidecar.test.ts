@@ -140,6 +140,13 @@ describe('packaged sidecar version check', () => {
     expect(error).toContain('make desktop-package')
   })
 
+  it('[REL1-AC3] names the make target that builds the platform\'s package', async () => {
+    for (const [platform, target] of [['darwin', '"make desktop-package"'], ['linux', '"make desktop-package-linux"']]) {
+      const fake = fakeVersion({ stdout: '9.9.9\n' })
+      expect(await checkSidecarVersion(bundled, '0.0.0', { execFile: fake.execFile, platform }), platform).toContain(target)
+    }
+  })
+
   it('[REL1-AC3] refuses an engine whose version cannot be read', async () => {
     const failed = fakeVersion({ error: new Error('spawn EACCES') })
     expect(await checkSidecarVersion(bundled, '0.0.0', { execFile: failed.execFile })).toContain('cannot read the version')

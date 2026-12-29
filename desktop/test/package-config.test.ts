@@ -1,10 +1,29 @@
-import { statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { locateSidecar } from '../electron/sidecar.cjs'
 
+interface LinuxFormat {
+  artifactName: string
+}
+
 interface PackageConfig {
+  linux: {
+    target: { target: string; arch: string[] }[]
+    executableName: string
+    executableArgs?: string[]
+    syncDesktopName: boolean
+    desktop?: unknown
+    icon: string
+    maintainer: string
+    description: string
+  }
+  toolsets: { appimage: string }
+  appImage: LinuxFormat & { executableArgs?: string[] }
+  deb: LinuxFormat & { packageName: string; depends: string[]; afterInstall?: string; afterRemove?: string; appArmorProfile?: string; fpm?: string[] }
+  afterPack: string
   files: string[]
   extraResources: { from: string; to: string }[]
   publish: unknown
@@ -14,6 +33,7 @@ interface PackageConfig {
 }
 
 const config = createRequire(import.meta.url)('../electron-builder.cjs') as PackageConfig
+const packageJson = createRequire(import.meta.url)('../package.json') as Record<string, string>
 
 describe('desktop package configuration', () => {
   it('[REL1-AC1] builds only a macOS arm64 .dmg, publishes nothing and has no signing identity', () => {
@@ -21,6 +41,58 @@ describe('desktop package configuration', () => {
     expect(config.publish).toBeNull()
     expect(config.mac.identity).toBe('-')
     expect(config.mac.notarize).toBe(false)
+  })
+
+  // roadmap: REL1-AC17
+  it('[REL1-AC17] builds an AppImage and a .deb for amd64 and arm64, under names like the CLI archives', () => {
+    expect(config.linux.target).toEqual([
+      { target: 'AppImage', arch: ['x64', 'arm64'] },
+      { target: 'deb', arch: ['x64', 'arm64'] },
+    ])
+    for (const format of [config.appImage, config.deb]) expect(format.artifactName).toBe('tarmind-desktop-${version}-linux-${env.TARMIND_ARCH}.${ext}')
+    expect(config.deb.packageName).toBe('tarmind-desktop')
+    // Not `tarmind`: a .deb links the executable into /usr/bin, where the CLI is.
+    expect(config.linux.executableName).toBe('tarmind-desktop')
+    expect(config.linux.syncDesktopName).toBe(true)
+    expect(packageJson.desktopName).toBe('tarmind-desktop.desktop')
+    expect(statSync(resolve(__dirname, '..', config.linux.icon, '512x512.png')).size).toBeGreaterThan(0)
+  })
+
+  it('[REL1-AC17] carries a maintainer, a homepage and the license the repository has, and calls nothing open source', () => {
+    expect(config.linux.maintainer).toContain('hello@neuvelia.com')
+    expect(readFileSync(resolve(__dirname, '../../NOTICE'), 'utf8')).toContain('hello@neuvelia.com')
+    expect(packageJson.homepage).toBe('https://github.com/Neuvelia/tarmind')
+    expect(packageJson.license).toBe('PolyForm-Noncommercial-1.0.0')
+    expect(`${config.linux.description}`).toContain('Source-available')
+    expect(JSON.stringify(config).toLowerCase()).not.toContain('open source')
+  })
+
+  // roadmap: REL1-AC17
+  it('[REL1-AC17] adds no switch to the launch of the app and keeps the AppImage runtime that adds none', () => {
+    expect(config.linux.executableArgs).toBeUndefined()
+    expect(config.linux.desktop).toBeUndefined()
+    expect(config.appImage.executableArgs).toBeUndefined()
+    // With the default toolset 0.0.0 electron-builder writes --no-sandbox into the .desktop file.
+    expect(config.toolsets.appimage).toBe('1.0.3')
+    const appRun = readFileSync(resolve(__dirname, '../linux/AppRun'), 'utf8')
+    expect(appRun.split('\n').filter((l) => l && !l.startsWith('#'))).toEqual(['exec "$(dirname "$(readlink -f "$0")")/tarmind-desktop" "$@"'])
+    expect(statSync(resolve(__dirname, '../linux/AppRun')).mode & 0o111).not.toBe(0)
+  })
+
+  // roadmap: REL1-AC17
+  it('[REL1-AC17] installs with the maintainer scripts and AppArmor profile that were read, and no others', () => {
+    for (const custom of [config.deb.afterInstall, config.deb.afterRemove, config.deb.appArmorProfile, config.deb.fpm]) expect(custom).toBeUndefined()
+    // What runs as root at installation. An electron-builder upgrade that changes
+    // one of these fails here until someone has read the new file.
+    const reviewed = {
+      'after-install.tpl': '228d700c9698f3d879d03d395f40aa979ed0729d8b5a376b6fcf35a4a72c6006',
+      'after-remove.tpl': 'c454c4d77e217575bb5eb6c1dc13147c0be9ec193c41242bee8c8747e5d62801',
+      'apparmor-profile.tpl': '602d133ff00bea2636778e10eb7981b51e96038d1fe398ac9a51790071f79699',
+    }
+    for (const [name, hash] of Object.entries(reviewed)) {
+      const text = readFileSync(resolve(__dirname, '../node_modules/app-builder-lib/templates/linux', name))
+      expect(createHash('sha256').update(text).digest('hex'), name).toBe(hash)
+    }
   })
 
   it('[REL1-AC1] copies the sidecar to the one path a packaged app resolves', () => {

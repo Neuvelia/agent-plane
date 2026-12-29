@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "description": "Tarmind desktop shell: Electron main + React renderer over the local tarmind sidecar",
+  "homepage": "https://github.com/Neuvelia/tarmind",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "desktopName": "tarmind-desktop.desktop",
   "main": "electron/main.cjs",
   "scripts": {
     "build": "vite build",

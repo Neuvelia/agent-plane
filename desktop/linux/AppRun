@@ -1,0 +1,6 @@
+#!/bin/sh
+# Entry point of the Tarmind AppImage. It starts the app that lies beside it and
+# passes the arguments on; it sets no library path and adds no switch, so the
+# Chromium sandbox is what the system allows or the app does not start
+# (ADR-0098). The directory comes from this file's own path, not from APPDIR.
+exec "$(dirname "$(readlink -f "$0")")/tarmind-desktop" "$@"
