@@ -61,23 +61,33 @@ func (s *Server) OwnedContext(ctx context.Context) context.Context {
 	return proctree.WithEscalation(ctx, s.kill())
 }
 
-// OwnMetadata makes Serve wait for a run's metadata provider, which the runtime
-// abandons once its context ends. A provider first called after the stop has
-// seen the runs end does nothing. A nil Server returns provider as it is.
-func (s *Server) OwnMetadata(provider func(context.Context) runtime.RunMetadata) func(context.Context) runtime.RunMetadata {
+// OwnWork counts work of a run start that owns processes, which Serve then waits
+// for within the bound of requests, and returns its context. Call done when it
+// ended. Work begun after the stop has seen the runs end is refused. A nil
+// Server counts nothing.
+func (s *Server) OwnWork(ctx context.Context) (owned context.Context, done func(), ok bool) {
 	if s == nil {
-		return provider
+		return ctx, func() {}, true
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ownedClosed {
+		return ctx, func() {}, false
+	}
+	s.owned.Add(1)
+	return s.OwnedContext(ctx), s.owned.Done, true
+}
+
+// OwnMetadata makes Serve wait for a run's metadata provider, which the runtime
+// abandons once its context ends.
+func (s *Server) OwnMetadata(provider func(context.Context) runtime.RunMetadata) func(context.Context) runtime.RunMetadata {
 	return func(ctx context.Context) runtime.RunMetadata {
-		s.mu.Lock()
-		if s.ownedClosed {
-			s.mu.Unlock()
+		owned, done, ok := s.OwnWork(ctx)
+		if !ok {
 			return runtime.RunMetadata{}
 		}
-		s.owned.Add(1)
-		s.mu.Unlock()
-		defer s.owned.Done()
-		return provider(s.OwnedContext(ctx))
+		defer done()
+		return provider(owned)
 	}
 }
 
@@ -124,7 +134,7 @@ func (s *Server) drainRuns() {
 }
 
 // waitOwned returns once no work that owns processes is left: admitted
-// requests, the metadata providers of runs, and the capability detection, which
+// requests, the work of run starts (OwnWork), and the capability detection, which
 // outlives its request. Only runs add to it during a stop, so they come first.
 func (s *Server) waitOwned(runs <-chan struct{}) {
 	<-runs

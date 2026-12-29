@@ -107,6 +107,7 @@ func (s serveResumer) execute(ctx context.Context, job servedResume) error {
 	if opts.RunMetadata != nil {
 		opts.RunMetadata = s.config.server.OwnMetadata(opts.RunMetadata)
 	}
+	opts.Policy.WorkTrees = ownedWorkTrees{server: s.config.server, prober: opts.Policy.WorkTrees}
 	warnings := &lockedWriter{w: s.warningSink()}
 	writer := wireResume(s.store, job.held, loaded, &opts, warnings)
 	runCtx, stop := context.WithCancel(ctx)

@@ -1037,6 +1037,7 @@ features:
           - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeLeavesNoGitProcessOfARequest"
           - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeWithTenRequestsLeavesNoGitProcess"
           - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeLeavesNoGitProcessOfARunStart"
+          - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeLeavesNoGitProcessOfARunPreflight"
           - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeKillsAHungAgentProbeWhateverTheCancelGrace"
           - "cmd/tarmind/gitchecks_unix_test.go::TestStoppingServeKillsAHungAgentCheckOfARunStart"
           - "internal/shell/executor_unix_test.go::TestExecuteCancellationKillsGrandchild"
