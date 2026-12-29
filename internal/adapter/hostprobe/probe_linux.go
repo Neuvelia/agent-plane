@@ -14,13 +14,18 @@ const sysLandlockCreateRuleset = 444
 // landlockCreateRulesetVersion asks for the ABI version instead of a ruleset.
 const landlockCreateRulesetVersion = 1
 
+// landlockMinimumABI is confine.MinimumABI: an older version cannot refuse to
+// truncate a file. Adapters do not import each other; a composition-root test
+// keeps the two equal in effect.
+const landlockMinimumABI = 3
+
 func kernelFacts() permissions.Facts {
 	return permissions.Facts{Landlock: landlockAvailable(), UserNamespaces: userNamespacesAvailable()}
 }
 
 func landlockAvailable() bool {
 	abi, _, errno := syscall.Syscall(sysLandlockCreateRuleset, 0, 0, landlockCreateRulesetVersion)
-	return errno == 0 && int(abi) >= 1
+	return errno == 0 && int(abi) >= landlockMinimumABI
 }
 
 // userNamespacesAvailable is conservative: any setting that disables or

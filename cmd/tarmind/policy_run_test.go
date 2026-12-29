@@ -90,14 +90,15 @@ func TestRunPrintsPermissionsReportBeforeStart(t *testing.T) {
 	}
 }
 
-// Acceptance map row 6 end to end: enforce with a Shell paths.write fails
-// preflight with exit 3 and the command never starts (its marker file is absent).
+// Acceptance map row 6 end to end: enforce with a Shell paths.write that no
+// machine can hold (it names a file, ADR-0094) fails preflight with exit 3 and
+// the command never starts (its marker file is absent).
 //
 // roadmap: F3.9-AC1
 func TestRunEnforceShellPathsWriteNeverStartsProcess(t *testing.T) {
 	testenv.RequireExecutable(t, "/bin/sh")
 	marker := filepath.Join(t.TempDir(), "started")
-	path := writeGraph(t, corpusHead+"policy: {mode: enforce}\ninputs: {}\nnodes:\n  w:\n    type: shell\n    config: {command: /bin/sh, args: [-c, 'touch \"$0\"', "+quote(marker)+"], policy: {paths: {write: [out/**]}}}\nedges: []\noutputs: {}\n")
+	path := writeGraph(t, corpusHead+"policy: {mode: enforce}\ninputs: {}\nnodes:\n  w:\n    type: shell\n    config: {command: /bin/sh, args: [-c, 'touch \"$0\"', "+quote(marker)+"], policy: {paths: {write: [out.txt]}}}\nedges: []\noutputs: {}\n")
 	for _, extra := range [][]string{nil, {"--json"}} {
 		code, stdout, stderr := invoke(t, context.Background(), append([]string{"run", path}, extra...)...)
 		if code != exitGraph || !strings.Contains(stdout+stderr, "policy_unenforceable") || strings.Contains(stdout+stderr, "Run started") {

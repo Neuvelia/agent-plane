@@ -391,12 +391,13 @@ func runOwned(ctx context.Context, cmd *exec.Cmd) error {
 	if err != nil {
 		return err
 	}
+	policy := proctree.Policy{}.Under(ctx)
 	exited := make(chan struct{})
 	stopped := make(chan error, 1)
 	go func() {
 		select {
 		case <-ctx.Done():
-			_, err := tree.Terminate(context.Background(), proctree.Policy{})
+			_, err := tree.Terminate(context.Background(), policy)
 			stopped <- err
 		case <-exited:
 			stopped <- nil
@@ -407,7 +408,7 @@ func runOwned(ctx context.Context, cmd *exec.Cmd) error {
 	if err := <-stopped; err != nil {
 		return err
 	}
-	if _, err := tree.Terminate(context.Background(), proctree.Policy{}); err != nil {
+	if _, err := tree.Terminate(context.Background(), policy); err != nil {
 		return err
 	}
 	return waitErr
@@ -499,6 +500,17 @@ func (s *Service) Joined() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.joined
+}
+
+// Wait blocks until no detection is running. A detection outlives the caller
+// that started it, so an owner that stops waits for it here.
+func (s *Service) Wait() {
+	s.mu.Lock()
+	done := s.running
+	s.mu.Unlock()
+	if done != nil {
+		<-done
+	}
 }
 
 // Latest returns the last report, detecting first if there is none.

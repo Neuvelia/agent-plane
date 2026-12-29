@@ -107,7 +107,7 @@ func nodeReport(definition *graph.Definition, id, mode string, machine Machine) 
 	}
 	subj := subject{
 		nodeType: node.Type, mode: mode, worktree: node.Config["isolation"] == "worktree", workTree: machine.WorkTrees[id],
-		facts: machine.Facts, mechanism: machine.Mechanisms,
+		facts: machine.Facts, mechanism: machine.Mechanisms, confinable: confinableWrites(node, effective.WritePaths),
 	}
 	for _, request := range requests(effective) {
 		state := subj.state(request.name)

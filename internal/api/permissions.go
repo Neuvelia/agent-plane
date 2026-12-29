@@ -92,6 +92,9 @@ func (s *Server) answerPermissions(w http.ResponseWriter, r *http.Request, text 
 		return
 	}
 	preview, err := s.Permissions(r.Context(), def, mode)
+	if s.refuseStopped(w) {
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "permissions", "the permissions report could not be built")
 		return

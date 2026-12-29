@@ -99,3 +99,26 @@ the count and for every other Git command started through `gitstate.Run`.
 - **Effect elsewhere.** Snapshots, attempt diffs and worktree isolation fail on a
   missing object instead of fetching it. Fetch the objects yourself first.
   Git older than 2.38 ignores `safe.bareRepository`.
+
+## Amendment 2026-12-29: one limit of Git checks per server (#555)
+
+Decided in chat on 2026-12-29, confirmed by merging. Amends decision 6.
+
+- "At most four at a time" now holds for the whole server, not for one request:
+  workspace counts and the work tree questions of `POST /graphs/permissions`
+  (F3.9c) share four slots, across all requests.
+- A check waits for a slot within the time budget of its own request (5 s). One
+  that never gets a slot is reported as one the budget did not reach: a count is
+  `unknown` with reason `timeout`, a folder is `unobserved`.
+- Git work of runs, repository registration, the capability probe and the CLI
+  `graph permissions` do not take a slot.
+- Known limit: a Git that ignores SIGTERM keeps its slot until it is killed. One
+  hung folder can so make the checks of healthy folders time out for some
+  seconds: their count is `unknown`, their folder `unobserved`, and the
+  permissions preview may show a predicted blocker for them.
+- Known limit: a Git that even SIGKILL cannot end (for example on a dead network
+  mount) keeps its slot until `serve` is restarted. Four of them stop all these
+  checks: each then reports a timeout.
+- A stopping server cancels these checks at once, kills what is left 3 s after
+  the start of the stop (at once on a second interrupt) and waits at most 2 s
+  more: 5 s in total, independent of `--cancel-grace` (F3.4 spec).

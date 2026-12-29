@@ -2585,7 +2585,7 @@ async function secondStart(previous) {
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('.nav.disabled')].every((n) => n.tabIndex < 0 && n.tagName === 'DIV')), true)
     await page.click('[data-testid="nav-runs"]')
     await page.waitForSelector('[data-testid="run-row"]')
-    assert.equal(await page.locator('[data-testid="run-row"]').count(), 3, "the demo run and the two runs started from the editor")
+    assert.equal(await page.locator('[data-testid="run-row"]').count(), 4, "the demo run and the three runs started from the editor")
     // roadmap: F2.9-AC2
     assert.match(await page.textContent('[data-testid="run-row"]'), /Succeeded/)
     await page.click('[data-testid="run-row"]')
