@@ -479,6 +479,8 @@ instead of failing on an unknown field.
   state: the run gets no `run_finished`, so it reads as `interrupted` as after a
   crash, and a resume ignores the event. Afterwards only facts of node runs that
   had started may follow. Readers reject it below 25.
+- **`attempt_finished.duration_ms` (F0.6, schema 26, ADR-0093).** The attempt's own
+  time, without the wait for its batch. Readers reject it below 26.
 
 ## Selected values (schema 16)
 

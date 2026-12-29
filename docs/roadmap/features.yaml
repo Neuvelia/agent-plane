@@ -257,7 +257,7 @@ features:
           - "cmd/agentplane/store_test.go::TestKilledRunIsInterruptedAndEarlierEventsStayReadable"
     out_of_scope:
       - "Pełny append-only storage pojawi się w fazie 3."
-    decisions: ["ADR-0006", "ADR-0027", "ADR-0032"]
+    decisions: ["ADR-0006", "ADR-0027", "ADR-0032", "ADR-0093"]
     divergences:
       - text: "Wykrycie przerwanego runa działa przez opcjonalny store (F2.9/F3.2)."
         adr: ADR-0027
@@ -1300,6 +1300,9 @@ features:
           - "cmd/agentplane/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
           - "cmd/agentplane/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
           - "cmd/agentplane/export_resume_unix_test.go::TestRunsExportOfAKilledAndResumedLoop"
+          - "internal/runtime/attempt_duration_test.go::TestAttemptDurationDoesNotCountTheWaitForTheBatch"
+          - "internal/runtime/attempt_duration_test.go::TestAttemptDurationsAcrossAHangupAndAResume"
+          - "internal/adapter/runexport/build_test.go::TestBuildAttemptDurationIsTheRecordedOne"
         note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries the accepted attempt's usage in the usage_* cells and leaves the red attempt's cells empty; usage is 'if available' (it needs --record-values, a declared usage output and an adapter that reports usage, see F3.10-AC2). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Eksport surowych sekretów jest zabroniony."

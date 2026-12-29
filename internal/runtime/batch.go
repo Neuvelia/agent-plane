@@ -4,6 +4,7 @@ import (
 	"agentplane/internal/domain/run"
 	"context"
 	"sort"
+	"time"
 
 	"agentplane/internal/domain/events"
 	"agentplane/internal/gitstate"
@@ -16,6 +17,7 @@ type batchState struct {
 	feedbacks map[string]*run.CorrectionFeedback
 	baselines map[string]*gitstate.Baseline
 	diffs     map[string]DiffSnapshot // previous attempt's after snapshot
+	started   map[string]time.Time    // timestamp of the open attempt's attempt_started
 	ladders   map[string]*tierLadder  // only nodes whose loop declares tiers
 	baselined map[string]bool         // nodes whose check baseline has started
 }
@@ -77,12 +79,12 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			}
 			state.attempts[id] = aid
 			begin := events.Event{Type: events.AttemptStarted, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: state.startAttempt(id, l)}
-			if !m.unlessSuspended(func() { m.appendEvent(begin) }) {
+			if !m.unlessSuspended(func() { state.started[id] = m.appendEvent(begin).Timestamp }) {
 				continue
 			}
 			m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: attemptInput(m.definition.Nodes[id], m.resolved[id], state.feedbacks[id], redactor)})
 			if m.logLost() {
-				m.appendEvent(events.Event{Type: events.AttemptFinished, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: events.AttemptFinishedPayload{Outcome: "execution_error"}})
+				m.appendEvent(events.Event{Type: events.AttemptFinished, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: events.AttemptFinishedPayload{Outcome: "execution_error", DurationMS: new(int64)}}) // no worker ran it
 				m.endUnlogged(ctx, id)
 				continue
 			}
@@ -108,6 +110,13 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].id < results[j].id })
 	return results
+}
+
+// ranFor is the duration_ms of an attempt: from its attempt_started until its
+// worker returned. A wall clock that steps back gives zero, not a negative.
+func ranFor(started, ended time.Time) *int64 {
+	ms := max(ended.Sub(started).Milliseconds(), 0)
+	return &ms
 }
 
 // stamped marks the moment the calling worker finished its node.

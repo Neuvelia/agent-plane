@@ -93,7 +93,7 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 			if work.check != nil {
 				checkID = work.check.CheckID
 			}
-			machine.appendEvent(events.Event{Type: events.AttemptFinished, NodeID: work.id, NodeRunID: nodeResult.NodeRunID, AttemptID: work.attemptID, Payload: events.AttemptFinishedPayload{Outcome: outcome, CheckID: checkID}})
+			machine.appendEvent(events.Event{Type: events.AttemptFinished, NodeID: work.id, NodeRunID: nodeResult.NodeRunID, AttemptID: work.attemptID, Payload: events.AttemptFinishedPayload{Outcome: outcome, CheckID: checkID, DurationMS: ranFor(state.started[work.id], work.endedAt)}})
 			// A timed-out attempt consumes one attempt of the budget and has no
 			// CheckResult, so the next attempt gets no feedback (F3.4 Q3). A unit
 			// closes the attempt without an envelope: there is no verdict.

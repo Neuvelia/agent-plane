@@ -46,6 +46,9 @@ type AttemptInputPayload struct {
 type AttemptFinishedPayload struct {
 	Outcome string `json:"outcome"`
 	CheckID string `json:"check_id,omitempty"`
+	// DurationMS is the attempt's own time (SchemaAttemptDuration). Absent
+	// means not recorded, which is not the same as zero.
+	DurationMS *int64 `json:"duration_ms,omitempty"`
 }
 
 func (AttemptStartedPayload) eventPayload()  {}
@@ -92,6 +95,9 @@ func validateAttempt(e Event) error {
 			return errors.New("attempt input summary too large")
 		}
 	case AttemptFinishedPayload:
+		if err := validateAttemptDuration(e, p); err != nil {
+			return err
+		}
 		switch p.Outcome {
 		case "accepted", "rejected", "needs_intervention":
 			if p.CheckID == "" {
