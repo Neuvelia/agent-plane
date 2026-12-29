@@ -180,3 +180,4 @@ button.ri-step:hover{background:var(--fill-4)}
 /* The approval box inside a step: context rows read left to right, only the decision buttons sit right. */
 .ri .approval-context .row{justify-content:flex-start;flex-wrap:wrap}
 .ri .approval-context .row.between{justify-content:space-between}
+.ri>.run-resume{padding:12px 24px;border-bottom:1px solid var(--hairline)}

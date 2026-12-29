@@ -39,6 +39,8 @@ type StartError struct {
 	PIDs   []int
 	Values []RefusedValue
 	Paths  []RefusedPath
+	// Steps says what running an uncertain node again does (F3.3a).
+	Steps []RefusedStep
 }
 
 func (e *StartError) Error() string { return e.Message }
@@ -116,6 +118,9 @@ type Server struct {
 	// POST /graphs/permissions (F3.9c), built by the composition root over the
 	// same function as `graph permissions`; nil answers 503.
 	Permissions PermissionsFunc
+	// Resumability answers the `resume` member that GET /runs/{id} gives for an
+	// interrupted run (F3.3a). nil leaves the member out.
+	Resumability func(runID string) ResumeAvailability
 	// Resume continues an interrupted run for POST /runs/{id}/resume (F3.3);
 	// nil answers 503.
 	Resume ResumeFunc
@@ -262,6 +267,7 @@ type errorBody struct {
 	PIDs   []int          `json:"pids,omitempty"`
 	Values []RefusedValue `json:"values,omitempty"`
 	Paths  []RefusedPath  `json:"paths,omitempty"`
+	Steps  []RefusedStep  `json:"steps,omitempty"`
 	// Detail carries the structured editing error; CurrentHash the hash a stale
 	// client should reconcile with.
 	Detail      any    `json:"detail,omitempty"`
@@ -320,7 +326,11 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 	if live, ok := s.Hub.Live(id); ok {
 		describeLive(&rec.Summary, live)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph), "artifacts": s.Store.RunArtifacts(id, rec.Events)})
+	body := map[string]any{"run": rec.Summary, "graph": string(rec.Graph), "graph_summary": summarizeGraph(rec.Graph), "artifacts": s.Store.RunArtifacts(id, rec.Events)}
+	if rec.Summary.Status == store.StatusInterrupted && s.Resumability != nil {
+		body["resume"] = s.Resumability(id)
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 type startBody struct {
@@ -340,7 +350,7 @@ func refusalBody(se *StartError) errorBody {
 		b.Error.Code = se.Code
 	}
 	b.Nodes, b.Diagnostics = se.Nodes, se.Diagnostics
-	b.PIDs, b.Values, b.Paths = se.PIDs, se.Values, se.Paths
+	b.PIDs, b.Values, b.Paths, b.Steps = se.PIDs, se.Values, se.Paths, se.Steps
 	return b
 }
 

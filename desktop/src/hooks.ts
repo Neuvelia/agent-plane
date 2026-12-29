@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getRun, lookupRun } from './api'
 import { useEngineBack } from './engine'
 import { watchLiveElsewhere } from './liveElsewhere'
+import type { ResumeAvailability } from './resumeModel'
 import { classifyEnd, initialRun, presentRun, reduceAll, streamLost, type RunView } from './reducer'
 import type { ApEvent, GraphSummary } from './types'
 
@@ -50,6 +51,10 @@ export interface RunStream {
   /** Set (to a StreamEnd code) when the stream ended for any reason other than the run's normal end. */
   lost: string | null
   reconnect: () => void
+  /** The engine's answer about resuming the run; absent until it gives one. */
+  resume?: ResumeAvailability
+  /** What the engine says stopped the run, when it says so (GET /runs/{id}). */
+  engineError?: string
 }
 
 // useRunStream replays a run's events from sequence zero and follows it. The
@@ -64,6 +69,7 @@ export function useRunStream(runId: string): RunStream {
   const [storeStatus, setStoreStatus] = useState<string | undefined>(undefined)
   const [lost, setLost] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [resumable, setResumable] = useState<{ resume?: ResumeAvailability; engineError?: string }>({})
 
   // The inspector is keyed by runId, so state starts fresh per run. A reconnect
   // re-subscribes without clearing it: replayed events are ignored by sequence.
@@ -73,6 +79,7 @@ export function useRunStream(runId: string): RunStream {
     setNotFound(false)
     setUnsupported(false)
     setStoreStatus(undefined)
+    setResumable({})
     let pending: ApEvent[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
     // Coalesce bursts into one render; every event is still applied in order.
@@ -88,6 +95,7 @@ export function useRunStream(runId: string): RunStream {
       setGraph(d.summary)
       setYaml(d.graph)
       setStoreStatus(d.run.status)
+      setResumable({ resume: d.resume, engineError: d.run.error })
       // An engine that is not there ends the stream too, which says so.
     }, () => undefined)
     const stop = window.tarmind.subscribe(
@@ -128,5 +136,6 @@ export function useRunStream(runId: string): RunStream {
   // without a terminal event is not settled: it would flash "interrupted".
   const shown = useMemo(() => (storeStatus === undefined ? run : presentRun(run, ended, lost !== null, storeStatus)), [run, ended, lost, storeStatus])
   const activeLost = streamLost(shown, lost)
-  return { run: shown, graph, yaml, following: !ended && !activeLost, notFound, unsupported, lost: activeLost, reconnect: () => setAttempt((n) => n + 1) }
+  const reconnect = useCallback(() => setAttempt((n) => n + 1), [])
+  return { run: shown, graph, yaml, following: !ended && !activeLost, notFound, unsupported, lost: activeLost, reconnect, ...resumable }
 }

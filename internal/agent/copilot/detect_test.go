@@ -50,3 +50,27 @@ func TestDetectProbesRunInAPrivateHome(t *testing.T) {
 		t.Fatalf("private home was not removed after Detect: %v", err)
 	}
 }
+
+// The sentence is the recorded output of the real copilot 1.0.129
+// (docs/validation/F1.2f-copilot-cli-spike.md). It is refused on purpose: that
+// static spike left points about the adapter's boundary undecided, and until
+// they are decided Detect stays closed for the real CLI (ADR-0056, amendment
+// 2026-12-29). The fake offers every required flag, so only the version line
+// can cause the refusal.
+// roadmap: F1.2f-AC4
+func TestDetectRefusesTheRecordedVersionSentence(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the Copilot CLI adapter")
+	script := "#!/bin/sh\ncase \"$*\" in *--version*) echo 'GitHub Copilot CLI 1.0.129.';; *--help*) echo '" + helpFlags + "';; esac\n"
+	binary := filepath.Join(t.TempDir(), "copilot")
+	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: binary}.Detect(context.Background())
+	if err == nil || report.Available {
+		t.Fatalf("detect=%+v err=%v: want a refused version line", report, err)
+	}
+	var diagnostic *Error
+	if !errors.As(err, &diagnostic) || diagnostic.Code != "detection" || !strings.Contains(err.Error(), "version response is unsupported") {
+		t.Fatalf("err=%v: want copilot_detection naming the version response", err)
+	}
+}
