@@ -54,6 +54,6 @@ Flags:
   --watch
         show events as they occur
   --worktree-root ABSOLUTE_PATH
-        create isolated worktrees under ABSOLUTE_PATH (default: the user cache directory)
+        create isolated worktrees and those of golden patches under ABSOLUTE_PATH (default: the user cache directory)
   -h, --help
         Show this help.

@@ -193,7 +193,7 @@ func TestPermissionsRoutePredictsASecretThatCannotBeScannedFor(t *testing.T) {
 
 func TestPermissionsRouteRequestRaisesTheModeOfAnAuditServer(t *testing.T) {
 	s := startServe(t)
-	path := writeGraph(t, "schema_version: 0\nid: g\ninputs: {}\noutputs: {}\nnodes:\n  a: {type: shell, config: {command: /usr/bin/true, policy: {network: \"off\"}}}\nedges: []\n")
+	path := writeGraph(t, "schema_version: 0\nid: g\ninputs: {}\noutputs: {}\nnodes:\n  a: {type: shell, config: {command: /usr/bin/true, policy: {paths: {write: [notes.txt]}}}}\nedges: []\n")
 	audit, _ := askPermissions(t, s, path, "")
 	enforce, _ := askPermissions(t, s, path, "enforce")
 	if len(audit.Blockers) != 0 || !strings.Contains(string(audit.Report), `"mode":"audit"`) {

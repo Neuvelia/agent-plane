@@ -25,10 +25,15 @@ const (
 )
 
 // baselineOutcome marks a worker result as a baseline. fact is nil when the
-// check gave no classification; the result's err then says why.
-type baselineOutcome struct{ fact *events.BaselineCheckPayload }
+// check gave no classification; the result's err then says why. leftover is the
+// worktree of a golden proof that could not be removed.
+type baselineOutcome struct {
+	fact     *events.BaselineCheckPayload
+	leftover *run.RetainedWorkspace
+}
 
-// baselineStop ends a node whose baseline shows that no attempt can help.
+// baselineStop ends a node whose baseline or golden proof shows that no attempt
+// can help.
 // It has no cause: a start failure's own error would show a path or OS text.
 type baselineStop struct {
 	kind   run.FailureKind
@@ -70,8 +75,9 @@ func (s *batchState) takeBaseline(id string, loop *graph.LoopDefinition) bool {
 	return true
 }
 
-// runBaseline runs the embedded Gate with the producer's own inputs. The result
-// has no error only for a red baseline. Files the check leaves stay where they
+// runBaseline runs the embedded Gate with the producer's own inputs and, when it
+// is red, the golden proof. The result has no error only when attempt 1 may
+// start. Files the check leaves stay where they
 // are, isolated or not (spec FR6): attempt 1 starts from them.
 func (m *runMachine) runBaseline(ctx context.Context, e Executor, request nodeWork, in map[string]graph.Value) completedNode {
 	work := completedNode{id: request.id, loopBaseline: &baselineOutcome{}}
@@ -104,7 +110,10 @@ func (m *runMachine) runBaseline(ctx context.Context, e Executor, request nodeWo
 	if work.blocked != nil {
 		work.err = work.blocked.cause()
 	}
-	return work
+	if work.err != nil {
+		return work
+	}
+	return m.proveGolden(ctx, goldenCheck{executor: e, request: request, bound: bound}, work)
 }
 
 // baselineInputs resolves the Gate inputs that exist before attempt 1.
@@ -175,12 +184,17 @@ func startFailureReason(gate completedNode) string {
 }
 
 func brokenReason(evidence events.GateEvidence) string {
+	return exitReason(evidence) + "; " + brokenHint
+}
+
+// exitReason names the exit code of the check and its last stderr line.
+func exitReason(evidence events.GateEvidence) string {
 	reason := fmt.Sprintf("check exited %d", *evidence.ExitCode)
 	// Evidence keeps the start of the stream, so a cut one has no known last line.
 	if line := lastLine(evidence.Stderr); line != "" && evidence.StderrOmitted == 0 {
 		reason += ": " + line
 	}
-	return reason + "; " + brokenHint
+	return reason
 }
 
 // lastLine returns the last nonblank line of already redacted output as bounded
@@ -206,6 +220,9 @@ func (m *runMachine) acceptBaseline(ctx context.Context, work completedNode) boo
 	node := m.nodes[work.id]
 	if fact := work.loopBaseline.fact; fact != nil {
 		m.appendEvent(events.Event{Type: events.BaselineCheck, NodeID: work.id, NodeRunID: node.NodeRunID, Payload: fact.Clone()})
+	}
+	if left := work.loopBaseline.leftover; left != nil {
+		m.abandoned = append(m.abandoned, *left)
 	}
 	if work.err == nil {
 		return true

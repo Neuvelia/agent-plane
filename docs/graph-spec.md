@@ -787,9 +787,9 @@ this build cannot prevent, contain or delegate fails preflight with
 `policy_unenforceable` (exit 3, no events; under `serve`, `POST /runs`
 refuses the run with 422 and writes no store entry). Enforced today: Shell
 `shell` and `commands` (the launcher, F3.9a T6a), Shell `paths.write` on Linux
-with Landlock (`prevented`, F3.9b T8, below) and Agent `paths.write` under
-`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `network` (F3.9b T9),
-Shell `paths.write` that the kernel cannot hold exactly, Agent `paths.write` without
+with Landlock (`prevented`, F3.9b T8, below), Shell `network: off` on Linux where an
+ordinary user can create namespaces (`prevented`, F3.9b T9, below) and Agent `paths.write` under
+`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `paths.write` that the kernel cannot hold exactly, Agent `paths.write` without
 `isolation: worktree`, and Agent `network`, `shell` and `commands`. A node holding a secret in
 enforce must declare `network` (`policy_secret_network_undeclared`) and work
 where Git can show what it changed: a `cwd` at the root of a Git work tree with
@@ -822,6 +822,17 @@ full. `sudo` and other setuid programs gain no
 privileges, and shared memory in `/dev/shm` cannot be written. A tool with
 a cache in the home directory needs it moved, for example `GOCACHE` in `env`.
 In audit mode nothing is confined.
+
+**`network: off` of a Shell node (F3.9b T9, ADR-0096).** In enforce mode the
+command and everything it starts have no network interface: IP sockets, loopback
+included, and abstract Unix sockets reach nothing, and a connection fails like any
+other error of the command. Unix sockets with a file path, and sockets outside
+network namespaces (vsock), are not limited. The user and group IDs are unchanged,
+so files the step creates keep their owner. It runs without capabilities, so
+`sudo` and other setuid programs gain nothing, and it has no terminal. This needs
+Linux that lets an ordinary user create user and network namespaces; where it
+does not, as under some restrictions of distributions, the step is refused. A loop with a `test_command` Gate is refused with
+`policy_unenforceable`. `network: on` and audit mode take nothing away.
 
 **`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
 `config.policy.paths.write` (with `policy.defaults`), not `allowed_paths`; the
@@ -1203,8 +1214,28 @@ nodes:
   and bind the candidate to a second Gate input **without** `required`, as above. The
   values only order the check; they never reach the command. A required Gate input
   bound to a candidate output is `E_BASELINE_NEEDS_CANDIDATE`.
-- `golden_patch` is reserved for the golden proof of ADR-0067, which is not
-  implemented: `E_BASELINE_GOLDEN_UNSUPPORTED`.
+- `golden_patch` (optional) is the canonical absolute path of a unified diff that is known to
+  be correct. After a red baseline the runner applies it with `git apply` in a temporary worktree of the
+  repository at `HEAD` and runs the check there, in the same directory. Attempt 1 starts only when that check is
+  green. The source checkout and its index are not changed, uncommitted changes are not part of the proof,
+  and the worktree is removed again. It holds only what `HEAD` holds: a check that needs ignored or
+  uncommitted files, such as installed dependencies (`node_modules`, a virtual environment) or a new test
+  file, does not turn green there.
+
+  | Golden proof | Result |
+  | --- | --- |
+  | check exits 0 | attempt 1 starts |
+  | check exits otherwise or cannot start | node `failed`, `failure_kind: check_unproven`, exit 4 |
+  | patch file missing, unreadable or not applicable | node `failed`, `failure_kind: golden_broken`, exit 4 |
+
+  It needs Linux or macOS and a Git repository without submodules and filter drivers whose
+  `HEAD` contains the `cwd` of the check; otherwise the run fails preflight, with
+  `E_BASELINE_GOLDEN_NO_GIT` when there is no repository. `command` and `args` are not rewritten: use relative
+  paths in them, because an absolute path leads to the source checkout. A relative `command` names a file of
+  the temporary worktree, whose path differs in every run, so a `policy.commands` list cannot hold it and in
+  `enforce` mode the proof is `policy_blocked`. With such a list, run the script through a listed interpreter:
+  `command: /bin/sh`, `args: [./check.sh]`. The proof has no event
+  of its own yet; `node_finished` carries the failure kind.
 - The baseline is not an attempt and does not use `max_attempts` or a tier. The run
   records one `baseline_check` event (event schema 23) without an attempt ID:
 

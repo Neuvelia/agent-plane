@@ -14,15 +14,28 @@ import (
 )
 
 // Host probes the machine the process runs on.
-type Host struct{}
+type Host struct {
+	// NetworkIsolation tries what a launch without network does and says why it
+	// cannot. The composition root gives the mechanism's own check, because
+	// adapters never import each other; nil means unavailable.
+	NetworkIsolation func(context.Context) error
+}
+
+// WithoutNetwork is h with the network left untried, for a graph that does not
+// ask for network: off.
+func (h Host) WithoutNetwork() permissions.Prober {
+	h.NetworkIsolation = nil
+	return h
+}
 
 // Probe returns the facts of this machine. It never fails: a mechanism that
 // cannot be confirmed is reported unavailable, never assumed.
-func (Host) Probe(ctx context.Context) (permissions.Facts, error) {
+func (h Host) Probe(ctx context.Context) (permissions.Facts, error) {
 	if err := ctx.Err(); err != nil {
 		return permissions.Facts{}, err
 	}
 	facts := kernelFacts()
+	facts.UserNamespaces = h.NetworkIsolation != nil && h.NetworkIsolation(ctx) == nil
 	facts.GitEvidence = gitEvidence()
 	return facts, nil
 }

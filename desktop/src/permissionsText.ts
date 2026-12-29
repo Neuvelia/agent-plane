@@ -65,9 +65,14 @@ export function requestWords(p: Permission, mode: string, nodeType: string): { w
   return { word: { key: p.value.length === 0 ? 'permissions.request.none' : 'permissions.request.only' }, values: p.value }
 }
 
-/** On a Shell step `commands` limits the step's own command only; what it starts is not limited (F3.9 requirement 1). */
+/**
+ * How far a restriction of a Shell step reaches: `commands` limits the step's own command only (F3.9 requirement 1), and
+ * `network: off` takes away its network, not the Unix sockets that have a file path (requirement 14).
+ */
 export function requestNote(p: Permission, nodeType: string): Word | null {
-  return p.name === 'commands' && p.request === 'requested' && startChecked(p, nodeType) ? { key: 'permissions.note.commands' } : null
+  if (p.request !== 'requested' || !startChecked(p, nodeType)) return null
+  if (p.name === 'commands') return { key: 'permissions.note.commands' }
+  return p.name === 'network' ? { key: 'permissions.note.network' } : null
 }
 
 /** Whether this run holds the request, or only records it. Null when nothing is restricted. */

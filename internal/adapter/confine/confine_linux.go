@@ -18,19 +18,29 @@ import (
 // selfExecutable is this very binary, also after its file was replaced.
 const selfExecutable = "/proc/self/exe"
 
-// Confine rewrites command, which has not started, so that it starts confined to
-// the directories below root and to a private scratch directory its TMPDIR
-// names. root is the command's directory as the preflight resolved it: it must
-// still be that directory and hold no symbolic link, or a neighbour could have
-// moved the grant elsewhere. A directory that does not exist is created, since
-// the kernel can only grant what exists; a symbolic link below root is refused.
-// The binary's main must call RunHelper.
-func Confine(command *exec.Cmd, root string, directories []string) (*Start, error) {
-	if err := Available(); err != nil {
-		return nil, err
+// Confine rewrites command, which has not started, so that it starts held to
+// limits. The binary's main must call RunHelper.
+//
+// A write limit confines it to the directories below Root and to a private
+// scratch directory its TMPDIR names. Root is the command's directory as the
+// preflight resolved it: it must still be that directory and hold no symbolic
+// link, or a neighbour could have moved the grant elsewhere. A directory that
+// does not exist is created, since the kernel can only grant what exists; a
+// symbolic link below Root is refused.
+//
+// Offline starts it in new user and network namespaces, where it has no
+// network interface and no capability.
+func Confine(command *exec.Cmd, limits Limits) (*Start, error) {
+	if limits.Writes == nil && !limits.Offline {
+		return nil, errors.New("nothing to hold the command to")
+	}
+	if limits.Writes != nil {
+		if err := Available(); err != nil {
+			return nil, err
+		}
 	}
 	start := &Start{}
-	if err := start.prepare(command, root, directories); err != nil {
+	if err := start.prepare(command, limits); err != nil {
 		return nil, errors.Join(err, start.Close())
 	}
 	return start, nil
@@ -45,23 +55,30 @@ type Start struct {
 	child   []*os.File // the helper's descriptors, in order
 }
 
-func (s *Start) prepare(command *exec.Cmd, root string, directories []string) error {
+func (s *Start) prepare(command *exec.Cmd, limits Limits) error {
 	if err := s.openPipes(); err != nil {
 		return err
 	}
-	if err := s.openDirectories(command.Dir, root, directories); err != nil {
-		return err
+	content := launch{Path: []byte(command.Path), Args: toBytes(command.Args), Offline: limits.Offline}
+	environment := command.Environ()
+	if writes := limits.Writes; writes != nil {
+		if err := s.openDirectories(command.Dir, writes.Root, writes.Directories); err != nil {
+			return err
+		}
+		content.Grants = len(s.child) - (firstGrantFD - launchFD)
+		environment = withVariable(environment, "TMPDIR", filepath.Join(s.base, "scratch"))
 	}
-	request, err := json.Marshal(launch{
-		Path: []byte(command.Path), Args: toBytes(command.Args), Grants: len(s.child) - (firstGrantFD - launchFD),
-		Env: toBytes(withVariable(command.Environ(), "TMPDIR", filepath.Join(s.base, "scratch"))),
-	})
+	content.Env = toBytes(environment)
+	request, err := json.Marshal(content)
 	if err != nil {
 		return errors.New("encode the launch request")
 	}
 	s.request = request
 	command.Path, command.Args = selfExecutable, []string{helperName, helperProtocol}
 	command.Env, command.ExtraFiles = []string{}, s.child
+	if limits.Offline {
+		command.SysProcAttr = inOwnNamespaces(command.SysProcAttr)
+	}
 	return nil
 }
 

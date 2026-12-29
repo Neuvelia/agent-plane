@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/Neuvelia/tarmind/internal/app/cleanup"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/store"
 	"github.com/Neuvelia/tarmind/internal/worktree"
 )
@@ -16,8 +17,20 @@ type runInStore struct {
 	record cleanup.Record
 }
 
-// nodeRunRef names the node run whose worktree has a directory name.
-type nodeRunRef struct{ runID, nodeRunID string }
+// nodeRunRef names the node run whose worktree has a directory name: its own
+// one, or with golden the temporary one of its golden proof (F1.4c).
+type nodeRunRef struct {
+	runID, nodeRunID string
+	golden           bool
+}
+
+// directoryID is the ID the directory is named after and proven with.
+func (r nodeRunRef) directoryID() string {
+	if r.golden {
+		return r.nodeRunID + run.GoldenNodeRunSuffix
+	}
+	return r.nodeRunID
+}
 
 // worktreeCleaner gathers the facts that the rules of package cleanup decide
 // on, for one repository and one store.
@@ -81,7 +94,10 @@ func (c *worktreeCleaner) loadRun(ctx context.Context, runID string) {
 	}
 	c.runs[runID] = loaded
 	for nodeRunID := range loaded.record.NodeRuns {
-		c.names[worktree.DirectoryName(runID, nodeRunID)] = nodeRunRef{runID, nodeRunID}
+		for _, golden := range []bool{false, true} {
+			owner := nodeRunRef{runID, nodeRunID, golden}
+			c.names[worktree.DirectoryName(runID, owner.directoryID())] = owner
+		}
 	}
 }
 

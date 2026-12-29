@@ -920,6 +920,8 @@ features:
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsALiveAndAKilledRun"
           - "internal/app/cleanup/verdict_test.go::TestOnlyAFinishedRunWithNothingAliveIsRemovedFrom"
           - "internal/app/cleanup/record_test.go::TestRecordHoldsEveryCommitAndPathTheLogRecords"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesRemovesALeftoverGoldenWorktreeOnlyWhenAsked"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesKeepsALeftoverGoldenWorktreeThatItsRunCannotProve"
       - id: F3.1-AC5
         text: "A worktree with changes or commits held nowhere else, and a ref whose commit no ref outside refs/tarmind contains, are removed only with `--include-unintegrated`."
         status: met
@@ -929,6 +931,7 @@ features:
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsEveryKindOfContentUntilAsked"
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesDoesNotCountAReplacementAsAHolder"
           - "internal/app/cleanup/verdict_test.go::TestContentHeldNowhereElseNeedsTheFlag"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesRemovesALeftoverGoldenWorktreeOnlyWhenAsked"
       - id: F3.1-AC6
         text: "A locked, moved, replaced or changed worktree, and a ref that is checked out, symbolic, moved or of an unexpected name, are kept; nothing else of the user is touched."
         status: met
@@ -1574,8 +1577,10 @@ features:
         evidence:
           - "internal/shell/launch_test.go::TestLaunchFailsClosedWhenEnforcementDisappears"
           - "internal/runtime/policy_launch_test.go::TestEnforcementUnavailableAtLaunchBlocksNode"
+          - "internal/shell/confine_test.go::TestLostNetworkIsolationIsARefusal"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestWithoutNamespacesProbeFailsAndNothingStarts"
         issue: 414
-        note: "Spec criterion A5 with a fake mechanism; the real Landlock and namespace mechanisms are T8/T9 (F3.9b)."
+        note: "Spec criterion A5 with a fake mechanism; T9 adds the real namespaces, taken away inside a namespace of the test (F3.9b)."
       - id: F3.9-AC9
         text: "A4 (requirement 16): enforce blocks a node whose secret_in_workspace check is red; audit only records it."
         status: met
@@ -1656,6 +1661,21 @@ features:
           - "internal/runtime/policy_contained_test.go::TestAuditAgentOutOfScopeWriteIsRecorded"
         issue: 448
         note: "Owner decision 4 = A on #448 (F3.9a T7), source changed from the F1.8 result to the scan window by the owner on 2026-12-27 (ADR-0029 amendment). One recorded policy_violation (paths_write, out_of_scope_write) over the node's F3.8 scan window, which reads the same Git comparison as the F1.8 changed-files check, for a shared workspace and for an isolated one; the node's outcome and integration are unchanged. An unread window is scan_unobserved."
+      - id: F3.9-AC15
+        text: "Enforce mode on Linux with user namespaces: a Shell node with network: off cannot connect to a loopback listener; with network: on it can."
+        status: open
+        evidence:
+          - "cmd/tarmind/policy_netns_linux_test.go::TestNetworkNamespaceBlocksLoopbackConnect"
+          - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceRefusesNetworkOffBesideATestCommandCheck"
+          - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceWithoutNamespacesFailsPreflight"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkReachesNoListener"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkKeepsItsIdentityAndHasNoPower"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestWriteAndNetworkLimitsHoldTogether"
+          - "internal/runtime/policy_network_test.go::TestNetworkOffIsHandedToTheLauncherInEnforceModeOnly"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestFinishedOfflineStartAndProbeLeaveNoChild"
+          - "internal/adapter/confine/namespaces_linux_test.go::TestHelperRefusesAnInterfaceThatIsUp"
+          - "desktop/test/permissions.test.tsx::F3.9-AC15"
+        note: "Spec criterion 7 (F3.9b T9, ADR-0096 proposed). Proven locally on Linux 6.6; open until a CI job runs the tests with TARMIND_REQUIRE_NETNS=1."
     out_of_scope:
       - "A full policy language and organization policies only in F5.9."
     decisions: ["ADR-0029", "ADR-0036", "ADR-0085", "ADR-0086"]
@@ -4061,10 +4081,10 @@ features:
     spec: docs/features/F3.9-execution-policy-v0.md
     depends_on: ["F3.9a"]
     out_of_scope: []
-    decisions: ["ADR-0029", "ADR-0094"]
+    decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9-T11 not started."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, a CI job with TARMIND_REQUIRE_NETNS=1 is open. T10-T11 not started."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -4196,8 +4216,19 @@ features:
           - "cmd/tarmind/baseline_test.go::TestCLIBaselineExitCodeAndRunsShow"
       - id: F1.4c-AC4
         text: "A golden patch gives a pass, check_unproven or golden_broken; the source workspace and index are unchanged, no worktree is left."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/golden_test.go::TestGoldenPatchThatTurnsTheCheckGreenLetsAttemptOneRun"
+          - "internal/runtime/golden_test.go::TestGoldenProofThatFailsStopsTheLoopWithoutStartingTheProducer"
+          - "internal/runtime/golden_test.go::TestCancellationDuringTheGoldenProofCancelsTheNodeAndRemovesTheWorktree"
+          - "internal/runtime/golden_test.go::TestGoldenPatchPreflight"
+          - "internal/worktree/golden_test.go::TestApplyPatchChangesOnlyTheFilesOfItsWorktree"
+          - "internal/worktree/golden_test.go::TestApplyPatchRefusesWithoutShowingThePatch"
+          - "cmd/tarmind/baseline_test.go::TestCLIGoldenPatchExitCodeAndRunsShow"
+          - "internal/runtime/golden_test.go::TestGoldenCheckThatCannotStartIsUnproven"
+          - "internal/runtime/golden_test.go::TestGoldenCheckThatThePolicyRefusesBlocksTheNode"
+          - "internal/runtime/golden_test.go::TestGoldenProofOfAnIsolatedNodeStartsFromTheBaseOfTheRun"
+          - "internal/worktree/golden_test.go::TestPreflightGoldenRefusesSubmodules"
       - id: F1.4c-AC5
         text: "Without a baseline the F1.4b tests pass unchanged and the semantic hash is identical."
         status: met
@@ -4212,9 +4243,11 @@ features:
     out_of_scope:
       - "A baseline for other Gate kinds, a success of the already satisfied type, detection of flaky checks."
     decisions: ["ADR-0067"]
-    divergences: []
+    divergences:
+      - text: "The golden Check Result is not in baseline_check (ADR-0067 decision 6): it needs a new event schema."
+        issue: 204
     tasks: [204]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); AC4 stays open: golden_patch is rejected in validation with code E_BASELINE_GOLDEN_UNSUPPORTED."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); the golden proof (AC4) on 2026-12-29 without an event of its own, which keeps the feature in progress."
   - id: F3.9f
     name: "Fail-closed confinement for test_command checks"
     kind: derived
@@ -4422,7 +4455,7 @@ features:
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187, 332, 368, 375]
-    note: "T1 (#332): the decision table in internal/domain/blastradius; T2: static validation of policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): the level computed in the runtime at a Human node and recorded in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; T4 (#375): the desktop shows the recorded level and reasons in the approval panel and the Inbox, without computing; T5 (#187): the permissions and violations recorded by F3.9a are inputs of the level (amendment to ADR-0078 of 2026-12-28); the reason texts in the desktop updated. For the owner to decide: whether policy.human_gate_at should read network: on as L3. The consequence model (L1–L3) and approval according to it, moved from F2.10 (D14, ADR-0071). Spec and ADR-0078 accepted; six decisions accepted by the owner on 2026-12-18. No producer reaches L1 until F3.9b can keep network: off."
+    note: "T1 (#332): the decision table in internal/domain/blastradius; T2: static validation of policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): the level computed in the runtime at a Human node and recorded in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; T4 (#375): the desktop shows the recorded level and reasons in the approval panel and the Inbox, without computing; T5 (#187): the permissions and violations recorded by F3.9a are inputs of the level (amendment to ADR-0078 of 2026-12-28); the reason texts in the desktop updated. For the owner to decide: whether policy.human_gate_at should read network: on as L3. The consequence model (L1–L3) and approval according to it, moved from F2.10 (D14, ADR-0071). Spec and ADR-0078 accepted; six decisions accepted by the owner on 2026-12-18. Since F3.9b T9 network: off can be held (applied); a Shell producer still records no changed files, so it stays at least L2."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived

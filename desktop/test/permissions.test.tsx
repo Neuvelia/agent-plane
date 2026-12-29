@@ -9,7 +9,7 @@ import enforce from './fixtures/permissions-enforce.json'
 import quiet from './fixtures/permissions-quiet.json'
 import { NewRun } from '../src/NewRun'
 import { permissionsOutcome, type PermissionsReady } from '../src/permissionsModel'
-import { heldWord, permissionName, requestWords, sourceWord, stateWord } from '../src/permissionsText'
+import { heldWord, permissionName, requestNote, requestWords, sourceWord, stateWord } from '../src/permissionsText'
 import { PermissionsPanel, PermissionsSection } from '../src/permissionsView'
 import { savedGraph, usePermissions } from '../src/usePermissions'
 import { createBridge, type GraphStory } from '../src/storybook/bridge'
@@ -121,6 +121,15 @@ describe('[F3.9c-AC2] the answer as received', () => {
     expect(requestWords(off, 'enforce', 'shell').word).toEqual({ key: 'permissions.request.shellOff' })
     expect(requestWords(off, 'audit', 'shell').word).toEqual({ key: 'permissions.request.shellOffAudit' })
     expect(en['permissions.request.shellOff']).toBe('Off: this step cannot start its command')
+  })
+
+  it('[F3.9-AC15] says how far network: off reaches, only on a Shell step that is held to it', () => {
+    const off = { name: 'network', request: 'requested', value: ['off'], state: 'prevented', applied: true }
+    expect(requestNote(off, 'shell')).toEqual({ key: 'permissions.note.network' })
+    expect(requestNote({ ...off, state: 'unenforceable' }, 'shell')).toBeNull()
+    expect(requestNote(off, 'agent')).toBeNull()
+    expect(requestNote({ ...off, request: 'unrestricted (declared)' }, 'shell')).toBeNull()
+    expect(en['permissions.note.network']).toBe('A service reached through a socket file is not limited.')
   })
 
   it('says that a step cannot start its command only where the engine prevents it', () => {

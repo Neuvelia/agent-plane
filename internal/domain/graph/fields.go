@@ -33,6 +33,7 @@ func LoopFields() []fields.Field {
 			Min: fields.IntPtr(loopMinAttempts), Max: fields.IntPtr(loopMaxAttempts)},
 		{ID: "loop.baseline", Key: "baseline", Kind: fields.Group, Fields: []fields.Field{
 			{ID: "loop.baseline.require", Key: "require", Kind: fields.Enum, Required: true, Enum: []string{BaselineRequireRed}},
+			{ID: "loop.baseline.golden_patch", Key: "golden_patch", Kind: fields.String, Format: fields.FormatCleanAbsolutePath},
 		}},
 	}
 }

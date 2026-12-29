@@ -24,11 +24,15 @@ func RunHelper() {
 		return
 	}
 	err := runHelper(os.Args)
+	if err == nil {
+		os.Exit(0) // a probe: there is no command to become
+	}
 	_, _ = fmt.Fprintln(os.Stderr, helperName+":", err)
 	os.Exit(helperFailed)
 }
 
-// runHelper returns only when the command was not started.
+// runHelper returns only when this process did not become the command: with an
+// error, or with nil after a probe.
 func runHelper(argv []string) error {
 	if !slices.Equal(argv, []string{helperName, helperProtocol}) {
 		return errors.New("this command is started by tarmind only")
@@ -45,7 +49,9 @@ func runHelper(argv []string) error {
 	}
 	status := os.NewFile(statusFD, "status")
 	err := becomeCommand(status)
-	_, _ = fmt.Fprint(status, err) // a runner that is gone reads nothing
+	if err != nil {
+		_, _ = fmt.Fprint(status, err) // a runner that is gone reads nothing
+	}
 	return err
 }
 
@@ -56,25 +62,47 @@ func becomeCommand(status *os.File) error {
 		return err
 	}
 	_ = input.Close()
-	grants, err := inheritedDirectories(request.Grants)
-	if err != nil {
-		return err
-	}
-	if err := errors.Join(checkStandardStreams(), detachTerminal()); err != nil {
-		return err
-	}
-	runtime.LockOSThread() // the restriction holds for this thread and what it executes
-	if err := restrictWrites(grants); err != nil {
-		return err
-	}
-	if err := verifyConfined(grants[0], closedFD); err != nil {
+	if err := restrict(request); err != nil {
 		return err
 	}
 	if _, err := status.WriteString(statusConfined); err != nil {
 		return err
 	}
+	if request.Probe {
+		return nil
+	}
 	err = unix.Exec(string(request.Path), toStrings(request.Args), toStrings(request.Env))
 	return errors.New(statusExec + err.Error())
+}
+
+// restrict applies and proves every limit of request to the calling thread,
+// which it locks: the limits hold for this thread and what it executes. The
+// namespaces exist already, since this process was started in them; then the
+// capabilities it has there are given up, and the write rules come last.
+func restrict(request launch) error {
+	var grants []int
+	if request.Grants > 0 {
+		var err error
+		if grants, err = inheritedDirectories(request.Grants); err != nil {
+			return err
+		}
+	}
+	if err := errors.Join(checkStandardStreams(), detachTerminal()); err != nil {
+		return err
+	}
+	runtime.LockOSThread()
+	if request.Offline {
+		if err := goOffline(); err != nil {
+			return fmt.Errorf("%s%w", statusNetwork, err)
+		}
+	}
+	if request.Grants == 0 {
+		return errors.Join(giveUpNewPrivileges(), verifyNoNewPrivileges())
+	}
+	if err := restrictWrites(grants); err != nil {
+		return err
+	}
+	return verifyConfined(grants[0], closedFD)
 }
 
 func isPipe(fd int) bool {

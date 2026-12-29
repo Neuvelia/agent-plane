@@ -16,8 +16,9 @@ const (
 	helperProtocol = "v1"
 )
 
-// The descriptors the runner passes to the helper. The granted directories
-// follow, launch.Grants of them, the node's scratch directory first.
+// The descriptors the runner passes to the helper. With a write limit a closed
+// directory and the granted ones follow, launch.Grants of them, the node's
+// scratch directory first.
 const (
 	launchFD = 3 + iota
 	statusFD
@@ -30,6 +31,7 @@ const (
 const (
 	statusConfined = "confined\n"
 	statusExec     = "exec: "
+	statusNetwork  = "network: " // starts a refusal of the network limit
 	maxStatus      = 4096
 )
 
@@ -41,6 +43,11 @@ type launch struct {
 	Args   [][]byte `json:"args"`
 	Env    [][]byte `json:"env"`
 	Grants int      `json:"grants"`
+	// Offline says that the helper was started in its own namespaces and has to
+	// prove it and give up its capabilities there.
+	Offline bool `json:"offline,omitempty"`
+	// Probe asks for the proof alone: there is no command.
+	Probe bool `json:"probe,omitempty"`
 }
 
 func toBytes(texts []string) [][]byte {
@@ -60,7 +67,9 @@ func toStrings(texts [][]byte) []string {
 }
 
 func (l launch) validate() error {
-	if !filepath.IsAbs(string(l.Path)) || len(l.Args) == 0 || l.Grants < 1 {
+	command := filepath.IsAbs(string(l.Path)) && len(l.Args) > 0
+	limited := l.Grants > 0 || l.Offline
+	if l.Grants < 0 || !limited || !command && !l.Probe || l.Probe && !l.Offline {
 		return errors.New("incomplete launch request")
 	}
 	return nil
@@ -85,6 +94,8 @@ func readLaunch(r io.Reader) (launch, error) {
 func parseStatus(status string) (confined bool, err error) {
 	rest, confined := strings.CutPrefix(status, statusConfined)
 	switch {
+	case strings.HasPrefix(status, statusNetwork):
+		return false, networkRefusal{reason: strings.TrimSpace(strings.TrimPrefix(status, statusNetwork))}
 	case !confined && status == "":
 		return false, errors.New("the confinement helper ended without an answer")
 	case !confined:
@@ -94,3 +105,12 @@ func parseStatus(status string) (confined bool, err error) {
 	}
 	return true, errors.New(strings.TrimSpace(rest))
 }
+
+// networkRefusal is a helper that could not show that the command would have
+// no network. Its Network method tells the runner which permission failed.
+type networkRefusal struct{ reason string }
+
+func (r networkRefusal) Error() string { return "the confinement helper refused: " + r.reason }
+
+// Network reports that the network limit is what could not be applied.
+func (networkRefusal) Network() bool { return true }

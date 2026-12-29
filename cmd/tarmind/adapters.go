@@ -34,7 +34,7 @@ func (e nodeExecutor) ExecuteNodeObserved(ctx context.Context, id string, n grap
 	if n.Type == "agent" {
 		return e.agents.ExecuteNodeObserved(e.record.agent(ctx, id), id, n, in, o)
 	}
-	values, err := (shell.Executor{Policy: e.policy, Recorder: e.record.nodes(store.ProcessShell), Confiner: landlock{}}).Run(ctx, shell.Request{NodeID: id, Node: n, Inputs: in, Observe: o.Log, Attempt: o.AttemptNumber, Secrets: o.SecretEnv, Launch: enforcedLaunch(o.Launch), Audit: auditedLaunch(o.Launch)})
+	values, err := (shell.Executor{Policy: e.policy, Recorder: e.record.nodes(store.ProcessShell), Confiner: kernelConfiner{}}).Run(ctx, shell.Request{NodeID: id, Node: n, Inputs: in, Observe: o.Log, Attempt: o.AttemptNumber, Secrets: o.SecretEnv, Launch: enforcedLaunch(o.Launch), Audit: auditedLaunch(o.Launch)})
 	return values, nil, err
 }
 
@@ -49,7 +49,7 @@ func (gateLauncher) Launch(ctx context.Context, command, cwd string, restriction
 // refusal comes back as an error whose *shell.LaunchRefusal the runtime reads
 // through runtime.LaunchViolation.
 func enforcedLaunch(restrictions runtime.LaunchRestrictions) shell.LaunchPolicy {
-	return shell.LaunchPolicy{Shell: restrictions.Enforce.Shell, Commands: restrictions.Enforce.Commands, Writes: restrictions.Enforce.Writes, WritesRoot: restrictions.Enforce.WritesRoot}
+	return shell.LaunchPolicy{Shell: restrictions.Enforce.Shell, Commands: restrictions.Enforce.Commands, Writes: restrictions.Enforce.Writes, WritesRoot: restrictions.Enforce.WritesRoot, Network: restrictions.Enforce.Network}
 }
 
 // auditedLaunch hands the launcher the rules an audit run only records.

@@ -31,6 +31,11 @@ const (
 	// baseline_check with the same classification precedes them.
 	FailureBaselineGreen FailureKind = FailureKind(events.BaselineGreen)
 	FailureCheckBroken   FailureKind = FailureKind(events.BaselineCheckBroken)
+	// FailureGoldenBroken and FailureCheckUnproven also end a loop before
+	// attempt 1, after a red baseline: its golden patch could not be read or
+	// applied, or did not turn the check green (ADR-0067 decision 4).
+	FailureGoldenBroken  FailureKind = "golden_broken"
+	FailureCheckUnproven FailureKind = "check_unproven"
 )
 
 // Known reports whether k is one of the failure kinds above.
@@ -38,7 +43,7 @@ func (k FailureKind) Known() bool {
 	switch k {
 	case FailureNeedsIntervention, FailureExecutor, FailureRejected, FailureBinding, FailureOutputContract,
 		FailureGraphOutput, FailureScheduler, FailureTimeout, FailureShutdown, FailurePolicyBlocked,
-		FailureBaselineGreen, FailureCheckBroken:
+		FailureBaselineGreen, FailureCheckBroken, FailureGoldenBroken, FailureCheckUnproven:
 		return true
 	}
 	return false

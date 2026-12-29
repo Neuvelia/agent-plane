@@ -149,7 +149,7 @@ func runStep(command *exec.Cmd, root string, confined bool) error {
 	if !confined {
 		return command.Run()
 	}
-	start, err := Confine(command, root, []string{"."})
+	start, err := Confine(command, writesOnly(root, "."))
 	if err != nil {
 		return err
 	}
@@ -274,7 +274,7 @@ func TestTerminalAsStandardStreamIsRefused(t *testing.T) {
 			command := exec.Command("/bin/sh", "-c", "echo ran > ran.txt")
 			command.Dir = root
 			give(command, openTerminal(t))
-			start, err := Confine(command, root, []string{"."})
+			start, err := Confine(command, writesOnly(root, "."))
 			if err != nil {
 				t.Fatal(err)
 			}
