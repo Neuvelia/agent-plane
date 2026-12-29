@@ -14,12 +14,16 @@ const table =
     return key ? { key } : { raw: value }
   }
 
-export const permissionName = table({
+const nameWord = table({
   paths_write: 'permissions.name.paths_write',
   network: 'permissions.name.network',
   shell: 'permissions.name.shell',
   commands: 'permissions.name.commands',
 })
+
+/** The name of a permission. An Agent step has no command of its own, so there the words are neutral. */
+export const permissionName = (name: string, nodeType: string): Word =>
+  name === 'commands' && nodeType !== 'shell' ? { key: 'permissions.name.agentCommands' } : nameWord(name)
 
 export const stateWord = table({
   prevented: 'permissions.state.prevented',
@@ -37,23 +41,33 @@ export const sourceWord = table({
 
 export const modeWord = table({ audit: 'permissions.mode.audit', enforce: 'permissions.mode.enforce' })
 
+/** The engine checks this Shell step's own start: only then do words about its command hold. */
+const startChecked = (p: Permission, nodeType: string) => nodeType === 'shell' && p.state === 'prevented'
+
+// Where that check holds, `shell: off` refuses every process of the step, its own command included.
+function shellOff(p: Permission, mode: string, nodeType: string): MessageKey {
+  if (startChecked(p, nodeType)) {
+    if (mode === 'enforce' && p.applied) return 'permissions.request.shellOff'
+    if (mode === 'audit') return 'permissions.request.shellOffAudit'
+  }
+  return 'permissions.request.off'
+}
+
 /** What the graph asks for. `values` are untrusted graph text, shown beside the words. */
-export function requestWords(p: Permission, mode: string): { word: Word; values: string[] } {
+export function requestWords(p: Permission, mode: string, nodeType: string): { word: Word; values: string[] } {
   if (p.request === NOT_DECLARED) return { word: { key: 'permissions.request.notDeclared' }, values: [] }
   if (p.request === 'unrestricted (declared)') return { word: { key: 'permissions.request.allowed' }, values: [] }
   if (p.request !== 'requested') return { word: { raw: p.request }, values: p.value }
   if (p.name === 'network' || p.name === 'shell') {
     if (p.value.join() !== 'off') return { word: { raw: p.value.join(', ') }, values: [] }
-    if (p.name === 'network') return { word: { key: 'permissions.request.off' }, values: [] }
-    // `shell: off` refuses every process of the step, its own command included.
-    return { word: { key: mode === 'enforce' ? 'permissions.request.shellOff' : 'permissions.request.shellOffAudit' }, values: [] }
+    return { word: { key: p.name === 'shell' ? shellOff(p, mode, nodeType) : 'permissions.request.off' }, values: [] }
   }
   return { word: { key: p.value.length === 0 ? 'permissions.request.none' : 'permissions.request.only' }, values: p.value }
 }
 
-/** `commands` limits the step's own command only; what it starts is not limited (F3.9 requirement 1). */
-export function requestNote(p: Permission): Word | null {
-  return p.name === 'commands' && p.request === 'requested' ? { key: 'permissions.note.commands' } : null
+/** On a Shell step `commands` limits the step's own command only; what it starts is not limited (F3.9 requirement 1). */
+export function requestNote(p: Permission, nodeType: string): Word | null {
+  return p.name === 'commands' && p.request === 'requested' && startChecked(p, nodeType) ? { key: 'permissions.note.commands' } : null
 }
 
 /** Whether this run holds the request, or only records it. Null when nothing is restricted. */

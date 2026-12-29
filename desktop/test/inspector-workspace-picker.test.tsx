@@ -64,7 +64,7 @@ async function show(nodeId: string, items = entries) {
   await act(async () =>
     root.render(
       <>
-        <Inspector g={g} doc={doc} nodeId={nodeId} readOnly={false} onRenamed={() => undefined} />
+        <Inspector g={g} doc={doc} nodeId={nodeId} permissions={{ view: null, pending: false, unsupported: true, retry: () => undefined }} readOnly={false} onRenamed={() => undefined} />
       </>,
     ),
   )

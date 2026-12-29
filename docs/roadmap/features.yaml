@@ -1350,6 +1350,7 @@ features:
           - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteReportIsByteEqualToTheCLI"
           - "cmd/tarmind/permissions_route_test.go::TestPermissionsRouteBlockersAreThoseOfTheRunPreflight"
         issue: 184
+        note: "Known limitation: the panel is on New run only. The editor's Save and run starts without it; there only the Permissions section of a selected step shows the permissions (F3.9c spec, Known limitations)."
       - id: F3.9-AC3
         text: "A PATH entry in the node's env does not change the checked and launched path."
         status: met

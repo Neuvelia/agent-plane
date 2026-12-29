@@ -888,6 +888,5 @@ main:has(>.nr){padding:0}
 .perm-code{display:block}
 .perm-blockers ul{margin:4px 0 0;padding-left:18px;overflow-wrap:anywhere}
 .perm-details summary{cursor:pointer;color:var(--muted)}
-.perm-steps{max-height:min(360px,40vh);overflow:auto}
 .perm-step{display:grid;gap:6px;padding-top:var(--space-12)}
 .perm-step h3{margin:0;font-size:var(--type-small-size);font-weight:600}

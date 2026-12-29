@@ -11,10 +11,10 @@
     "path": "nodes.review.outputs.decision"
    },
    "suggestion": "remove the output or bind it to an edge or graph output",
-   "line": 30
+   "line": 37
   }
  ],
- "hash": "5f1ac37e77e920366f214a6b7a3e1408770d61793801e40d1cbd579e30ef5251",
+ "hash": "40cd9d180280c25ad22ad1ab3a1037acbb1e31605fd170f27e7640a423725105",
  "report": {
   "version": 1,
   "mode": "audit",
@@ -102,6 +102,47 @@
     "secrets": []
    },
    {
+    "id": "polish",
+    "type": "agent",
+    "permissions": [
+     {
+      "name": "paths_write",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unobserved",
+      "applied": false
+     },
+     {
+      "name": "network",
+      "request": "requested",
+      "value": [
+       "off"
+      ],
+      "state": "unenforceable",
+      "applied": false
+     },
+     {
+      "name": "shell",
+      "request": "requested",
+      "value": [
+       "off"
+      ],
+      "state": "unenforceable",
+      "applied": false
+     },
+     {
+      "name": "commands",
+      "request": "requested",
+      "value": [
+       "git"
+      ],
+      "state": "unenforceable",
+      "applied": false
+     }
+    ],
+    "secrets": []
+   },
+   {
     "id": "review",
     "type": "human",
     "permissions": [],
@@ -118,6 +159,12 @@
   },
   "notes": {
    "commands": "not_declared",
+   "network": "graph_default",
+   "paths_write": "not_declared",
+   "shell": "node"
+  },
+  "polish": {
+   "commands": "node",
    "network": "graph_default",
    "paths_write": "not_declared",
    "shell": "node"

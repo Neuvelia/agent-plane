@@ -714,6 +714,7 @@ export const en = {
   'newrun.preflight': 'Preflight',
   'newrun.head.choose': 'Choose a graph',
   'newrun.head.predicted': '{count, plural, one {The engine would refuse this run: see # finding below} other {The engine would refuse this run: see # findings below}}',
+  'newrun.head.changed': 'The file changed on disk: see Permissions below',
   'newrun.head.checking': 'Checking…',
   'newrun.head.unchecked': 'Not checked',
   'newrun.head.ready': 'Ready to run',
@@ -1008,6 +1009,7 @@ export const en = {
   'permissions.name.network': 'Use the network',
   'permissions.name.shell': 'Start any program',
   'permissions.name.commands': 'The step’s own command',
+  'permissions.name.agentCommands': 'Run commands',
   'permissions.request.notDeclared': 'Not declared, so not restricted',
   'permissions.request.allowed': 'Allowed',
   'permissions.request.off': 'Off',
@@ -1026,7 +1028,7 @@ export const en = {
   'permissions.state.detected': 'can only be detected afterwards',
   'permissions.state.unobserved': 'cannot be observed',
   'permissions.state.unenforceable': 'cannot be enforced',
-  'permissions.held.enforced': 'Enforced for this run',
+  'permissions.held.enforced': 'Enforced in enforce mode',
   'permissions.held.contained': 'Changes outside these paths will not be accepted into the result',
   'permissions.held.audit': 'Not enforced (audit mode)',
   'permissions.held.no': 'Not enforced',
@@ -1037,7 +1039,7 @@ export const en = {
   'permissions.blockers': 'The engine would refuse to start this run:',
   'permissions.quiet': 'This graph sets no limits: its steps run with your normal access. No secrets are assigned.',
   'permissions.summary': '{count, plural, one {# step declares permissions or holds a secret.} other {# steps declare permissions or hold secrets.}}',
-  'permissions.details': 'Show the permissions of each step',
+  'permissions.details': 'Permissions of each step',
 
   // F2.2 node inspector. Field labels and help live in editor/inspector/fieldText.ts, keyed by descriptor id.
   'inspector.title': 'Inspector',

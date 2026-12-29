@@ -35,6 +35,13 @@ nodes:
       args: [NOTES.md]
       cwd: /work/repo
       policy: {shell: "off"} # switched off for this release: its command is refused
+  polish:
+    type: agent
+    config:
+      adapter: codex
+      workspace: /work/repo
+      task: Tidy the release notes.
+      policy: {shell: "off", commands: [git]} # an agent's shell and commands cannot be enforced
   review:
     type: human
     config:

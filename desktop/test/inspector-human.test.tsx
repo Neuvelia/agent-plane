@@ -29,7 +29,7 @@ function render(inputs: Record<string, PortDef>, contextInputs: string[]) {
   const doc = { analysis: { status: 'ready', diagnostics: [], stale: false, definition: def, nodeTypes: cat, nodeInfo: { approve: { known_type: true, advanced: [], independent_of: ['other'] } } } } as unknown as DocState
   return renderToStaticMarkup(
     <>
-      <Inspector g={{} as GraphDocument} doc={doc} nodeId="approve" readOnly={false} onRenamed={() => undefined} />
+      <Inspector g={{} as GraphDocument} doc={doc} nodeId="approve" permissions={{ view: null, pending: false, unsupported: true, retry: () => undefined }} readOnly={false} onRenamed={() => undefined} />
     </>,
   )
 }

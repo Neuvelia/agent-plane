@@ -307,4 +307,5 @@ const permissionsStory = (answer: unknown, node: string): S =>
   })
 export const PermissionsAudit: S = permissionsStory(permissionsAudit, 'build')
 export const PermissionsEnforce: S = permissionsStory(permissionsEnforce, 'build')
+export const PermissionsOfAnAgentStep: S = permissionsStory(permissionsEnforce, 'polish')
 export const PermissionsOfAHumanStep: S = permissionsStory(permissionsAudit, 'review')

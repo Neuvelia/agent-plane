@@ -194,8 +194,10 @@ export const AgentRefusedWorkspace = summaryStory('claude', confirmAndStart, 'wo
 export const AgentRefusedNotRedacted = summaryStory('claude', confirmAndStart, 'notRedacted')
 
 // F3.9c: the permissions panel before a run; it informs and Run stays as it is.
-const withPermissions = (answer: unknown) => story({ runs: [], graph: { opened: opened(permissionsOpen), permissions: () => answer }, validate: permissionsValidate }, choose)
+const withPermissions = (answer: unknown) => story({ runs: [], graph: { opened: opened(permissionsOpen), permissions: () => answer }, validate: permissionsValidate, repositories: { items: listed } }, choose)
 export const PermissionsDeclared = withPermissions(permissionsAudit)
 export const PermissionsBlocked = withPermissions(permissionsEnforce)
+// The file was changed after New run read it.
+export const PermissionsFileChanged = withPermissions({ ...permissionsAudit, hash: 'another version' })
 // The quiet answer was recorded for another file: here it stands for the one opened.
 export const PermissionsNothingDeclared = withPermissions({ ...permissionsQuiet, hash: permissionsOpen.hash })

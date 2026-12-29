@@ -11,8 +11,13 @@ import { NewRun } from '../src/NewRun'
 import { permissionsOutcome, type PermissionsReady } from '../src/permissionsModel'
 import { heldWord, permissionName, requestWords, sourceWord, stateWord } from '../src/permissionsText'
 import { PermissionsPanel, PermissionsSection } from '../src/permissionsView'
+import { savedGraph, usePermissions } from '../src/usePermissions'
 import { createBridge, type GraphStory } from '../src/storybook/bridge'
 import { fromOpen, type DocState } from '../src/editor/doc'
+import { SidePanel } from '../src/editor/SidePanel'
+import type { Selection } from '../src/editor/selection'
+import type { GraphDocument } from '../src/editor/useGraphDocument'
+import type { ValuesPicker } from '../src/useRunValues'
 import { en } from '../src/i18n/en'
 import type { OpenResponse, ValidateResponse } from '../src/editor/types'
 
@@ -34,6 +39,7 @@ const ready = (body: unknown): PermissionsReady => {
 let host: HTMLDivElement
 let root: Root
 beforeEach(() => {
+  reread.mockClear()
   vi.useFakeTimers()
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
@@ -54,7 +60,7 @@ const saved = (patch: Partial<DocState> = {}): DocState => ({ ...fromOpen('g1', 
 const about = (body: object, hash: string) => ({ ...body, hash })
 
 function engine(permissions?: GraphStory['permissions']) {
-  const bridge = createBridge({ runs: [], graph: { opened: permissionsOpen as unknown as OpenResponse, ...(permissions ? { permissions } : {}) }, validate: permissionsValidate as unknown as ValidateResponse })
+  const bridge = createBridge({ runs: [], graph: { opened: permissionsOpen as unknown as OpenResponse, ...(permissions ? { permissions } : {}) }, validate: permissionsValidate as unknown as ValidateResponse, repositories: { items: [{ id: 'r1', label: 'repo', status: 'ready', path: '/work/repo' }] } })
   const states: ((state: 'running') => void)[] = []
   window.tarmind = { ...bridge, onEngineState: (on) => (states.push(on as (state: 'running') => void), () => undefined) }
   return { restarted: () => act(async () => states.forEach((on) => on('running'))) }
@@ -72,7 +78,16 @@ function held() {
   }) as typeof inner
   return { asked, restarted }
 }
-const show = (doc: DocState = saved(), node = 'build') => act(async () => root.render(<PermissionsSection doc={doc} nodeId={node} />))
+const reread = vi.fn()
+/** The section over the hook, as SidePanel puts them together. */
+function Section({ doc, node }: { doc: DocState; node: string }) {
+  return <PermissionsSection doc={doc} nodeId={node} permissions={usePermissions(savedGraph(doc, true), reread)} />
+}
+const show = (doc: DocState = saved(), node = 'build') => act(async () => root.render(<Section doc={doc} node={node} />))
+/** The editor's side panel with a selection. */
+const select = (selection: Selection, doc: DocState = saved()) =>
+  act(async () => root.render(<SidePanel g={{ reload: reread } as unknown as GraphDocument} doc={doc} selection={{ selection, select: () => undefined }} picker={{} as ValuesPicker} focusReq={null} readOnly={false} runInputs="" onRunInputs={() => undefined} />))
+const step = (id: string): Selection => ({ kind: 'node', id })
 
 describe('[F3.9c-AC2] the answer as received', () => {
   it('reads a missing route as unsupported, an invalid graph as invalid and anything else unread as failed', () => {
@@ -85,7 +100,7 @@ describe('[F3.9c-AC2] the answer as received', () => {
   })
 
   it('shows an unknown state, source and permission as received', () => {
-    for (const word of [stateWord, sourceWord, permissionName]) {
+    for (const word of [stateWord, sourceWord, (name: string) => permissionName(name, 'shell')]) {
       expect(word('quarantined')).toEqual({ raw: 'quarantined' })
       expect(word('toString')).toEqual({ raw: 'toString' })
     }
@@ -103,9 +118,20 @@ describe('[F3.9c-AC2] the answer as received', () => {
     for (const key of ['permissions.held.contained', 'permissions.state.contained'] as const) expect(en[key]).not.toMatch(/enforce|sandbox|prevent/i)
     expect(en['permissions.state.contained']).toContain('writing elsewhere is not blocked')
     const off = { name: 'shell', request: 'requested', value: ['off'], state: 'prevented', applied: true }
-    expect(requestWords(off, 'enforce').word).toEqual({ key: 'permissions.request.shellOff' })
-    expect(requestWords(off, 'audit').word).toEqual({ key: 'permissions.request.shellOffAudit' })
+    expect(requestWords(off, 'enforce', 'shell').word).toEqual({ key: 'permissions.request.shellOff' })
+    expect(requestWords(off, 'audit', 'shell').word).toEqual({ key: 'permissions.request.shellOffAudit' })
     expect(en['permissions.request.shellOff']).toBe('Off: this step cannot start its command')
+  })
+
+  it('says that a step cannot start its command only where the engine prevents it', () => {
+    const off = { name: 'shell', request: 'requested', value: ['off'], state: 'unenforceable', applied: false }
+    const plain = { key: 'permissions.request.off' }
+    for (const mode of ['audit', 'enforce', 'other']) {
+      expect(requestWords(off, mode, 'shell').word).toEqual(plain)
+      expect(requestWords({ ...off, state: 'prevented' }, mode, 'agent').word).toEqual(plain)
+    }
+    expect(requestWords({ ...off, state: 'prevented' }, 'enforce', 'shell').word).toEqual(plain)
+    expect(requestWords({ ...off, state: 'prevented' }, 'other', 'shell').word).toEqual(plain)
   })
 })
 
@@ -121,7 +147,7 @@ describe('[F3.9-AC2] the inspector section', () => {
     expect(said('permission-commands')).toContain('The step’s own command')
     expect(said('permission-commands')).toContain('Programs that this command starts are not limited.')
     expect(said('permission-secrets')).toContain('token')
-    expect(q('section-permissions')!.textContent).not.toMatch(/Enforced for this run|applied/)
+    expect(q('section-permissions')!.textContent).not.toMatch(/Enforced in enforce mode|applied/)
   })
 
   it('shows no source or state for an undeclared permission', async () => {
@@ -136,9 +162,67 @@ describe('[F3.9-AC2] the inspector section', () => {
     await show()
     await settle()
     expect(said('permission-paths_write')).toContain('On this computer: cannot be enforced')
-    expect(said('permission-commands')).toContain('Enforced for this run')
+    expect(said('permission-commands')).toContain('Enforced in enforce mode')
     expect(said('permission-blocker')).toMatch(/permission paths_write cannot be enforced on this machine.*policy_unenforceable/)
     expect(said('permission-blocker')).not.toContain('node "build"')
+  })
+
+  it.each([['audit', audit, 'Not enforced (audit mode)'], ['enforce', enforce, 'Not enforced']])('says of an Agent step in %s mode only that its limits cannot be enforced', async (_mode, answer, heldText) => {
+    engine(() => answer)
+    await select(step('polish'))
+    await settle()
+    expect(said('permission-shell')).toBe(`Start any programOff From: this step · On this computer: cannot be enforced · ${heldText}`)
+    expect(said('permission-commands')).toBe(`Run commandsOnly gitFrom: this step · On this computer: cannot be enforced · ${heldText}`)
+  })
+
+  it.each([['audit', audit, 'Off: in enforce mode this step could not start its command'], ['enforce', enforce, 'Off: this step cannot start its command']])('says of a Shell step switched off in %s mode what the launcher does', async (_mode, answer, text) => {
+    engine(() => answer)
+    await select(step('notes'))
+    await settle()
+    expect(said('permission-shell')).toContain(text)
+  })
+
+  it('asks once for an unchanged file, whichever steps are selected', async () => {
+    const { asked } = held()
+    await select(null)
+    expect(asked).toHaveLength(0) // the graph itself shows no permissions
+    await select(step('build'))
+    await asked[0]!.answer(audit)
+    for (const id of ['notes', 'polish', 'review']) {
+      await select(step(id))
+      expect(q('permissions-unread'), id).toBeNull()
+      expect(q('section-permissions'), id).not.toBeNull()
+    }
+    await select(null)
+    await select(step('build'))
+    await select(step('build'), saved({ draft: 'typed' }))
+    await select(step('build'))
+    expect(said('permission-network')).toContain('audit mode')
+    expect(asked).toHaveLength(1)
+  })
+
+  it('keeps a request under way while another selection is shown', async () => {
+    const { asked } = held()
+    await select(step('build'))
+    await select(null)
+    await asked[0]!.answer(audit)
+    await select(step('notes'))
+    expect(asked).toHaveLength(1)
+    expect(q('permission-shell')).not.toBeNull()
+  })
+
+  it('asks nothing for an unsaved file, and an engine without the route once until it runs again', async () => {
+    const { asked, restarted } = held()
+    await select(step('build'), saved({ draft: 'typed' }))
+    expect(asked).toHaveLength(0)
+    await select(step('build'))
+    await asked[0]!.answer(null, 404)
+    await select(step('build'), saved({ savedHash: 'h2' }))
+    await select(step('notes'), saved({ savedHash: 'h3' }))
+    expect(asked).toHaveLength(1)
+    expect(q('section-permissions')).toBeNull()
+    await restarted()
+    expect(asked).toHaveLength(2)
   })
 
   it('says that a Human step has no configurable permissions', async () => {
@@ -191,9 +275,11 @@ describe('[F3.9-AC2] the inspector section', () => {
     expect(q('permission-network')).toBeNull()
     expect(said('permissions-unread')).toContain('changed on disk')
     await click('permissions-retry')
+    expect(reread).toHaveBeenCalledTimes(1) // asking again alone would find the same other version
     await asked[1]!.answer({}, 500)
     expect(said('permissions-unread')).toContain('could not be read')
     await click('permissions-retry')
+    expect(reread).toHaveBeenCalledTimes(1)
     await asked[2]!.answer(audit)
     expect(q('permission-network')).not.toBeNull()
     await restarted()
@@ -202,6 +288,7 @@ describe('[F3.9-AC2] the inspector section', () => {
     await show(saved({ conflict: { kind: 'gone' } }))
     expect(q('permission-network')).toBeNull()
     expect(said('permissions-unread')).toContain('changed on disk')
+    expect(q('permissions-retry')).toBeNull() // the conflict banner has the choices
   })
 })
 
@@ -210,8 +297,8 @@ describe('[F3.9-AC2] the panel before a run', () => {
 
   it('lists every step, the secret names and the predicted blockers, grouped by step', async () => {
     await panel(enforce)
-    for (const node of ['build', 'notes', 'review']) expect(q(`permissions-step-${node}`), node).not.toBeNull()
-    expect(said('permissions-summary')).toContain('2 steps declare permissions or hold secrets.')
+    for (const node of ['build', 'notes', 'polish', 'review']) expect(q(`permissions-step-${node}`), node).not.toBeNull()
+    expect(said('permissions-summary')).toContain('3 steps declare permissions or hold secrets.')
     expect(said('permission-blockers')).toContain('secret "token" is not delivered')
     expect(said('permission-blockers')).not.toContain('node "')
     expect(said('permission-blockers').match(/build/g)).toHaveLength(1)
@@ -256,6 +343,25 @@ describe('[F3.9-AC2] the panel before a run', () => {
     expect(said('preflight-status')).toContain('The engine would refuse this run')
     expect(q('preflight-status')!.dataset.state).toBe('predicted')
     expect(q('run')!.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('does not say ready for a file that changed on disk; Retry reads the file again and Run stays enabled', async () => {
+    const { asked } = held()
+    await act(async () => root.render(<NewRun onStarted={() => undefined} />))
+    await click('choose')
+    await settle()
+    await asked[0]!.answer(about(audit, 'h2'))
+    expect(said('preflight-status')).toBe('The file changed on disk: see Permissions below')
+    expect(q('preflight-status')!.dataset.state).toBe('changed')
+    expect(q('run')!.hasAttribute('disabled')).toBe(false)
+
+    const inner = window.tarmind.request
+    window.tarmind.request = ((method: 'POST', path: string, body?: unknown) => (path === '/graphs/open' ? Promise.resolve({ status: 200, body: { ...permissionsOpen, hash: 'h2' } }) : inner(method, path, body))) as typeof inner
+    await click('permissions-retry')
+    await settle()
+    await asked.at(-1)!.answer(about(audit, 'h2'))
+    expect(said('preflight-status')).toContain('Ready')
+    expect(q('permissions-step-build')).not.toBeNull()
   })
 
   it('does not say ready while the permissions are still awaited', async () => {

@@ -28,7 +28,7 @@ export function NewRun({ onStarted, initialGraph }: { onStarted: (runId: string)
   const s = useNewRun(initialGraph, onStarted)
   // While a run is starting, or its confirmation summary is open, the choices on the left stay as they are.
   const locked = s.busy || s.reviewing
-  const permissions = usePermissions(s.disconnected || !s.graph || !s.hash ? null : { grant: s.graph.grant, hash: s.hash })
+  const permissions = usePermissions(s.disconnected || !s.graph || !s.hash ? null : { grant: s.graph.grant, hash: s.hash }, s.recheck)
   return (
     <div className="nr">
       <section className="nr-form" aria-label={t('newrun.setup')}>
@@ -251,13 +251,14 @@ function checkDetail(t: ReturnType<typeof useI18n>['t'], c: Check): ReactNode {
   return 'raw' in c.detail ? c.detail.raw : t(c.detail.key, c.detail.params)
 }
 
-// "Ready" is not said while the engine's permissions answer is awaited or when
-// it predicts a refusal. It informs: Run stays as the checks leave it.
-function withPermissions(head: ReturnType<typeof headline>, permissions: Permissions): { head: ReturnType<typeof headline>; predicted: boolean } {
-  if (head.key !== 'newrun.head.ready' && head.key !== 'newrun.head.warnings') return { head, predicted: false }
-  if (permissions.pending) return { head: { key: 'newrun.head.checking' }, predicted: false }
+// "Ready" is not said while the engine's permissions answer is awaited, when the
+// file changed on disk or when a refusal is predicted. It informs: Run stays as the checks leave it.
+function withPermissions(head: ReturnType<typeof headline>, permissions: Permissions): { head: ReturnType<typeof headline>; note?: 'changed' | 'predicted' } {
+  if (head.key !== 'newrun.head.ready' && head.key !== 'newrun.head.warnings') return { head }
+  if (permissions.pending) return { head: { key: 'newrun.head.checking' } }
+  if (permissions.view?.kind === 'changed') return { head: { key: 'newrun.head.changed' }, note: 'changed' }
   const count = permissions.view?.kind === 'ready' ? permissions.view.blockers.length : 0
-  return count === 0 ? { head, predicted: false } : { head: { key: 'newrun.head.predicted', params: { count } }, predicted: true }
+  return count === 0 ? { head } : { head: { key: 'newrun.head.predicted', params: { count } }, note: 'predicted' }
 }
 
 function Preflight({ s, permissions }: { s: ReturnType<typeof useNewRun>; permissions: Permissions }) {
@@ -268,7 +269,7 @@ function Preflight({ s, permissions }: { s: ReturnType<typeof useNewRun>; permis
   const counts = tally(checks, diagnostics)
   const state = preflightState(s.validation)
   const checked = headline(state, facts, counts.warnings, diagnostics.filter((d) => d.severity === 'error').length)
-  const { head, predicted } = withPermissions(checked, permissions)
+  const { head, note } = withPermissions(checked, permissions)
   const summary = [t('newrun.summary.passed', { count: counts.passed }), ...(counts.warnings ? [t('newrun.summary.warnings', { count: counts.warnings })] : []), ...(counts.failed ? [t('newrun.summary.failed', { count: counts.failed })] : [])].join(', ')
   const graphCheck = checks[0]!
   const pending = hasPending(s.def, s.pending)
@@ -280,7 +281,7 @@ function Preflight({ s, permissions }: { s: ReturnType<typeof useNewRun>; permis
     <aside className="nr-pre" aria-label={t('newrun.preflight')} data-testid="preflight-card">
       <div>
         <h2 className="nr-label">{t('newrun.preflight')}</h2>
-        <p className="nr-head" data-testid="preflight-status" data-state={!s.graph ? 'none' : predicted ? 'predicted' : state} role="status">
+        <p className="nr-head" data-testid="preflight-status" data-state={!s.graph ? 'none' : (note ?? state)} role="status">
           {t(head.key, head.params)}
         </p>
       </div>

@@ -5,7 +5,7 @@ import { declaringSteps, NOT_DECLARED, type Blocker, type NodePermissions, type 
 import { heldWord, modeWord, permissionName, requestNote, requestWords, sourceWord, stateWord, type Word } from './permissionsText'
 import { SafeText } from './safeText'
 import { Button } from './ui/primitives'
-import { usePermissions, type PermissionsView } from './usePermissions'
+import type { Permissions, PermissionsView } from './usePermissions'
 
 // F3.9c (ADR-0039): the requested permissions, read-only, in the inspector and
 // before a run. It informs: nothing here asks for confirmation or blocks Run.
@@ -25,16 +25,16 @@ function Values({ values }: { values: string[] }) {
 }
 
 /** One permission. An undeclared one has no source, and no state that would matter. */
-function PermissionRow({ permission: p, mode, source }: { permission: Permission; mode: string; source?: string }) {
+function PermissionRow({ permission: p, nodeType, mode, source }: { permission: Permission; nodeType: string; mode: string; source?: string }) {
   const { t } = useI18n()
   const word = useWord()
-  const request = requestWords(p, mode)
+  const request = requestWords(p, mode, nodeType)
   const held = heldWord(p, mode)
-  const note = requestNote(p)
+  const note = requestNote(p, nodeType)
   const declared = p.request !== NOT_DECLARED
   return (
     <div className="perm-row" data-testid={`permission-${p.name}`}>
-      <dt>{word(permissionName(p.name))}</dt>
+      <dt>{word(permissionName(p.name, nodeType))}</dt>
       <dd>
         <span className={declared ? undefined : 'mu'}>
           {word(request.word)} <Values values={request.values} />
@@ -64,7 +64,7 @@ function StepPermissions({ node, mode, sources }: { node: NodePermissions; mode:
     <>
       <dl className="perm-list">
         {node.permissions.map((p) => (
-          <PermissionRow key={p.name} permission={p} mode={mode} source={sources?.[p.name]} />
+          <PermissionRow key={p.name} permission={p} nodeType={node.type} mode={mode} source={sources?.[p.name]} />
         ))}
       </dl>
       {node.secrets.length > 0 && (
@@ -81,15 +81,15 @@ function StepPermissions({ node, mode, sources }: { node: NodePermissions; mode:
   )
 }
 
-/** A line for the states that have no report, with a retry where asking again can help. */
-function Unread({ view, retry }: { view: Exclude<PermissionsView, PermissionsReady> | { kind: 'unsaved' }; retry: () => void }) {
+/** A line for the states that have no report, with a retry where asking again can help; without `retry` there is no button. */
+function Unread({ view, retry }: { view: Exclude<PermissionsView, PermissionsReady> | { kind: 'unsaved' }; retry?: () => void }) {
   const { t } = useI18n()
   return (
     <>
       <p className="mu perm-note" role="status" data-testid="permissions-unread">
         {t(`permissions.${view.kind}`)}
       </p>
-      {(view.kind === 'failed' || view.kind === 'changed') && (
+      {retry && (view.kind === 'failed' || view.kind === 'changed') && (
         <div>
           <Button size="sm" onClick={retry} data-testid="permissions-retry">
             {t('permissions.retry')}
@@ -127,18 +127,18 @@ function NodeReportView({ report, nodeId }: { report: PermissionsReady; nodeId: 
 /**
  * The inspector's section for one node, about the saved file: with unsaved
  * changes it only says to save. Nothing at all on an engine without the route.
+ * The answer is asked for once per open document, above the selection (SidePanel).
  */
-export function PermissionsSection({ doc, nodeId }: { doc: DocState; nodeId: string }) {
+export function PermissionsSection({ doc, nodeId, permissions }: { doc: DocState; nodeId: string; permissions: Permissions }) {
   const { t } = useI18n()
-  const saved = doc.isNew || doc.savedHash === null || doc.conflict ? null : { grant: doc.grant, hash: doc.savedHash }
-  const { view, unsupported, retry } = usePermissions(saved)
+  const { view, unsupported, retry } = permissions
   const unsaved = doc.isNew || isDirty(doc)
   const shown = unsaved ? { kind: 'unsaved' as const } : doc.conflict ? { kind: 'changed' as const } : view
   if (unsupported || !shown) return null
   return (
     <section className="ins-section" data-testid="section-permissions">
       <h3 className="ins-head">{t('permissions.title')}</h3>
-      {shown.kind === 'ready' ? <NodeReportView report={shown} nodeId={nodeId} /> : <Unread view={shown} retry={retry} />}
+      {shown.kind === 'ready' ? <NodeReportView report={shown} nodeId={nodeId} /> : <Unread view={shown} retry={doc.conflict ? undefined : retry} />}
     </section>
   )
 }
@@ -219,17 +219,15 @@ function PanelReport({ view, word }: { view: PermissionsReady; word: ReturnType<
       {/* Keyed, so that a newly read report opens or closes the details by its own content. */}
       <details className="perm-details" key={String(quiet)} open={!quiet}>
         <summary data-testid="permissions-details">{t('permissions.details')}</summary>
-        {/* Bounded, so a large graph does not push Run off the screen; focusable to scroll by keyboard. */}
-        <div className="perm-steps" role="group" aria-label={t('permissions.title')} tabIndex={0}>
-          {view.report.nodes.map((n) => (
-            <div className="perm-step" key={n.id} data-testid={`permissions-step-${n.id}`}>
-              <h3>
-                <span className="mono">{n.id}</span>
-              </h3>
-              <StepPermissions node={n} mode={view.report.mode} sources={view.sources[n.id]} />
-            </div>
-          ))}
-        </div>
+        {/* As long as it needs: the page scrolls and Run stays in view (.nr-go is sticky). */}
+        {view.report.nodes.map((n) => (
+          <div className="perm-step" key={n.id} data-testid={`permissions-step-${n.id}`}>
+            <h3>
+              <span className="mono">{n.id}</span>
+            </h3>
+            <StepPermissions node={n} mode={view.report.mode} sources={view.sources[n.id]} />
+          </div>
+        ))}
       </details>
     </>
   )

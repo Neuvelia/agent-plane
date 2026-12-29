@@ -6,7 +6,8 @@
 (2026-12-03): a granted `POST /graphs/validate` also returns a read-only `workspace_state` count per
 shared Agent node.
 [ADR-0039](0039-requested-permissions-in-desktop.md) (2026-12-29): the read-only
-`POST /graphs/permissions {grant, policy_mode?}` joins the routes the renderer may reach.
+`POST /graphs/permissions {grant, policy_mode?}` joins the routes the renderer may reach. Electron main forwards
+only `grant` from the renderer; `policy_mode` is for other clients of the API.
 
 ## Context
 

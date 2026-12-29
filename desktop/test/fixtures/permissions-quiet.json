@@ -11,10 +11,10 @@
     "path": "nodes.review.outputs.decision"
    },
    "suggestion": "remove the output or bind it to an edge or graph output",
-   "line": 22
+   "line": 28
   }
  ],
- "hash": "d7de800cf8c313182cc60d1faddcfcb88a7b0977c4dd2e01bf32daf730a83d58",
+ "hash": "a9ff7a2d1540194916c4fe550c06a0c7b8626b93a960ccd21558175e6e726156",
  "report": {
   "version": 1,
   "mode": "audit",
@@ -90,6 +90,41 @@
     "secrets": []
    },
    {
+    "id": "polish",
+    "type": "agent",
+    "permissions": [
+     {
+      "name": "paths_write",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unobserved",
+      "applied": false
+     },
+     {
+      "name": "network",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unenforceable",
+      "applied": false
+     },
+     {
+      "name": "shell",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unenforceable",
+      "applied": false
+     },
+     {
+      "name": "commands",
+      "request": "unrestricted (not declared)",
+      "value": [],
+      "state": "unenforceable",
+      "applied": false
+     }
+    ],
+    "secrets": []
+   },
+   {
     "id": "review",
     "type": "human",
     "permissions": [],
@@ -105,6 +140,12 @@
    "shell": "not_declared"
   },
   "notes": {
+   "commands": "not_declared",
+   "network": "not_declared",
+   "paths_write": "not_declared",
+   "shell": "not_declared"
+  },
+  "polish": {
    "commands": "not_declared",
    "network": "not_declared",
    "paths_write": "not_declared",
