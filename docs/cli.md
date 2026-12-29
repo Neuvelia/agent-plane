@@ -263,6 +263,8 @@ not a SIGTERM.
   created; the default is under the user cache directory.
 - `--retain-worktrees never|failed|always` (`run`, `serve`; default `failed`) says which worktrees stay after a
   node ends. `failed` removes those of accepted and integrated units. The run's Git refs are always kept.
+- `runs list` lists the stored runs, newest first. If a given `--store-dir` does not exist or is empty text, it warns on
+  stderr (also with `--json`); the list is empty and the exit code stays 0.
 - `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
   refused. See [F3.7](features/F3.7-export.md).
 - `diagnostics` writes one JSON report to attach to an issue (F3.11, ADR-0076): the engine and Go version, OS, the

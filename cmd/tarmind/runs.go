@@ -56,12 +56,17 @@ func flagGiven(fs *flag.FlagSet, name string) bool {
 	return given
 }
 
-// warnMissingStore tells a person that the store they named does not exist. An
+// warnMissingStore tells a person that the store they named does not exist or
+// that they named none. An
 // empty list stays a success: the exit code and stdout are contracts. The
 // default store is not reported, because it is missing until the first run.
 func warnMissingStore(dir string, stderr io.Writer) {
+	// A failed warning changes nothing in the list, so it is not an error.
+	if dir == "" { // names nothing, but filepath.Abs would make it the current directory
+		_, _ = fmt.Fprintln(stderr, "warning: --store-dir is empty, so no runs are listed; name a store directory")
+		return
+	}
 	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
-		// A failed warning changes nothing in the list, so it is not an error.
 		_, _ = fmt.Fprintf(stderr, "warning: the store directory %s does not exist, so it holds no runs; check --store-dir\n", shownDirectory(dir))
 	}
 }

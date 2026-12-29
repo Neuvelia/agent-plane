@@ -131,6 +131,21 @@ func TestRunsListWarnsAboutANamedStoreThatDoesNotExist(t *testing.T) {
 	}
 }
 
+func TestRunsListSaysThatAnEmptyStoreDirIsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	for _, mode := range [][]string{nil, {"--json"}} {
+		wantCode, wantOut, _ := cli(t, append([]string{"runs", "list"}, mode...)...)
+		code, stdout, stderr := cli(t, append([]string{"runs", "list", "--store-dir", ""}, mode...)...)
+		if code != exitOK || code != wantCode || stdout != wantOut {
+			t.Fatalf("exit %d, stdout %q", code, stdout)
+		}
+		if !strings.Contains(stderr, "--store-dir is empty") || strings.Contains(stderr, "does not exist") || strings.Contains(stderr, dir) {
+			t.Fatalf("stderr %q", stderr)
+		}
+	}
+}
+
 func TestRunsListIsQuietBeforeTheFirstRun(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
