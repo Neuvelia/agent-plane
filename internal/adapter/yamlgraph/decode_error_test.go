@@ -24,8 +24,17 @@ func TestParseTypeErrorsSpeakToTheGraphAuthor(t *testing.T) {
 		"nested field":              {"nodes:\n  a:\n    inputs:\n      p: {required: maybe}", "line 5: nodes.a.inputs.p.required: expected true or false, found text"},
 		"named string type":         {"edges:\n  - from: a\n    to: [1]", "line 4: edges[0].to: expected text, found a list"},
 		"number out of range":       {"nodes: {a: {loop: {max_attempts: 1e30}}}", "line 2: nodes.a.loop.max_attempts: expected a whole number, found a number that is out of range"},
-		"custom tag is not echoed":  {"id: !SK-SECRET [a]", "line 2: expected text, found a value with a custom tag"},
+		"custom tag is not echoed":  {"id: !SK-SECRET [a]", "line 2: id: expected text, found a value with a custom tag"},
 		"value against its own tag": {"nodes: {a: {loop: {max_attempts: !!int SK-SECRET}}}", "line 2: nodes.a.loop.max_attempts: expected a whole number because of the explicit type tag, found text"},
+		"list tagged as text":       {"nodes:\n  a: {config: {command: x}, inputs: {p: {type: string, required: !!str [a]}}}", "line 3: nodes.a.inputs.p.required: expected true or false, found text"},
+		"empty text beside it":      {"nodes:\n  a: {config: {command: ''}, inputs: {p: {type: string, required: !!str [a]}}}", "line 3: expected true or false, found text"},
+		"list tagged as a mapping":  {"nodes: !!map [a]", "line 2: nodes: expected a mapping, but the explicit type tag does not match the value"},
+		"list tagged as the field":  {"id: !!str [a]", "line 2: id: expected text, but the explicit type tag does not match the value"},
+		"list tagged as a number":   {"nodes: {a: {loop: {max_attempts: !!int [1]}}}", "line 2: nodes.a.loop.max_attempts: expected a whole number, but the explicit type tag does not match the value"},
+		"unknown field by alias":    {"metadata: {x: &k colour}\nnodes:\n  a: {config: {colour: 1}, type: shell, *k : red}", `line 4: unknown field "colour"`},
+		"unknown field in binary":   {"nodes:\n  a: {config: {Y29sb3Vy: 1}, !!binary Y29sb3Vy: red}", `line 3: nodes.a: unknown field "colour"`},
+		"path through an alias key": {"metadata: {x: &k worker}\nnodes: {*k : 5}", "line 3: nodes.worker: expected a mapping, found a whole number"},
+		"alias on the failing line": {"metadata: {x: &k [1]}\nnodes: {a: {type: [2], config: *k }}", "2 errors:\n  line 3: nodes.a.type: expected text, found a list\n  line 2: expected a mapping, found a list"},
 		"list as a key":             {"nodes: {a: {config: {? [SK-SECRET] : 1}}}", "line 2: mapping key: expected text, found a list"},
 		"list as a free key":        {"nodes: {a: {config: {x: {? [SK-SECRET] : 1}}}}", "line 2: mapping key: expected a single value, found a list or a mapping"},
 		"two free keys":             {"metadata: {x: {? [a] : 1}, y: {? [b] : 1}}", "mapping key: expected a single value, found a list or a mapping"},
@@ -47,6 +56,26 @@ func TestParseTypeErrorsSpeakToTheGraphAuthor(t *testing.T) {
 				t.Fatalf("got  %v\nwant parse graph definition: %s", err, test.want)
 			}
 		})
+	}
+}
+
+func TestFailingNodeIsTheOneTheLibraryRefused(t *testing.T) {
+	for name, test := range map[string]struct {
+		text   string
+		column int
+	}{
+		"list tagged as text":     {"schema_version: 0\nnodes:\n  a: {config: {command: x}, inputs: {p: {type: string, required: !!str [a]}}}\n", 66},
+		"empty text beside it":    {"schema_version: 0\nnodes:\n  a: {config: {command: ''}, inputs: {p: {type: string, required: !!str [a]}}}\n", 0},
+		"unknown field in binary": {"schema_version: 0\nnodes:\n  a: {config: {Y29sb3Vy: 1}, !!binary Y29sb3Vy: red}\n", 30},
+	} {
+		_, err := yamlgraph.Parse([]byte(test.text))
+		column := 0 // two nodes that read the same to the library stay unlocated
+		if node := yamlgraph.FailingNode([]byte(test.text), err); node != nil {
+			column = node.Column
+		}
+		if column != test.column {
+			t.Errorf("%s: column %d, want %d (%v)", name, column, test.column, err)
+		}
 	}
 }
 

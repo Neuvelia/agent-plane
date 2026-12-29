@@ -137,8 +137,8 @@ func explainEntry(places placeIndex, entry string) string {
 	}
 	at := places[subject]
 	if value, mismatch := strings.CutPrefix(rest, mismatchWord); mismatch {
-		tag, _, _ := strings.Cut(value[:len(subject)-len(line)-len(mismatchWord)], " ")
-		return line + at.prefix() + describeMismatch(tag, typeName)
+		tag, quoted, _ := strings.Cut(value[:len(subject)-len(line)-len(mismatchWord)], " ")
+		return line + at.prefix() + describeMismatch(tag, quoted, typeName)
 	}
 	if at != nil {
 		at = at.parent
@@ -161,13 +161,18 @@ func (p *place) prefix() string {
 	return ""
 }
 
-func describeMismatch(tag, typeName string) string {
+// describeMismatch words a mismatch. The library reports the tag, so a value of
+// the expected type is one whose explicit tag hides another kind of value; a
+// number out of range is told from it by its quoted text.
+func describeMismatch(tag, quoted, typeName string) string {
 	expected, found := expectedWords[typeName], foundWord(tag)
 	switch {
 	case expected == "":
 		return "the value does not fit this field; found " + found
-	case expected == aWholeNumber && (tag == integerTag || tag == floatTag):
+	case expected == aWholeNumber && (tag == integerTag || tag == floatTag) && quoted != "``":
 		return "expected a whole number, found a number that is out of range"
+	case expected == found:
+		return "expected " + expected + ", but the explicit type tag does not match the value"
 	default:
 		return "expected " + expected + ", found " + found
 	}

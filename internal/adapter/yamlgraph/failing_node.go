@@ -1,6 +1,7 @@
 package yamlgraph
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -48,6 +49,9 @@ func indexPlaces(data []byte) placeIndex {
 // visit does not follow aliases: the library names the line of the anchor.
 func (x placeIndex) visit(p *place) {
 	n := p.node
+	if n.Kind == yaml.AliasNode {
+		return
+	}
 	x.add(renderValue(n), p)
 	if n.Style&yaml.TaggedStyle != 0 && n.Kind == yaml.ScalarNode {
 		x.add(renderTagged(n), p)
@@ -58,7 +62,7 @@ func (x placeIndex) visit(p *place) {
 		case n.Kind == yaml.SequenceNode:
 			next.segment = fmt.Sprintf("[%d]", i)
 		case i%2 == 1:
-			next.segment = n.Content[i-1].Value
+			next.segment = decodedKey(n.Content[i-1])
 		default:
 			next.isKey = true
 			x.addKey(next)
@@ -68,7 +72,7 @@ func (x placeIndex) visit(p *place) {
 }
 
 func (x placeIndex) addKey(p *place) {
-	x.add(fmt.Sprintf("line %d: field %s", p.node.Line, p.node.Value), p)
+	x.add(fmt.Sprintf("line %d: field %s", p.node.Line, decodedKey(p.node)), p)
 	if p.node.Kind == yaml.SequenceNode || p.node.Kind == yaml.MappingNode {
 		x.add(collectionKeys, p)
 	}
@@ -81,10 +85,27 @@ func (x placeIndex) add(rendering string, p *place) {
 	x[rendering] = p
 }
 
-// renderValue is the library's text for a value of the wrong kind or type.
+// decodedKey is the text the library reads for a key, which is also what it
+// prints: an alias stands for its value and binary data is decoded.
+func decodedKey(key *yaml.Node) string {
+	key = resolveAlias(key)
+	if key.ShortTag() != "!!binary" {
+		return key.Value
+	}
+	decoded, err := base64.StdEncoding.DecodeString(key.Value)
+	if err != nil {
+		return "" // the library refuses the file without naming this key
+	}
+	return string(decoded)
+}
+
+// renderValue is the library's text for a value of the wrong kind or type. The
+// tag, not the kind, decides whether a value is printed: a list tagged as text
+// has an empty one.
 func renderValue(n *yaml.Node) string {
-	text := fmt.Sprintf("line %d: %s%s", n.Line, mismatchWord, n.ShortTag())
-	if n.Kind != yaml.ScalarNode {
+	tag := n.ShortTag()
+	text := fmt.Sprintf("line %d: %s%s", n.Line, mismatchWord, tag)
+	if tag == "!!seq" || tag == "!!map" {
 		return text
 	}
 	value := n.Value
