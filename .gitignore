@@ -31,3 +31,6 @@ experiments/out/
 .env
 .env.*
 !.env.example
+
+# Temporary directory of an interrupted `make release-archives`
+/.releasearchive-*/

@@ -1,7 +1,7 @@
-.PHONY: fmt test vet check roadmap verify-changes lint metrics build clean desktop-check desktop-e2e desktop-stories desktop-package
+.PHONY: fmt test vet check roadmap verify-changes lint metrics build clean desktop-check desktop-e2e desktop-stories desktop-package release-archives
 
 fmt:
-	gofmt -w ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck
+	gofmt -w ./cmd ./internal ./scripts/verifychanges ./scripts/roadmapcheck ./scripts/releasearchive ./scripts/licensecheck
 
 test:
 	go test ./...
@@ -71,3 +71,10 @@ desktop-package:
 		-o desktop/release-sidecar/tarmind ./cmd/tarmind
 	cd desktop && npm ci --ignore-scripts && npm run build && \
 		npx --no-install electron-builder --mac dmg --arm64 --publish never
+
+# CLI archives and SHA256SUMS of one release tag, written to OUT (REL1). It
+# builds from the clean checkout and publishes nothing (docs/release.md).
+#   make release-archives VERSION=v0.1.0-alpha.1
+OUT ?= dist
+release-archives:
+	go run ./scripts/releasearchive -version "$(VERSION)" -out "$(OUT)"

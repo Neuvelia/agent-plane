@@ -1,0 +1,36 @@
+# Release smoke test (REL1): two independent Shell steps and one that depends on
+# both. The last step fails unless it received both values.
+schema_version: 0
+id: release-smoke
+name: Release smoke
+inputs: {}
+nodes:
+  left:
+    type: shell
+    config: {command: sh, args: [-c, "printf left"]}
+    outputs:
+      stdout: {type: string}
+  right:
+    type: shell
+    config: {command: sh, args: [-c, "printf right"]}
+    outputs:
+      stdout: {type: string}
+  merge:
+    type: shell
+    inputs:
+      left_text: {type: string}
+      right_text: {type: string}
+    config:
+      command: sh
+      args: [-c, 'test "$LEFT_TEXT+$RIGHT_TEXT" = left+right && printf merged']
+      input_env: {left_text: LEFT_TEXT, right_text: RIGHT_TEXT}
+    outputs:
+      stdout: {type: string}
+edges:
+  - from: left.outputs.stdout
+    to: merge.inputs.left_text
+  - from: right.outputs.stdout
+    to: merge.inputs.right_text
+outputs:
+  result:
+    from: merge.outputs.stdout
