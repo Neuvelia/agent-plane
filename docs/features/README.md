@@ -110,7 +110,7 @@ feature contract.
 
 | Feature | Spec status |
 | --- | --- |
-| `REL1-release-engineering.md` | In progress: first step (local unsigned macOS arm64 `.dmg`, `make desktop-package`, #384); ADR-0030 accepted 2026-12-22; the rename to `tarmind` is done (ADR-0092) |
+| `REL1-release-engineering.md` | In progress: first step (local unsigned macOS arm64 `.dmg`, `make desktop-package`, #384); ADR-0030 accepted 2026-12-22; the rename to `tarmind` is done (ADR-0092); the rest of #503 is split into the CLI release (AC11-AC16) and the desktop packages (AC17-AC23, not started) |
 | `REL2-public-roadmap-status.md` | Draft; ADR-0031 (proposed) |
 
 ## Later phases
