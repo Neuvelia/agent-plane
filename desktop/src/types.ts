@@ -239,8 +239,7 @@ export interface AgentRow {
   id: string
   display: string
   file: string | null
-  /** `env_fallback`: from TARMIND_CODEX_BIN (deprecated, read-only). */
-  source: 'chosen' | 'env_fallback' | 'none'
+  source: 'chosen' | 'none'
   option: { placeholder: string } | null
   model: string | null
   extraNames: string[]

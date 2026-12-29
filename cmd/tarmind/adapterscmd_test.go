@@ -25,7 +25,6 @@ func TestAdaptersJSONIsTheTableAsNamesOnly(t *testing.T) {
 			t.Setenv(name, marker)
 		}
 	}
-	t.Setenv("TARMIND_CODEX_BIN", marker)
 	cwd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)

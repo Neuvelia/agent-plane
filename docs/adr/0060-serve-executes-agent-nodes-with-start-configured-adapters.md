@@ -5,6 +5,8 @@
 **Date:** 2026-12-03
 **Amends:** ADR-0019 (the sidecar stops being adapter-free), ADR-0025 decision 4 (`serve --<id>-bin` is no longer
 detection only), ADR-0058 decision 5 (the redaction rule now holds in `serve`)
+**Amended by:** [ADR-0092](0092-rename-to-tarmind.md) decision 7 (owner, 2026-12-29, #544): the
+`AGENTPLANE_CODEX_BIN` fallback is removed before its first release. An agent program comes only from Settings, Agents
 **Related:** ADR-0009, ADR-0010, ADR-0021 (grants), ADR-0024 (worktree isolation), ADR-0028 and ADR-0059
 (cancellation, process liveness), ADR-0034 (adapter interface), ADR-0051 to ADR-0057 (the CLI adapters), ADR-0062
 (provider keys for desktop runs), ADR-0063 (F2.13 repository registration, PR #286),

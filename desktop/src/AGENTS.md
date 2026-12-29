@@ -117,7 +117,7 @@ as implemented merely because the full spec describes it.
 - Settings recording preference and serve flags: `desktop/test/recording.test.tsx`;
   Settings sections, Soon rows, save notices, Agents order, pill tone and diagnostics (F2.5f); the shared `SegmentedControl` (disabled, thumb after measurement): `desktop/test/segmented-control.test.tsx`;
   `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`;
-  Settings, Agents rows (F2.14: table order, Detect join, Connect visibility, missing keys, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure, TARMIND_CODEX_BIN source): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.
+  Settings, Agents rows (F2.14: table order, Detect join, Connect visibility, missing keys, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.
 - Run overview selectors and views (F2.6: waits, critical path, outcome, node filters, timeline segments): `desktop/test/overview.test.ts`, `desktop/test/overview.test.tsx`.
 - Recorded values (F2.3 E5b.1: `values.ts` reducer, `valuePicker.ts` picker rules, `useRunValues.ts`, `ValuePickerView.tsx`; values stay out of `reducer.ts` and never touch storage or console): `desktop/test/edge-values.test.ts`, `desktop/test/edge-values-view.test.tsx`.
 - Edge inspector (F2.3 E5b.2: the ten states and their precedence, `\uXXXX` marks for control and bidirectional characters, JSON formatting that never changes a literal, Copy only on click, text only, no link or storage): `desktop/test/edge-inspector.test.tsx`, stories `editor/edgeValue.stories.tsx`.

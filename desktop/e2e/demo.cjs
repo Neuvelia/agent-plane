@@ -15,7 +15,6 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-e2e-'))
 const engine = path.join(root, 'bin', binaryName(process.platform))
 const env = { ...process.env, TARMIND_BIN: engine, TARMIND_STORE_DIR: path.join(work, 'runs') }
 delete env.NODE_OPTIONS
-delete env.TARMIND_CODEX_BIN
 // F2.14a (ADR-0080): the app asks $SHELL for agent keys it lacks. Without SHELL it reads none, so no
 // step runs the developer's own login shell or picks up a key from their startup files; loginShellKeys
 // sets a fake one for its own launches.
