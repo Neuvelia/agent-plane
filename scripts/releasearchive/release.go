@@ -84,7 +84,9 @@ func (r release) stage(ctx context.Context, dir string, log io.Writer) ([]string
 			return nil, fmt.Errorf("target %s: %w", t, err)
 		}
 		fmt.Fprintf(&sums, "%s  %s.tar.gz\n", sum, name)
-		fmt.Fprintf(log, "%s  %s.tar.gz\n", sum, name)
+		if _, err := fmt.Fprintf(log, "%s  %s.tar.gz\n", sum, name); err != nil {
+			return nil, fmt.Errorf("report %s: %w", name, err)
+		}
 		names = append(names, name+".tar.gz")
 	}
 	if err := os.WriteFile(filepath.Join(dir, sumsName), []byte(sums.String()), 0o644); err != nil {

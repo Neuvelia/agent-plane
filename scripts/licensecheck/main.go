@@ -47,6 +47,6 @@ func run(ctx context.Context, root string, stdout io.Writer) error {
 	if len(refused) > 0 {
 		return fmt.Errorf("licenses that may not be redistributed:\n  %s", strings.Join(refused, "\n  "))
 	}
-	fmt.Fprintf(stdout, "licensecheck: %d Go modules, %d npm packages, %d font licenses: OK\n", len(modules), len(packages), len(fonts))
-	return nil
+	_, err = fmt.Fprintf(stdout, "licensecheck: %d Go modules, %d npm packages, %d font licenses: OK\n", len(modules), len(packages), len(fonts))
+	return err
 }
