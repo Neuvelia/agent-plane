@@ -56,9 +56,10 @@ func rejectMergeDrivers(ctx context.Context, dir string) error {
 
 // rejectConfigured reads the configuration Git would use in dir, including
 // included files. Only driver names are reported, never their commands.
-func rejectConfigured(ctx context.Context, dir string, kind driverKind) error {
+func rejectConfigured(ctx context.Context, dir string, kind driverKind, global ...string) error {
 	// -z and --name-only: a driver name may contain spaces.
-	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{}, "config", "--null", "--name-only", "--get-regexp", kind.keys)
+	args := append(append([]string{}, global...), "config", "--null", "--name-only", "--get-regexp", kind.keys)
+	res, err := gitstate.Run(ctx, dir, gitstate.RunOptions{}, args...)
 	if isGitExit(err, 1) {
 		return nil // no matching key
 	}

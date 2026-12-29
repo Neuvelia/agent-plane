@@ -78,6 +78,15 @@ func (p processReporter) report(ctx context.Context, runID string, status func()
 	case locked:
 		report.State = processesRunning
 		return report, true
+	}
+	return p.reportRecord(ctx, report, status)
+}
+
+// reportRecord is report for a run whose lock is known not to be another
+// writer's, such as one the caller holds.
+func (p processReporter) reportRecord(ctx context.Context, report cliProcessReport, status func() string) (cliProcessReport, bool) {
+	runID := report.RunID
+	switch {
 	case p.goos == windowsGOOS:
 		report.State = processesJobObject
 		return report, status() == store.StatusInterrupted
