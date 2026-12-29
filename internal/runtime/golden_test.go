@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -301,5 +302,99 @@ func TestGoldenPatchPreflight(t *testing.T) {
 				t.Fatalf("diagnostic %+v, want %s", got, tc.code)
 			}
 		})
+	}
+}
+
+// sourceWithCheck is a repository with a committed check command that is red.
+func sourceWithCheck(t *testing.T) string {
+	t.Helper()
+	src := isoRepo(t)
+	if err := os.WriteFile(filepath.Join(src, "check.sh"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	isoGit(t, src, "add", "check.sh")
+	isoGit(t, src, "commit", "-qm", "check")
+	return src
+}
+
+// relativeCheck makes the loop's check the committed command, named relative to
+// its directory.
+func relativeCheck(d *graph.Definition, node string) *graph.Definition {
+	d.Nodes[node].Loop.Gate.Config["command"] = "./check.sh"
+	d.Nodes[node].Loop.Gate.Config["args"] = []string{}
+	return d
+}
+
+// roadmap: F1.4c-AC4
+func TestGoldenCheckThatCannotStartIsUnproven(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "a golden proof")
+	src := sourceWithCheck(t)
+	isoGit(t, src, "rm", "-q", "check.sh")
+	patch := goldenPatch(t, isoGit(t, src, "diff", "--cached", "HEAD")+"\n")
+	isoGit(t, src, "reset", "-q", "--hard")
+	before, w, a := sourceFingerprint(t, src), newGitWorkspaces(t), newLoopAdapter()
+	d := relativeCheck(goldenAgent(src, "", patch), "work")
+	result := runBaselined(t, context.Background(), d, compose(a), goldenOptions(w))
+	requireStopped(t, result, "work", run.FailureCheckUnproven)
+	if text := result.Failure.Err.Error(); len(a.calls) != 0 || !strings.Contains(text, "the check could not start") {
+		t.Fatalf("producer starts %d, failure %q", len(a.calls), text)
+	}
+	requireNoTrace(t, src, before, w)
+}
+
+// The relative command of the check is another file in the temporary worktree,
+// which the allowlist of the source does not hold.
+//
+// roadmap: F1.4c-AC4
+func TestGoldenCheckThatThePolicyRefusesBlocksTheNode(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "a golden proof")
+	src := sourceWithCheck(t)
+	before, w := sourceFingerprint(t, src), newGitWorkspaces(t)
+	node := isolatedShell(src, "true", 2)
+	delete(node.Config, "isolation")
+	node.Config["policy"] = map[string]any{"commands": []any{"/bin/sh", filepath.Join(src, "check.sh")}}
+	d := relativeCheck(feedTask(shellUnits(map[string]graph.NodeDefinition{"a": baselined(node, src, "")}), "a"), "a")
+	d.Nodes["a"].Loop.Baseline.GoldenPatch = goldenPatch(t, goldenDone)
+	var sink []events.Event
+	options := launchOptions(graph.PolicyModeEnforce, &sink)
+	options.Workspaces = w
+	result := runBaselined(t, context.Background(), d, launchRunner{}, options)
+	requireStopped(t, result, "a", run.FailurePolicyBlocked)
+	if p := onlyBaseline(t, result); p.Classification != events.BaselineRed {
+		t.Fatalf("baseline %+v", p)
+	}
+	requireNoTrace(t, src, before, w)
+}
+
+// movingHead commits to the source right after the isolation preflight.
+type movingHead struct {
+	*gitWorkspaces
+	t *testing.T
+}
+
+func (m movingHead) Preflight(ctx context.Context, source string) (runtime.WorkspaceSource, error) {
+	src, err := m.gitWorkspaces.Preflight(ctx, source)
+	isoGit(m.t, source, "commit", "-q", "--allow-empty", "-m", "later")
+	return src, err
+}
+
+// roadmap: F1.4c-AC4
+func TestGoldenProofOfAnIsolatedNodeStartsFromTheBaseOfTheRun(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "a golden proof")
+	src := isoRepo(t)
+	base := isoGit(t, src, "rev-parse", "HEAD")
+	heads := filepath.Join(t.TempDir(), "heads")
+	d := isolatedBaseline(src, "git rev-parse HEAD >>"+heads+"; test -f made.txt")
+	d.Nodes["a"].Loop.Baseline.GoldenPatch = goldenPatch(t, strings.ReplaceAll(goldenDone, "done", "made.txt"))
+	w := movingHead{newGitWorkspaces(t), t}
+	result := runBaselined(t, context.Background(), d, shellRunner{agents: compose(newLoopAdapter())}, gitOptions(w, ""))
+	requireSucceeded(t, result)
+	data, err := os.ReadFile(heads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The baseline, the proof and the attempt.
+	if got := strings.Fields(string(data)); !slices.Equal(got, []string{base, base, base}) || isoGit(t, src, "rev-parse", "HEAD") == base {
+		t.Fatalf("the check saw %q, base %s", got, base)
 	}
 }
