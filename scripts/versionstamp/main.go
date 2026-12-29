@@ -39,7 +39,8 @@ type stamp struct {
 }
 
 func main() {
-	if err := run(os.Stdout, ".", os.Args[1:], os.Getenv("SOURCE_DATE_EPOCH")); err != nil {
+	epoch := os.Getenv("SOURCE_DATE_EPOCH") //nolint:forbidigo // this main is the helper's composition root (R4, R7)
+	if err := run(os.Stdout, ".", os.Args[1:], epoch); err != nil {
 		fmt.Fprintln(os.Stderr, "versionstamp:", err)
 		os.Exit(1)
 	}
