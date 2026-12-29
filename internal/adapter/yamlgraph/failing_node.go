@@ -141,13 +141,13 @@ func (x *placeIndex) visit(p *place) {
 }
 
 func (x *placeIndex) addKey(p *place) {
-	if p.node.Kind == yaml.SequenceNode || p.node.Kind == yaml.MappingNode {
+	key := resolveAlias(p.node)
+	if key.Kind == yaml.SequenceNode || key.Kind == yaml.MappingNode {
 		x.subjects[collectionKeys].add(p)
 	}
 	if !x.lines[p.node.Line] || len(x.names) == 0 {
 		return
 	}
-	key := resolveAlias(p.node)
 	name, known := x.nameOf[key]
 	if !known {
 		name = x.names[decodedKey(key)]
