@@ -64,7 +64,7 @@ feature contract.
 | `F2.6-run-inspector-overview.md` | Implemented in the renderer (decisions 2026-11-17); gap spec only (overview largely delivered by F2.5/F2.5a/F2.9); no ADR |
 | `F2.7-run-inspector-node-detail.md` | Implemented (all sections; `graph_summary` ports and edges as an ADR-0019 amendment) |
 | `F2.8-attempt-compare.md` | Implemented: F2.8a (desktop only, no ADR) and F2.8b (`--record-diffs`, ADR-0026 accepted; the Compare diff panel, #84) |
-| `F2.11-onboarding-capability-detection.md` | Implemented (Go and desktop); ADR-0025 (accepted); Linux native check recorded, macOS verification pending (#24) |
+| `F2.11-onboarding-capability-detection.md` | Implemented (Go and desktop); ADR-0025 (accepted); Linux native check recorded, macOS verification pending (#24); registry status partial: the desktop self-check is F2.15 |
 | `F2.12-graph-templates.md` | Implemented (four pattern and four domain templates, Go tests and desktop picker); no ADR |
 
 ## Phase 3 - Local Production Ready
@@ -73,11 +73,11 @@ feature contract.
 | --- | --- |
 | `F3.1-workspace-isolation.md` | Implemented (opt-in Agent worktree isolation, ADR-0024; event schema 11); real-Codex demo passed once, see `docs/validation/F3.1-real-codex-demo.md` |
 | `F3.2-durable-run-state.md` | Implemented on Linux (store tests run on Windows only locally by the author of PR #394, 2026-12-22; no GitHub Windows runner run of those fixes yet); ADR-0027 accepted (JSONL, no SQLite) |
-| `F3.4-cancellation-and-timeouts.md` (+ `F3.4a-windows-process-tree-termination.md`) | Partial: implemented on Linux and macOS (enforced node and run timeouts, `--run-timeout`, cancel and termination events, the API cancel route (ADR-0079) and the orphaned-process record (ADR-0083)); ADR-0028 accepted. Windows is F3.4a, in progress |
+| `F3.4-cancellation-and-timeouts.md` (+ `F3.4a-windows-process-tree-termination.md`) | Done on Linux and macOS (enforced node and run timeouts, `--run-timeout`, cancel and termination events, the API cancel route (ADR-0079) and the orphaned-process record (ADR-0083)); ADR-0028 accepted. Windows is F3.4a, in progress |
 | `F3.5-artifact-store-local.md` | Implemented; ADR-0074 accepted (owner, 2026-12-19); opt-in full Shell log as a run-directory artifact (#200); T1-T6 implemented, every criterion met (#369) |
 | `F3.7-export.md` | Implemented (`runs export` JSON/CSV, export schema v1; T1-T5, #326, #327); ADR-0075 accepted (owner, 2026-12-20, including its amendments); evidence source for F3.8-AC1 and F3.10-AC2 |
 | `F3.8-secrets-references.md` | Implemented for the `env` provider and Shell nodes (event schema 14; Linux only verified); Agent `secret_env`, keychain provider and F3.9 policy not included; 15 of 17 acceptance criteria ticked, two partly covered (7, 15), the enforce variant of 10 waits for F3.9; ADR-0029 accepted (shared with F3.9) |
-| `F3.9-execution-policy-v0.md` | In progress (F3.9a T1-T6c implemented): `policy_evaluated` and `policy_violation` (schema 14, widened in schema 24) are emitted; Shell `shell`/`commands` are enforced by the launcher, Shell writes are detected per node in audit, and a secret found in a workspace or a scan window that cannot be read blocks the node in enforce; ADR-0029 accepted (shared with F3.8; amended 2026-12-22 for secret violations), ADR-0086 accepted (schema 24, #448) |
+| `F3.9-execution-policy-v0.md` | In progress (F3.9a T1-T7 implemented): `policy_evaluated` and `policy_violation` (schema 14, widened in schema 24) are emitted; Shell `shell`/`commands` are enforced by the launcher, Shell writes are detected per node in audit, and a secret found in a workspace or a scan window that cannot be read blocks the node in enforce; ADR-0029 accepted (shared with F3.8; amended 2026-12-22 for secret violations), ADR-0086 accepted (schema 24, #448) |
 | `F3.3-resume-recovery.md` | In progress: `runs resume` and `POST /runs/{id}/resume` implemented (Linux and macOS, T0-T9), both roadmap criteria proven; open owner questions, among them when results of parallel nodes are recorded; ADR-0070 accepted 2026-12-21 (#207) |
 | `F3.9f-check-confinement.md` | Draft; ADR-0068 accepted 2026-12-21; fail-closed confinement for `test_command` checks, widens F3.9 v0 with credential masking (#205) |
 | `F3.9c-requested-permissions-ui.md` | Draft; ADR-0039 proposed; blocked on F3.9; closes the permissions-UI gap of F2.2/F3.9 (#184) |
