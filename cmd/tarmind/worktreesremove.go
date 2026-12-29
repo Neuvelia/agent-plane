@@ -42,6 +42,9 @@ func (c *worktreeCleaner) removeItem(ctx context.Context, item cliWorktreeItem, 
 	case !(cleanup.Verdict{State: fresh.State}).Removable(includeUnintegrated) || remove == nil:
 		return failedItem(fresh, fresh.Reason, "not removed: "+fresh.Detail)
 	}
+	if c.removing != nil {
+		c.removing(fresh)
+	}
 	if err := remove(ctx); err != nil {
 		return failedItem(fresh, fresh.Reason, "not removed: "+err.Error())
 	}

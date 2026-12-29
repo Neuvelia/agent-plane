@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -227,6 +228,31 @@ func TestWorktreesJudgesAgainBeforeEachRemoval(t *testing.T) {
 			mustExist(t, a.Path)
 		})
 	}
+}
+
+// No resume can start while an item is being removed: the run lock is held,
+// and released afterwards.
+//
+// roadmap: F3.1-AC7
+func TestWorktreesHoldsTheRunLockWhileRemoving(t *testing.T) {
+	f := newCleanupFixture(t)
+	runID := f.run(t, f.source, map[string]string{"a": "echo a >made.txt"})
+	runStore := store.Store{Dir: f.store}
+	cleaner := newWorktreeCleaner(runStore, f.source)
+	removals := 0
+	cleaner.removing = func(item cliWorktreeItem) {
+		removals++
+		if _, err := runStore.Reopen(item.RunID); !errors.Is(err, store.ErrRunLocked) {
+			t.Errorf("removing %s%s: reopen gave %v", item.Path, item.Ref, err)
+		}
+	}
+	report, err := cleaner.list(context.Background())
+	must(t, err)
+	if cleaner.removeAll(context.Background(), &report, true) || removals != len(report.Items) || removals < 3 {
+		t.Fatalf("%d removals %+v", removals, report.Items)
+	}
+	release, err := runStore.LockRun(runID)
+	must(t, err, release())
 }
 
 // roadmap: F3.1-AC7

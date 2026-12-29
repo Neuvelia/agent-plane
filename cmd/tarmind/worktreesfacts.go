@@ -31,6 +31,8 @@ type worktreeCleaner struct {
 	names map[string]nodeRunRef
 	// locked holds the runs whose lock this cleaner holds.
 	locked map[string]func() error
+	// removing is a test hook: runs right before an item is removed.
+	removing func(cliWorktreeItem)
 }
 
 func newWorktreeCleaner(runStore store.Store, repo string) *worktreeCleaner {

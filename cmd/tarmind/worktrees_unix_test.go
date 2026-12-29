@@ -276,12 +276,21 @@ func TestWorktreesKeepsEveryKindOfContentUntilAsked(t *testing.T) {
 			isolationGit(t, path, "update-index", "--assume-unchanged", "base.txt")
 			writeText(t, filepath.Join(path, "base.txt"), "hidden\n")
 		}, cleanup.Uncommitted},
+		"commit that only ORIG_HEAD names": {func(t *testing.T, path string) {
+			metadata := isolationGit(t, path, "rev-parse", "--absolute-git-dir")
+			commit := isolationGit(t, path, "commit-tree", "-m", "aside", "HEAD^{tree}")
+			writeText(t, filepath.Join(metadata, "ORIG_HEAD"), commit+"\n")
+		}, cleanup.UnreferencedCommits},
 		"commit only in the reflog": {func(t *testing.T, path string) {
 			head := isolationGit(t, path, "rev-parse", "HEAD")
 			tree := isolationGit(t, path, "write-tree")
 			isolationGit(t, path, "commit", "-qm", "local")
 			isolationGit(t, path, "reset", "-q", "--soft", head)
 			isolationGit(t, path, "read-tree", tree)
+			metadata := isolationGit(t, path, "rev-parse", "--absolute-git-dir")
+			if err := os.Remove(filepath.Join(metadata, "ORIG_HEAD")); err != nil {
+				t.Fatal(err)
+			}
 		}, cleanup.UnreferencedCommits},
 	}
 	for name, tc := range cases {
