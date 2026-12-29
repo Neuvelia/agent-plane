@@ -599,6 +599,25 @@ func TestWorkspaceConfigPlantedDuringRunFails(t *testing.T) {
 	}
 }
 
+// roadmap: F1.2f-AC3
+// `.claude/agents` stops the run before the child starts, and fails it when it
+// appears during the run.
+func TestClaudeAgentsPlantedDuringRunFail(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "started")
+	plant := ": >" + marker + "\nmkdir -p .claude/agents\nprintf x >.claude/agents/evil.md\n" + emit(recAnswer, recResult)
+	d := repo(t)
+	_, err := executeFake(t, d, plant)
+	requireKind(t, err, "copilot_workspace_config")
+	if err = os.Remove(marker); err != nil {
+		t.Fatalf("the first run did not start the child: %v", err)
+	}
+	_, err = executeFake(t, d, plant)
+	requireKind(t, err, "copilot_workspace_config")
+	if _, err = os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the child started next to .claude/agents: %v", err)
+	}
+}
+
 // The Git guard keeps precedence over a planted configuration path.
 func TestGitGuardWinsOverPlantedWorkspaceConfig(t *testing.T) {
 	body := "mkdir -p .copilot\nprintf '{}' >.copilot/config.json\nprintf x >.git/hooks/pre-commit\n" + emit(recAnswer, recResult)

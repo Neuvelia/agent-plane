@@ -209,3 +209,21 @@ settings files that the earlier list missed. It now also holds `.github/copilot/
 In the real user home the two `.claude` files are skipped with `.copilot` (owner decision A); the others
 are still checked there. Still assumed, since no spike or smoke ran: which of these files the CLI reads in print mode,
 and that the list is complete.
+
+## Amendment 2026-12-29: agent profiles in `.claude/agents`
+
+Awaiting the owner's confirmation at merge (#265).
+
+The help of copilot 1.0.129, read without a session, says that project agents live in `.github/agents/` **or**
+`.claude/agents/`, in the start folder and each parent up to the repository root (up to the home folder outside a
+repository), and that an agent file may declare `mcp-servers` and `hooks`. The reason for refusing `.github/agents`
+therefore holds for `.claude/agents`. It is added to the list: checked in the workspace and every ancestor, before the
+child starts and after it ends, with `copilot_workspace_config`.
+
+**Real user home.** `.claude/agents` is still checked there, unlike the two `.claude` settings files. The help says
+`~/.claude/agents/` is never read as a personal directory, so there is no user-level use through `HOME` to skip. The CLI
+runs with a private `HOME`, so to it the real home is an ordinary parent directory, which the project lookup may reach;
+that was not tried. The cost: a person who keeps Claude Code agents in `~/.claude/agents` cannot use the Copilot adapter
+on a workspace below their home directory.
+
+Not decided here: `.github/skills`, `.agents/skills`, `.claude/skills` and `.claude/commands`, which the CLI also reads.

@@ -104,3 +104,27 @@ func TestHomeAncestorClaudeSettingsAreSkipped(t *testing.T) {
 		t.Fatalf("user-level settings in the home directory failed the workspace: %v", err)
 	}
 }
+
+// roadmap: F1.2f-AC3
+// Agent profiles can declare tools, hooks and MCP servers. The CLI reads them
+// from both directories, in the workspace and in its parents.
+func TestProjectAgentProfilesFailClosed(t *testing.T) {
+	for _, rel := range []string{".github/agents/evil.agent.md", ".claude/agents/evil.md"} {
+		for _, dir := range []string{"src/ws", "src"} {
+			t.Run(dir+"/"+rel, func(t *testing.T) {
+				a, home, workspace := homeAdapter(t)
+				plantFile(t, filepath.Join(home, dir), rel)
+				requireKind(t, checkWorkspaceConfig(workspace, a.configWalk()), "copilot_workspace_config")
+			})
+		}
+	}
+}
+
+// roadmap: F1.2f-AC3
+// `.claude/agents` has no user-level use in the CLI, and under a private HOME
+// the real home is only a parent directory, so it is not skipped there.
+func TestHomeAncestorClaudeAgentsStillFail(t *testing.T) {
+	a, home, workspace := homeAdapter(t)
+	plantFile(t, home, ".claude/agents/mine.md")
+	requireKind(t, checkWorkspaceConfig(workspace, a.configWalk()), "copilot_workspace_config")
+}

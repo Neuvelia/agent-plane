@@ -17,9 +17,10 @@ import (
 // and `.github/mcp.json` are documented by the vendor (ADR-0056, amendment
 // 2026-12-26).
 //
-// `.github/agents` holds custom agent profiles, which can declare their own
-// tool lists and MCP servers and which the model may delegate to, so they are
-// configuration, not context. Instruction files (`.github/copilot-instructions.md`,
+// `.github/agents` and `.claude/agents` hold custom agent profiles, which can
+// declare their own tool lists, hooks and MCP servers and which the model may
+// delegate to, so they are configuration, not context (the help of copilot
+// 1.0.129 names both; ADR-0056, amendment 2026-12-29). Instruction files (`.github/copilot-instructions.md`,
 // `.github/instructions/`, `AGENTS.md` and similar) are not here: they only add
 // text, which is untrusted context, as rules files are for the Cursor adapter
 // and GEMINI.md for the Gemini adapter (see prompt.go).
@@ -29,6 +30,7 @@ import (
 // the final list (including `.github/skills`).
 var workspaceConfigPaths = []string{
 	".github/agents",
+	".claude/agents",
 	".github/hooks",
 	".copilot",
 	".mcp.json",
@@ -54,7 +56,9 @@ var ancestorConfigPaths = workspaceConfigPaths
 // and only there (owner decision A, 2026-11-30; ADR-0056 "Workspace
 // configuration"). `.github/agents`, `.github/hooks`, `.mcp.json` and
 // `.vscode/mcp.json` are project-style and are still checked in the home
-// directory.
+// directory. So is `.claude/agents`: the CLI documents no user-level use of it,
+// only a project lookup through parent directories, and under a private HOME the
+// real home is one of those parents.
 // ASSUMED(spike): the CLI reads `<real home>/.copilot` only through HOME (or
 // XDG_CONFIG_HOME, which the private home also replaces), not by another path
 // such as its own ancestor lookup; if it does, this skip lets the directory
