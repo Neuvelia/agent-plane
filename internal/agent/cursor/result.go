@@ -3,8 +3,8 @@ package cursor
 import (
 	"encoding/json"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // parseOutput validates the `result` string of the final result record, which must be exactly one JSON

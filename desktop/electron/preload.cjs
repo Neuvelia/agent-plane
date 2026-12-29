@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 // The desktop app version (Electron app.getVersion(), passed by main as one
 // argument). Shown beside the engine version; no compatibility check is made.
-const VERSION_ARG = '--agentplane-app-version='
+const VERSION_ARG = '--tarmind-app-version='
 const appVersion = (process.argv.find((a) => a.startsWith(VERSION_ARG)) ?? '').slice(VERSION_ARG.length).slice(0, 64)
 
 let nextSub = 0
@@ -29,7 +29,7 @@ ipcRenderer.on('ap:saveBeforeLeave', (_e, id) => {
   )
 })
 
-contextBridge.exposeInMainWorld('agentplane', {
+contextBridge.exposeInMainWorld('tarmind', {
   setUnsaved: (value) => ipcRenderer.send('ap:unsaved', value === true),
   onSaveBeforeLeave: (handler, asked) => {
     saveBeforeLeave = handler

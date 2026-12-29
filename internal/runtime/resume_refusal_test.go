@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // A manager that can only run isolated nodes is refused before anything is
-// appended; the resume itself is proven through the command (cmd/agentplane).
+// appended; the resume itself is proven through the command (cmd/tarmind).
 func TestResumeRefusesAManagerThatCannotResumeIsolatedNodes(t *testing.T) {
 	isolated := shellUnits(map[string]graph.NodeDefinition{"b": isolatedShell(t.TempDir(), "true", 1)})
 	c := crashed{definition: isolated, values: &valueShelf{}, log: newSynthetic(t, isolated).log}

@@ -1,8 +1,8 @@
 {
-  "name": "agentplane-desktop",
+  "name": "tarmind-desktop",
   "private": true,
   "version": "0.0.0",
-  "description": "AgentPlane desktop shell: Electron main + React renderer over the local agentplane sidecar",
+  "description": "Tarmind desktop shell: Electron main + React renderer over the local tarmind sidecar",
   "main": "electron/main.cjs",
   "scripts": {
     "build": "vite build",
@@ -11,6 +11,7 @@
     "test": "vitest run",
     "check": "node scripts/sync-tokens.mjs --check && npm run typecheck && npm test && npm run build && npm run build-storybook && node scripts/check-bundle.mjs",
     "tokens": "node scripts/sync-tokens.mjs",
+    "notices": "node scripts/third-party-notices.mjs",
     "storybook": "storybook dev -p 6006 --host 127.0.0.1 --no-open --disable-telemetry",
     "build-storybook": "storybook build --disable-telemetry -o storybook-static",
     "stories:test": "node scripts/stories-smoke.cjs",

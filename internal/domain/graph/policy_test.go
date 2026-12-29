@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
 )
 
 func policyBaseDefinition(policy PolicyConfig, nodePolicy any) *Definition {

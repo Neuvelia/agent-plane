@@ -3,9 +3,9 @@ package runtime
 import (
 	"fmt"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // resolvedSecret pairs a declared secret name with its resolved value for the

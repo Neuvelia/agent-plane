@@ -1,15 +1,15 @@
 package agent
 
 import (
-	"agentplane/internal/domain/run"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // Executor adapts one Agent graph node to the provider-neutral contract.

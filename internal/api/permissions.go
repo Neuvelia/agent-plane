@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Requested permissions of a graph (F3.9c, ADR-0039): read-only, no write

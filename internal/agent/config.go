@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/fields"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 type nodeConfig struct {

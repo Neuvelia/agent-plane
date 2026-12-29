@@ -1,6 +1,6 @@
 package run
 
-import "agentplane/internal/domain/events"
+import "github.com/Neuvelia/tarmind/internal/domain/events"
 
 // CorrectionFeedback preserves the retained sanitized result and the original
 // producer scope. Checked Gate ports never redefine the producer's scope.

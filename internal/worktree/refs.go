@@ -10,17 +10,17 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
-const refRoot = "refs/agentplane/"
+const refRoot = "refs/tarmind/"
 
 // idPattern admits only UUID-like identifiers. Run and node-run IDs end up in
 // directory and ref names, so they are validated, never sanitized.
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 // refPattern is the complete set of refs this package will write.
-var refPattern = regexp.MustCompile(`^refs/agentplane/[A-Za-z0-9-]{1,64}/(integrated|units/[A-Za-z0-9_-]{1,57})$`)
+var refPattern = regexp.MustCompile(`^refs/tarmind/[A-Za-z0-9-]{1,64}/(integrated|units/[A-Za-z0-9_-]{1,57})$`)
 
 const (
 	maxNodeIDBytes = 4096
@@ -88,7 +88,7 @@ func IntegratedRef(runID string) (string, error) {
 
 func validateRef(ref string) error {
 	if !refPattern.MatchString(ref) {
-		return fmt.Errorf("ref %q is outside refs/agentplane", ref)
+		return fmt.Errorf("ref %q is outside refs/tarmind", ref)
 	}
 	return nil
 }

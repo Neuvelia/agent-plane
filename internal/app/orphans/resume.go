@@ -1,6 +1,6 @@
 package orphans
 
-import "agentplane/internal/domain/resume"
+import "github.com/Neuvelia/tarmind/internal/domain/resume"
 
 // ResumeFacts says what the reports of a record that was read mean for a resume
 // (ADR-0083 decision 7). A confirmed process counts as stoppable exactly when

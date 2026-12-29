@@ -4,7 +4,7 @@ import (
 	"context"
 	"reflect"
 
-	"agentplane/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent"
 )
 
 // Guard records the baseline of the Git control files through the Workspaces
@@ -40,7 +40,7 @@ func (e GitEvidence) guardFailure(err error) error {
 // isNilGuard reports a nil interface or one holding a nil pointer. It does not
 // see a nil map, func, chan or slice guard, or a non-nil value whose Verify is
 // broken; those are composition errors the nil-guard test cannot catch, and
-// the adapter-table guard conformance test (cmd/agentplane) covers the wiring.
+// the adapter-table guard conformance test (cmd/tarmind) covers the wiring.
 func isNilGuard(guard agent.GitGuard) bool {
 	if guard == nil {
 		return true

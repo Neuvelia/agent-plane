@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"agentplane/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
 )
 
 // MaxPathBytes bounds one path, in allowed_paths and in a block header.

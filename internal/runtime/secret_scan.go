@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/scope"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/scope"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // WorkspaceScanner opens an observation window over a node's workspace root

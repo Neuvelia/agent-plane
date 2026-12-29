@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"agentplane/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
 // Guard budget: the Git files the guard hashes are small in practice (config,

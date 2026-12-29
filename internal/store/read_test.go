@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 func TestReaderConsumesOnlyNewlineTerminatedLines(t *testing.T) {

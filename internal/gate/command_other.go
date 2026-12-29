@@ -7,8 +7,8 @@ import (
 	"errors"
 	"os"
 
-	"agentplane/internal/domain/events"
-	rt "agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	rt "github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // compareFiles fails closed: no supported way to compare the operands here.

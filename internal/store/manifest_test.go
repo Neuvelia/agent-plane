@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
 )
 
 // Store part of F3.3 criterion 17: every launch setting and every graph input

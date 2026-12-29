@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
 // recordedRun is a run with an owned-process record whose every write is checked

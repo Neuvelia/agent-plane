@@ -90,7 +90,7 @@ describe('a scope check that recorded only some of the paths outside', () => {
   })
 
   it('[F2.10-AC4] says so in the Inbox', async () => {
-    window.agentplane = createBridge({ runs: [{ summary: summaryOf(limited, 'running'), events: limited, graph: agentDiffGraph, yaml: '', ending: 'open' }], approvals: pending })
+    window.tarmind = createBridge({ runs: [{ summary: summaryOf(limited, 'running'), events: limited, graph: agentDiffGraph, yaml: '', ending: 'open' }], approvals: pending })
     const host = document.createElement('div')
     const root = createRoot(host)
     await act(async () => root.render(<>{views[1]![1]}</>))
@@ -134,7 +134,7 @@ describe.each(views)('the %s screen', (_name, view) => {
   let host: HTMLDivElement
   let root: Root
   beforeEach(() => {
-    window.agentplane = bridge()
+    window.tarmind = bridge()
     host = document.createElement('div')
     root = createRoot(host)
   })
@@ -162,7 +162,7 @@ describe('the Inbox file list', () => {
   let host: HTMLDivElement
   let root: Root
   beforeEach(() => {
-    window.agentplane = bridge()
+    window.tarmind = bridge()
     host = document.createElement('div')
     root = createRoot(host)
   })

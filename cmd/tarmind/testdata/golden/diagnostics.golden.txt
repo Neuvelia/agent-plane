@@ -1,0 +1,195 @@
+## E_BASELINE_GOLDEN_UNSUPPORTED exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BASELINE_GOLDEN_UNSUPPORTED","message":"golden_patch is not supported yet (F1.4c)","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop.baseline.golden_patch"},"suggestion":"remove golden_patch; the baseline itself runs without it"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"stdout\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.stdout"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_BASELINE_NEEDS_CANDIDATE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BASELINE_NEEDS_CANDIDATE","message":"required Gate input \"candidate\" is bound to a candidate output, which does not exist before attempt 1","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop.gate.inputs.candidate"},"suggestion":"bind the required input from node.inputs.PORT and keep the candidate on an input without required"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"stdout\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.stdout"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_BINDING_SELECT_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_SELECT_INVALID","message":"edges[0].select is not a JSON Pointer (RFC 6901, at most 1024 bytes and 32 tokens)","graph_id":"g","location":{"edge_index":0,"path":"edges[0].select"},"suggestion":"start with \"/\", separate keys with \"/\", and write \"~0\" for \"~\" and \"~1\" for \"/\""}],"failure":null,"error":null}
+
+## E_BINDING_SELECT_SCHEMA_VERSION exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_SELECT_SCHEMA_VERSION","message":"edges[0].select requires schema_version 1","graph_id":"g","location":{"edge_index":0,"path":"edges[0].select"},"suggestion":"set schema_version: 1 or remove the select"}],"failure":null,"error":null}
+
+## E_BINDING_SELECT_SOURCE_TYPE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_SELECT_SOURCE_TYPE","message":"edges[0].select selects from a source of type string; only json values can be selected from","graph_id":"g","location":{"edge_index":0,"path":"edges[0].select"},"suggestion":"bind a json source or remove the select"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_BINDING_SELECT_TARGET_TYPE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_SELECT_TARGET_TYPE","message":"edges[0].select binds a selected value to an input of type artifact_ref","graph_id":"g","location":{"edge_index":0,"path":"edges[0].select"},"suggestion":"bind the selected value to a string, number, boolean or json input"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_BINDING_TYPE_MISMATCH exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_BINDING_TYPE_MISMATCH","message":"edge binds \"a.outputs.o\" (string) to \"b.inputs.i\" (number)","graph_id":"g","location":{"edge_index":0,"path":"edges[0]"},"suggestion":"bind ports with the same declared type"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_EDGE_SOURCE_NODE_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_EDGE_SOURCE_NODE_NOT_FOUND","message":"reference \"ghost.outputs.o\" uses missing node \"ghost\"","graph_id":"g","location":{"edge_index":0,"path":"edges[0].from"},"suggestion":"declare the node or update the reference"}],"failure":null,"error":null}
+
+## E_EDGE_SOURCE_OUTPUT_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_EDGE_SOURCE_OUTPUT_NOT_FOUND","message":"output \"nope\" does not exist on node \"a\"","graph_id":"g","location":{"node_id":"a","edge_index":0,"path":"edges[0].from"},"suggestion":"declare the output or update the reference"}],"failure":null,"error":null}
+
+## E_EDGE_SOURCE_REFERENCE_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_EDGE_SOURCE_REFERENCE_INVALID","message":"the reference is not a valid node output reference","graph_id":"g","location":{"edge_index":0,"path":"edges[0].from"},"suggestion":"use NODE.outputs.PORT"}],"failure":null,"error":null}
+
+## E_EDGE_TARGET_INPUT_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_EDGE_TARGET_INPUT_NOT_FOUND","message":"input \"nope\" does not exist on node \"b\"","graph_id":"g","location":{"node_id":"b","edge_index":0,"path":"edges[0].to"},"suggestion":"declare the input or update the reference"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_EDGE_TARGET_NODE_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_EDGE_TARGET_NODE_NOT_FOUND","message":"reference \"ghost.inputs.i\" uses missing node \"ghost\"","graph_id":"g","location":{"edge_index":0,"path":"edges[0].to"},"suggestion":"declare the node or update the reference"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_EDGE_TARGET_REFERENCE_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_EDGE_TARGET_REFERENCE_INVALID","message":"the reference is not a valid node input reference","graph_id":"g","location":{"edge_index":0,"path":"edges[0].to"},"suggestion":"use NODE.inputs.PORT"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_GATE_KIND_LOOP_ONLY exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GATE_KIND_LOOP_ONLY","message":"a test_command Gate is valid only as a loop's embedded Gate","graph_id":"g","location":{"node_id":"t","path":"nodes.t.config.kind"},"suggestion":"move the check into loop.gate of the node that produces the change"},{"severity":"error","code":"E_REQUIRED_INPUT_UNBOUND","message":"required input \"c\" on node \"t\" has no valid binding","graph_id":"g","location":{"node_id":"t","path":"nodes.t.inputs.c"},"suggestion":"add one compatible edge or graph input binding"}],"failure":null,"error":null}
+
+## E_GRAPH_CYCLE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_CYCLE","message":"graph contains cycle: a -\u003e b -\u003e a","graph_id":"g","location":{"edge_index":1,"path":"edges[1]"},"suggestion":"remove a dependency from the cycle"},{"severity":"warning","code":"W_EDGE_INPUT_UNUSED","message":"node \"b\" does not use input \"i\", which edge 0 delivers","graph_id":"g","location":{"edge_index":0,"path":"edges[0].to"},"suggestion":"name input \"i\" in config.input_env so the node reads it; removing the edge would also remove the node's dependency on its source"}],"failure":null,"error":null}
+
+## E_GRAPH_FIELD_REQUIRED exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_FIELD_REQUIRED","message":"graph is missing required \"edges\" collection","graph_id":"g","location":{"path":"edges"},"suggestion":"declare the collection, using an empty mapping or list when appropriate"}],"failure":null,"error":null}
+
+## E_GRAPH_ID_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","diagnostics":[{"severity":"error","code":"E_GRAPH_ID_INVALID","message":"graph id is invalid","location":{"path":"id"},"suggestion":"use lowercase letters, digits, hyphens, and underscores"}],"failure":null,"error":null}
+
+## E_GRAPH_ID_REQUIRED exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","diagnostics":[{"severity":"error","code":"E_GRAPH_ID_REQUIRED","message":"graph id is required","location":{"path":"id"},"suggestion":"set a stable graph id"}],"failure":null,"error":null}
+
+## E_GRAPH_INPUT_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_INPUT_NOT_FOUND","message":"graph input \"ghost\" does not exist","graph_id":"g","location":{"graph_input_binding_index":0,"path":"graph_input_bindings[0].from"},"suggestion":"declare the graph input or update the binding"}],"failure":null,"error":null}
+
+## E_GRAPH_INPUT_REFERENCE_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_INPUT_REFERENCE_INVALID","message":"the reference is not a valid graph input reference","graph_id":"g","location":{"graph_input_binding_index":0,"path":"graph_input_bindings[0].from"},"suggestion":"use inputs.INPUT"}],"failure":null,"error":null}
+
+## E_GRAPH_INPUT_TARGET_INPUT_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_INPUT_TARGET_INPUT_NOT_FOUND","message":"input \"nope\" does not exist on node \"b\"","graph_id":"g","location":{"node_id":"b","graph_input_binding_index":0,"path":"graph_input_bindings[0].to"},"suggestion":"declare the input or update the binding"}],"failure":null,"error":null}
+
+## E_GRAPH_INPUT_TARGET_NODE_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_INPUT_TARGET_NODE_NOT_FOUND","message":"node \"ghost\" does not exist","graph_id":"g","location":{"graph_input_binding_index":0,"path":"graph_input_bindings[0].to"},"suggestion":"declare the node or update the binding"}],"failure":null,"error":null}
+
+## E_GRAPH_INPUT_TARGET_REFERENCE_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_INPUT_TARGET_REFERENCE_INVALID","message":"the reference is not a valid node input reference","graph_id":"g","location":{"graph_input_binding_index":0,"path":"graph_input_bindings[0].to"},"suggestion":"use NODE.inputs.PORT"}],"failure":null,"error":null}
+
+## E_GRAPH_OUTPUT_REFERENCE_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_OUTPUT_REFERENCE_INVALID","message":"the reference is not a valid node output reference","graph_id":"g","location":{"path":"outputs.r.from"},"suggestion":"use NODE.outputs.PORT"}],"failure":null,"error":null}
+
+## E_GRAPH_OUTPUT_SOURCE_NODE_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_OUTPUT_SOURCE_NODE_NOT_FOUND","message":"graph output \"r\" references missing node \"ghost\"","graph_id":"g","location":{"path":"outputs.r.from"},"suggestion":"declare the node or update the graph output"}],"failure":null,"error":null}
+
+## E_GRAPH_OUTPUT_SOURCE_OUTPUT_NOT_FOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_GRAPH_OUTPUT_SOURCE_OUTPUT_NOT_FOUND","message":"graph output \"r\" references missing output \"nope\" on node \"a\"","graph_id":"g","location":{"node_id":"a","path":"outputs.r.from"},"suggestion":"declare the node output or update the graph output"}],"failure":null,"error":null}
+
+## E_HUMAN_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_HUMAN_INVALID","message":"human node must declare exactly one output \"decision\" of type string","graph_id":"g","location":{"node_id":"h","path":"nodes.h"},"suggestion":"declare outputs: {decision: {type: string, required: true}}"}],"failure":null,"error":null}
+
+## E_HUMAN_REJECT_UNROUTED exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_HUMAN_REJECT_UNROUTED","message":"on_reject: continue needs the decision as a graph output: nothing records the verdict","graph_id":"g","location":{"node_id":"h","path":"nodes.h"},"suggestion":"add a graph output from h.outputs.decision, or remove on_reject"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"decision\" on node \"h\" is not consumed","graph_id":"g","location":{"node_id":"h","path":"nodes.h.outputs.decision"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_IDENTIFIER_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_IDENTIFIER_INVALID","message":"node id \u003cinvalid identifier\u003e does not match the identifier grammar","graph_id":"g","location":{"path":"nodes"},"suggestion":"use lowercase letters, digits, hyphens, and underscores"}],"failure":null,"error":null}
+
+## E_INPUT_MULTIPLE_PROVIDERS exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_INPUT_MULTIPLE_PROVIDERS","message":"input \"i\" on node \"b\" has multiple providers","graph_id":"g","location":{"node_id":"b","edge_index":1,"path":"nodes.b.inputs.i"},"suggestion":"bind exactly one source to this input"},{"severity":"warning","code":"W_EDGE_INPUT_UNUSED","message":"node \"b\" does not use input \"i\", which edge 0 delivers","graph_id":"g","location":{"edge_index":0,"path":"edges[0].to"},"suggestion":"name input \"i\" in config.input_env so the node reads it; removing the edge would also remove the node's dependency on its source"}],"failure":null,"error":null}
+
+## E_LOOP_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_LOOP_INVALID","message":"loop requires a candidate output dependency","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop"},"suggestion":"declare an Agent or Shell loop with a bounded budget and explicit typed Gate bindings"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"predicate requires exactly one of expected or expected_json","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop.gate"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_LOOP_TIERS_ADAPTER exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"summary\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.summary"},"suggestion":"remove the output or bind it to an edge or graph output"},{"severity":"error","code":"E_LOOP_TIERS_ADAPTER","message":"node \"a\" tier 2 names unknown adapter \"model\"","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop.tiers[1].adapter"},"suggestion":"use one of the adapters: codex, claude, cursor-agent, gemini, grok, copilot, opencode"}],"failure":null,"error":null}
+
+## E_LOOP_TIERS_BUDGET exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_LOOP_TIERS_BUDGET","message":"tier attempts add up to 2 but max_attempts is 3","graph_id":"g","location":{"node_id":"a","path":"nodes.a.loop.tiers"},"suggestion":"make the attempts of all tiers add up to max_attempts (3 when omitted)"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"summary\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.summary"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_NODE_CONFIG_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": command must be a nonempty string","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_NODE_TYPE_REQUIRED exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_NODE_TYPE_REQUIRED","message":"node \"a\" is missing required type","graph_id":"g","location":{"node_id":"a","path":"nodes.a.type"},"suggestion":"set the node type"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"x\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.x"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_NODE_TYPE_UNKNOWN exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_NODE_TYPE_UNKNOWN","message":"node \"a\" has unsupported type \"foo\"","graph_id":"g","location":{"node_id":"a","path":"nodes.a.type"},"suggestion":"use one of the node types: agent, gate, human, shell"}],"failure":null,"error":null}
+
+## E_POLICY_COMMAND_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_POLICY_COMMAND_INVALID","message":"node \"a\": policy key commands: entry 0 is not a command name or an absolute path (not shown)","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.policy.commands"},"suggestion":"use a bare name such as go or a clean absolute path; relative paths, .., UNC and drive-relative forms are refused"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": invalid policy: key commands: entry 0 is not a command name or an absolute path (not shown)","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_POLICY_HUMAN_GATE_MISSING exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_POLICY_HUMAN_GATE_MISSING","message":"node \"a\" is at L2, at or above policy.human_gate_at, and has no human node downstream","graph_id":"g","location":{"node_id":"a","path":"nodes.a"},"suggestion":"add a human node that depends on this node's result, or raise policy.human_gate_at"}],"failure":null,"error":null}
+
+## E_POLICY_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_POLICY_INVALID","message":"node \"a\": policy must be a mapping of paths, network, shell and commands","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.policy"},"suggestion":"write for example {network: off, commands: [go]}"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": invalid policy: must be a mapping of paths, network, shell and commands","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_POLICY_KEY_UNKNOWN exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_POLICY_KEY_UNKNOWN","message":"graph policy has unsupported field \"approvals\"","graph_id":"g","location":{"path":"policy"},"suggestion":"use only mode, defaults, human_gate_at"}],"failure":null,"error":null}
+
+## E_POLICY_NODE_TYPE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_POLICY_NODE_TYPE","message":"node \"h\" is a human node and cannot declare a policy","graph_id":"g","location":{"node_id":"h","path":"nodes.h.config.policy"},"suggestion":"remove config.policy; only shell and agent nodes run commands a policy can restrict"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"decision\" on node \"h\" is not consumed","graph_id":"g","location":{"node_id":"h","path":"nodes.h.outputs.decision"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## E_POLICY_PATTERN_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_POLICY_PATTERN_INVALID","message":"node \"a\": policy key paths.write: pattern 0 is not a workspace-relative F1.8 pattern (not shown)","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.policy.paths.write"},"suggestion":"use a relative path or a directory followed by /**; absolute, .., drive, UNC, stream and NUL forms are refused"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": invalid policy: key paths.write: pattern 0 is not a workspace-relative F1.8 pattern (not shown)","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_POLICY_VALUE_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_POLICY_VALUE_INVALID","message":"node \"a\": policy key network: must be on or off","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.policy.network"},"suggestion":"write on or off (not true or false)"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": invalid policy: key network: must be on or off","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_POLICY_WIDENS_DEFAULT exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_POLICY_WIDENS_DEFAULT","message":"node \"a\": policy key network widens the graph default","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.policy.network"},"suggestion":"a node may only be stricter than policy.defaults: use a subset of the default paths or commands, or off where the default is off"}],"failure":null,"error":null}
+
+## E_REQUIRED_INPUT_UNBOUND exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_REQUIRED_INPUT_UNBOUND","message":"required input \"i\" on node \"b\" has no valid binding","graph_id":"g","location":{"node_id":"b","path":"nodes.b.inputs.i"},"suggestion":"add one compatible edge or graph input binding"}],"failure":null,"error":null}
+
+## E_SECRET_AMBIENT_BYPASS exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_AMBIENT_BYPASS","message":"node \"b\" names X, the variable behind secret \"tok\", but is not assigned that secret","graph_id":"g","location":{"node_id":"b","path":"nodes.b.config"},"suggestion":"assign the secret with secret_env or stop naming X in this node; this check applies in every mode"}],"failure":null,"error":null}
+
+## E_SECRET_ENTRY_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_ENTRY_INVALID","message":"secret \"tok\" has unsupported field \"value\"; only secret_ref is allowed","graph_id":"g","location":{"path":"secrets.tok"},"suggestion":"remove the extra fields; a graph never holds a secret value"}],"failure":null,"error":null}
+
+## E_SECRET_ENV_AGENT_UNSUPPORTED exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_ENV_AGENT_UNSUPPORTED","message":"node \"g\": secret_env is not supported on agent nodes yet","graph_id":"g","location":{"node_id":"g","path":"nodes.g.config.secret_env"},"suggestion":"remove secret_env; secrets can be assigned to shell nodes only for now"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"unknown agent config field \"secret_env\"","graph_id":"g","location":{"node_id":"g","path":"nodes.g.config"},"suggestion":"correct the configuration of node \"g\""}],"failure":null,"error":null}
+
+## E_SECRET_ENV_COLLISION exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_ENV_COLLISION","message":"node \"a\": secret_env variable T collides with env","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.secret_env"},"suggestion":"give the secret a variable name no other channel of this node uses; names are compared case-insensitively"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": secret_env[\"T\"] conflicts with env","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_SECRET_ENV_DUPLICATE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_ENV_DUPLICATE","message":"node \"a\": secret_env names \"T\" and \"t\", which are the same variable","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.secret_env"},"suggestion":"keep one entry per variable name; names are compared case-insensitively"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": secret_env[\"t\"] repeats an earlier environment name; names are compared case-insensitively","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_SECRET_ENV_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_ENV_INVALID","message":"node \"a\": secret_env must map environment variable names to declared secret names","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.secret_env"},"suggestion":"write secret_env: {GH_TOKEN: gh_token}"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": secret_env must be a mapping of string values","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_SECRET_ENV_NAME_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_ENV_NAME_INVALID","message":"node \"a\": secret_env entry 0 has an invalid variable name","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.secret_env"},"suggestion":"use a non-empty name without '=' that is not TARMIND_ATTEMPT"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": secret_env entry 0 has an invalid environment name; use a non-empty name without '=' that is not TARMIND_ATTEMPT","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
+
+## E_SECRET_ENV_NODE_TYPE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_ENV_NODE_TYPE","message":"node \"g\" is a gate node and cannot receive secrets","graph_id":"g","location":{"node_id":"g","path":"nodes.g.config.secret_env"},"suggestion":"only shell nodes may use secret_env"},{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"json: unknown field \"secret_env\"","graph_id":"g","location":{"node_id":"g","path":"nodes.g.config"},"suggestion":"correct the configuration of node \"g\""}],"failure":null,"error":null}
+
+## E_SECRET_ENV_UNDECLARED exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_ENV_UNDECLARED","message":"node \"a\": secret_env[T] names secret \"ghost\", which the graph does not declare","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config.secret_env"},"suggestion":"declare the secret under top-level secrets with a secret_ref"}],"failure":null,"error":null}
+
+## E_SECRET_FLOWS_TO_AGENT exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_FLOWS_TO_AGENT","message":"the output of node \"a\", which is assigned secrets, can reach agent node \"b\" through the path a -\u003e m -\u003e b (first edge a.outputs.o to m.inputs.i)","graph_id":"g","location":{"edge_index":0,"path":"edges[0]"},"suggestion":"remove the edge, pass the data through a node without a secret, or remove secret_env from node \"a\"; an agent's inputs are sent to a remote model"},{"severity":"warning","code":"W_EDGE_INPUT_UNUSED","message":"node \"b\" does not use input \"i\", which edge 1 delivers","graph_id":"g","location":{"edge_index":1,"path":"edges[1].to"},"suggestion":"this node type reads only input \"task\"; deliver the value there; removing the edge would also remove the node's dependency on its source"}],"failure":null,"error":null}
+
+## E_SECRET_NAME_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_NAME_INVALID","message":"the name of the secret at secrets[0] is invalid","graph_id":"g","location":{"path":"secrets[0]"},"suggestion":"use lowercase letters, digits and underscores, starting with a letter, at most 64 characters"}],"failure":null,"error":null}
+
+## E_SECRET_PROVIDER_UNAVAILABLE exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_PROVIDER_UNAVAILABLE","message":"secret \"tok\" uses provider \"local\", which is reserved and not available yet","graph_id":"g","location":{"path":"secrets.tok.secret_ref"},"suggestion":"use the env provider: env/\u003cVARIABLE_NAME\u003e"}],"failure":null,"error":null}
+
+## E_SECRET_PROVIDER_UNKNOWN exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_PROVIDER_UNKNOWN","message":"secret \"tok\" uses an unknown provider (available: env)","graph_id":"g","location":{"path":"secrets.tok.secret_ref"},"suggestion":"use the env provider: env/\u003cVARIABLE_NAME\u003e"}],"failure":null,"error":null}
+
+## E_SECRET_REF_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_REF_INVALID","message":"secret \"tok\" has an invalid secret_ref: secret_ref must be \u003cprovider\u003e/\u003cname\u003e: a lowercase provider, then a name of 1-128 printable ASCII characters without '/' or spaces","graph_id":"g","location":{"path":"secrets.tok.secret_ref"},"suggestion":"use \u003cprovider\u003e/\u003cname\u003e, for example env/GITHUB_TOKEN; never write the secret value here"}],"failure":null,"error":null}
+
+## E_SECRET_REF_REQUIRED exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_SECRET_REF_REQUIRED","message":"secret \"tok\" has no secret_ref","graph_id":"g","location":{"path":"secrets.tok.secret_ref"},"suggestion":"add secret_ref: env/\u003cVARIABLE_NAME\u003e to name where the runner finds the value"}],"failure":null,"error":null}
+
+## E_TIMEOUT_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_TIMEOUT_INVALID","message":"limits.run_timeout_seconds is 0; it must be an integer from 1 to 86400","graph_id":"g","location":{"path":"limits.run_timeout_seconds"},"suggestion":"use whole seconds from 1 to 86400, or omit the field for no limit"}],"failure":null,"error":null}
+
+## E_UNIT_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_UNIT_INVALID","message":"unit \"a\" must uniquely reference an existing loop Agent or loop Shell node","graph_id":"g","location":{"node_id":"a","path":"units[0]"},"suggestion":"use each loop Agent or loop Shell node ID at most once"}],"failure":null,"error":null}
+
+## E_VALUE_TYPE_INVALID exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_VALUE_TYPE_INVALID","message":"value type \"banana\" is not supported","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.x.type"},"suggestion":"use string, number, boolean, json, or artifact_ref"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"x\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.x"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## W_DECLARED_OUTPUT_UNUSED exit=0 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"valid","graph_id":"g","diagnostics":[{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"o\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.o"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
+
+## W_EDGE_INPUT_UNUSED exit=0 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"valid","graph_id":"g","diagnostics":[{"severity":"warning","code":"W_EDGE_INPUT_UNUSED","message":"node \"b\" does not use input \"i\", which edge 0 delivers","graph_id":"g","location":{"edge_index":0,"path":"edges[0].to"},"suggestion":"name input \"i\" in config.input_env so the node reads it; removing the edge would also remove the node's dependency on its source"}],"failure":null,"error":null}
+

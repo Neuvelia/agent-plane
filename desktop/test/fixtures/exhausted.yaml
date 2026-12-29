@@ -1,6 +1,6 @@
 # Fixture graph for Storybook/tests: the Gate never goes green, so the node
 # exhausts its retry budget and the run fails. Recorded with
-#   agentplane run test/fixtures/exhausted.yaml --json > test/fixtures/exhausted.json
+#   tarmind run test/fixtures/exhausted.yaml --json > test/fixtures/exhausted.json
 schema_version: 0
 id: exhausted-retries
 inputs: {}

@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/app/permissions"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/gate"
-	"agentplane/internal/proctree"
-	"agentplane/internal/runtime"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/gate"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // F1.4c, ADR-0067: the check baseline of a loop.

@@ -4,7 +4,7 @@
 // `agents.json` in user data holds, per adapter id, the binary chosen in the
 // native dialog, the OpenCode model and extra environment names. It never holds
 // an environment value. The adapter table and its provider names come from the
-// engine (`agentplane adapters --json`), read before each sidecar start. The
+// engine (`tarmind adapters --json`), read before each sidecar start. The
 // only copy is `knownProviderEnv.json`, the provider catalogue's names, used
 // solely to strip them when that read fails (owner decision 2026-12-20,
 // superseding option C) and pinned to the engine by a Go test. This module is pure apart from the file and
@@ -12,7 +12,7 @@
 const childProcess = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
-const { isAbsolutePath } = require('./capabilities.cjs')
+const { isAbsolutePath } = require('./absolutePath.cjs')
 
 const MAX_FILE_BYTES = 64 * 1024
 const MAX_PATH = 4096
@@ -28,7 +28,7 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key)
 const isSet = (env, name) => own(env, name) && typeof env[name] === 'string'
 
-// ---- catalogue (`agentplane adapters --json`, ADR-0062 decision 2) ----
+// ---- catalogue (`tarmind adapters --json`, ADR-0062 decision 2) ----
 
 function parseRow(row) {
   if (!isPlainObject(row) || typeof row.id !== 'string' || !ADAPTER_ID.test(row.id)) return null
@@ -83,7 +83,7 @@ const catalogueNames = (catalogue) => [...new Set(catalogue.flatMap((row) => row
  * table: every one is still removed from the sidecar's environment, so no
  * provider key stays there unredacted (spec Failure behavior, ADR-0062 owner
  * decision of 2026-12-20). The table, when read, stays the source of truth.
- * cmd/agentplane/knownproviderenv_test.go fails when this list and the
+ * cmd/tarmind/knownproviderenv_test.go fails when this list and the
  * engine's table diverge.
  */
 const KNOWN_PROVIDER_ENV = Object.freeze([...require('./knownProviderEnv.json').provider_env])

@@ -3,7 +3,7 @@
 Use this in a separate session from the implementer.
 
 ```text
-Review the current branch of AgentPlane. This is a REVIEW-ONLY task. Do not
+Review the current branch of Tarmind. This is a REVIEW-ONLY task. Do not
 modify files.
 
 Feature: {{FEATURE_ID}}

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 )
 
 // parseInTime runs Parse under a deadline, so a walk that does not end fails the

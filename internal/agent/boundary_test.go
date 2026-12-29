@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/adaptertest"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/adaptertest"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func TestAgentExecutorConfigBoundary(t *testing.T) {

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 func TestRunPreconditionsAreRefusedInOrder(t *testing.T) {
@@ -166,7 +166,7 @@ func (l *logBuilder) prepare(node, nodeRun string) *logBuilder {
 }
 
 func (l *logBuilder) integrate(node, nodeRun, unit, merge string) *logBuilder {
-	return l.add(node, nodeRun, events.WorkspaceIntegrated, events.WorkspaceIntegratedPayload{UnitRef: "refs/agentplane/run/" + node, UnitCommit: unit, IntegratedRef: "refs/agentplane/run/integrated", IntegratedCommit: merge}).attempt("t1")
+	return l.add(node, nodeRun, events.WorkspaceIntegrated, events.WorkspaceIntegratedPayload{UnitRef: "refs/tarmind/run/" + node, UnitCommit: unit, IntegratedRef: "refs/tarmind/run/integrated", IntegratedCommit: merge}).attempt("t1")
 }
 
 func TestIntegrationRefIsComparedWithTheKeptTip(t *testing.T) {

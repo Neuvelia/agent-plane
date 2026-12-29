@@ -17,7 +17,7 @@
 // budget, still bounded by the 32 MiB total).
 //
 // Only unix platforms are supported; elsewhere ScanFiles reports
-// secrets.ErrUnobservable. Only cmd/agentplane may import this package.
+// secrets.ErrUnobservable. Only cmd/tarmind may import this package.
 package secretscan
 
 // Scanner scans workspace files. The zero value is ready to use.

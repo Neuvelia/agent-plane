@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 func checkOf(node string, at int, head string, paths ...string) redCheck {

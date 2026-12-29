@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/adapter/runexport"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/adapter/runexport"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // Run `go test ./internal/adapter/runexport -run Golden -update` only when a

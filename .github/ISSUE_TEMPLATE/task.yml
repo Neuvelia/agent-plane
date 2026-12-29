@@ -6,10 +6,8 @@ body:
     id: feature_id
     attributes:
       label: Feature ID
-      description: The registry entry in docs/roadmap/features.yaml.
+      description: Optional. The registry entry in docs/roadmap/features.yaml, if you know it.
       placeholder: F2.5b
-    validations:
-      required: true
 
   - type: textarea
     id: outcome

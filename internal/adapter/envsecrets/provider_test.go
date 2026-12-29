@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/secrets"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 var _ runtime.SecretResolver = Provider{}

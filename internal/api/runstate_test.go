@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // F3.2 task 8: the API only surfaces what the store derives.

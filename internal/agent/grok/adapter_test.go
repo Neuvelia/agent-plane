@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/domain/run"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func gitTest(t *testing.T, dir string, args ...string) {
@@ -227,7 +227,7 @@ printf '{}' >"$HOME/.grok-state.json"
 		t.Fatalf("out=%+v err=%v", out, e)
 	}
 	home, _ := os.ReadFile(filepath.Join(records, "home"))
-	if len(home) == 0 || within(d, string(home)) || !strings.HasPrefix(filepath.Base(string(home)), "agentplane-grok-") {
+	if len(home) == 0 || within(d, string(home)) || !strings.HasPrefix(filepath.Base(string(home)), "tarmind-grok-") {
 		t.Fatalf("home=%q workspace=%q", home, d)
 	}
 	if _, err := os.Stat(string(home)); !errors.Is(err, os.ErrNotExist) {
@@ -474,7 +474,7 @@ func assertEnvironment(t *testing.T, path string) {
 }
 
 func TestEnvironmentRefsAreValidated(t *testing.T) {
-	for _, refs := range [][]string{{"MISSING_AGENTPLANE_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"GROK_HOME"}, {"GROK_CONFIG_DIR"}} {
+	for _, refs := range [][]string{{"MISSING_TARMIND_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"GROK_HOME"}, {"GROK_CONFIG_DIR"}} {
 		if _, err := environment(refs); err == nil {
 			t.Fatalf("refs accepted %v", refs)
 		}

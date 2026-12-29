@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func registryCheck(verdict events.CheckVerdict) events.CheckResult {

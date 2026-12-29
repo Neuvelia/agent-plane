@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // failure is the error the test Fail constructor returns, so a test can read

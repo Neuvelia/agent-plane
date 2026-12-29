@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agentplane/internal/gitlocate"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func workspaceKind(t *testing.T, path string) WorkspaceKind {

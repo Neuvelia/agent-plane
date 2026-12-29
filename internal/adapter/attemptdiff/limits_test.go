@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 func TestDiffBinaryAndNonUTF8HashesOnly(t *testing.T) {

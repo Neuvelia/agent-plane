@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"sort"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // ReportVersion is the version of the Report JSON contract.

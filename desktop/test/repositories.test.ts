@@ -16,7 +16,7 @@ function engine(roots: Record<string, string> = {}, refuse: Record<string, strin
   const state = { down: false, forced: {} as Record<string, number> }
   const request = async (method: string, path: string, body?: any): Promise<Answer> => {
     calls.push({ method, path, body })
-    if (state.down) throw new Error('the agentplane sidecar is not running')
+    if (state.down) throw new Error('the tarmind sidecar is not running')
     if (method === 'POST' && path === '/repositories/grants') {
       const forcedStatus = state.forced[body.path]
       if (forcedStatus) return { status: forcedStatus, body: { error: { code: forcedStatus === 503 ? 'repositories_unavailable' : 'bad_request' } } }

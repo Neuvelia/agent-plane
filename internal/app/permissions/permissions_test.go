@@ -7,16 +7,16 @@ import (
 	"sync"
 	"testing"
 
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 const reportGraph = `schema_version: 0
 id: report
 inputs: {}
 secrets:
-  token: {secret_ref: env/AGENTPLANE_REPORT_TOKEN}
+  token: {secret_ref: env/TARMIND_REPORT_TOKEN}
 policy:
   mode: enforce
   defaults: {network: off}

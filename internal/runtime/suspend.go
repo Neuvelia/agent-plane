@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // Suspension (ADR-0091): a hangup stops a run that a resume can continue like a

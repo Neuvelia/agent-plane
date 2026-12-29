@@ -3,7 +3,7 @@ package gemini
 import (
 	"context"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // runProcess runs the Gemini CLI through cliproc, which owns the tree through

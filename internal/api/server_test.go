@@ -1,13 +1,13 @@
 package api
 
 import (
-	"agentplane/internal/domain/run"
 	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"io"
 	"net"
 	"net/http"
@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/runtime"
-	"agentplane/internal/store"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 const token = "test-token"

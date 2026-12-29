@@ -1,23 +1,23 @@
 package runtime_test
 
 import (
-	"agentplane/internal/adapter/system"
-	"agentplane/internal/adapter/yamlgraph"
-	"agentplane/internal/domain/run"
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Neuvelia/tarmind/internal/adapter/system"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"os"
 	"reflect"
 	"strings"
 	"sync"
 	"testing"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
-	"agentplane/internal/gate"
-	"agentplane/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/gate"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 type loopAdapter struct {

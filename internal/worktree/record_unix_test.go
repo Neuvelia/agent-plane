@@ -12,9 +12,9 @@ import (
 	"sync"
 	"testing"
 
-	"agentplane/internal/gitlocate"
-	"agentplane/internal/proctree"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // pids is a recorder that notes which processes it was told about.

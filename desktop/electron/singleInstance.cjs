@@ -47,7 +47,7 @@ function lockState(userData, { readlink, hostname, pid, kill }) {
 // it, so it waits; blocking is harmless in a process that holds no lock.
 function refuseUnreadable({ app, dialog }, userData) {
   void app.whenReady().then(() => {
-    dialog.showErrorBox('AgentPlane cannot open its data folder', `Your account has no access to this folder:\n${userData}\n\nAnother account may own it, for example after the app was started with sudo. Fix its permissions and start the app again.`)
+    dialog.showErrorBox('Tarmind cannot open its data folder', `Your account has no access to this folder:\n${userData}\n\nAnother account may own it, for example after the app was started with sudo. Fix its permissions and start the app again.`)
     app.exit(1)
   })
 }

@@ -52,7 +52,7 @@ Errors:
   disagrees with its `criterion` status (`met`) or its `verified_by` feature status (`done`),
   or that names no registered criterion or feature, or a missing file in a repository with
   `desktop/src` (the file's adapter ids and their proofs must match the engine's adapter table:
-  `cmd/agentplane` `TestAgentVerificationCoversTheAdapterTable` and
+  `cmd/tarmind` `TestAgentVerificationCoversTheAdapterTable` and
   `TestAgentVerificationNamesEachAdaptersOwnProof`).
 
 Warnings:
@@ -76,9 +76,9 @@ CI runs the check through `scripts/check.sh` in the Go lane. Changes under
   owner_package: execution-core # roadmap §10 area; directories in canonical-spec.md §7
   spec: docs/features/F1.7-return-envelope-scoped-retry.md
   depends_on: [F1.5, F1.6]
-  acceptance:                   # copied 1:1 from the roadmap; derived entries may have none
+  acceptance:                   # translated from the Polish roadmap; derived entries may have none
     - id: F1.7-AC1
-      text: "W teście A/B/C/D po błędzie C ponownie wykonuje się wyłącznie C."
+      text: "In an A/B/C/D test, after an error in C only C runs again."
       status: met               # open | met
       evidence:                 # path, or path::TestName, or path::<criterion ID> (vitest tag)
         - "internal/runtime/unit_integration_test.go::TestUnitsBarrierScopedRetryAndExhaustion"

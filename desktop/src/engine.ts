@@ -16,14 +16,14 @@ export function bridgeMessage(e: unknown): string {
 export function useEngineChanges(changed: (state: EngineStateName) => void): void {
   const latest = useRef(changed)
   latest.current = changed
-  useEffect(() => window.agentplane?.onEngineState?.((state) => latest.current(state)), [])
+  useEffect(() => window.tarmind?.onEngineState?.((state) => latest.current(state)), [])
 }
 
 /** Calls `lost` with the graph handles the restarted engine did not take back (#505). */
 export function useGraphsLost(lost: (grants: string[]) => void): void {
   const latest = useRef(lost)
   latest.current = lost
-  useEffect(() => window.agentplane?.onGraphsLost?.((grants) => latest.current(grants)), [])
+  useEffect(() => window.tarmind?.onGraphsLost?.((grants) => latest.current(grants)), [])
 }
 
 /** Calls `back` when the engine is running again after it was not, so a view can read it again. */
@@ -84,7 +84,7 @@ export function useEngine(): Engine {
   // What it is now, for a page that loaded after the change. A change heard meanwhile wins.
   useEffect(() => {
     let alive = true
-    window.agentplane?.engineState?.().then(
+    window.tarmind?.engineState?.().then(
       (now) => alive && !heard.current && apply(now),
       () => undefined,
     )
@@ -100,7 +100,7 @@ export function useEngine(): Engine {
     setAsking(true)
     setFailed(false)
     Promise.resolve()
-      .then(() => window.agentplane.restartEngine())
+      .then(() => window.tarmind.restartEngine())
       // 'busy' is another restart under way: the state says how that one ends.
       .then((r) => !r.ok && r.reason !== 'busy' && setFailed(true))
       .catch(() => setFailed(true))

@@ -1,16 +1,16 @@
 package edit
 
 import (
-	"agentplane/internal/adapter/yamlgraph"
 	"encoding/json"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 	"math/rand"
 	"reflect"
 	"sort"
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // randomInspectorOp returns an inspector operation on inspectorGraph's nodes.

@@ -5,7 +5,7 @@ package secretscan
 import (
 	"context"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // ScanFiles reports secrets.ErrUnobservable: without O_NOFOLLOW and Lstat

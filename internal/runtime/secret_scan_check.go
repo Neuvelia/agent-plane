@@ -5,8 +5,8 @@ import (
 	"sort"
 	"time"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // secretScanCheckID is the check_id of the node-run scoped Check Result that

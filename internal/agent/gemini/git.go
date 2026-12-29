@@ -1,6 +1,6 @@
 package gemini
 
-import "agentplane/internal/agent/cliproc"
+import "github.com/Neuvelia/tarmind/internal/agent/cliproc"
 
 // Workspaces is the shared Git workspace evidence port (cliproc.Workspaces).
 // The composition root supplies it over internal/gitstate, so this package

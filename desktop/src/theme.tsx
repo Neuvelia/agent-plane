@@ -8,7 +8,7 @@ export type Theme = 'dark' | 'light'
 export type ThemeChoice = 'system' | Theme
 export const THEME_CHOICES: ThemeChoice[] = ['system', 'light', 'dark']
 
-const STORAGE_KEY = 'agentplane.theme'
+const STORAGE_KEY = 'tarmind.theme'
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 /** How long the colour cross-fade lasts when the theme changes (styles.css `.theme-switching`). */
 export const THEME_FADE_MS = 240

@@ -1,6 +1,6 @@
 package run
 
-import "agentplane/internal/domain/events"
+import "github.com/Neuvelia/tarmind/internal/domain/events"
 
 // ApprovalRequest is what a DecisionProvider shows to a person. Prompt and
 // Context are already redacted and bounded. BlastRadius is the level the

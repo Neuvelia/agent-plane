@@ -3,7 +3,7 @@ package runtime
 import (
 	"context"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // SecretResolver resolves one secret reference to its value (F3.8, ADR-0029).

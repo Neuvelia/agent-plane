@@ -109,7 +109,7 @@ interface Actions {
 function actions(a: Actions) {
   return {
     add: async (): Promise<Failure | null> => {
-      const result = await attempt(() => window.agentplane.addRepository())
+      const result = await attempt(() => window.tarmind.addRepository())
       if (!result) return 'failed'
       if (!result.ok) {
         a.setDetail({ rootLabel: result.rootLabel, message: result.message })
@@ -122,7 +122,7 @@ function actions(a: Actions) {
       return null
     },
     remove: async (id: string): Promise<Failure | null> => {
-      const result = await attempt(() => window.agentplane.removeRepository(id))
+      const result = await attempt(() => window.tarmind.removeRepository(id))
       if (result?.ok) {
         a.setItems((all) => all.filter((e) => e.id !== id))
         return null
@@ -136,7 +136,7 @@ function actions(a: Actions) {
       return 'remove_failed'
     },
     check: async (): Promise<Failure | null> => {
-      const list = await attempt(() => window.agentplane.recheckRepositories())
+      const list = await attempt(() => window.tarmind.recheckRepositories())
       if (!list) return 'check_failed'
       a.show(list)
       return null
@@ -161,7 +161,7 @@ export function useRepositories(lost = false): Repositories {
     setNotice(list.notice === 'reset')
   }, [])
   const load = useCallback(async () => {
-    const list = await attempt(() => window.agentplane.repositories())
+    const list = await attempt(() => window.tarmind.repositories())
     if (!alive.current) return
     setLoadFailed(!list)
     if (list) show(list)

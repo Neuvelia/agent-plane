@@ -3,7 +3,7 @@ package copilot
 import (
 	"context"
 
-	"agentplane/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // runProcess runs the Copilot CLI through cliproc, which owns the tree through

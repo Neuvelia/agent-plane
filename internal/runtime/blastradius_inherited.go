@@ -3,8 +3,8 @@ package runtime
 import (
 	"slices"
 
-	"agentplane/internal/domain/blastradius"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // abandonedFacts is what the abandoned node runs of one node recorded about the

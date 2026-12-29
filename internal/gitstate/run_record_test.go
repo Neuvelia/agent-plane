@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/proctree"
-	"agentplane/internal/testenv"
+	"github.com/Neuvelia/tarmind/internal/proctree"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // calls is a recorder that notes what it was told, in order.

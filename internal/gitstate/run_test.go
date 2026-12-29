@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"agentplane/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
 )
 
 func runTestRepo(t *testing.T) string {

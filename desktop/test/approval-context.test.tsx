@@ -7,7 +7,7 @@ import { demoGraph } from '../src/storybook/fixtures'
 import type { ApEvent, GraphSummary } from '../src/types'
 import { en } from '../src/i18n/en'
 
-// demo-approve.json: recorded `agentplane run .agents/graphs/demo-vertical.yaml --approve approve --json`.
+// demo-approve.json: recorded `tarmind run .agents/graphs/demo-vertical.yaml --approve approve --json`.
 // "fast" and "flaky" feed the human node "approve"; "flaky" is a Shell loop, red then green.
 const recorded = approveEvents as unknown as ApEvent[]
 const waiting = recorded.slice(0, recorded.findIndex((e) => e.type === 'approval_requested') + 1)

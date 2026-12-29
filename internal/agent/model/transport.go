@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"agentplane/internal/domain/secrets"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // Bounds on one exchange.

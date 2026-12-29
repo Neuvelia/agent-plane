@@ -4,7 +4,7 @@ import (
 	"errors"
 	"sort"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 const (

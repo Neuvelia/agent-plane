@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agentplane/internal/agent"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // files adds the allowed files, then the context files. A path is sent once; an

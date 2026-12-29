@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 func TestAttemptDiffRunBudgetOmitsLaterFilesAsBudget(t *testing.T) {

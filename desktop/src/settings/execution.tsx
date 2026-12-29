@@ -7,7 +7,7 @@ import { executionNotices, offersRestart, shownDefault, stepperBounds, type Exec
 import { Row, Stepper } from './parts'
 import type { ExecutionSettingsState } from './useExecutionSettings'
 
-/** `agentplane serve`'s own default, used when the report has no value (the desktop then passes no flag). */
+/** `tarmind serve`'s own default, used when the report has no value (the desktop then passes no flag). */
 export const SERVE_DEFAULT_CONCURRENCY = 2
 
 /**

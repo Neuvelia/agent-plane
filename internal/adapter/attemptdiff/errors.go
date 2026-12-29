@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Error is the only error type of this package. Code is a member of the closed

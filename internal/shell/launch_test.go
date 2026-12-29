@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"agentplane/internal/domain/events"
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // launchNode is a helper node that creates marker when, and only when, its
@@ -61,7 +61,7 @@ func TestShellOffNeverStartsProcess(t *testing.T) {
 
 func TestCommandOutsideAllowlistNeverStarts(t *testing.T) {
 	for name, allowlist := range map[string][]string{
-		"other name":          {"agentplane-no-such-tool"},
+		"other name":          {"tarmind-no-such-tool"},
 		"other absolute path": {filepath.Join(t.TempDir(), "tool")},
 		"empty allowlist":     {},
 	} {
@@ -107,7 +107,7 @@ func TestLaunchFailsClosedWhenEnforcementDisappears(t *testing.T) {
 }
 
 func TestShellOffIsRefusedBeforeACommandIsResolved(t *testing.T) {
-	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "agentplane-no-such-tool"}}
+	node := graph.NodeDefinition{Type: "shell", Config: graph.NodeConfig{"command": "tarmind-no-such-tool"}}
 	var refusal *LaunchRefusal
 	if err := runLaunch(node, LaunchPolicy{Shell: graph.ToggleOff}); !errors.As(err, &refusal) {
 		t.Fatalf("err = %v, want a launch refusal", err)

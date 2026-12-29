@@ -1,7 +1,7 @@
 # Prompt - implement an approved plan
 
 ```text
-We are working on AgentPlane. Implement the approved plan for one feature.
+We are working on Tarmind. Implement the approved plan for one feature.
 
 Active feature: {{FEATURE_ID}}
 Spec: {{FEATURE_SPEC}}
@@ -17,7 +17,7 @@ Rules:
 - Implement only the plan and the entry's scope; respect out_of_scope. If the plan
   needs a contract or scope change that has no ADR, stop and report it as
   needs_decision instead of editing the spec or the canonical spec silently.
-- Follow the canonical spec: CLI `agentplane`, snake_case events, the domain
+- Follow the canonical spec: CLI `tarmind`, snake_case events, the domain
   state enums, the graph format and the adapter interface.
 - For every acceptance criterion you prove, add or extend a test and tag it:
   `// roadmap: {{FEATURE_ID}}-ACn` directly above a Go test function,

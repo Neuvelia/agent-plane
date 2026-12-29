@@ -4,8 +4,8 @@ import (
 	"math"
 	"slices"
 
-	"agentplane/internal/domain/blastradius"
-	"agentplane/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 )
 
 // policyFacts is what the policy events of node runs recorded (F3.9d T5).

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // isolatedGateKeys are the embedded Gate configuration keys that name a

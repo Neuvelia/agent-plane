@@ -1,15 +1,15 @@
 package runtime
 
 import (
-	"agentplane/internal/domain/run"
-	"agentplane/internal/domain/secrets"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"maps"
 	"unicode/utf8"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // runPreparation contains only values established before a run starts.

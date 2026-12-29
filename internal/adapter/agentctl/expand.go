@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"agentplane/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // The bounds of a graph with a foreach. A source without one is bounded by
