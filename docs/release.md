@@ -49,6 +49,26 @@ make desktop-package     # desktop/release/Tarmind-<version>-arm64.dmg
 The version is the `version` field of `desktop/package.json`. The advisory CI job
 `desktop package (macos-arm64)` builds and checks the same package and uploads nothing.
 
+On Linux, build the unsigned desktop packages (AppImage and `.deb`), for the machine's
+architecture or the other one:
+
+```bash
+make desktop-package-linux ARCH=amd64    # or arm64; TAG=v0.1.0-alpha.1 sets the version
+cd desktop
+node e2e/package-contents.cjs release/*.deb release/*.AppImage
+xvfb-run -a node e2e/package-smoke.cjs release/tarmind-desktop-0.0.0-linux-amd64.deb
+```
+
+The first build downloads Electron and electron-builder's packaging tools from GitHub; the
+list and how each is checked are in
+[REL1](features/REL1-release-engineering.md), "Linux packages". The checks need `dpkg-deb`,
+`unsquashfs` and `xvfb-run`. The packages are in `desktop/release/`; nothing is uploaded.
+
+The AppImage needs `fusermount` to mount itself (or `--appimage-extract-and-run`). On a system
+that restricts unprivileged user namespaces, such as Ubuntu 24.04, the AppImage stops at
+start because it cannot make its sandbox: use the `.deb`, which installs an AppArmor profile
+for the app. Do not turn the sandbox or the restriction off.
+
 After a change of dependencies, regenerate the third-party notices and commit the file:
 
 ```bash
@@ -131,14 +151,14 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
 ## What is missing
 
 - A first run of the release workflow (REL1-AC15).
-- Desktop packages in the release: macOS arm64 and amd64 `.dmg`, Linux `AppImage` and `.deb`, with their smoke
-  tests (REL1-AC17 to AC21).
+- Desktop packages in the release: macOS amd64 `.dmg`, and the CI and release jobs for the Linux packages,
+  which build and pass their checks locally on amd64 (REL1-AC17 to AC21).
+- A license notice for the AppImage runtime, before an AppImage is published.
 - The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
 - Developer ID signing and notarization.
-- A check of the license files in a built desktop package (REL1-AC18). The configuration puts `LICENSE`, `NOTICE`
-  and `THIRD_PARTY_NOTICES` (with the font licenses) into the app's resources, and `electron-builder` puts
-  Electron's `LICENSE` and `LICENSES.chromium.html` there; no built package was inspected.
-- A packet capture or proxy log in the release smoke test (requirement 8).
+- A check of the license files in a built macOS package (REL1-AC18); the Linux packages have one
+  (`desktop/e2e/package-contents.cjs`).
+- A packet capture in a CI or release run (REL1-AC20). `desktop/e2e/netcapture.py` was run locally on Linux.
 - Download and checksum instructions in the README.
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.
 

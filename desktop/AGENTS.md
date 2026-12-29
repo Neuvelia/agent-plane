@@ -17,6 +17,7 @@ changing behavior; verify older roadmap statements against current code.
 | Graph draft, canvas and validation UI | `src/editor/AGENTS.md` |
 | Runtime app icon assets (`build/`) | `build/`, `electron/appIcon.cjs` |
 | macOS arm64 `.dmg` package (REL1 first step, `make desktop-package`): `electron-builder` config, sidecar in `Contents/Resources/bin`, packaged sidecar resolution and version check | `electron-builder.cjs`, `electron/sidecar.cjs` |
+| Linux AppImage and `.deb` (`make desktop-package-linux`): launcher, packaging hook, built-package checks (ADR-0098) | `linux/`, `e2e/package-*.cjs`, `e2e/netcapture.py`, `e2e/without-userns.sh` |
 | Design-token generation and bundle scan | `scripts/sync-tokens.mjs`, `scripts/check-bundle.mjs` |
 | Storybook configuration and browser smoke | `.storybook/`, `scripts/stories-smoke.cjs` |
 | Recorded API fixtures and screenshots | `scripts/record-graph-fixtures.cjs`, `scripts/screenshots.cjs` |
