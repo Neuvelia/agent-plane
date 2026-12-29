@@ -50,3 +50,42 @@ func TestDetectProbesRunInAPrivateHome(t *testing.T) {
 		t.Fatalf("private home was not removed after Detect: %v", err)
 	}
 }
+
+// The sentence is the recorded output of the real copilot 1.0.129
+// (docs/validation/F1.2f-copilot-cli-spike.md).
+// roadmap: F1.2f-AC4
+func TestDetectReadsTheRecordedVersionSentence(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "the Copilot CLI adapter")
+	cases := map[string]struct{ output, version string }{
+		"recorded 1.0.129": {"GitHub Copilot CLI 1.0.129.\nRun '\\''copilot update'\\'' to check for updates.", "1.0.129"},
+		"another program":  {"Some Other CLI 1.0.129.", ""},
+		"no version":       {"GitHub Copilot CLI", ""},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			report, err := newVersionProbe(t, c.output).Detect(context.Background())
+			if c.version == "" {
+				if err == nil || report.Available {
+					t.Fatalf("detect=%+v err=%v: want a refused version line", report, err)
+				}
+				return
+			}
+			if err != nil || report.Version == nil || *report.Version != c.version {
+				t.Fatalf("detect=%+v err=%v", report, err)
+			}
+		})
+	}
+}
+
+// newVersionProbe is an adapter over a fake CLI that prints output (the inside
+// of a single-quoted shell string) for --version and every required flag for
+// --help.
+func newVersionProbe(t *testing.T, output string) Adapter {
+	t.Helper()
+	script := "#!/bin/sh\ncase \"$*\" in *--version*) echo '" + output + "';; *--help*) echo '" + helpFlags + "';; esac\n"
+	binary := filepath.Join(t.TempDir(), "copilot")
+	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	return Adapter{configBoundary: tempRoot(t), Workspaces: testWorkspaces{}, Binary: binary}
+}

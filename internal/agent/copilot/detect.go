@@ -9,11 +9,12 @@ import (
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
-// versionPattern matches the first line of `copilot --version`.
-// ASSUMED(spike): the first line is a single dotted version token such as
-// "0.0.354" (later lines, such as a commit, are ignored); the real format is
-// not known.
-var versionPattern = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)+\S*)\s*$`)
+// versionPattern matches the first line of `copilot --version`: a dotted
+// version, optionally inside the sentence the CLI prints around it.
+// "GitHub Copilot CLI 1.0.129." is recorded output
+// (docs/validation/F1.2f-copilot-cli-spike.md); the sentence's full stop is not
+// part of the version. The bare token is an assumed form.
+var versionPattern = regexp.MustCompile(`^(?:GitHub Copilot CLI )?([0-9]+(?:\.[0-9]+)+\S*?)\.?\s*$`)
 
 // mcpSwitch is the flag that turns the built-in GitHub MCP server off. Owner
 // decision D3 (option A, assumed pending confirmation): without it the CLI
