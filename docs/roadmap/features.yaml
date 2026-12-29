@@ -917,9 +917,10 @@ features:
         adr: ADR-0024
       - text: "Isolation refuses a repository with filter or merge driver configuration (only the configuration of the repository itself, also an unused driver) and repeats this before every Git command that would run it; merge and commit read objects without refs/replace, but the checkout in Create still honours them. A new .git entry below the workspace rejects the attempt of every adapter with a guard, only in the run in which it appeared."
         adr: ADR-0024
-      - text: "`workspaces prune` does not exist: worktrees left by a crash and the refs under refs/tarmind are never pruned. It is an open follow-up of F3.1, not part of F3.11 (decision 6). No GitHub issue yet."
+      - text: "`workspaces prune` does not exist: worktrees left by a crash and the refs under refs/tarmind are never pruned. It is an open follow-up of F3.1, not part of F3.11 (decision 6)."
+        issue: 554
         adr: ADR-0076
-    tasks: [189, 324, 404, 425, 434]
+    tasks: [189, 324, 404, 425, 434, 554]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     kind: roadmap
