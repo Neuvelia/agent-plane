@@ -3874,7 +3874,7 @@ features:
     parent: F3.9
     phase: 3
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: ui
     spec: docs/features/F3.9c-requested-permissions-ui.md
     depends_on: ["F3.9"]
@@ -3882,7 +3882,7 @@ features:
     decisions: ["ADR-0039"]
     divergences: []
     tasks: [184]
-    note: "Spec i ADR-0039 proposed; zablokowane przez F3.9."
+    note: "ADR-0039 accepted (2026-12-29). Slice S1 done: POST /graphs/permissions (internal/api/permissions_test.go, cmd/agentplane/permissions_route_test.go). Slice S2 (desktop) open; S3 (editing) later."
   - id: F1.6b
     name: "Tiered model ladder with a tool-less edit adapter"
     kind: derived

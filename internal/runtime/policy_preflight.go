@@ -92,12 +92,7 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, plan gra
 	if err != nil {
 		return policyPreparation{}, err
 	}
-	roots, faults := resolveScopeRoots(definition, report, options.Paths)
-	if report.Mode != events.PolicyModeEnforce {
-		warnRootFaults(&report, faults)
-		faults = nil
-	}
-	faults = append(faults, permissions.Admit(report).Faults...)
+	roots, faults := admitPolicy(definition, &report, options.Paths)
 	if len(faults) > 0 {
 		return policyPreparation{}, policyFailure(definition.ID, faults)
 	}
@@ -110,6 +105,30 @@ func preflightPolicy(ctx context.Context, definition *graph.Definition, plan gra
 		return policyPreparation{}, err
 	}
 	return policyPreparation{report: &report, evaluated: evaluateNodes(plan, report, roots, declared), launch: launch, writes: writes, contained: contained}, nil
+}
+
+// admitPolicy resolves the scope roots and returns the faults that stop the
+// run: in enforce mode the root findings and permissions.Admit's. In audit mode
+// there is none, and a root finding becomes a warning of the report.
+func admitPolicy(definition *graph.Definition, report *permissions.Report, paths PathResolver) (map[string]nodeScopeRoot, []permissions.Fault) {
+	roots, faults := resolveScopeRoots(definition, *report, paths)
+	if report.Mode != events.PolicyModeEnforce {
+		warnRootFaults(report, faults)
+		faults = nil
+	}
+	return roots, append(faults, permissions.Admit(*report).Faults...)
+}
+
+// PolicyBlockers predicts the policy faults that would stop a run with this
+// report, ordered by node as the run's diagnostics are (F3.9c). It is the run
+// preflight's own check and leaves the report unchanged.
+func PolicyBlockers(definition *graph.Definition, report permissions.Report, paths PathResolver) []permissions.Fault {
+	if report.Mode != events.PolicyModeEnforce {
+		return nil // admitPolicy would only add warnings to the report
+	}
+	_, faults := admitPolicy(definition, &report, paths)
+	sort.SliceStable(faults, func(i, j int) bool { return faults[i].Node < faults[j].Node })
+	return faults
 }
 
 // nodeScopeRoot is where a node's paths.write patterns are anchored, as

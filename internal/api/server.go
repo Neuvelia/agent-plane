@@ -112,6 +112,10 @@ type Server struct {
 	// for a granted validation (ADR-0073), built by the composition root over
 	// internal/gitstate. Nil omits workspace_state.
 	WorkspaceCount WorkspaceCountFunc
+	// Permissions previews the permissions report of a submitted graph for
+	// POST /graphs/permissions (F3.9c), built by the composition root over the
+	// same function as `graph permissions`; nil answers 503.
+	Permissions PermissionsFunc
 	// Resume continues an interrupted run for POST /runs/{id}/resume (F3.3);
 	// nil answers 503.
 	Resume ResumeFunc
@@ -204,6 +208,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /runs/{id}/resume", s.resumeRun)
 	mux.HandleFunc("GET /approvals", s.approvals)
 	mux.HandleFunc("POST /graphs/validate", s.validate)
+	mux.HandleFunc("POST /graphs/permissions", s.graphPermissions)
 	mux.HandleFunc("POST /graphs/grants", s.grants)
 	mux.HandleFunc("DELETE /graphs/grants/{id}", s.revokeGrant)
 	mux.HandleFunc("POST /repositories/grants", s.registerRepository)
@@ -445,22 +450,8 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": status, "diagnostics": diagnostics})
 		return
 	}
-	var text []byte
-	if body.Text != nil {
-		text = []byte(*body.Text)
-	} else {
-		g := s.lookup(w, body.Grant)
-		if g == nil {
-			return
-		}
-		data, _, err := readGranted(g)
-		if err != nil {
-			readError(w, err)
-			return
-		}
-		text = data
-	}
-	if !checkText(w, text) {
+	text, ok := s.submittedText(w, body.Text, body.Grant)
+	if !ok {
 		return
 	}
 	// The editor validates typed text through this route, so it carries the same
@@ -471,13 +462,7 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	}
 	def, err := yamlgraph.Parse(text)
 	if err != nil {
-		out["status"], out["parse_error"] = "invalid", parseErrorMessage(err)
-		if line := edit.ParseErrorLine(err.Error()); line > 0 {
-			out["parse_line"] = line
-		}
-		if column := edit.ParseErrorColumn(text, err.Error()); column > 0 {
-			out["parse_column"] = column
-		}
+		describeParseError(out, text, err)
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
@@ -499,6 +484,38 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 		out["version"] = v
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// submittedText is the graph text of a request that gives it directly or names
+// a granted file, within the document limits.
+func (s *Server) submittedText(w http.ResponseWriter, text *string, grantID string) ([]byte, bool) {
+	var data []byte
+	if text != nil {
+		data = []byte(*text)
+	} else {
+		g := s.lookup(w, grantID)
+		if g == nil {
+			return nil, false
+		}
+		read, _, err := readGranted(g)
+		if err != nil {
+			readError(w, err)
+			return nil, false
+		}
+		data = read
+	}
+	return data, checkText(w, data)
+}
+
+// describeParseError marks an answer invalid for text that does not parse.
+func describeParseError(out map[string]any, text []byte, err error) {
+	out["status"], out["parse_error"] = "invalid", parseErrorMessage(err)
+	if line := edit.ParseErrorLine(err.Error()); line > 0 {
+		out["parse_line"] = line
+	}
+	if column := edit.ParseErrorColumn(text, err.Error()); column > 0 {
+		out["parse_column"] = column
+	}
 }
 
 // streamEvents replays a run from sequence zero and follows it to completion.

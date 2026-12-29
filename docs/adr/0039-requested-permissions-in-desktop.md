@@ -1,6 +1,7 @@
 # ADR-0039 - Requested permissions in the desktop: read-only report route, inspector section and pre-run view
 
-**Status:** proposed
+**Status:** accepted (2026-12-29 by the maintainer, confirmed by merging): option B; the pre-run panel informs and
+never needs a confirmation or blocks Run; editing comes later
 **Date:** 2026-11-26
 **Feature:** F3.9c (`docs/features/F3.9c-requested-permissions-ui.md`); amends scope statements of F2.2 and F3.9
 **Closes:** issue #184 (owner decision Q17: a gap until an ADR decides)
@@ -27,9 +28,9 @@ Constraints that bind the decision:
   a closed vocabulary. Anything the UI says about enforcement must come from that report, never from the renderer.
 - Secret values must never reach the API or UI (F3.8). Only names and assignments.
 
-## Decision (recommended; the owner chooses)
+## Decision
 
-Recommended option **B**: expose the F3.9 requested-permissions report through a **read-only** loopback route and
+Option **B**: expose the F3.9 requested-permissions report through a **read-only** loopback route and
 show it in the desktop in two places, with **no editing** in the first slice.
 
 1. A read-only route returns the F3.9 permissions report for the open graph text (the same Go function behind
