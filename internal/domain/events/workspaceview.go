@@ -44,8 +44,13 @@ func (p WorkspacePreparedPayload) validateView() error {
 	if len(p.UpstreamUnits) == 0 || len(p.UpstreamUnits) > MaxViewUnits {
 		return fmt.Errorf("a workspace view names 1 to %d upstream units", MaxViewUnits)
 	}
+	return validateUnitIDs(p.UpstreamUnits)
+}
+
+// validateUnitIDs accepts distinct, bounded node IDs.
+func validateUnitIDs(ids []string) error {
 	seen := map[string]bool{}
-	for _, id := range p.UpstreamUnits {
+	for _, id := range ids {
 		if id == "" || len(id) > maxViewNodeID || !utf8.ValidString(id) || seen[id] {
 			return errors.New("upstream units are distinct node IDs")
 		}

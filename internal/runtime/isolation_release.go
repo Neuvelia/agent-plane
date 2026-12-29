@@ -59,22 +59,10 @@ func (m *runMachine) isolationResult() *run.IsolationResult {
 // retention decides whether a terminal node run's worktree is removed and why.
 func (m *runMachine) retention(id string, w *isolatedWorkspace) (remove bool, reason string) {
 	node := m.nodes[id]
-	why := events.ReleaseError
 	// delivered says that nothing of the worktree is left to keep: its unit is
 	// integrated, or it was only a view of a node that succeeded.
 	delivered := node.State == run.NodeSucceeded && (w.integrated || w.view)
-	switch {
-	case delivered && w.view:
-		why = events.ReleaseViewCompleted
-	case delivered:
-		why = events.ReleaseIntegrated
-	case w.conflict:
-		why = events.ReleaseConflict
-	case node.State == run.NodeCancelled:
-		why = events.ReleaseCancelled
-	case node.Failure != nil && node.Failure.Kind == run.FailureNeedsIntervention:
-		why = events.ReleaseExhausted
-	}
+	why := releaseReason(node, w, delivered)
 	switch m.isolation.policy {
 	case RetainNever:
 		if !delivered {
@@ -85,4 +73,21 @@ func (m *runMachine) retention(id string, w *isolatedWorkspace) (remove bool, re
 		return false, events.ReleasePolicyAlways
 	}
 	return delivered, why
+}
+
+// releaseReason says how the node run of a worktree ended.
+func releaseReason(node *run.NodeResult, w *isolatedWorkspace, delivered bool) string {
+	switch {
+	case delivered && w.view:
+		return events.ReleaseViewCompleted
+	case delivered:
+		return events.ReleaseIntegrated
+	case w.conflict:
+		return events.ReleaseConflict
+	case node.State == run.NodeCancelled:
+		return events.ReleaseCancelled
+	case node.Failure != nil && node.Failure.Kind == run.FailureNeedsIntervention:
+		return events.ReleaseExhausted
+	}
+	return events.ReleaseError
 }
