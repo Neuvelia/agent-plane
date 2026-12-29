@@ -11,6 +11,47 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '..', '..')
 const out = path.resolve(__dirname, '..', 'test', 'fixtures')
 
+const PERMISSIONS = `schema_version: 0
+id: release-check
+inputs: {}
+secrets:
+  token: {secret_ref: env/RELEASE_TOKEN}
+policy:
+  mode: audit
+  defaults: {network: "off"}
+nodes:
+  build:
+    type: shell
+    config:
+      command: /usr/bin/make
+      args: [build]
+      cwd: /work/repo
+      secret_env: {TOKEN: token}
+      policy: {paths: {write: ["bin/**"]}, commands: [/usr/bin/make]}
+  notes:
+    type: shell
+    config:
+      command: /usr/bin/cat
+      args: [NOTES.md]
+      cwd: /work/repo
+      policy: {shell: "off"} # switched off for this release: its command is refused
+  polish:
+    type: agent
+    config:
+      adapter: codex
+      workspace: /work/repo
+      task: Tidy the release notes.
+      policy: {shell: "off", commands: [git]} # an agent's shell and commands cannot be enforced
+  review:
+    type: human
+    config:
+      prompt: Release this build?
+    outputs:
+      decision: {type: string, required: true}
+edges: []
+outputs: {}
+`
+
 const EDITOR_V2 = `# Fix an issue: read it, let an agent fix it in a bounded loop, check the change, ask a person.
 schema_version: 0
 id: fix-issue
@@ -257,7 +298,8 @@ outputs: {}
 
 ;(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-fixtures-'))
-  const child = spawn(path.join(root, 'bin', 'tarmind'), ['serve', '--store-dir', path.join(dir, 'runs')], { stdio: ['pipe', 'pipe', 'inherit'] })
+  // Set so that the recorded answers can be checked never to hold a secret's value.
+  const child = spawn(path.join(root, 'bin', 'tarmind'), ['serve', '--store-dir', path.join(dir, 'runs')], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, RELEASE_TOKEN: 'sentinel-release-token-value' } })
   const info = await new Promise((resolve, reject) => {
     let buf = ''
     child.stdout.on('data', (c) => {
@@ -296,6 +338,23 @@ outputs: {}
       write('graph-edit-add-next.json', preview)
     }
     if (process.env.AP_RECORD === 'add-next') return
+    // F3.9c: the requested permissions of a graph with a policy and a secret, and of one without.
+    // AP_RECORD=permissions records only these.
+    if (!process.env.AP_RECORD || process.env.AP_RECORD === 'permissions') {
+      const file = path.join(dir, 'permissions.yaml')
+      fs.writeFileSync(file, PERMISSIONS)
+      const grant = (await call('POST', '/graphs/grants', { path: file, mode: 'open' })).body.grant
+      write('graph-open-permissions.json', (await call('POST', '/graphs/open', { grant })).body)
+      write('graph-validate-permissions.json', (await call('POST', '/graphs/validate', { grant })).body)
+      write('permissions-audit.json', (await call('POST', '/graphs/permissions', { grant })).body)
+      write('permissions-enforce.json', (await call('POST', '/graphs/permissions', { grant, policy_mode: 'enforce' })).body)
+      const plain = PERMISSIONS.replace(/^secrets:\n.*\n/m, '').replace(/^policy:\n(  .*\n)+/m, '').replace(/^ +(secret_env|policy):.*\n/gm, '')
+      const plainFile = path.join(dir, 'plain.yaml')
+      fs.writeFileSync(plainFile, plain)
+      const plainGrant = (await call('POST', '/graphs/grants', { path: plainFile, mode: 'open' })).body.grant
+      write('permissions-quiet.json', (await call('POST', '/graphs/permissions', { grant: plainGrant })).body)
+    }
+    if (process.env.AP_RECORD === 'permissions') return
     // F2.12: the engine's answer for a draft of the agent template, whose agent and workspace are the values to fill.
     // AP_RECORD=templates records only this.
     const template = fs.readFileSync(path.join(root, '.agents', 'templates', 'agent-scoped-approval.yaml'), 'utf8').replace(/^id: agent-scoped-approval$/m, 'id: new-graph')

@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 6/9 (66%) +2 diverged | 1/3 (33%) | - | met |
+| 2 | Local IDE | 7/9 (77%) +2 diverged | 1/3 (33%) | - | met |
 | 3 | Local Production Ready | 5/9 (55%) | 1/2 (50%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -60,7 +60,7 @@ Note: The e2e covers shell + human graphs and an Agent node started from the des
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
 | [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | done | 2/2 |  |
-| [F2.2](../../docs/features/F2.2-node-inspector.md) | Node Inspector | P0 | partial | 2/2 | #184 |
+| [F2.2](../../docs/features/F2.2-node-inspector.md) | Node Inspector | P0 | done | 2/2 | #184 |
 | [F2.3](../../docs/features/F2.3-edge-data-mapping-editor.md) | Edge/Data Mapping Editor | P0 | diverged | 2/2 | #185 |
 | [F2.4](../../docs/features/F2.4-graph-validation-ui.md) | Graph Validation UI | P0 | done | 2/2 |  |
 | [F2.5](../../docs/features/F2.5-live-map.md) | Live Execution Map | P0 | done | 2/2 |  |
@@ -88,7 +88,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | F3.6 | Graph Versioning and Run Reproducibility | P0 | done | 2/2 | #186 |
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 2/2 |  |
-| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 12/14 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
+| [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 13/14 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
 | [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | done | 1/1 |  |
 
@@ -182,7 +182,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | [F3.1c](../../docs/features/F3.1c-shell-workspace-isolation.md) | Workspace isolation for Shell loop producers | derived | F3.1 | partial | ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux and macOS (CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)); AC10 stays open for Windows only (#324). |
 | [F3.9a](../../docs/features/F3.9-execution-policy-v0.md) | Execution policy: graph surface, preflight, launcher checks and Git detection | derived | F3.9 | done | Tasks T1-T7 of the F3.9 spec, all implemented. Their criteria and evidence are F3.9-AC3 to F3.9-AC14. Added on 2026-12-29 (#495 D5 = A). |
 | [F3.9b](../../docs/features/F3.9-execution-policy-v0.md) | Execution policy: confinement by the operating system | derived | F3.9 | in_progress | Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094, proposed): Landlock holds a Shell node's paths.write in enforce mode; proven on Linux 6.6 locally, a CI job with TARMIND_REQUIRE_LANDLOCK=1 is open. T9-T11 not started. |
-| [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | in_progress | ADR-0039 accepted (2026-12-29). Slice S1 done: POST /graphs/permissions (internal/api/permissions_test.go, cmd/tarmind/permissions_route_test.go). Slice S2 (desktop) open; S3 (editing) later. |
+| [F3.9c](../../docs/features/F3.9c-requested-permissions-ui.md) | Requested permissions in the desktop | derived | F3.9 | done | ADR-0039 accepted (2026-12-29). S1: POST /graphs/permissions. S2: the inspector section and the New run panel (desktop/test/permissions.test.tsx, desktop/e2e/demo.cjs). |
 | [F1.6b](../../docs/features/F1.6b-tiered-model-ladder.md) | Tiered model ladder with a tool-less edit adapter | derived | F1.6 | in_progress | From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0066 accepted by the owner on 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers over the existing adapters and tier fields in attempt_started (event schema 22); AC1 stays open because its text requires a tier `model`, and the evidence shows only a ladder over fake adapters. No `model` adapter, endpoints, egress, usage or new Check Result kinds; egress consent is per node (F1.6b-Q1 = A, 2026-12-22), so parts B/C are unblocked as far as decisions go. The desktop run inspector shows the tier, adapter and escalation reason of the selected attempt (desktop/test/attempt-tier.test.tsx). The accepted tier in summary.json does not exist yet. Slice 2 (2026-12-23): a parser and applier of SEARCH/REPLACE responses in internal/agent/model, not yet wired anywhere; AC3 stays open because it also requires a red Check Result and feedback. Slice 3 (2026-12-23): the prompt, the egress control (consent and secret scan) and the HTTP client in internal/agent/model, still not wired (no graph, flag or command makes a request); the evidence for AC4-AC7 is only the library part, so the criteria stay open until wiring. |
 | [F1.4c](../../docs/features/F1.4c-baseline-and-golden-preflight.md) | Baseline and golden preflight for loop checks | derived | F1.4 | in_progress | From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); AC4 stays open: golden_patch is rejected in validation with code E_BASELINE_GOLDEN_UNSUPPORTED. |
 | [F3.9f](../../docs/features/F3.9f-check-confinement.md) | Fail-closed confinement for test_command checks | derived | F3.9 | not_started | From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); shares a helper with F3.9. |
@@ -218,7 +218,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | --- | --- | --- | --- |
 | F2.12-AC3 | The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows). |  |  |
 | F3.9-AC1 | A node cannot write outside allowed paths in enforce mode. |  | Partial (F3.9a T4 and T7, F3.9b T8): on Linux with Landlock the kernel refuses a Shell node's write outside its directories; enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell that the kernel cannot hold and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking an Agent's write itself needs its sandbox pinned (T10). |
-| F3.9-AC2 | The UI shows requested permissions before the run. |  |  |
 | F3.10-AC2 | The export contains usage metadata. |  | Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. No production adapter reports usage, so the evidence uses a test adapter; if any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first adapter that reports usage; docs/features/F3.7-export.md, ADR-0075. |
 | F1.2b-AC10 | A smoke with the real CLI (version, run/node ID, changed path, node_evidence, correction loop, isolation: worktree). |  | Not performed: no CLI and no API key; needs the spike docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2b-AC15 | A manual test with the real CLI: a token from claude setup-token, ANTHROPIC_API_KEY unset, the graph from docs/validation/F2.14-desktop-agents.md with environment_refs [CLAUDE_CODE_OAUTH_TOKEN] ends successfully, and the token appears neither in the store nor in the workspace. |  | Not performed: needs a Claude account and the real CLI on the owner's computer (#382). A static reading of package 2.1.355 (addendum in docs/validation/F1.2b-claude-code-spike.md) does not replace a run. |
@@ -249,7 +248,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.3 | A raw provider event is not attached as a debug payload; the memory limits concern progress, not Shell logs. | ADR-0011 |  |  |
 | F1.4 | A test command only as a Gate in a loop (test_command); a standalone Gate stays read-only (diff). | ADR-0042 |  |  |
 | F1.5 | scope means checked inputs; full output as an artifact is deferred; F3.5 (done) does not provide it, the new target awaits a decision. | ADR-0013 | #496 |  |
-| F2.2 | No permissions section in the inspector. |  | #184 | F3.9c |
 | F2.3 | The value on an edge only with --record-values on. | ADR-0023 |  |  |
 | F2.9 | JSONL instead of SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) only when the decision goes solely to graph outputs (no kind of Gate compares a text value). | ADR-0043 |  |  |

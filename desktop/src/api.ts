@@ -1,5 +1,6 @@
 import { cancelOutcome, type CancelOutcome } from './cancelModel'
 import { bridgeMessage } from './engine'
+import { permissionsOutcome, type PermissionsOutcome } from './permissionsModel'
 import type { ApiResponse, Diagnostic, GraphSummary, PendingApproval, RunArtifact, RunSummary, ValidationResult } from './types'
 
 // Thin typed wrappers over the preload bridge. Nothing here talks to the
@@ -81,6 +82,16 @@ export async function validateGraph(grant: string): Promise<ValidationResult | A
   const r = await bridge().request<ValidationResult & ErrorBody>('POST', '/graphs/validate', { grant })
   if (r.status === 200 && r.body) return { status: r.body.status, diagnostics: r.body.diagnostics, ...(r.body.version ? { version: r.body.version } : {}), ...(r.body.node_info ? { node_info: r.body.node_info } : {}) }
   return failure(r as ApiResponse<ErrorBody>)
+}
+
+/** The requested permissions of the saved graph behind a grant (F3.9c). Read-only; it starts and writes nothing. */
+export async function graphPermissions(grant: string): Promise<PermissionsOutcome> {
+  try {
+    const r = await bridge().request<unknown>('POST', '/graphs/permissions', { grant })
+    return permissionsOutcome(r.status, r.body)
+  } catch {
+    return { kind: 'failed' }
+  }
 }
 
 /**
