@@ -263,7 +263,8 @@ not a SIGTERM.
 - `--worktree-root ABSOLUTE_PATH` (`run`, `serve`) is where the worktrees of `isolation: worktree` nodes are
   created; the default is under the user cache directory.
 - `--retain-worktrees never|failed|always` (`run`, `serve`; default `failed`) says which worktrees stay after a
-  node ends. `failed` removes those of accepted and integrated units. The run's Git refs are always kept.
+  node ends. `failed` removes those of accepted and integrated units. A run always keeps its Git refs;
+  `runs worktrees --remove` removes what is left later.
 - `runs list` lists the stored runs, newest first. If a given `--store-dir` does not exist or is empty text, it warns on
   stderr (also with `--json`); the list is empty and the exit code stays 0.
 - `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
@@ -276,6 +277,15 @@ not a SIGTERM.
   the report is in `diagnostics_bundle`. It changes nothing in the store, contacts nothing and exits 0 even when a check
   fails.
 - `self-check` runs a built-in graph with a Shell node, a loop, a Gate and one retry, and stores nothing.
+- `runs worktrees [--repo PATH]` (Linux and macOS) lists the worktrees and `refs/tarmind/` refs that isolated runs
+  left in the repository of `--repo` (default: the current directory), each with a state and a reason. It only lists
+  until you add `--remove`. It removes what belongs to a finished run of `--store-dir` and is held elsewhere:
+  `--include-unintegrated` adds worktrees with changes or commits found nowhere else and refs whose commit no other
+  ref contains, so read the list first. Interrupted and running runs, and what no run of the store proves to be
+  Tarmind's, stay. Exit codes: 0, 1 when something could not be removed, 2 usage, 4 `--repo` is not a Git
+  repository, 130 interrupted. Run it before `runs prune`: what a pruned run left is no longer proven and stays.
+  States, reasons and the JSON form:
+  [F3.1 worktree cleanup](features/F3.1-worktree-cleanup.md).
 - `runs prune [--dry-run]` removes finished runs beyond the store's retention. Retention is off until you add, by
   hand, `"retention": {"max_runs": 0, "max_age_days": 0, "max_total_bytes": 0}` to `store.json` in the store
   directory (0 means no limit). Unfinished runs are never removed, and Git worktrees and refs are not touched.
