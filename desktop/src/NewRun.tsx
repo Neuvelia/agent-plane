@@ -14,7 +14,7 @@ import { CheckRow } from './newRunCheckRow'
 import { blockingRowId, RepositoryRows } from './NewRunRepositories'
 import { AgentSummary, StartRefusalRow } from './NewRunSummary'
 import { useNewRun } from './useNewRun'
-import { usePermissions, type Permissions } from './usePermissions'
+import { permissionsHead, usePermissions, type Permissions } from './usePermissions'
 import type { Definition } from './editor/types'
 
 // F2.5e: New run with preflight (Tarmind canvas, artboard "New run with preflight").
@@ -255,10 +255,8 @@ function checkDetail(t: ReturnType<typeof useI18n>['t'], c: Check): ReactNode {
 // file changed on disk or when a refusal is predicted. It informs: Run stays as the checks leave it.
 function withPermissions(head: ReturnType<typeof headline>, permissions: Permissions): { head: ReturnType<typeof headline>; note?: 'changed' | 'predicted' } {
   if (head.key !== 'newrun.head.ready' && head.key !== 'newrun.head.warnings') return { head }
-  if (permissions.pending) return { head: { key: 'newrun.head.checking' } }
-  if (permissions.view?.kind === 'changed') return { head: { key: 'newrun.head.changed' }, note: 'changed' }
-  const count = permissions.view?.kind === 'ready' ? permissions.view.blockers.length : 0
-  return count === 0 ? { head } : { head: { key: 'newrun.head.predicted', params: { count } }, note: 'predicted' }
+  const other = permissionsHead(permissions)
+  return other ? { head: other.head, note: other.note } : { head }
 }
 
 function Preflight({ s, permissions }: { s: ReturnType<typeof useNewRun>; permissions: Permissions }) {

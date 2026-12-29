@@ -217,6 +217,12 @@ const waitStatus = (page, id, want) =>
 const runStatus = (page) => page.getAttribute('[data-testid="run-status"]', 'data-run-status')
 const waitRunStatus = (page, want, timeout = 15000) =>
   page.waitForFunction((w) => document.querySelector('[data-testid="run-status"]')?.getAttribute('data-run-status') === w, want, { timeout })
+// Save and run shows the permissions of the saved file (F3.9c); the run starts from that panel. Waits for the panel of this file.
+const startFromPanel = async (page, file) => {
+  await page.waitForFunction((name) => document.querySelector('#run-panel-title')?.textContent === `Run ${name}`, path.basename(file), { timeout: 15000 })
+  await page.waitForSelector('[data-testid="run-panel"] [data-testid="permissions-summary"]', { timeout: 15000 })
+  await page.click('[data-testid="run-panel-start"]')
+}
 const openStep = (page, id) => page.click(`[data-testid="ri-step-${id}"] > button`)
 const openAttempt = (page, id, n) => page.click(`[data-testid="ri-step-${id}"] [data-testid="ri-attempt-${n}"]`)
 
@@ -900,6 +906,7 @@ async function engineStops(app, page, graphDir) {
   await page.click('[data-testid="editor-open"]')
   await page.waitForFunction(() => document.querySelector('[data-testid="editor-save-run"]')?.disabled === false, null, { timeout: 15000 })
   await page.click('[data-testid="editor-save-run"]')
+  await startFromPanel(page, file)
   await waitRunStatus(page, 'succeeded', 20000)
 
   stepReached('engine stops: a second crash with unsaved edits')
@@ -1864,6 +1871,7 @@ async function secondStart(previous) {
     const runsBefore = (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.length
     await page.click('[data-testid="editor-save-run"]')
     await page.waitForSelector('[data-testid="conflict-banner"]')
+    assert.equal(await page.isVisible('[data-testid="run-panel"]'), false, 'a refused save shows no run panel')
     assert.equal((await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.length, runsBefore, 'a refused save starts no run')
     await page.click('[data-testid="keep-mine"]')
     await page.waitForFunction(() => !document.querySelector('[data-testid="conflict-banner"]'))
@@ -1885,6 +1893,7 @@ async function secondStart(previous) {
     await page.evaluate((t) => document.execCommand('insertText', false, t), 'schema_version: 0\nid: roundtrip\ninputs: {}\nnodes:\n  say:\n    type: shell\n    config: ' + shellConfig + '\nedges: []\noutputs: {}\n')
     await page.waitForFunction(() => !document.querySelector('[data-testid="run-blocked"]'))
     await page.click('[data-testid="editor-save-run"]')
+    await startFromPanel(page, `${made2}.yaml`)
     await page.waitForSelector('[data-testid="run-status"]')
     await waitRunStatus(page, 'succeeded', 20000)
     // A synchronous call blocks the event loop, so no Playwright timeout can fire while it runs:
@@ -1975,6 +1984,12 @@ async function secondStart(previous) {
     assert.equal(fs.existsSync(path.join(graphDir, 'from-template.yaml')), false, 'nothing is written before the first save')
     await page.waitForFunction(() => !document.querySelector('[data-testid="run-blocked"]'))
     await page.focus('[data-testid="editor-save-run"]')
+    await page.keyboard.press('Enter')
+    // The panel takes the focus on its heading; the start button is the last stop before it wraps.
+    await page.waitForSelector('[data-testid="run-panel"] [data-testid="permissions-summary"]', { timeout: 15000 })
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'run-panel-title')
+    for (let i = 0; i < 8 && (await activeTestId()) !== 'run-panel-start'; i++) await page.keyboard.press('Tab')
+    assert.equal(await activeTestId(), 'run-panel-start', 'the start button is reached by keyboard')
     await page.keyboard.press('Enter')
     await page.waitForSelector('[data-testid="run-status"]')
     await waitRunStatus(page, 'succeeded', 20000)
@@ -2113,6 +2128,45 @@ async function secondStart(previous) {
     assert.match(await page.textContent('[data-testid="preflight-status"]'), /would refuse this run/)
     assert.equal(await page.isDisabled('[data-testid="run"]'), false)
     await shot(page, '11-permissions-panel')
+    // roadmap: F3.9c-AC3
+    // The editor shows the same panel after Save and run (#561). Nothing starts from it but its own button.
+    stepReached('F3.9c permissions before Save and run')
+    const runCount = async () => (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.length
+    const countBefore = await runCount()
+    await page.click('[data-testid="nav-editor"]')
+    await page.waitForFunction(() => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes('id: guarded'))
+    await page.waitForFunction(() => document.querySelector('[data-testid="editor-save-run"]')?.disabled === false)
+    await page.focus('[data-testid="editor-save-run"]')
+    await page.keyboard.press(`${mod}+Enter`)
+    await page.waitForSelector('[data-testid="run-panel"] [data-testid="permission-blockers"]', { timeout: 15000 })
+    assert.equal(await page.textContent('#run-panel-title'), 'Run permissions.yaml')
+    assert.match(await page.textContent('[data-testid="run-panel-status"]'), /would refuse this run/)
+    await shot(page, '16-save-and-run-permissions')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-testid="run-panel"]', { state: 'detached' })
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'editor-save-run', 'Escape gives the focus back')
+    assert.equal(await runCount(), countBefore, 'closing the panel starts nothing')
+    // The prediction informs: the button still asks the engine, which refuses with its reason.
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('[data-testid="run-panel"] [data-testid="permission-blockers"]', { timeout: 15000 })
+    await page.click('[data-testid="run-panel-start"]')
+    await page.waitForSelector('[data-testid="editor-error"]')
+    assert.match(await page.textContent('[data-testid="editor-error"]'), /The run could not be started/)
+    assert.equal(await page.isVisible('[data-testid="run-panel"]'), false)
+    assert.equal(await runCount(), countBefore, 'a refused start leaves no run')
+    // A file changed outside is not started as the one shown; Retry reads it, and that version runs once on a double click.
+    await page.click('[data-testid="editor-save-run"]')
+    await page.waitForSelector('[data-testid="run-panel"] [data-testid="permission-blockers"]', { timeout: 15000 })
+    fs.writeFileSync(guarded, fs.readFileSync(guarded, 'utf8').replace('mode: enforce', 'mode: audit'))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await page.waitForSelector('[data-testid="run-panel-status"][data-state="changed"]')
+    await page.click('[data-testid="permissions-retry"]')
+    await page.waitForSelector('[data-testid="run-panel-status"][data-state="ready"]', { timeout: 15000 })
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'run-panel-title', 'Retry keeps the focus in the panel')
+    assert.match(await page.textContent('[data-testid="permissions-summary"]'), /Audit mode: nothing is blocked/)
+    await page.dblclick('[data-testid="run-panel-start"]')
+    await waitRunStatus(page, 'succeeded', 20000)
+    assert.equal(await runCount(), countBefore + 1, 'a double click starts one run')
     // F2.2: the node inspector, keyboard only. Every change is an operation on the file.
     stepReached('F2.2 node inspector')
     const inspected = path.join(graphDir, 'inspect.yaml')
@@ -2532,7 +2586,7 @@ async function secondStart(previous) {
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('.nav.disabled')].every((n) => n.tabIndex < 0 && n.tagName === 'DIV')), true)
     await page.click('[data-testid="nav-runs"]')
     await page.waitForSelector('[data-testid="run-row"]')
-    assert.equal(await page.locator('[data-testid="run-row"]').count(), 3, "the demo run and the two runs started from the editor")
+    assert.equal(await page.locator('[data-testid="run-row"]').count(), 4, "the demo run and the three runs started from the editor")
     // roadmap: F2.9-AC2
     assert.match(await page.textContent('[data-testid="run-row"]'), /Succeeded/)
     await page.click('[data-testid="run-row"]')

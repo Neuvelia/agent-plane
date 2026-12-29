@@ -312,8 +312,10 @@ line.
 ## Save and run (F2.1, slice E2.3)
 
 "Save and run" saves a changed draft first (a refused save, such as a conflict,
-stops there and starts nothing) and then starts a run with `graph_grant`, so the
-run always uses the saved bytes, never unsaved text. It is available when the
+stops there and starts nothing) and then shows the permissions of the saved file
+in the panel New run also has (F3.9c). "Start run" there starts a run with
+`graph_grant`, so the run always uses the saved bytes, never unsaved text; Cancel
+or Esc starts nothing. Only the version shown can start. It is available when the
 engine reports no error on the checked draft and the graph has nodes; the reason
 it is not available is shown next to the toolbar. Graphs that declare inputs show
 a `name=value` field. On window focus the editor looks at the file: a clean draft

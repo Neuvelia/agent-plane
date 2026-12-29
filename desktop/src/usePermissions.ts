@@ -28,6 +28,20 @@ export interface Permissions {
   retry: () => void
 }
 
+/** A headline to say in place of "ready", with what it is about; without `note` the answer is still awaited. */
+export interface PermissionsHead {
+  head: { key: 'newrun.head.checking' | 'newrun.head.changed' | 'newrun.head.predicted'; params?: { count: number } }
+  note?: 'changed' | 'predicted'
+}
+
+/** What a screen that starts runs says instead of "ready", or null when the answer leaves it ready. */
+export function permissionsHead({ view, pending }: Pick<Permissions, 'view' | 'pending'>): PermissionsHead | null {
+  if (pending) return { head: { key: 'newrun.head.checking' } }
+  if (view?.kind === 'changed') return { head: { key: 'newrun.head.changed' }, note: 'changed' }
+  const count = view?.kind === 'ready' ? view.blockers.length : 0
+  return count === 0 ? null : { head: { key: 'newrun.head.predicted', params: { count } }, note: 'predicted' }
+}
+
 function viewOf(outcome: PermissionsOutcome, hash: string): PermissionsView | null {
   if (outcome.kind === 'unsupported') return null
   return outcome.kind === 'ready' && outcome.hash !== hash ? { kind: 'changed' } : outcome
