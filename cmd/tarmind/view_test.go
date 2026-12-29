@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
 )
 
 // viewGraphText is an isolated loop Shell that writes made.txt and a Shell that
@@ -70,4 +73,26 @@ func TestPolicyRecordsTheRootOfAViewAsAWorktree(t *testing.T) {
 		}
 	}
 	t.Fatal("no policy_evaluated for n")
+}
+
+// The inspector offers the key where preflight accepts it: on a standalone
+// command Gate, not on a Gate inside a loop.
+// roadmap: F3.1b-AC12
+func TestCatalogueOffersTheViewKeyOnlyWhereItIsAccepted(t *testing.T) {
+	offers := func(list []fields.Field) bool {
+		for _, field := range list {
+			if field.Key == graph.WorkspaceViewKey || slices.ContainsFunc(field.Fields, func(f fields.Field) bool { return f.Key == graph.WorkspaceViewKey }) {
+				return true
+			}
+		}
+		return false
+	}
+	for name, node := range catalogueByType(t) {
+		if want := name != "human"; offers(node.Config) != want {
+			t.Errorf("node type %s offers the key: %t", name, !want)
+		}
+		if node.Loop != nil && offers(node.Loop.Gate) {
+			t.Errorf("the loop Gate of %s offers the key", name)
+		}
+	}
 }

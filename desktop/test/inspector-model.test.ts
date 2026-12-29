@@ -15,7 +15,7 @@ const def = (r: unknown) => (r as OpenResponse).definition as Definition
 describe('descriptor selection', () => {
   it('shows only the fields of the selected Gate kind', () => {
     const keys = (kind: string) => activeFields(cat.gate!.config, { kind }).map((f) => f.key)
-    expect(keys('command')).toEqual(['check_id', 'kind', 'command', 'cwd', 'left_input', 'right_input'])
+    expect(keys('command')).toEqual(['check_id', 'kind', 'command', 'cwd', 'left_input', 'right_input', 'workspace_view'])
     expect(keys('json_predicate')).toEqual(['check_id', 'kind', 'input', 'field', 'operator', 'expected', 'expected_json'])
     expect(keys('nope')).toEqual(['check_id', 'kind'])
   })

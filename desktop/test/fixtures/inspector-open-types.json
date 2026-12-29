@@ -277,6 +277,16 @@
      "kind": "enum"
     },
     {
+     "default": "source",
+     "enum": [
+      "source",
+      "integrated"
+     ],
+     "id": "agent.config.workspace_view",
+     "key": "workspace_view",
+     "kind": "enum"
+    },
+    {
      "fields": [
       {
        "fields": [
@@ -741,6 +751,16 @@
        "key": "right_input",
        "kind": "input_name",
        "required": true
+      },
+      {
+       "default": "source",
+       "enum": [
+        "source",
+        "integrated"
+       ],
+       "id": "gate.config.command.workspace_view",
+       "key": "workspace_view",
+       "kind": "enum"
       }
      ],
      "id": "gate.config.command",
@@ -977,6 +997,16 @@
      "id": "shell.config.stdout_json",
      "key": "stdout_json",
      "kind": "bool"
+    },
+    {
+     "default": "source",
+     "enum": [
+      "source",
+      "integrated"
+     ],
+     "id": "shell.config.workspace_view",
+     "key": "workspace_view",
+     "kind": "enum"
     },
     {
      "fields": [
