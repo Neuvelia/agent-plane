@@ -24,7 +24,7 @@ func Sources(definition *graph.Definition) (map[string]map[string]string, error)
 	}
 	sources := map[string]map[string]string{}
 	for id, node := range definition.Nodes {
-		if node.Type != "shell" && node.Type != "agent" {
+		if node.Type != nodeTypeShell && node.Type != nodeTypeAgent {
 			continue
 		}
 		own := graph.Permissions{}

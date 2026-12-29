@@ -119,14 +119,12 @@ func admitPolicy(definition *graph.Definition, report *permissions.Report, paths
 	return roots, append(faults, permissions.Admit(*report).Faults...)
 }
 
-// PolicyBlockers predicts the policy faults that would stop a run with this
-// report, ordered by node as the run's diagnostics are (F3.9c). It is the run
-// preflight's own check and leaves the report unchanged.
-func PolicyBlockers(definition *graph.Definition, report permissions.Report, paths PathResolver) []permissions.Fault {
-	if report.Mode != events.PolicyModeEnforce {
-		return nil // admitPolicy would only add warnings to the report
-	}
-	_, faults := admitPolicy(definition, &report, paths)
+// AdmitReport applies the run preflight's admission step to a report built for
+// a preview (F3.9c): as in a run, audit-mode root findings become warnings of
+// the report. It returns the faults that would stop a run, ordered by node as
+// the run's diagnostics are; in audit mode there is none.
+func AdmitReport(definition *graph.Definition, report *permissions.Report, paths PathResolver) []permissions.Fault {
+	_, faults := admitPolicy(definition, report, paths)
 	sort.SliceStable(faults, func(i, j int) bool { return faults[i].Node < faults[j].Node })
 	return faults
 }
