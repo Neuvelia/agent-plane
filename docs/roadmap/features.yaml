@@ -25,27 +25,9 @@ needs_decision:
   - id: F3.11-Q3
     feature: F3.11
     text: "Before T1: confirm that the bundle emits a run's failure_kind only when it is a known run.FailureKind and reason only when events.ValidReason accepts it, and omits them otherwise. Assumed, not confirmed (docs/features/F3.11-local-diagnostics.md, question Q3)."
-  - id: AUD-2026-12-21-Q1
-    feature: F2.14
-    text: "F2.14 has every criterion met and stays in_progress only for the removal of the AGENTPLANE_CODEX_BIN fallback: done with a follow-up issue [recommended], or in_progress until then? (#495, D1)"
-  - id: AUD-2026-12-21-Q2
-    feature: F2.11
-    text: "F2.14 closed the first divergence and the status diverged has no ADR: partial until F2.15 [recommended], done, or an ADR? (#495, D2)"
   - id: AUD-2026-12-21-Q3
     feature: F1.5
     text: "The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)"
-  - id: AUD-2026-12-21-Q4
-    feature: F2.2
-    text: "Are the phase 2 exit and demo C met on the desktop e2e with a fake agent CLI [recommended], or only after macOS (#24)? And does F2.2 stay partial until F3.9c delivers the permissions section [recommended]? (#495, D3 and D4)"
-  - id: AUD-2026-12-21-Q5
-    feature: F3.9
-    text: "Should F3.9a and F3.9b be derived entries [recommended], or stay task groups of F3.9? (#495, D5)"
-  - id: AUD-2026-12-21-Q6
-    feature: F3.4
-    text: "Only Windows is left of F3.4 and it has its own entry F3.4a: F3.4 done [recommended], or partial until F3.4a is done? (#495, D6)"
-  - id: AUD-2026-12-21-Q8
-    feature: F3.10
-    text: "Does F3.10-AC1 stay met although the UI never shows real usage [recommended], or reopen until it shows a recorded usage value? (#495, D7)"
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -593,6 +575,7 @@ features:
         issue: 184
         deferred_to: F3.9c
     tasks: [184]
+    note: "Stays partial until F3.9c delivers the permissions section (2026-12-29, #495 D4 = A)."
   - id: F2.3
     name: "Edge/Data Mapping Editor"
     kind: roadmap
@@ -837,7 +820,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: diverged
+    status: partial
     owner_package: ui
     spec: docs/features/F2.11-onboarding-capability-detection.md
     depends_on: ["F1.1", "F1.2"]
@@ -854,12 +837,10 @@ features:
       - "Automatyczne skanowanie całego dysku nie jest wymagane."
     decisions: ["ADR-0025", "ADR-0048", "ADR-0087"]
     divergences:
-      - text: "Brak agentów w silniku desktopu: starter agentowy uruchamia się tylko przez CLI. Część dotycząca workspace zamknięta przez F2.13 (wybór repozytorium w szablonie, F2.13-AC6)."
-        issue: 283
-        deferred_to: F2.14
       - text: "Self-check runnera tylko w CLI (agentplane self-check); brak w desktopie."
         deferred_to: F2.15
     tasks: [188, 85]
+    note: "Status partial (2026-12-29, #495 D2 = A): the runner self-check in the desktop is missing until F2.15. F2.14 closed the divergence about agents in the desktop engine."
   - id: F2.12
     name: "Graph Templates"
     kind: roadmap
@@ -1052,7 +1033,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: partial
+    status: done
     owner_package: execution-core
     spec: docs/features/F3.4-cancellation-and-timeouts.md
     depends_on: ["F1.2", "F1.6", "F3.2"]
@@ -1093,7 +1074,7 @@ features:
           - "cmd/agentplane/hangup_stop_unix_test.go::TestHangupOfAnAgentThatReportsItsOwnError"
           - "internal/agent/cliproc/process_owned_test.go::TestClassifyKeepsTheRecordOfAFailedStop"
           - "internal/shell/executor_test.go::TestClassifyNeverAcceptsAFailedStop"
-        note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. Terminate uznaje grupę za pustą tylko z dowodem (#412 D1 = A, poprawka ADR-0059 z 2026-12-22); przy obcym lub ukrytym /proc grupa samych niezebranych zombie kończy się jako leak. Właściciel przyjął 2026-12-22 dwa ograniczenia (poprawka ADR-0059, punkty 3 i 4): po SIGKILL można przeoczyć proces innego użytkownika, którego nie wolno sygnalizować i który ciągle się rozwidla, a sprzątanie z łańcucha bardzo krótkich procesów może zostać przerwane przed końcem grace i zapisane jako graceful. macOS nie testowany (brak hosta)."
+        note: "Żywotność procesu oceniana per wątek (ADR-0059, #278): proces z zakończonym tylko głównym wątkiem jest zabijany SIGKILL po grace. Terminate uznaje grupę za pustą tylko z dowodem (#412 D1 = A, poprawka ADR-0059 z 2026-12-22); przy obcym lub ukrytym /proc grupa samych niezebranych zombie kończy się jako leak. Właściciel przyjął 2026-12-22 dwa ograniczenia (poprawka ADR-0059, punkty 3 i 4): po SIGKILL można przeoczyć proces innego użytkownika, którego nie wolno sygnalizować i który ciągle się rozwidla, a sprzątanie z łańcucha bardzo krótkich procesów może zostać przerwane przed końcem grace i zapisane jako graceful. macOS: CI job `check (macos-arm64)` passed on main commit 4af37174 (2026-12-28, Actions run 52333775163) with TestTerminateKillsGrandchild, TestExecuteCancellationKillsGrandchild and the two serve_cancel_test.go tests. The *_linux_test.go tests run on Linux only, and the SIGHUP tests (#530) are newer than that commit."
       - id: F3.4-AC2
         text: "Timeout emituje reason i jest odróżnialny od zwykłego failure."
         status: met
@@ -1198,8 +1179,9 @@ features:
       - "Zaawansowane quota scheduling później."
     decisions: ["ADR-0028", "ADR-0044", "ADR-0059", "ADR-0061", "ADR-0079", "ADR-0083", "ADR-0091"]
     divergences:
-      - text: "Brak Windows (F3.4a) i kryteriów trwałych (D) ze speca poza D1 (cancel, termination i reason odtwarzane ze store) i D5 (reason w historii i eksporcie: runs show oraz dopisane pole reason w eksporcie JSON v1 bez zmiany export_schema_version, decyzja właściciela #335 D1 = A, poprawka ADR-0075 decyzja 5; CSV zostaje przy 12 kolumnach) oraz D6 (cancel z API zapisany przed wykonaniem, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go). D2 (cancel po restarcie) i D4 (deadline po restarcie, Q8) spełnione przez F3.3 zadanie T7 (2026-12-25): testy na zabijanych procesach (cmd/agentplane/resume_durable_cancel_unix_test.go, resume_deadline_test.go) i z fałszywym zegarem (internal/runtime/resume_deadline_test.go); testy komendy uruchomione na Linuksie, na macOS jeszcze niezweryfikowane, Windows nie ma resume. Status zostaje partial (Windows). D3 (rekord osieroconych procesów), już nie otwarte: ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), plan O1-O7 w specu; zrobione O1 (tożsamość procesu, rejestrator i sprawdzenie pustej grupy w internal/proctree) i O2 (zapis i odczyt processes.jsonl w internal/store: process_record_test.go, process_close_test.go, process_read_test.go); i O4 (klasyfikacja i raport: internal/app/orphans, runs orphans, processes w runs show, linia przy starcie serve; cmd/agentplane/orphans_test.go, orphans_unix_test.go); i O3 (każdy zapisany run, `run --store-dir` i `serve`, zapisuje rekord dla węzłów Shell, CLI agentów i komend Gate: cmd/agentplane/processrecord_unix_test.go, internal/store/process_run_test.go); bez rekordu bez store i na Windows; i O5 (`runs orphans RUN_ID --terminate`: dowód przed każdym sygnałem, `resolved` w rekordzie, log bez zmian; internal/proctree/recorded_test.go, cmd/agentplane/orphansterminate_test.go, orphansterminate_unix_test.go, orphansterminate_linux_test.go; w przesuniętej przestrzeni czasu nic nie jest porównywane; część macOS potwierdza zadanie macOS w CI); i O7 (mutujące komendy Git izolacji worktree zapisywane jako `git` z id węzła: internal/worktree/record_unix_test.go, internal/gitstate/run_record_test.go, cmd/agentplane/gitrecord_unix_test.go, gitrecord_linux_test.go); D3 spełnione na Linuksie i macOS (dowód po częściach w specu; zadanie macOS w CI przeszło na 65d4b4c5, commicie z O3, O5 i O7); O6 zrobione (poza D3): warunki wstępne resume na procesach (E_RESUME_RUNNER_ALIVE, E_RESUME_ORPHAN_ALIVE i ostrzeżenia, internal/app/orphans/resume_test.go, cmd/agentplane/resume_processes_unix_test.go) i kontynuacja processes.jsonl przez wznowiony writer (internal/store/process_reopen_test.go); wywołuje to runs resume i trasa resume (F3.3); komendy Git przechwytu `--record-diffs` nie są zapisywane. Potwierdzone przez właściciela 2026-12-23 (poprawka ADR-0083): `leaked` nie zamyka wpisu; przesunięta przestrzeń czasu daje `unverifiable` bez zmiany formatu rekordu; po przerwaniu kod wyjścia to zawsze 130."
+      - text: "Only Windows is missing (F3.4a). D1 to D6 are met on Linux and macOS: D1 (cancel, termination and reason are rebuilt from the store); D5 (the reason in history and export: runs show and the appended reason member of the JSON export v1, no export_schema_version bump, owner decision #335 D1 = A, ADR-0075 decision 5 amendment; the CSV keeps 12 columns); D6 (an API cancel is stored before it is acted on, ADR-0079: internal/runtime/cancel_handle_test.go, internal/api/cancel_test.go, cmd/agentplane/serve_cancel_test.go); D2 (cancel after a restart) and D4 (deadline after a restart, Q8) through F3.3 task T7 (2026-12-25): tests over killed processes (cmd/agentplane/resume_durable_cancel_unix_test.go), over a stored log cut mid-run (cmd/agentplane/resume_deadline_test.go) and with a fake clock (internal/runtime/resume_deadline_test.go). These tests build on macOS and skip nothing there; CI job `check (macos-arm64)` passed on main commit 4af37174 (2026-12-28, Actions run 52333775163), which holds them. Windows has no resume. Status done (2026-12-29, #495 D6 = A): Windows is tracked only by F3.4a. D3 (rekord osieroconych procesów), już nie otwarte: ADR-0083 przyjęty 2026-12-22 (Q1-Q5 = A), plan O1-O7 w specu; zrobione O1 (tożsamość procesu, rejestrator i sprawdzenie pustej grupy w internal/proctree) i O2 (zapis i odczyt processes.jsonl w internal/store: process_record_test.go, process_close_test.go, process_read_test.go); i O4 (klasyfikacja i raport: internal/app/orphans, runs orphans, processes w runs show, linia przy starcie serve; cmd/agentplane/orphans_test.go, orphans_unix_test.go); i O3 (każdy zapisany run, `run --store-dir` i `serve`, zapisuje rekord dla węzłów Shell, CLI agentów i komend Gate: cmd/agentplane/processrecord_unix_test.go, internal/store/process_run_test.go); bez rekordu bez store i na Windows; i O5 (`runs orphans RUN_ID --terminate`: dowód przed każdym sygnałem, `resolved` w rekordzie, log bez zmian; internal/proctree/recorded_test.go, cmd/agentplane/orphansterminate_test.go, orphansterminate_unix_test.go, orphansterminate_linux_test.go; w przesuniętej przestrzeni czasu nic nie jest porównywane; część macOS potwierdza zadanie macOS w CI); i O7 (mutujące komendy Git izolacji worktree zapisywane jako `git` z id węzła: internal/worktree/record_unix_test.go, internal/gitstate/run_record_test.go, cmd/agentplane/gitrecord_unix_test.go, gitrecord_linux_test.go); D3 spełnione na Linuksie i macOS (dowód po częściach w specu; zadanie macOS w CI przeszło na 65d4b4c5, commicie z O3, O5 i O7); O6 zrobione (poza D3): warunki wstępne resume na procesach (E_RESUME_RUNNER_ALIVE, E_RESUME_ORPHAN_ALIVE i ostrzeżenia, internal/app/orphans/resume_test.go, cmd/agentplane/resume_processes_unix_test.go) i kontynuacja processes.jsonl przez wznowiony writer (internal/store/process_reopen_test.go); wywołuje to runs resume i trasa resume (F3.3); komendy Git przechwytu `--record-diffs` nie są zapisywane. Potwierdzone przez właściciela 2026-12-23 (poprawka ADR-0083): `leaked` nie zamyka wpisu; przesunięta przestrzeń czasu daje `unverifiable` bez zmiany formatu rekordu; po przerwaniu kod wyjścia to zawsze 130."
         issue: 190
+        deferred_to: F3.4a
     tasks: [190, 278, 334, 335, 412, 509, 533]
     note: "ADR-0028 i ADR-0079 zaakceptowane przez właściciela 2026-12-20 (#334 D2, PR #343). ADR-0079 wdrożone: zadania 1 i 2 (runtime CancelHandle i trasa POST /runs/{id}/cancel) oraz 3 i 4 (wpis Electron bez treści żądania, akcja Stop run… w inspektorze i Inboksie, krok e2e F2.14-AC8 z anulowaniem węzła Agent). ADR-0091 (właściciel, 2026-12-28, #533): SIGHUP przerywa run z --resumable zamiast go anulować (run_interrupted, schemat 25, bez run_finished, kod 130); testy z prawdziwym terminalem tylko na Linuksie."
   - id: F3.5
@@ -1526,6 +1508,7 @@ features:
         evidence:
           - "internal/agent/contract_test.go::TestMockAdapterContract"
           - "desktop/test/insight.test.ts::F3.10-AC1"
+        note: "Stays met although no adapter reports usage yet, so the UI shows it as unknown (2026-12-29, #495 D7 = A). Showing real usage belongs to F3.10-AC2 and F3.7-Q1."
       - id: F3.10-AC2
         text: "Eksport zawiera usage metadata."
         status: open
@@ -3868,6 +3851,39 @@ features:
     divergences: []
     tasks: [189, 425]
     note: "ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux and macOS (CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)); AC10 stays open for Windows only (#324)."
+  - id: F3.9a
+    name: "Execution policy: graph surface, preflight, launcher checks and Git detection"
+    kind: derived
+    parent: F3.9
+    phase: 3
+    priority: P0
+    status: partial
+    owner_package: workspace-manager
+    spec: docs/features/F3.9-execution-policy-v0.md
+    depends_on: ["F3.8"]
+    out_of_scope:
+      - "Confinement by the operating system (F3.9b)."
+    decisions: ["ADR-0029", "ADR-0085", "ADR-0086"]
+    divergences:
+      - text: "Open follow-ups: refusing an unobservable secret scan at preflight, and the trace of a node that is never accepted."
+        issue: 455
+    tasks: [330, 331, 376, 399, 407, 414, 448, 455]
+    note: "Tasks T1-T7 of the F3.9 spec, all implemented. Their criteria and evidence are F3.9-AC3 to F3.9-AC14. Added on 2026-12-29 (#495 D5 = A)."
+  - id: F3.9b
+    name: "Execution policy: confinement by the operating system"
+    kind: derived
+    parent: F3.9
+    phase: 3
+    priority: P0
+    status: not_started
+    owner_package: workspace-manager
+    spec: docs/features/F3.9-execution-policy-v0.md
+    depends_on: ["F3.9a"]
+    out_of_scope: []
+    decisions: ["ADR-0029"]
+    divergences: []
+    tasks: []
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A)."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -4386,7 +4402,7 @@ features:
     kind: future
     phase: null
     priority: P1
-    status: in_progress
+    status: done
     owner_package: ui
     spec: docs/features/F2.14-agent-nodes-in-desktop.md
     depends_on: ["F2.13", "F2.11", "F1.2", "F3.4"]
@@ -4456,7 +4472,7 @@ features:
         evidence:
           - "desktop/test/sidecar-env.test.ts::F2.14-AC7"
           - "desktop/test/settings-agents.test.tsx::F2.14-AC7"
-        note: "Electron half (flags: env only, chosen only, both with the chosen path winning) and Settings half (the Codex row shows 'from AGENTPLANE_CODEX_BIN (deprecated)', read only with no Clear, and a chosen program replaces it) done. Removing the fallback in the release after F2.14 ships stays a task of this entry."
+        note: "Electron half (flags: env only, chosen only, both with the chosen path winning) and Settings half (the Codex row shows 'from AGENTPLANE_CODEX_BIN (deprecated)', read only with no Clear, and a chosen program replaces it) done. The fallback is removed by #544."
       - id: F2.14-AC8
         text: "A real-Electron e2e test against a fake adapter CLI (no provider) covers configure → run → observe → cancel."
         status: met
@@ -4507,8 +4523,8 @@ features:
       - "Per-run workspace override (decided (#210): the graph file is the contract, no per-run override) and the uncommitted-file count (#211)."
     decisions: ["ADR-0060", "ADR-0062", "ADR-0079", "ADR-0088"]
     divergences: []
-    tasks: [283, 188, 333, 334, 370]
-    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run: rozstrzygnięte (#210 D1=A): kontraktem jest plik grafu, bez nadpisania per run; fragment #283 D4=A o worktree per run jest z tym sprzeczny i czeka na potwierdzenie właściciela (spec, Open questions 1). Wszystkie kryteria spełnione (#370); Ręczne sprawdzenie remediów środowiska na macOS wykonane 2026-12-21 (docs/validation/F2.14-desktop-agents.md, wszystkie kroki zaliczone; logowanie kontem w Claude Code: #382). Status in_progress, bo zostaje usunięcie fallbacku AGENTPLANE_CODEX_BIN w wydaniu po F2.14 (wymaganie 5)."
+    tasks: [283, 188, 333, 334, 370, 544]
+    note: "Decyzje właściciela D1-D5 = A na #283 (2026-12-03). F2.13 musi powstać pierwsze (D4=A); rejestracja repozytoriów przez trasy tylko dla main (F2.13 decyzja 1=A, ADR-0063 w PR #286), odmowa niezarejestrowanego workspace w serve (F2.13 decyzja 2=A, AC9); izolacja per run: rozstrzygnięte (#210 D1=A): kontraktem jest plik grafu, bez nadpisania per run; fragment #283 D4=A o worktree per run jest z tym sprzeczny i czeka na potwierdzenie właściciela (spec, Open questions 1). Wszystkie kryteria spełnione (#370); Ręczne sprawdzenie remediów środowiska na macOS wykonane 2026-12-21 (docs/validation/F2.14-desktop-agents.md, wszystkie kroki zaliczone; logowanie kontem w Claude Code: #382). Status done (2026-12-29, #495 D1 = A); the AGENTPLANE_CODEX_BIN fallback of requirement 5 is removed by #544."
   - id: F2.14a
     name: "Agent keys from the login shell (desktop)"
     kind: derived
