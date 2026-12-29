@@ -125,6 +125,16 @@ func runPolicyGraph(t *testing.T, def *graph.Definition, options Options) []even
 	return result.Events
 }
 
+// launchingReceiver takes the launcher rules an enforced paths.write needs.
+type launchingReceiver struct{ *receiverExecutor }
+
+func (launchingReceiver) EnforcesLaunch(string) bool { return true }
+
+func (r launchingReceiver) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, _ ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+	values, err := r.ExecuteNode(ctx, id, n, in)
+	return values, nil, err
+}
+
 func requirePolicyPreflight(t *testing.T, def *graph.Definition, options Options, sink *persisted, exec *receiverExecutor, want ...string) []graph.Diagnostic {
 	t.Helper()
 	_, err := Run(context.Background(), def, nil, exec, options)
@@ -278,8 +288,12 @@ func TestAuditRunRecordsNoAppliedPermission(t *testing.T) {
 		t.Fatalf("payload = %+v", payload)
 	}
 	for _, p := range payload.Permissions {
-		if p.Applied || !p.Requested || p.State != events.PolicyStatePrevented {
-			t.Errorf("audit permission %+v: want requested, prevented state, not applied", p)
+		want := events.PolicyStatePrevented
+		if p.Name == events.PolicyPermissionPathsWrite {
+			want = events.PolicyStateDetected // audit confines no write, it reads the files afterwards
+		}
+		if p.Applied || !p.Requested || p.State != want {
+			t.Errorf("audit permission %+v: want requested, state %s, not applied", p, want)
 		}
 	}
 }
@@ -400,7 +414,9 @@ func TestPolicyRootEscapingThroughSymlinkFailsPreflight(t *testing.T) {
 	}
 	sink, exec := &persisted{}, newReceiver()
 	requirePolicyPreflight(t, writeGraph(workspace, "out/**"), enforce(sink), sink, exec, "policy_root_escapes")
-	runPolicyGraph(t, writeGraph(workspace, "inside/**"), enforce(&persisted{}))
+	if _, err := Run(context.Background(), writeGraph(workspace, "inside/**"), nil, launchingReceiver{newReceiver()}, enforce(&persisted{})); err != nil {
+		t.Fatalf("run: %v", err)
+	}
 }
 
 // Owner decision 2026-12-22 on PR #401: in audit mode an escaping root blocks

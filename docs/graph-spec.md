@@ -786,9 +786,10 @@ the graph's. In `audit` nothing is blocked. In `enforce` a requested permission
 this build cannot prevent, contain or delegate fails preflight with
 `policy_unenforceable` (exit 3, no events; under `serve`, `POST /runs`
 refuses the run with 422 and writes no store entry). Enforced today: Shell
-`shell` and `commands` (the launcher, F3.9a T6a) and Agent `paths.write` under
-`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `paths.write` and
-`network` (kernel mechanisms, F3.9b), Agent `paths.write` without
+`shell` and `commands` (the launcher, F3.9a T6a), Shell `paths.write` on Linux
+with Landlock (`prevented`, F3.9b T8, below) and Agent `paths.write` under
+`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `network` (F3.9b T9),
+Shell `paths.write` that the kernel cannot hold exactly, Agent `paths.write` without
 `isolation: worktree`, and Agent `network`, `shell` and `commands`. A node holding a secret in
 enforce must declare `network` (`policy_secret_network_undeclared`) and work
 where Git can show what it changed: a `cwd` at the root of a Git work tree with
@@ -799,6 +800,18 @@ nothing is resolved for a denied grant. A `paths.write` pattern whose directory
 leaves the node's root through a symbolic link fails preflight in enforce mode
 (`policy_root_escapes`); in audit mode it is a warning in the report and the
 permission is recorded `unenforceable`.
+
+**`paths.write` of a Shell node (F3.9b T8, ADR-0094).** In enforce mode the
+command and everything it starts can write only below the directories the
+patterns name (`src/**`, `./**`), to a private temporary directory in `TMPDIR`
+that is removed when the node ends, and to `/dev/null`, `/dev/zero` and
+`/dev/full`. A missing directory is created first. A write elsewhere fails with a
+permission error, like any other failure of the command. This needs Linux 6.2 or
+newer with Landlock. A pattern that names one file, `isolation: worktree` on the
+Shell node and a loop with a `test_command` Gate are refused with
+`policy_unenforceable`. Reading, the network and file mode, owner and times are not limited. A tool with
+a cache in the home directory needs it moved, for example `GOCACHE` in `env`.
+In audit mode nothing is confined.
 
 **`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
 `config.policy.paths.write` (with `policy.defaults`), not `allowed_paths`; the

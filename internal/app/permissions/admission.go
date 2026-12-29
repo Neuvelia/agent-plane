@@ -38,7 +38,8 @@ type Admission struct {
 // policy_unenforceable, and so is a secret whose node works where nothing can
 // show that the secret stayed out of the files (#455 decision 1); a node
 // holding a secret must declare network; and a node with any of these faults
-// has none of its grants admitted (secret_policy_denied, one per secret). Nodes are visited in report order, which is ID order.
+// has none of its grants admitted (secret_policy_denied, one per secret).
+// Nodes are visited in report order, which is ID order.
 func Admit(report Report) Admission {
 	admission := Admission{Denied: map[string]bool{}}
 	if report.Mode != events.PolicyModeEnforce {
@@ -125,7 +126,7 @@ func remedy(nodeType, permission string) string {
 	}
 	switch permission {
 	case events.PolicyPermissionPathsWrite:
-		return "this version cannot limit where a Shell step writes; " + audit
+		return "limiting where a Shell step writes needs Linux with Landlock (kernel 6.2 or newer), patterns that name folders (ending in /**), no isolation: worktree and no test_command check on the step; otherwise " + audit
 	case events.PolicyPermissionNetwork:
 		return "this version cannot limit the network of a Shell step; " + audit
 	}

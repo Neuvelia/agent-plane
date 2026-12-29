@@ -44,7 +44,9 @@ Agent grants are not implemented. The execution policy (F3.9a) refuses some laun
 `docs/graph-spec.md`; it is not a sandbox either.
 
 A node's `shell` and `commands` policy governs the command the runner starts for it, including its loop's
-`test_command` Gate; it does not confine what that process does or starts. A `test_command` Gate runs in the
+`test_command` Gate; it does not confine what that process does or starts. In enforce mode on Linux, `paths.write` of a
+Shell node does confine where that command and its descendants write (F3.9b T8, ADR-0094), and nothing else: they still
+read everything the user can read and reach the network. A `test_command` Gate runs in the
 workspace its node wrote, so it is evidence only as far as the node could not change the check
 (F1.4b, "Security / trust considerations").
 

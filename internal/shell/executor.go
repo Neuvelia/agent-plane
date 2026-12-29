@@ -27,6 +27,8 @@ type Executor struct {
 	// Recorder gives the owned-process record of the node nodeID starts
 	// (ADR-0083); nil records nothing.
 	Recorder func(nodeID string) proctree.Recorder
+	// Confiner holds a command to LaunchPolicy.Writes; nil refuses such a launch.
+	Confiner WriteConfiner
 
 	// terminate replaces tree termination in tests to make a leak deterministic.
 	terminate func(*proctree.Tree, context.Context, proctree.Policy) (proctree.Outcome, error)
@@ -141,6 +143,11 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 	stdout := &logWriter{limit: e.limit(), stream: "stdout", observe: request.Observe}
 	stderr := &logWriter{limit: e.limit(), stream: "stderr", observe: request.Observe}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
+	confined, err := e.confineWrites(cmd, cfg, request.Launch.Writes)
+	if err != nil {
+		return result, &ExecutionError{NodeID: nodeID, Kind: FailurePolicy, Result: result, Cause: err}
+	}
+	defer closeConfined(confined, stderr)
 	tree, err := proctree.StartRecorded(cmd, nil, e.recorderFor(nodeID))
 	if err != nil {
 		return result, &ExecutionError{NodeID: nodeID, Kind: FailureStart, Result: result, Cause: err}
@@ -149,6 +156,7 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 
 	exited := make(chan struct{})
 	stopped := watchCancellation(ctx, tree, e, exited)
+	unstarted := awaitConfined(confined)
 	err = tree.Wait()
 	close(exited)
 	cancellation := <-stopped
@@ -160,6 +168,9 @@ func (e Executor) execute(ctx context.Context, request Request) (Result, error) 
 		result.ExitCode = cmd.ProcessState.ExitCode()
 	}
 	failure := classify(ctx, err, cancellation)
+	if unstarted != nil && !cancellation.requested {
+		failure = unstarted
+	}
 	if failure == nil {
 		return result, nil
 	}

@@ -88,8 +88,9 @@ func TestAuditShellOutOfScopeWriteIsDetected(t *testing.T) {
 
 // Criterion A15 and #399: detected is decided per node. In the same graph the
 // node whose cwd is outside any Git work tree is unobserved in audit (nothing
-// is recorded for it) and, like every Shell paths.write until F3.9b,
-// unenforceable in enforce mode, where preflight starts no process.
+// is recorded for it). In enforce mode a paths.write that names a file, which
+// no machine can hold (ADR-0094), is unenforceable for both, and preflight
+// starts no process.
 //
 // roadmap: F3.9-AC10
 func TestShellPathsWriteOutsideGitIsUnobserved(t *testing.T) {
@@ -112,7 +113,7 @@ func TestShellPathsWriteOutsideGitIsUnobserved(t *testing.T) {
 		t.Fatalf("an unobserved node recorded %+v", got)
 	}
 	freshRepo, freshPlain := scanRepo(t), plainDir(t)
-	code, _, stderr = invoke(t, context.Background(), "run", writeGraph(t, writesGraphText(freshRepo, freshPlain)), "--policy-mode", "enforce")
+	code, _, stderr = invoke(t, context.Background(), "run", writeGraph(t, strings.ReplaceAll(writesGraphText(freshRepo, freshPlain), "out/**", "out/a.txt")), "--policy-mode", "enforce")
 	if code != exitGraph || strings.Count(stderr, "policy_unenforceable") != 2 || !strings.Contains(stderr, `node "outside": permission paths_write cannot be enforced`) {
 		t.Fatalf("enforce exit=%d stderr=%s, want both nodes policy_unenforceable at preflight", code, stderr)
 	}

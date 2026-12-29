@@ -1,0 +1,92 @@
+package confine
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"runtime"
+	"slices"
+
+	"golang.org/x/sys/unix"
+)
+
+// helperFailed is the exit code of a helper that did not become the command.
+// The runner decides by the status pipe, not by this code.
+const helperFailed = 125
+
+// RunHelper turns this process into the confined command when the runner
+// started it as its helper, and does nothing otherwise. main calls it first,
+// before signals, flags or files are touched. It only ever gives rights up, so a
+// call made by hand gains nothing.
+func RunHelper() {
+	if len(os.Args) == 0 || os.Args[0] != helperName {
+		return
+	}
+	err := runHelper(os.Args)
+	_, _ = fmt.Fprintln(os.Stderr, helperName+":", err)
+	os.Exit(helperFailed)
+}
+
+// runHelper returns only when the command was not started.
+func runHelper(argv []string) error {
+	if !slices.Equal(argv, []string{helperName, helperProtocol}) {
+		return errors.New("this command is started by tarmind only")
+	}
+	for _, fd := range []int{launchFD, statusFD} {
+		if !isPipe(fd) {
+			return errors.New("this command is started by tarmind only")
+		}
+		unix.CloseOnExec(fd)
+	}
+	status := os.NewFile(statusFD, "status")
+	err := becomeCommand(status)
+	_, _ = fmt.Fprint(status, err) // a runner that is gone reads nothing
+	return err
+}
+
+func becomeCommand(status *os.File) error {
+	input := os.NewFile(launchFD, "launch")
+	request, err := readLaunch(input)
+	if err != nil {
+		return err
+	}
+	_ = input.Close()
+	grants, err := inheritedDirectories(request.Grants)
+	if err != nil {
+		return err
+	}
+	runtime.LockOSThread() // the restriction holds for this thread and what it executes
+	if err := restrictWrites(grants); err != nil {
+		return err
+	}
+	if err := verifyConfined(grants[0], closedFD); err != nil {
+		return err
+	}
+	if _, err := status.WriteString(statusConfined); err != nil {
+		return err
+	}
+	err = unix.Exec(request.Path, request.Args, request.Env)
+	return errors.New(statusExec + err.Error())
+}
+
+func isPipe(fd int) bool {
+	var stat unix.Stat_t
+	return unix.Fstat(fd, &stat) == nil && stat.Mode&unix.S_IFMT == unix.S_IFIFO
+}
+
+// inheritedDirectories returns the granted directories and keeps every
+// directory the runner passed from reaching the command.
+func inheritedDirectories(count int) ([]int, error) {
+	grants := make([]int, 0, min(count, 64))
+	for fd := closedFD; fd < firstGrantFD+count; fd++ {
+		var stat unix.Stat_t
+		if unix.Fstat(fd, &stat) != nil || stat.Mode&unix.S_IFMT != unix.S_IFDIR {
+			return nil, errors.New("a granted directory is missing")
+		}
+		unix.CloseOnExec(fd)
+		if fd >= firstGrantFD {
+			grants = append(grants, fd)
+		}
+	}
+	return grants, nil
+}

@@ -30,6 +30,9 @@ const FailurePolicy FailureKind = "policy"
 type LaunchPolicy struct {
 	Shell    graph.Toggle
 	Commands graph.CommandSet
+	// Writes, when declared, holds the command to these directories
+	// (Executor.Confiner); every rule names a directory.
+	Writes graph.PathSet
 	// Mechanism, when set, is asked just before launch whether the enforcement
 	// the preflight counted on is still available (spec A5). Nil means the
 	// checks need nothing beyond this launcher.
