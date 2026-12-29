@@ -30,20 +30,25 @@ tarmind run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [
 tarmind serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--cancel-grace D] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
 tarmind adapters [--json]                # the adapter table as names only (ADR-0062)
 tarmind runs list|show|prune ...
+tarmind runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... ...  # continues an interrupted --resumable run under the same ID; Linux and macOS (F3.3, ADR-0070)
+tarmind runs orphans [RUN_ID] [--terminate] ...  # reports, or with --terminate stops, processes a run left behind (ADR-0083)
 tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
 tarmind diagnostics [--output FILE] [--store-dir DIR] [--json]  # allowlisted health report as one JSON file, diagnostics_version 1; read-only, local only (F3.11, ADR-0076)
 tarmind self-check                       # runs the embedded check graph, writes nothing (F2.11)
 tarmind version
 ```
 
-`cmd/tarmind/cli.go` holds the full usage string. Exit codes:
+`tarmind help [COMMAND]` prints the flags of each command. Exit codes:
 
 | Code | Meaning |
 | --- | --- |
 | 0 | success |
+| 1 | internal error or output write error (a run stopped by a signal still exits 130 when only its output fails); also a `runs orphans --terminate` that refuses or leaves a confirmed group alive |
 | 2 | usage error |
 | 3 | invalid graph |
-| 4 | run failure |
+| 4 | run failure; also an unknown run ID and every `runs resume` refusal |
+| 124 | the run deadline passed (`--run-timeout` or the graph's limit) |
+| 130 | cancelled by Ctrl+C, SIGTERM or SIGHUP, or a resumable run interrupted by a SIGHUP (ADR-0091) |
 
 ## 2. State model (ADR-0032)
 
