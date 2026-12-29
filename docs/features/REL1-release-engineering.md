@@ -363,7 +363,7 @@ Acceptance criteria of this step:
 - REL1-AC16: a shipped npm package, Go module or font without an accepted license fails a
   test, shown with a fixture, and `THIRD_PARTY_NOTICES` holds the Apache License text.
 
-## Sixth step: desktop packages (#503, part b; not started)
+## Sixth step: desktop packages (#503, part b; task 1 done except CI)
 
 - REL1-AC17: `electron-builder` builds a `.dmg` for macOS arm64 and for macOS amd64, and an
   `AppImage` and a `.deb` for Linux amd64 and arm64, each with the sidecar for the same target;
@@ -398,6 +398,40 @@ Tasks, in this order; each can be its own pull request:
 6. The per-platform smoke test and the traffic capture (AC19, AC20).
 7. Desktop jobs in `release.yml`: `SHA256SUMS`, attestation and draft cover all files (AC21).
 8. README install section and the notes for AppImage and Gatekeeper (AC23), then the tag.
+
+### Build tooling (task 1, 2026-12-29)
+
+`npm audit` reported one high advisory (`tar`) and eight moderate findings (`glob`, `minimatch`, `semver`
+and the `electron-builder` packages that depend on them), all in development dependencies. The fix it
+suggested, `electron-builder` 26.0.20, was tried on a copy of the lock file: it reported 15 findings, one of
+them critical. `electron-builder` therefore stays at 26.18.0, and `overrides` in `desktop/package.json`
+raise only the affected packages, to exact versions:
+
+| Override | Was | Locked range of the parent | Why this version |
+| --- | --- | --- | --- |
+| `tar@^7` to 8.1.12 | 7.5.24 | `^7` (`app-builder-lib`, `node-gyp` 12) | No 7.x release fixes the advisories. |
+| `node-gyp@^12` to 13.2.0 | 12.4.0 | `^12.2.0` (`@electron/rebuild`) | `tar` 8 has a new stream API that `node-gyp` 12 does not use correctly; 13 is written for it. (`npmRebuild` is off, so packaging runs neither.) |
+| `minimatch@^9`, `^10` to 11.0.14 | 9.0.9, 10.2.6 | `^9.0.3`, `^10.2.2`, `^10.2.5` | No 9.x or 10.x release fixes them. 3.x and 5.x are not affected and stay. |
+| `glob@^13` to 14.0.9 | 13.0.7 | `^13.0.1` (Storybook's docgen plugin) | No 13.x release after 13.0.4 is unaffected, and going back to 13.0.4 would hold later fixes. |
+| `semver@~7.7.3` to 7.8.6 | 7.7.4 | `~7.7.3` (`app-builder-lib`) | No 7.7.x release fixes it. |
+
+Each override names the range it replaces, so another major version of the same package is never changed.
+
+`tar` 8 leaves out a symbolic link whose target goes up again after a named part (`a/../b`), which 7.5.24
+extracts, and `electron-builder` does not report it. It unpacks the tools for the `.dmg` and the AppImage this
+way. So a real package of each kind has to be built and started with these versions before the first release.
+
+The other lock file changes follow from these: `@isaacs/nonrecursive-glob-match` is new (needed by
+`minimatch` 11); `abbrev`, `nopt`, `proc-log`, `which`, `undici` and `path-scurry` take the versions
+`node-gyp` 13 and `glob` 14 ask for; `brace-expansion` 2, `balanced-match` 1, `minizlib`,
+`@isaacs/fs-minipass`, `chownr` and `yallist` 5 are no longer needed. No shipped dependency changed, so
+`THIRD_PARTY_NOTICES` is the same. `node-gyp` 13 needs Node.js 22.22.2, 24.15.0 or 26, and `tar` 8 needs
+Node.js 22.
+
+`desktop/test/tooling-versions.test.ts` keeps the lock file at or above the fixed versions without the
+network. `make vuln` runs `govulncheck` 1.11.0 and `npm audit --audit-level=high`; with Go 1.26.12,
+`govulncheck` found nothing for Linux and macOS. Running it in CI needs a change under
+`.github/workflows`, so REL1-AC22 stays open.
 
 ## Left for later
 

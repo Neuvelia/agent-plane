@@ -118,6 +118,10 @@ fixes the standard library. `golangci-lint` must be a build made
 with Go 1.26 or newer, such as 2.16.0, here and in
 `.github/workflows/ci.yml`: an older build refuses the module.
 
+`make vuln` looks for known vulnerabilities in the Go code and the desktop lock file (REL1-AC22,
+[release.md](release.md)). Run it after a change of `go.mod` or `desktop/package-lock.json`. It needs the
+network, so it is not part of `make check`.
+
 A green check is necessary, not sufficient. Acceptance criteria still need human and reviewer inspection.
 
 ## CI matrix

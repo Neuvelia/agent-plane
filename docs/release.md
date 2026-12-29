@@ -58,6 +58,20 @@ cd desktop && npm ci --ignore-scripts && npm run notices
 The command and the desktop tests refuse a shipped dependency or font whose license nobody has accepted, also
 when an upgrade changed the text. Read the license, then add it, or the hash from the message, to `desktop/scripts/license-policy.mjs`, or do not use the dependency.
 
+## Check for known vulnerabilities
+
+```bash
+make vuln
+```
+
+It runs `govulncheck`, at the version pinned in the `Makefile`, for Linux and macOS with the Go release of
+`go.mod`, and then `npm audit --audit-level=high` on the desktop lock file. It needs the network: module
+names go to `vuln.go.dev` and the locked package list to the npm registry. `make check` does not run it.
+
+The `overrides` in `desktop/package.json` raise packages that `electron-builder` locks below a fixed version
+([REL1](features/REL1-release-engineering.md), "Build tooling"). After an `electron-builder` upgrade, remove
+the ones it no longer needs and run `npm audit` again.
+
 ## Build the CLI archives locally
 
 ```bash
@@ -95,7 +109,8 @@ refused. Nothing publishes.
 
 ## Cut a release
 
-1. Choose a commit on `main` whose CI passed. The workflow does not repeat `make check`.
+1. Choose a commit on `main` whose CI passed. The workflow does not repeat `make check`. Run `make vuln`
+   on it.
 2. Update `CHANGELOG.md` before that commit, not after the tag.
 3. `git tag -a v0.1.0-alpha.1 -m "Tarmind 0.1.0-alpha.1" COMMIT && git push origin v0.1.0-alpha.1`
 4. Wait for the workflow, open the draft, and download the files from it. Run `sha256sum -c SHA256SUMS` and
@@ -121,7 +136,9 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
 - A first run of the release workflow (REL1-AC15).
 - Desktop packages in the release: macOS arm64 and amd64 `.dmg`, Linux `AppImage` and `.deb`, with their smoke
   tests (REL1-AC17 to AC21).
-- `npm audit` findings in the build tooling and a Go vulnerability check (REL1-AC22).
+- A `.dmg` built and started with the raised build tooling (REL1 spec, "Build tooling"). The advisory macOS job
+  builds and checks one, but it is skipped for a draft pull request and does not turn a run red, so read its result.
+- The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
 - Developer ID signing and notarization.
 - A check of the license files in a built desktop package (REL1-AC18). The configuration puts `LICENSE`, `NOTICE`
   and `THIRD_PARTY_NOTICES` (with the font licenses) into the app's resources. `electron-builder` keeps
