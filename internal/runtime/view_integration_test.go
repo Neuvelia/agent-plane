@@ -487,3 +487,37 @@ func TestViewOfACancelledNodeIsKept(t *testing.T) {
 		t.Fatalf("the view of a cancelled node is gone: %v", err)
 	}
 }
+
+// viewHangup hangs up while the view node n runs.
+type viewHangup struct {
+	shellRunner
+	hangUp func()
+}
+
+func (e viewHangup) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+	if id != "n" {
+		return e.shellRunner.ExecuteNodeObserved(ctx, id, n, in, o)
+	}
+	e.hangUp()
+	<-ctx.Done()
+	return nil, nil, ctx.Err()
+}
+
+// A graph with views cannot be resumed, so a hangup cancels its run also when
+// the run was started to be resumable.
+//
+// roadmap: F3.1b-AC9, F3.4-AC2
+func TestViewHangupCancelsAResumableRun(t *testing.T) {
+	src := viewRepo(t)
+	ctx, hangUp := hangupContext(t)
+	executor := viewHangup{shellRunner{agents: compose(newLoopAdapter())}, hangUp}
+	s := runSuspended(t, ctx, twoWriters(src, "true"), executor, func(o *runtime.Options) {
+		o.Workspaces = newGitWorkspaces(t)
+	})
+	if s.result.State != run.RunCancelled || s.result.Reason != run.CancelInterrupt {
+		t.Fatalf("run %s (%s): %v", s.result.State, s.result.Reason, kinds(s.log.accepted))
+	}
+	if s.log.count(events.RunInterrupted, "") != 0 || s.log.count(events.RunFinished, "") != 1 || s.log.count(events.NodeFinished, "n") != 1 {
+		t.Fatalf("%v", kinds(s.log.accepted))
+	}
+}

@@ -33,9 +33,10 @@ func (m *runMachine) suspending() bool {
 }
 
 // suspendOnHangup is suspending for a caller that holds cancelMu. Like a cancel,
-// the fact counts as recorded even when persisting it failed.
+// the fact counts as recorded even when persisting it failed. A run with
+// workspace views cannot be resumed (F3.1b), so it is never suspended.
 func (m *runMachine) suspendOnHangup() bool {
-	if m.suspended || m.cancelSent || m.runEnded || m.acceptedValues == nil || m.ctx == nil || !run.IsHangup(context.Cause(m.ctx)) {
+	if m.suspended || m.cancelSent || m.runEnded || m.acceptedValues == nil || len(m.isolation.views) > 0 || m.ctx == nil || !run.IsHangup(context.Cause(m.ctx)) {
 		return m.suspended
 	}
 	m.suspended = true
