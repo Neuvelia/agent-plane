@@ -120,6 +120,8 @@ type cliDocument struct {
 	ProcessReports *[]cliProcessReport `json:"process_reports,omitempty"`
 	// Termination is the answer of `runs orphans --terminate`.
 	Termination *cliTermination `json:"termination,omitempty"`
+	// Worktrees is the answer of `runs worktrees` (ADR-0095).
+	Worktrees *cliWorktrees `json:"worktrees,omitempty"`
 	// DiagnosticsBundle is the F3.11 document of `diagnostics --json` without
 	// --output. Diagnostics above keeps its meaning.
 	DiagnosticsBundle json.RawMessage `json:"diagnostics_bundle,omitempty"`
