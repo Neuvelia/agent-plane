@@ -26,7 +26,42 @@ Linux and macOS. Windows is not a supported platform: Agent nodes and `runs resu
 
 ## Install
 
-No packages or binaries are published. Build from source:
+There is no release yet, so today you [build from source](#build-from-source).
+
+### From a release archive
+
+Releases will appear on the [Releases page](https://github.com/Neuvelia/agent-plane/releases) as one
+archive per platform, `tarmind_<version>_<os>_<arch>.tar.gz`, for `linux` and `darwin` (macOS) on `amd64`
+(x86-64) and `arm64`, plus `SHA256SUMS`. A release needs no Go and no `make`. These steps apply once one
+is published.
+
+1. Download the archive of your platform and `SHA256SUMS` into one new directory.
+2. Verify the download. Continue only if the line of your archive ends in `OK`:
+
+   ```bash
+   sha256sum --ignore-missing -c SHA256SUMS            # Linux
+   shasum -a 256 --ignore-missing -c SHA256SUMS        # macOS
+   ```
+
+   With the GitHub CLI you can also check where the file was built:
+   `gh attestation verify tarmind_<version>_<os>_<arch>.tar.gz --repo Neuvelia/agent-plane`.
+3. Extract it and run the program:
+
+   ```bash
+   tar -xzf tarmind_<version>_<os>_<arch>.tar.gz
+   cd tarmind_<version>_<os>_<arch>
+   ./tarmind version        # the version, the commit and the build date
+   ./tarmind self-check
+   ```
+
+4. Optionally put it on your `PATH`, for example `install -m 0755 tarmind ~/.local/bin/`.
+
+The programs are not signed. On macOS a copy downloaded with a browser is quarantined and Gatekeeper
+blocks it. After the checksum matched, allow that one program, either with
+`xattr -d com.apple.quarantine ./tarmind`, or by starting it once and choosing **Open Anyway** in
+**System Settings → Privacy & Security**. Do not turn off Gatekeeper.
+
+### Build from source
 
 ```bash
 git clone https://github.com/Neuvelia/agent-plane.git tarmind

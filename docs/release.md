@@ -1,7 +1,52 @@
 # Releasing
 
-There is no release yet: no tag, no release workflow and nothing to download. The requirements are in
-[REL1](features/REL1-release-engineering.md). This page says what can be done today and what is missing.
+There is no release yet: no tag and nothing to download. The requirements are in
+[REL1](features/REL1-release-engineering.md). This page says how a release is made and what is missing.
+
+The first release is `v0.1.0-alpha.1`, a pre-release: the CLI for Linux amd64 and arm64 and macOS arm64
+and amd64, and the desktop app for macOS arm64 only, unsigned.
+
+## Build the CLI archives locally
+
+From a clean checkout, with no uncommitted or untracked file:
+
+```bash
+make release-archives VERSION=v0.1.0-alpha.1            # writes dist/
+make release-archives VERSION=v0.1.0-alpha.1 OUT=/some/new/directory
+```
+
+The command publishes nothing and creates no tag. It writes `tarmind_<version>_<os>_<arch>.tar.gz` for the
+four platforms and `SHA256SUMS`. It accepts only `vMAJOR.MINOR.PATCH` with an optional pre-release part,
+refuses an output directory that is not empty, and leaves no output when one platform fails. Two builds of
+one commit with the same Go version give the same bytes: the build date is the commit's.
+
+Smoke test the archive of the machine you are on:
+
+```bash
+mkdir /tmp/smoke && tar -xzf dist/tarmind_0.1.0-alpha.1_linux_amd64.tar.gz -C /tmp/smoke
+./scripts/release-smoke.sh /tmp/smoke/tarmind_0.1.0-alpha.1_linux_amd64 0.1.0-alpha.1
+```
+
+`tarmind version` prints the version on its first line, then `commit: <hash>` and `built: <date>`. A plain
+`go build` prints only `0.0.0-dev`. Scripts and the desktop app read the first line.
+
+## Cut a release
+
+This needs the release workflow, `.github/workflows/release.yml`. It is not in the repository yet: a
+maintainer with the right to change workflows adds it first.
+
+1. Check that `main` is green and that `docs/release-notes.md` and `CHANGELOG.md` are true for the version.
+2. Tag the commit of `main` and push the tag:
+   `git tag -a v0.1.0-alpha.1 -m "v0.1.0-alpha.1" && git push origin v0.1.0-alpha.1`.
+3. The workflow checks the tag, runs `scripts/check.sh`, builds the archives twice and compares them, runs
+   the smoke test on Linux amd64 and macOS arm64, attests the files and creates a **draft** release. A
+   version with `-alpha` or `-rc` is marked as a pre-release.
+4. Read the draft. Download one archive, verify it as the [README](../README.md#from-a-release-archive)
+   says, and publish the draft by hand.
+
+To withdraw a draft, delete it on the Releases page; delete the tag too if the commit is wrong. A run that
+failed created no release: if a draft is left over from a failed upload, delete it before running the
+workflow again. Do not move a tag or replace the files of a published release: release the next version.
 
 ## What can be done today
 
@@ -34,24 +79,23 @@ After a change of dependencies, regenerate the third-party notices and commit th
 cd desktop && npm ci --ignore-scripts && npm run notices
 ```
 
+## Licenses
+
+`LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES` are in every CLI archive and in the desktop package; the
+package also holds Electron's `LICENSE.electron.txt` and `LICENSES.chromium.html`, which `electron-builder`
+retains. `go run ./scripts/licensecheck`, part of `make check`, fails on a dependency whose license is not on
+its list. It checks the Go modules built into the CLI, the production npm packages and Electron by the
+license the lock file declares, and the bundled fonts, without network access.
+
 ## What is missing
 
-- A workflow that turns a `v*` tag into a draft GitHub Release, with release notes that state the limits
-  of REL1 requirement 11.
-- CLI archives for Linux and macOS, `SHA256SUMS`, build provenance and a reproducibility check.
-- `version` output with commit and build date.
-- macOS x64 or universal and Linux `AppImage` and `.deb` packages.
+- The release workflow in the repository.
+- A desktop download: the version of `desktop/package.json` set from the tag, and the `.dmg` in the release.
+- Linux `AppImage` and `.deb` packages and a macOS amd64 desktop package.
 - Developer ID signing and notarization.
-- `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and the font licenses inside the packages, and a check that
-  fails on a license that cannot be redistributed.
-- The full text of the Apache License 2.0 beside `THIRD_PARTY_NOTICES`, before a binary is distributed.
-  `go.yaml.in/yaml/v3` is partly under that license and its own `LICENSE` file, which the notices repeat, only
-  links to the text.
-- Electron's `LICENSE` and `LICENSES.chromium.html` in the packages. `desktop/electron-builder.cjs` adds no
-  license file of its own (its only extra resource is the engine), and no built package was inspected for
-  the files Electron ships.
+- A smoke test on Linux arm64 and macOS amd64.
 - A packet capture or proxy log in the release smoke test (requirement 8).
-- Download and checksum instructions in the README.
+- A Go vulnerability check (`govulncheck`).
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.
 
 Publishing a release stays a manual step of a maintainer.

@@ -7,7 +7,8 @@ repository root.
 ## Running graphs
 
 `tarmind help [COMMAND]`, or `-h` or `--help` after any command, prints the commands or the flags of one
-command on stdout and exits 0. `tarmind --version` is the same as `tarmind version`. A command line that
+command on stdout and exits 0. `tarmind --version` is the same as `tarmind version`. `version` prints the bare
+version on the first line; a build stamped with them also prints `commit: <hash>` and `built: <date>`. A command line that
 cannot be read exits 2 with a message on stderr that ends with the `--help` command to run.
 
 `serve --<id>-bin ABSOLUTE_PATH` registers that adapter for Agent nodes in graphs started through the

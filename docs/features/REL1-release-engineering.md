@@ -1,6 +1,6 @@
 # REL1 - Release engineering (alpha binaries and desktop installers)
 
-**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384) and the public documents (#502) implemented; the release workflow and every other target remain
+**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the local CLI release archives (#503) implemented; the release workflow and the other desktop targets remain
 **Priority:** P0 for the first public preview (not a roadmap F-ID; see "Roadmap placement")
 **Target phase:** between v0.3 (Local IDE) and v0.4 (Local Production Ready)
 
@@ -234,18 +234,16 @@ met only as far as that: there is nothing to download and no CLA check.
   every production npm package of the lock file at its current version, with its
   license text; the desktop tests fail when a name or version is missing or stale,
   or an npm license text differs from the installed one.
-  The packages do not include the file yet (requirement 1).
+  The CLI archives and the desktop package include the file (REL1-AC10, REL1-AC14).
 
 Still open from #502: `docs/provider-terms.md` and the CLA (text from the owner or a
 lawyer), `CODE_OF_CONDUCT.md` (owner's choice of text), and turning on GitHub private
 vulnerability reporting (owner, repository settings).
 
-Left for later REL1 steps (still open above): the tagged
-release workflow with CLI archives, `SHA256SUMS` and provenance; macOS x64 and a
-universal build; Linux `AppImage` and `.deb`; Developer ID signing and
-notarization; the license files in the package
-(requirement 1); the packet-capture check of requirement 8 in the release smoke
-test. Observed while checking this step on Linux (2026-12-22) and fixed by #389
+Left for later REL1 steps (still open above): the release workflow in the
+repository; a desktop download in the release; macOS x64 and a universal desktop
+build; Linux `AppImage` and `.deb`; Developer ID signing and notarization; the
+packet-capture check of requirement 8 in the release smoke test. Observed while checking this step on Linux (2026-12-22) and fixed by #389
 (REL1-AC6): the unpacked Linux app, like `npm start`, connected to
 `redirector.gvt1.com` at start. A net-log confirmed the cause: Chromium's
 spellchecker fetching `https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic`,
@@ -253,6 +251,43 @@ its only request outside loopback. `setSpellCheckerEnabled(false)` alone still
 downloads; an empty language list stops it. Text fields have no spellchecking on
 Linux and Windows (owner decision on #389); the macOS app uses the system
 spellchecker.
+
+## Third step: CLI release archives (#503)
+
+Owner decisions of 2026-12-29, confirmed by merging the change: D1 = A (the CLI for Linux amd64 and arm64
+and macOS arm64 and amd64; the desktop app for macOS arm64 only), D2 = A (the first alpha is unsigned),
+D3 = A (the first version is `v0.1.0-alpha.1`, marked as a pre-release). D1 narrows requirement 5 for the
+first release: no `AppImage` or `.deb`.
+
+`make release-archives VERSION=<tag>` (`scripts/releasearchive`) builds what a release holds and publishes
+nothing:
+
+- The tag is `vMAJOR.MINOR.PATCH` with an optional pre-release part, without build metadata. The version
+  stamped and named in files is the tag without `v`.
+- The checkout is clean. The stamped commit is its `HEAD` and the build date is that commit's time.
+- Each archive is `tarmind_<version>_<os>_<arch>.tar.gz` with one directory of the same name holding
+  `tarmind`, `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and `README.txt`, with the commit's time and no
+  owner. `SHA256SUMS` lists all archives.
+- The output directory is absent or empty. It gets files only when every platform built.
+
+The release workflow runs the same command; `docs/release.md` is the runbook.
+
+- REL1-AC9: `tarmind version` prints the bare version first and then the commit and build date of a build
+  stamped with them.
+- REL1-AC10: the command writes one archive per platform of D1 with the files above and fixed metadata,
+  and a `SHA256SUMS` over them.
+- REL1-AC11: two builds of one commit with one Go version are byte-identical; the build date is the
+  commit's and a changed checkout is refused.
+- REL1-AC12: a tag that is not a release tag fails before anything is built; a failed platform leaves no
+  output; an output directory with files in it is refused and left as it is.
+- REL1-AC13: `scripts/licensecheck`, part of `make check`, fails on a shipped dependency whose license is
+  not on its list or cannot be recognized, without network access.
+- REL1-AC14: the desktop package configuration puts `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES` into the
+  app's resources (Electron's own license files are retained there by `electron-builder`).
+- REL1-AC15: `scripts/release-smoke.sh` passes on an extracted archive of its platform: the files, the
+  version, `graph validate` and `run` of a three-node Shell graph.
+- REL1-AC16: a `v*` tag creates a draft release with the archives, `SHA256SUMS` and provenance attestations,
+  marked as a pre-release for `-alpha` and `-rc` versions; only that job can write.
 
 ## Data / API contracts affected
 
@@ -346,7 +381,7 @@ SHA-256, and the attestation reference, as its audit trail.
 3. Resolved: bundle identifier `run.tarmind.desktop` (domain `tarmind.run`); app
    name Tarmind; binary `tarmind`.
 4. Resolved: Electron (ADR-0030).
-5. Should arm64 Linux be in the first release, or only macOS arm64 and Linux amd64?
+5. Resolved (owner, 2026-12-29): the first release has the CLI for Linux and macOS, amd64 and arm64 (D1).
 
 ## Out of scope for this iteration
 
