@@ -20,7 +20,8 @@ SHA256SUMS, remove the quarantine mark from this program only:
 
   xattr -d com.apple.quarantine ./tarmind
 
-Do not turn Gatekeeper off.
+If the program has no such mark, the command says so; that is harmless. Do not
+turn Gatekeeper off.
 
 Limits:
 - Linux and macOS only.

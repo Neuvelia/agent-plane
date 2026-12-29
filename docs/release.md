@@ -17,8 +17,10 @@ make release-archives VERSION=v0.1.0-alpha.1 OUT=/some/new/directory
 
 The command publishes nothing and creates no tag. It writes `tarmind_<version>_<os>_<arch>.tar.gz` for the
 four platforms and `SHA256SUMS`. It accepts only `vMAJOR.MINOR.PATCH` with an optional pre-release part,
-refuses an output directory that is not empty, and leaves no output when one platform fails. Two builds of
-one commit with the same Go version give the same bytes: the build date is the commit's.
+refuses an output directory that is not empty, and leaves no output when one platform fails. It builds from a
+temporary export of the commit, without the Go settings of `go env -w` (set `GOPROXY` or `GOMODCACHE` in the
+shell if you need them). Two builds of one commit with the same Go version give the same bytes: the build
+date is the commit's.
 
 Smoke test the archive of the machine you are on:
 
@@ -38,7 +40,7 @@ maintainer with the right to change workflows adds it first.
 1. Check that `main` is green and that `docs/release-notes.md` and `CHANGELOG.md` are true for the version.
 2. Tag the commit of `main` and push the tag:
    `git tag -a v0.1.0-alpha.1 -m "v0.1.0-alpha.1" && git push origin v0.1.0-alpha.1`.
-3. The workflow checks the tag, runs `scripts/check.sh`, builds the archives twice and compares them, runs
+3. The workflow checks that the tagged commit is on `main` and checks the tag, runs `scripts/check.sh`, builds the archives twice and compares them, runs
    the smoke test on Linux amd64 and macOS arm64, attests the files and creates a **draft** release. A
    version with `-alpha` or `-rc` is marked as a pre-release.
 4. Read the draft. Download one archive, verify it as the [README](../README.md#from-a-release-archive)
@@ -83,9 +85,13 @@ cd desktop && npm ci --ignore-scripts && npm run notices
 
 `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES` are in every CLI archive and in the desktop package; the
 package also holds Electron's `LICENSE.electron.txt` and `LICENSES.chromium.html`, which `electron-builder`
-retains. `go run ./scripts/licensecheck`, part of `make check`, fails on a dependency whose license is not on
-its list. It checks the Go modules built into the CLI, the production npm packages and Electron by the
-license the lock file declares, and the bundled fonts, without network access.
+retains.
+
+`go run ./scripts/licensecheck`, part of `make check`, fails on a dependency whose license is not approved.
+The license texts of the Go standard library, the modules built into the CLI and the bundled fonts must be
+ones listed by hash in `scripts/licensecheck/approved.go`. The production npm packages and Electron are
+checked by the license the lock file declares. It needs no network. After an upgrade that changes a text,
+read the new one and add its hash; a new font family also needs an entry in `fonts.go`.
 
 ## What is missing
 

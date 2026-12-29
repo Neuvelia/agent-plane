@@ -27,10 +27,12 @@ type buildRequest struct {
 	path    string
 }
 
-// ldflags stamps the version, the commit and the commit date.
+// ldflags stamps the version, the commit and the commit date. The Go build ID
+// stays: the linker derives the LC_UUID of a macOS binary from it, and with
+// -trimpath it does not depend on where the source is.
 func ldflags(req buildRequest) string {
 	const pkg = "github.com/Neuvelia/tarmind/internal/version."
-	return "-buildid= -X " + pkg + "current=" + req.version +
+	return "-X " + pkg + "current=" + req.version +
 		" -X " + pkg + "commit=" + req.source.commit +
 		" -X " + pkg + "date=" + req.source.time.Format(time.RFC3339)
 }
@@ -40,7 +42,10 @@ func ldflags(req buildRequest) string {
 func buildEnv(t target) []string {
 	return append(os.Environ(),
 		"CGO_ENABLED=0", "GOOS="+t.os, "GOARCH="+t.arch,
-		"GOAMD64=v1", "GOARM64=v8.0", "GOFLAGS=-mod=readonly", "GOWORK=off", "GOFIPS140=off")
+		"GOAMD64=v1", "GOARM64=v8.0", "GOFLAGS=-mod=readonly", "GOWORK=off", "GOFIPS140=off",
+		// GOENV=off drops settings stored with `go env -w`, which would
+		// otherwise stand in for an empty variable.
+		"GOEXPERIMENT=", "GOENV=off")
 }
 
 func goBuild(ctx context.Context, req buildRequest) error {

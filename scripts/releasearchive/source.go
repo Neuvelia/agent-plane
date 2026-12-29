@@ -4,12 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
+
+// maxTagLength keeps the archive names well inside file name and tar header
+// limits.
+const maxTagLength = 64
 
 // tagPattern is semantic versioning 2.0.0 behind a "v", without build metadata:
 // a release has one set of bytes per version.
@@ -19,8 +24,8 @@ var tagPattern = regexp.MustCompile(`^v((0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)
 // parseTag returns the version a release tag names, without the "v".
 func parseTag(tag string) (string, error) {
 	match := tagPattern.FindStringSubmatch(tag)
-	if match == nil {
-		return "", fmt.Errorf("%q is not a release tag: use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-PRERELEASE, such as v0.1.0-alpha.1", tag)
+	if match == nil || len(tag) > maxTagLength {
+		return "", fmt.Errorf("%q is not a release tag: use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-PRERELEASE, such as v0.1.0-alpha.1, of at most %d characters", tag, maxTagLength)
 	}
 	return match[1], nil
 }
@@ -54,8 +59,16 @@ func readSource(ctx context.Context, root string) (source, error) {
 	return source{root: root, commit: commit, time: time.Unix(unix, 0).UTC()}, nil
 }
 
-func git(ctx context.Context, root string, args ...string) (string, error) {
+// gitCommand runs Git in root on the objects as they are: a replacement ref
+// must not change what a commit holds.
+func gitCommand(ctx context.Context, root string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_NO_REPLACE_OBJECTS=1")
+	return cmd
+}
+
+func git(ctx context.Context, root string, args ...string) (string, error) {
+	cmd := gitCommand(ctx, root, args...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

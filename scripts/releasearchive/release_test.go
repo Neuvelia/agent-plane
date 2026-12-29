@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"debug/macho"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -184,7 +185,7 @@ func TestReleaseTagsAreStrictSemanticVersions(t *testing.T) {
 	}
 	for _, tag := range []string{
 		"", "0.1.0", "v1", "v1.0", "v01.0.0", "v1.0.0-", "v1.0.0-alpha..1", "v1.0.0-01", "v1.0.0+build",
-		"v1.0.0\n", " v1.0.0", "v1.0.0 -X main.x=y", "v1.0.0;id", "v1.0.0/..", "vv1.0.0", "release-1",
+		"v1.0.0\n", " v1.0.0", "v1.0.0-" + strings.Repeat("a", 60), "v1.0.0 -X main.x=y", "v1.0.0;id", "v1.0.0/..", "vv1.0.0", "release-1",
 	} {
 		if got, err := parseTag(tag); err == nil {
 			t.Errorf("parseTag(%q) = %q, want an error", tag, got)
@@ -230,27 +231,98 @@ func TestSourceIsTheCommitOfACleanCheckout(t *testing.T) {
 	}
 }
 
-// The real compiler, twice, with what a developer's shell might set differently.
-// roadmap: REL1-AC11
-func TestTwoBuildsOfOneCommitAreByteIdentical(t *testing.T) {
-	other := target{"linux", "arm64"}
-	rel := release{version: "1.2.3", source: testSource(), targets: []target{other}, build: goBuild}
-	build := func() []byte {
-		out := t.TempDir()
-		if err := rel.write(context.Background(), out, io.Discard); err != nil {
+// copySource copies what the binary is built from into a new directory.
+func copySource(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range []string{"cmd", "internal"} {
+		if err := os.CopyFS(filepath.Join(dir, name), os.DirFS(filepath.Join(repoRoot, name))); err != nil {
 			t.Fatal(err)
 		}
-		data, err := os.ReadFile(filepath.Join(out, "tarmind_1.2.3_linux_arm64.tar.gz"))
+	}
+	for _, name := range append([]string{"go.mod", "go.sum"}, licenseFiles...) {
+		data, err := os.ReadFile(filepath.Join(repoRoot, name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return data
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	first := build()
-	t.Setenv("GOFLAGS", "-tags=somethingelse")
-	t.Setenv("CGO_ENABLED", "1")
-	if !bytes.Equal(first, build()) {
+	return dir
+}
+
+func builtArchive(t *testing.T, src source, platform target) []byte {
+	t.Helper()
+	out := t.TempDir()
+	rel := release{version: "1.2.3", source: src, targets: []target{platform}, build: goBuild}
+	if err := rel.write(context.Background(), out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(out, "tarmind_1.2.3_"+platform.os+"_"+platform.arch+".tar.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// The real compiler, twice: the second time from a copy of the source in
+// another directory and with what a developer's shell might set differently.
+// roadmap: REL1-AC11
+func TestTwoBuildsOfOneCommitAreByteIdentical(t *testing.T) {
+	platform := target{"linux", "arm64"}
+	first := builtArchive(t, testSource(), platform)
+	elsewhere := testSource()
+	elsewhere.root = copySource(t)
+	for name, value := range map[string]string{
+		"GOFLAGS": "-tags=somethingelse", "CGO_ENABLED": "1", "GOEXPERIMENT": "jsonv2", "GOFIPS140": "latest",
+	} {
+		t.Setenv(name, value)
+	}
+	if !bytes.Equal(first, builtArchive(t, elsewhere, platform)) {
 		t.Fatal("the two archives differ")
+	}
+}
+
+// Settings stored with `go env -w` are not read.
+// roadmap: REL1-AC11
+func TestStoredGoSettingsDoNotChangeTheBuild(t *testing.T) {
+	platform := target{"linux", "amd64"}
+	first := builtArchive(t, testSource(), platform)
+	stored := filepath.Join(t.TempDir(), "env")
+	if err := os.WriteFile(stored, []byte("GOEXPERIMENT=jsonv2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOENV", stored)
+	if !bytes.Equal(first, builtArchive(t, testSource(), platform)) {
+		t.Fatal("the two archives differ")
+	}
+}
+
+// macOS identifies a program by the LC_UUID load command.
+// roadmap: REL1-AC10
+func TestMacBinariesHaveAUUID(t *testing.T) {
+	const loadUUID = 0x1b
+	for _, arch := range []string{"amd64", "arm64"} {
+		path := filepath.Join(t.TempDir(), "tarmind")
+		req := buildRequest{version: "1.2.3", source: testSource(), target: target{"darwin", arch}, path: path}
+		if err := goBuild(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
+		file, err := macho.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := slices.ContainsFunc(file.Loads, func(load macho.Load) bool {
+			raw := load.Raw()
+			return len(raw) >= 4 && file.ByteOrder.Uint32(raw) == loadUUID
+		})
+		if err := file.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if !found {
+			t.Errorf("darwin/%s: no LC_UUID", arch)
+		}
 	}
 }
 

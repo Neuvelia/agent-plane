@@ -55,12 +55,14 @@ is published.
    ./tarmind self-check
    ```
 
-4. Optionally put it on your `PATH`, for example `install -m 0755 tarmind ~/.local/bin/`.
+4. Optionally put it on your `PATH`, for example
+   `mkdir -p ~/.local/bin && install -m 0755 tarmind ~/.local/bin/`.
 
 The programs are not signed. On macOS a copy downloaded with a browser is quarantined and Gatekeeper
 blocks it. After the checksum matched, allow that one program, either with
 `xattr -d com.apple.quarantine ./tarmind`, or by starting it once and choosing **Open Anyway** in
-**System Settings → Privacy & Security**. Do not turn off Gatekeeper.
+**System Settings → Privacy & Security**. `xattr` reports an error when the program has no such mark, which
+is harmless. Do not turn off Gatekeeper.
 
 ### Build from source
 

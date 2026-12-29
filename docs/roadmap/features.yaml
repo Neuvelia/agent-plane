@@ -4742,12 +4742,15 @@ features:
         evidence:
           - "scripts/releasearchive/release_test.go::TestReleaseWritesOneArchivePerTargetAndTheirChecksums"
           - "scripts/releasearchive/release_test.go::TestArchiveHoldsTheProgramAndLicensesWithFixedMetadata"
+          - "scripts/releasearchive/release_test.go::TestMacBinariesHaveAUUID"
         note: "D1 = A (owner, 2026-12-29, confirmed by merging)."
       - id: REL1-AC11
-        text: "Two builds of one commit with one Go version are byte-identical: the build date is the commit's and a checkout with changed or untracked files is refused."
+        text: "Two builds of one commit with one Go version are byte-identical from any directory and whatever Go settings the shell or go env -w hold: the build date is the commit's, only the committed files are built, and a checkout with changed or untracked files is refused."
         status: met
         evidence:
           - "scripts/releasearchive/release_test.go::TestTwoBuildsOfOneCommitAreByteIdentical"
+          - "scripts/releasearchive/release_test.go::TestStoredGoSettingsDoNotChangeTheBuild"
+          - "scripts/releasearchive/export_test.go::TestOnlyTheCommitIsReleased"
           - "scripts/releasearchive/release_test.go::TestSourceIsTheCommitOfACleanCheckout"
       - id: REL1-AC12
         text: "A tag that is not vMAJOR.MINOR.PATCH with an optional pre-release part fails before anything is built; a failed platform leaves no output; an output directory with files in it is refused and left as it is."
@@ -4757,14 +4760,19 @@ features:
           - "scripts/releasearchive/release_test.go::TestABadTagFailsBeforeTheCheckoutIsRead"
           - "scripts/releasearchive/release_test.go::TestAFailedTargetLeavesNoOutput"
           - "scripts/releasearchive/release_test.go::TestANonEmptyOutputDirectoryIsRefusedAndKept"
+          - "scripts/releasearchive/export_test.go::TestSIGTERMCancelsTheBuild"
       - id: REL1-AC13
-        text: "scripts/licensecheck, part of make check, fails on a shipped dependency (Go modules of the CLI, production npm packages, Electron, bundled fonts) whose license is not on its list or cannot be recognized, without network access."
+        text: "scripts/licensecheck, part of make check, fails without network access on a shipped dependency whose license is not approved: the Go standard library and modules and the fonts of each family by the hash of a license text that was read, production npm packages and Electron by the license the lock file declares."
         status: met
         evidence:
           - "scripts/licensecheck/main_test.go::TestANonRedistributableLicenseFails"
           - "scripts/licensecheck/main_test.go::TestAllowedLicensesPass"
           - "scripts/licensecheck/main_test.go::TestTheRepositorysDependenciesMayBeRedistributed"
-          - "scripts/licensecheck/main_test.go::TestLicenseExpressionsAndTexts"
+          - "scripts/licensecheck/main_test.go::TestLicenseExpressions"
+          - "scripts/licensecheck/main_test.go::TestALicenseTextThatIsNotApprovedFails"
+          - "scripts/licensecheck/main_test.go::TestALockFileWithoutElectronFails"
+          - "scripts/licensecheck/main_test.go::TestAFontWithoutItsFamilysLicenseFails"
+          - "scripts/licensecheck/main_test.go::TestNoticesWithoutTheGoLicenseFail"
         note: "npm packages are checked by the license the lock file declares."
       - id: REL1-AC14
         text: "The desktop package configuration puts LICENSE, NOTICE and THIRD_PARTY_NOTICES into the app's resources."

@@ -21,7 +21,9 @@ type dependency struct {
 	files      []string
 }
 
-func (d dependency) check() error {
+// check accepts a dependency whose license files all have an approved text, or
+// that has no files and declares an allowed license.
+func (d dependency) check(approved map[string]string) error {
 	if d.files == nil {
 		if d.expression == "" {
 			return errors.New("no license file and no declared license")
@@ -33,8 +35,8 @@ func (d dependency) check() error {
 		if err != nil {
 			return err
 		}
-		if err := checkText(string(text)); err != nil {
-			return fmt.Errorf("%s: %w", filepath.Base(path), err)
+		if hash := textHash(string(text)); approved[hash] == "" {
+			return fmt.Errorf("%s is not an approved license text (hash %s): read it, then add the hash to approved.go", filepath.Base(path), hash)
 		}
 	}
 	return nil
@@ -116,6 +118,11 @@ func npmPackages(root string) ([]dependency, error) {
 	if err := json.Unmarshal(data, &lock); err != nil {
 		return nil, fmt.Errorf("read package-lock.json: %w", err)
 	}
+	// Electron is development-only in the lock file and still shipped, so a
+	// lock file without it would leave the largest part unchecked.
+	if _, ok := lock.Packages["node_modules/electron"]; !ok {
+		return nil, errors.New("package-lock.json has no node_modules/electron entry")
+	}
 	var packages []dependency
 	for path, meta := range lock.Packages {
 		if path == "" || meta.Dev && path != "node_modules/electron" {
@@ -128,23 +135,3 @@ func npmPackages(root string) ([]dependency, error) {
 	return packages, nil
 }
 
-// bundledFonts lists the license files that stand beside the desktop's fonts.
-// A font directory without one is refused.
-func bundledFonts(root string) ([]dependency, error) {
-	dir := filepath.Join(root, "desktop", "src", "design", "fonts")
-	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	files, err := licenseFiles(dir)
-	if err != nil {
-		return nil, err
-	}
-	if files == nil {
-		return []dependency{{name: "bundled fonts"}}, nil
-	}
-	var fonts []dependency
-	for _, path := range files {
-		fonts = append(fonts, dependency{name: "bundled font " + filepath.Base(path), files: []string{path}})
-	}
-	return fonts, nil
-}

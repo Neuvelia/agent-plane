@@ -1,10 +1,12 @@
 // Command licensecheck fails when a dependency that is shipped with Tarmind has
-// a license that is not on the list of those that can be redistributed with it
-// (REL1 requirement 1). It covers the Go modules built into the CLI, the
-// production npm packages of the desktop app, Electron and the bundled fonts.
+// a license that has not been approved for redistribution (REL1 requirement 1).
+// It covers the Go standard library and the modules built into the CLI, by the
+// hash of their license texts; the production npm packages of the desktop app
+// and Electron, by the license the lock file declares; and the bundled fonts, by
+// the license text of each family.
 //
-// It reads only the module cache, the npm lock file and the repository, so it
-// needs no network. A license it cannot recognize fails.
+// It reads only the Go installation, the module cache, the npm lock file and the
+// repository, so it needs no network.
 package main
 
 import (
@@ -13,19 +15,24 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 )
 
 func main() {
 	root := flag.String("root", ".", "repository root")
 	flag.Parse()
-	if err := run(context.Background(), *root, os.Stdout); err != nil {
+	if err := run(context.Background(), *root, approvedTexts, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "licensecheck:", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, root string, stdout io.Writer) error {
+func run(ctx context.Context, root string, approved map[string]string, stdout io.Writer) error {
+	library, err := goStandardLibrary(ctx, root)
+	if err != nil {
+		return err
+	}
 	modules, err := goModules(ctx, root)
 	if err != nil {
 		return err
@@ -39,10 +46,13 @@ func run(ctx context.Context, root string, stdout io.Writer) error {
 		return err
 	}
 	var refused []string
-	for _, d := range append(append(modules, packages...), fonts...) {
-		if err := d.check(); err != nil {
+	for _, d := range slices.Concat([]dependency{library}, modules, packages, fonts) {
+		if err := d.check(approved); err != nil {
 			refused = append(refused, d.name+": "+err.Error())
 		}
+	}
+	if err := checkNotices(root, library); err != nil {
+		refused = append(refused, library.name+": "+err.Error())
 	}
 	if len(refused) > 0 {
 		return fmt.Errorf("licenses that may not be redistributed:\n  %s", strings.Join(refused, "\n  "))

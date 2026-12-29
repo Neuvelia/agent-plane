@@ -264,7 +264,8 @@ nothing:
 
 - The tag is `vMAJOR.MINOR.PATCH` with an optional pre-release part, without build metadata. The version
   stamped and named in files is the tag without `v`.
-- The checkout is clean. The stamped commit is its `HEAD` and the build date is that commit's time.
+- The checkout is clean. The stamped commit is its `HEAD` and the build date is that commit's time. The
+  build reads a temporary export of that commit, so no other file of the checkout takes part.
 - Each archive is `tarmind_<version>_<os>_<arch>.tar.gz` with one directory of the same name holding
   `tarmind`, `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and `README.txt`, with the commit's time and no
   owner. `SHA256SUMS` lists all archives.
@@ -276,12 +277,15 @@ The release workflow runs the same command; `docs/release.md` is the runbook.
   stamped with them.
 - REL1-AC10: the command writes one archive per platform of D1 with the files above and fixed metadata,
   and a `SHA256SUMS` over them.
-- REL1-AC11: two builds of one commit with one Go version are byte-identical; the build date is the
-  commit's and a changed checkout is refused.
+- REL1-AC11: two builds of one commit with one Go version are byte-identical, from any directory and
+  whatever Go settings the shell or `go env -w` hold; the build date is the commit's; only the committed
+  files are built, and a changed checkout is refused.
 - REL1-AC12: a tag that is not a release tag fails before anything is built; a failed platform leaves no
   output; an output directory with files in it is refused and left as it is.
-- REL1-AC13: `scripts/licensecheck`, part of `make check`, fails on a shipped dependency whose license is
-  not on its list or cannot be recognized, without network access.
+- REL1-AC13: `scripts/licensecheck`, part of `make check`, fails without network access on a shipped
+  dependency whose license is not approved: the Go standard library and modules and the fonts of each family
+  by the hash of a license text that was read, the npm packages and Electron by the license the lock file
+  declares.
 - REL1-AC14: the desktop package configuration puts `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES` into the
   app's resources (Electron's own license files are retained there by `electron-builder`).
 - REL1-AC15: `scripts/release-smoke.sh` passes on an extracted archive of its platform: the files, the

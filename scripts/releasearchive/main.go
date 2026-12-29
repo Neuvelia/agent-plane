@@ -14,16 +14,24 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"syscall"
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := stopContext()
 	err := run(ctx, os.Args[1:], os.Stdout)
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "releasearchive:", err)
 		os.Exit(1)
 	}
+}
+
+// stopContext is cancelled by a request to stop, so the temporary directories
+// are removed on the way out. With SIGPIPE caught, a closed output pipe is an
+// error of the write instead of the end of the process.
+func stopContext() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGPIPE)
 }
 
 func run(ctx context.Context, args []string, stdout io.Writer) error {
@@ -46,6 +54,19 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	rel := release{version: version, source: source, targets: releaseTargets(), build: goBuild}
-	return rel.write(ctx, *out, stdout)
+	return build(ctx, release{version: version, source: source, targets: releaseTargets(), build: goBuild}, *out, stdout)
+}
+
+// build writes the release from a temporary export of its commit.
+func build(ctx context.Context, rel release, out string, stdout io.Writer) (err error) {
+	dir, err := os.MkdirTemp("", "releasearchive-source-")
+	if err != nil {
+		return fmt.Errorf("create a temporary directory: %w", err)
+	}
+	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
+	rel.source, err = export(ctx, rel.source, dir)
+	if err != nil {
+		return err
+	}
+	return rel.write(ctx, out, stdout)
 }
