@@ -20,9 +20,6 @@ import (
 const (
 	// inspectBatch is how many directory entries are read at a time.
 	inspectBatch = 256
-	// maxStatusBytes bounds a status kept as a count key; the known ones are
-	// shorter.
-	maxStatusBytes = 32
 )
 
 // Inspection is what Inspect read. Format is nil when store.json cannot be read.
@@ -84,6 +81,7 @@ func (s Store) Inspect(ctx context.Context, recent int) (Inspection, error) {
 }
 
 func (s Store) inspectRuns(ctx context.Context, out *Inspection, recent int) (err error) {
+	var corrupt []string
 	dir, err := os.Open(s.Dir)
 	if err != nil {
 		return err
@@ -91,16 +89,11 @@ func (s Store) inspectRuns(ctx context.Context, out *Inspection, recent int) (er
 	defer func() { err = errors.Join(err, dir.Close()) }()
 	for {
 		entries, readErr := dir.ReadDir(inspectBatch)
-		for _, entry := range entries {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			// A link to a directory is not a directory here.
-			if entry.IsDir() && ValidRunID(entry.Name()) {
-				s.inspectRun(ctx, entry.Name(), out, recent)
-			}
+		if err := s.inspectEntries(ctx, entries, out, recent, &corrupt); err != nil {
+			return err
 		}
 		if errors.Is(readErr, io.EOF) {
+			s.forgetRemoved(out, corrupt)
 			return nil
 		}
 		if readErr != nil {
@@ -109,20 +102,56 @@ func (s Store) inspectRuns(ctx context.Context, out *Inspection, recent int) (er
 	}
 }
 
-func (s Store) inspectRun(ctx context.Context, runID string, out *Inspection, recent int) {
+// inspectEntries adds the runs among entries and notes the ones counted corrupt.
+func (s Store) inspectEntries(ctx context.Context, entries []os.DirEntry, out *Inspection, recent int, corrupt *[]string) error {
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// A link to a directory is not a directory here.
+		if entry.IsDir() && ValidRunID(entry.Name()) && s.inspectRun(ctx, entry.Name(), out, recent) == StatusCorrupt {
+			*corrupt = append(*corrupt, entry.Name())
+		}
+	}
+	return nil
+}
+
+// inspectRun adds one run and returns the status it was counted under, or ""
+// for a run that is left out: one still being created, or one removed (by
+// `runs prune`) while it was read, which only looks unreadable.
+func (s Store) inspectRun(ctx context.Context, runID string, out *Inspection, recent int) string {
 	run, schemas, listed := s.inspectSummary(ctx, runID)
-	if !listed {
-		return
+	if !listed || run.Status == StatusCorrupt && s.removed(runID) {
+		return ""
 	}
-	status := run.Status
-	if len(status) > maxStatusBytes {
-		status = status[:maxStatusBytes]
-	}
-	out.StatusCounts[strings.Clone(status)]++
+	out.StatusCounts[run.Status]++
 	out.addSchemas(schemas.min, schemas.max)
 	at, _ := slices.BinarySearchFunc(out.Recent, run, newestFirst)
 	out.Recent = slices.Insert(out.Recent, at, run)
 	out.Recent = out.Recent[:min(len(out.Recent), recent)]
+	return run.Status
+}
+
+func (s Store) removed(runID string) bool {
+	_, err := os.Lstat(filepath.Join(s.Dir, runID))
+	return errors.Is(err, os.ErrNotExist)
+}
+
+// forgetRemoved takes back the corrupt runs whose directory is gone by now:
+// they were caught half deleted.
+func (s Store) forgetRemoved(out *Inspection, corrupt []string) {
+	if s.inspectedAll != nil {
+		s.inspectedAll()
+	}
+	for _, runID := range corrupt {
+		if !s.removed(runID) {
+			continue
+		}
+		if out.StatusCounts[StatusCorrupt]--; out.StatusCounts[StatusCorrupt] == 0 {
+			delete(out.StatusCounts, StatusCorrupt)
+		}
+		out.Recent = slices.DeleteFunc(out.Recent, func(r InspectedRun) bool { return r.RunID == runID })
+	}
 }
 
 func newestFirst(a, b InspectedRun) int {
@@ -147,6 +176,9 @@ func (s Store) inspectSummary(ctx context.Context, runID string) (InspectedRun, 
 	if summary, ok := s.plainSnapshot(runID); ok {
 		return inspected(runID, summary), schemaRange{summary.MinSchema, summary.MaxSchema}, true
 	}
+	if s.parsed != nil {
+		s.parsed(runID)
+	}
 	scan, err := s.scanPlain(ctx, runID)
 	var unsupported *UnsupportedSchemaError
 	switch {
@@ -157,14 +189,14 @@ func (s Store) inspectSummary(ctx context.Context, runID string) (InspectedRun, 
 	case errors.Is(err, ErrRunStarting):
 		return InspectedRun{}, schemaRange{}, false
 	case errors.As(err, &unsupported):
-		run := InspectedRun{RunID: runID, Status: StatusUnsupported, StartedAt: scan.summary.StartedAt, GraphVersion: scan.summary.GraphVersion}
+		run := InspectedRun{RunID: runID, Status: StatusUnsupported, StartedAt: scan.summary.StartedAt, GraphVersion: clip(scan.summary.GraphVersion)}
 		return run, schemaRange{scan.summary.MinSchema, unsupported.Version}, true
 	}
 	return InspectedRun{RunID: runID, Status: StatusCorrupt}, schemaRange{}, true
 }
 
 func inspected(runID string, summary Summary) InspectedRun {
-	return InspectedRun{RunID: runID, Status: summary.Status, GraphVersion: summary.GraphVersion, StartedAt: summary.StartedAt, FinishedAt: summary.FinishedAt}
+	return InspectedRun{RunID: runID, Status: clip(summary.Status), GraphVersion: clip(summary.GraphVersion), StartedAt: summary.StartedAt, FinishedAt: summary.FinishedAt}
 }
 
 // finishRecent reads the run_finished payload of the newest runs that were

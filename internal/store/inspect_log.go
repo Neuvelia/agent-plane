@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"agentplane/internal/domain/events"
@@ -103,7 +104,9 @@ func (s Store) scanPlain(ctx context.Context, runID string) (logScan, error) {
 		}
 		return logScan{}, closeAfter(log, openErr)
 	}
-	scan, err := scanStream(ctx, runFiles{dir: dir, log: log, live: live}, runID)
+	scan, err := scanStream(ctx, runFiles{dir: dir, log: log, live: live, readable: func(r io.ReaderAt, size int64) (io.Reader, error) {
+		return boundedLog(ctx, r, size, maxLineBytes)
+	}}, runID)
 	return scan, closeAfter(log, err)
 }
 
@@ -146,7 +149,7 @@ func scanLines(ctx context.Context, rec *Record, reader *bufio.Reader) (finished
 			return finished, err
 		}
 		if p, ok := e.Payload.(events.RunFinishedPayload); ok {
-			finished = &FinishedFacts{DurationMS: p.DurationMS, FailureKind: p.FailureKind, Reason: p.Reason}
+			finished = &FinishedFacts{DurationMS: p.DurationMS, FailureKind: clip(p.FailureKind), Reason: clip(p.Reason)}
 		}
 		rec.Summary.observe(e)
 	}
@@ -159,7 +162,7 @@ func readLine(reader *bufio.Reader) (line []byte, complete bool, err error) {
 	for {
 		part, err := reader.ReadSlice('\n')
 		if len(line)+len(part) > maxLineBytes {
-			return nil, false, errors.New("event log line is too long")
+			return nil, false, errLineTooLong
 		}
 		line = append(line, part...)
 		switch {
@@ -190,4 +193,17 @@ func header(log io.ReaderAt, runID string) Summary {
 		sum.MinSchema, sum.GraphVersion, sum.StartedAt = first.Version, first.GraphVersion, first.Timestamp
 	}
 	return sum
+}
+
+// maxFieldBytes bounds a stored string Inspect keeps. It is longer than every
+// value of a closed set and than a graph version hash (74 bytes), so a clipped
+// value is never a valid one.
+const maxFieldBytes = 128
+
+// clip keeps the start of value without holding on to the rest of it.
+func clip(value string) string {
+	if len(value) <= maxFieldBytes {
+		return value
+	}
+	return strings.Clone(value[:maxFieldBytes])
 }

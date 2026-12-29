@@ -66,6 +66,8 @@ type runFiles struct {
 	graph []byte
 	log   readableFile
 	live  bool
+	// readable replaces readableLog; Inspect sets one that bounds memory.
+	readable func(io.ReaderAt, int64) (io.Reader, error)
 }
 
 // readableFile has no Read on purpose: the log is read only through readableLog.
@@ -111,9 +113,13 @@ func openRunFiles(dir string) (runFiles, error) {
 // probed again after the size is taken, and a log that a finished resume changed
 // meanwhile is taken anew: neither may be reported as interrupted.
 func (r runFiles) snapshotLog() (log io.Reader, live bool, err error) {
+	read := r.readable
+	if read == nil {
+		read = readableLog
+	}
 	size, err := r.logSize()
 	for attempt := 1; err == nil; attempt++ {
-		if log, err = readableLog(r.log, size); err != nil || r.live {
+		if log, err = read(r.log, size); err != nil || r.live {
 			return log, r.live, err
 		}
 		if live, err = runIsLive(r.dir); err != nil || live {
