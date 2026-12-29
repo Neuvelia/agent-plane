@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 const headName = "HEAD"
@@ -25,7 +23,8 @@ type Contents struct {
 	// Unfamiliar lists entries of the Git directory that are not known.
 	Unfamiliar []string
 	// Changed says that files were added, modified or ignored by the ignore
-	// rules, or that the index holds neither the base nor the compared commit.
+	// rules, that there is a FIFO, socket or device, or that the index holds
+	// neither the base nor the compared commit.
 	Changed bool
 	// Deleted says that files of the commit are missing, and Partial that an
 	// interrupted add or removal explains that.
@@ -51,12 +50,19 @@ func (m *Manager) Contents(ctx context.Context, h *Handle, commit string) (Conte
 	if !shaPattern.MatchString(commit) {
 		return Contents{}, fail(CodeInvalidInput, "not a full commit id", nil)
 	}
+	// Before anything reads the files with Git, which leaves some of them out.
+	special, err := walkTree(h.path)
+	if err != nil {
+		return Contents{}, err
+	}
 	r, err := newReading(ctx, h)
 	if err != nil {
 		return Contents{}, err
 	}
 	defer r.close()
-	return r.contents(commit)
+	c, err := r.contents(commit)
+	c.Changed = c.Changed || special
+	return c, err
 }
 
 // reading is one inspection of a worktree through a private index.
@@ -80,10 +86,10 @@ func (r *reading) close() { _ = os.RemoveAll(r.scratch) } // holds only copies
 // that it works without the .git file too.
 func (r *reading) git(index string, args ...string) ([]byte, error) {
 	objects := filepath.Join(r.scratch, "objects")
-	options := gitstate.OfflineOptions().WithIndexFile(index).WithObjectDirectory(objects)
+	options := inspectionOptions().WithIndexFile(index).WithObjectDirectory(objects)
 	options.Timeout = mutateTimeout
 	all := append([]string{"--git-dir=" + r.h.metadata, "--work-tree=" + r.h.path}, args...)
-	res, err := gitstate.Run(r.ctx, r.h.path, options, all...)
+	res, err := inspect(r.ctx, r.h.path, options, all...)
 	if err != nil {
 		return res.Stdout, fail(CodeSnapshot, "git could not inspect the worktree", err)
 	}
@@ -213,7 +219,7 @@ func (r *reading) commits() ([]string, error) {
 	var found []string
 	for _, args := range [][]string{
 		{"rev-parse", "--verify", headName},
-		{"log", "--walk-reflogs", "--format=%H", headName, "--"},
+		{"rev-list", "--walk-reflogs", headName, "--"},
 		{"for-each-ref", "--format=%(objectname)", "refs/worktree", "refs/bisect", "refs/rewritten"},
 	} {
 		out, err := r.git(index, args...)

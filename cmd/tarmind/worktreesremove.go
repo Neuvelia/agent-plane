@@ -33,7 +33,7 @@ func (c *worktreeCleaner) removeItem(ctx context.Context, item cliWorktreeItem, 
 		if errors.Is(err, store.ErrRunLocked) {
 			return failedItem(item, cleanup.RunRunning, "not removed: another process holds the run lock")
 		}
-		return failedItem(item, item.Reason, "not removed: "+err.Error())
+		return failedItem(item, item.Reason, "not removed: "+explainUnknownRun(err, item.RunID, c.store.Dir).Error())
 	}
 	fresh, remove, err := c.judgeAgain(ctx, item)
 	switch {

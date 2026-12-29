@@ -3,11 +3,30 @@ package worktree
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/canonpath"
 	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
+
+// inspectionConfig overrides the repository's settings that would hide a
+// difference from an inspection or change what a commit's ancestors are. No
+// inspection command reads log.*, so none runs a signature program.
+var inspectionConfig = []string{
+	"-c", "core.ignoreCase=false", "-c", "core.fileMode=true", "-c", "core.symlinks=true",
+	"-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "core.safecrlf=false",
+	"-c", "core.sparseCheckout=false", "-c", "core.untrackedCache=false", "-c", "core.splitIndex=false",
+	"-c", "index.sparse=false", "-c", "add.ignoreErrors=false", "-c", "core.commitGraph=false",
+}
+
+// inspectionOptions are those of a read that decides what may be deleted.
+func inspectionOptions() gitstate.RunOptions { return gitstate.OfflineOptions().WithoutGrafts() }
+
+// inspect runs one read with inspectionConfig.
+func inspect(ctx context.Context, dir string, options gitstate.RunOptions, args ...string) (gitstate.RunResult, error) {
+	return gitstate.Run(ctx, dir, options, append(slices.Clone(inspectionConfig), args...)...)
+}
 
 // Listed is one linked worktree that the repository registers.
 type Listed struct {
@@ -32,12 +51,15 @@ type Survey struct {
 	Worktrees    []Listed
 	Refs         []Ref
 	Targets      map[string]bool
+	// Heads holds every ref that the HEAD of a worktree names, the main one
+	// included.
+	Heads map[string]bool
 }
 
 // CommonDir returns the canonical common Git directory of the repository that
 // holds dir. It reads only.
 func CommonDir(ctx context.Context, dir string) (string, error) {
-	res, err := gitstate.Run(ctx, dir, gitstate.OfflineOptions(), "rev-parse", "--path-format=absolute", "--git-common-dir")
+	res, err := inspect(ctx, dir, inspectionOptions(), "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return "", fail(CodeWorkspace, "the directory is not in a Git repository that can be read", err)
 	}
@@ -59,39 +81,47 @@ func SurveyRepository(ctx context.Context, dir string) (Survey, error) {
 	if s.Common, err = CommonDir(ctx, root); err != nil {
 		return Survey{}, err
 	}
-	if s.Worktrees, err = linkedWorktrees(ctx, root); err != nil {
+	if err = s.readWorktrees(ctx); err != nil {
 		return Survey{}, err
 	}
 	return s, s.readRefs(ctx)
 }
 
-func linkedWorktrees(ctx context.Context, root string) ([]Listed, error) {
-	res, err := gitstate.Run(ctx, root, gitstate.OfflineOptions(), "worktree", "list", "--porcelain", "-z")
+func (s *Survey) readWorktrees(ctx context.Context) error {
+	res, err := inspect(ctx, s.Root, inspectionOptions(), "worktree", "list", "--porcelain", "-z")
 	if err != nil {
-		return nil, fail(CodeWorkspace, "git could not list the worktrees of the repository", err)
+		return fail(CodeWorkspace, "git could not list the worktrees of the repository", err)
 	}
-	var found []Listed
+	s.Heads = map[string]bool{}
 	// Records are separated by an empty field; the first one is the main worktree.
 	for i, record := range strings.Split(string(res.Stdout), "\x00\x00") {
-		var w Listed
-		for _, field := range strings.Split(record, "\x00") {
-			name, value, _ := strings.Cut(field, " ")
-			switch name {
-			case "worktree":
-				w.Path = filepath.FromSlash(value)
-			case "branch":
-				w.Branch = value
-			}
+		w := listedOf(record)
+		if w.Branch != "" {
+			s.Heads[w.Branch] = true
 		}
 		if i > 0 && w.Path != "" {
-			found = append(found, w)
+			s.Worktrees = append(s.Worktrees, w)
 		}
 	}
-	return found, nil
+	return nil
+}
+
+func listedOf(record string) Listed {
+	var w Listed
+	for _, field := range strings.Split(record, "\x00") {
+		name, value, _ := strings.Cut(field, " ")
+		switch name {
+		case "worktree":
+			w.Path = filepath.FromSlash(value)
+		case "branch":
+			w.Branch = value
+		}
+	}
+	return w
 }
 
 func (s *Survey) readRefs(ctx context.Context) error {
-	res, err := gitstate.Run(ctx, s.Root, gitstate.OfflineOptions(), "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)")
+	res, err := inspect(ctx, s.Root, inspectionOptions(), "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)")
 	if err != nil {
 		return fail(CodeWorkspace, "git could not list the refs of the repository", err)
 	}
@@ -136,7 +166,7 @@ func Holders(ctx context.Context, root, commit string) (any, outside bool, err e
 	if !shaPattern.MatchString(commit) {
 		return false, false, fail(CodeInvalidInput, "not a full commit id", nil)
 	}
-	res, err := gitstate.Run(ctx, root, gitstate.OfflineOptions(), "for-each-ref", "--contains="+commit, "--format=%(refname)%00%(symref)")
+	res, err := inspect(ctx, root, inspectionOptions(), "for-each-ref", "--contains="+commit, "--format=%(refname)%00%(symref)")
 	if err != nil {
 		return false, false, fail(CodeWorkspace, "git could not tell which refs contain a commit", err)
 	}

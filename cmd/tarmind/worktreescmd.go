@@ -46,6 +46,7 @@ const (
 // worktreesRequest is the parsed command line of `runs worktrees`.
 type worktreesRequest struct {
 	repo, storeDir                        string
+	storeGiven                            bool
 	jsonMode, remove, includeUnintegrated bool
 }
 
@@ -60,6 +61,7 @@ func parseWorktrees(args []string) (worktreesRequest, error) {
 	if err := parseFlags(fs, args); err != nil {
 		return request, err
 	}
+	request.storeGiven = flagGiven(fs, "store-dir")
 	switch {
 	case fs.NArg() != 0:
 		return request, errors.New("runs worktrees takes no arguments")
@@ -77,6 +79,9 @@ func worktreesCommand(ctx context.Context, goos string, args []string, stdout, s
 	}
 	if goos != "linux" && goos != "darwin" {
 		return commandError(worktreesName, "error", "unsupported_platform", errWorktreesPlatform, nil, request.jsonMode, stdout, stderr, exitUsage)
+	}
+	if request.storeGiven {
+		warnMissingStore(request.storeDir, stderr)
 	}
 	// Git runs in other directories: every path is resolved now.
 	repo, repoErr := filepath.Abs(request.repo)

@@ -93,7 +93,7 @@ func (c *worktreeCleaner) ofRun(ctx context.Context, item *cliWorktreeItem, runI
 	case run.record.SourceRoot == "":
 		return run, cleanup.Keep(cleanup.RunUnknown, "its run recorded no worktree"), false
 	case !c.sameRepository(ctx, run.record.SourceRoot):
-		return run, cleanup.Keep(cleanup.OtherRepository, "the log of the run names another source repository"), false
+		return run, cleanup.Keep(cleanup.OtherRepository, "the source directory the run recorded is not in this repository, or no longer exists"), false
 	}
 	return run, cleanup.Verdict{}, true
 }

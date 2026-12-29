@@ -37,7 +37,7 @@ func (c *worktreeCleaner) judgeWorktree(ctx context.Context, listed worktree.Lis
 	}
 	item.Commit = node.Integrated
 	verdict = found.judge(ctx, run.record, node)
-	return verdictOn(item, verdict), func(ctx context.Context) error { return found.manager.Remove(ctx, found.handle) }
+	return verdictOn(item, verdict), found.remove
 }
 
 // expectedPlace reports whether path is the recorded directory of the node run
@@ -79,6 +79,14 @@ func adopt(ctx context.Context, run runInStore, owner nodeRunRef, path string) (
 	return adopted{manager, handle}, cleanup.Verdict{}, true
 }
 
+// remove walks the worktree once more and removes it.
+func (a adopted) remove(ctx context.Context) error {
+	if err := a.manager.CheckTree(a.handle); err != nil {
+		return err
+	}
+	return a.manager.Remove(ctx, a.handle)
+}
+
 // judge compares the worktree with what was integrated for its node run, while
 // a ref still holds that, and with the base commit otherwise.
 func (a adopted) judge(ctx context.Context, record cleanup.Record, node cleanup.NodeRun) cleanup.Verdict {
@@ -94,7 +102,7 @@ func (a adopted) judge(ctx context.Context, record cleanup.Record, node cleanup.
 	if err != nil {
 		return notInspected(err)
 	}
-	unreferenced, err := unreferencedCommits(ctx, root, record.BaseSHA, contents.Commits)
+	unreferenced, err := unreferencedCommits(ctx, root, contents.Commits)
 	if err != nil {
 		return notInspected(err)
 	}
@@ -114,14 +122,11 @@ func notInspected(err error) cleanup.Verdict {
 	return cleanup.Keep(cleanup.NotInspectable, err.Error())
 }
 
-// unreferencedCommits counts the commits that no ref holds. The base commit is
-// not the run's work.
-func unreferencedCommits(ctx context.Context, root, base string, commits []string) (int, error) {
+// unreferencedCommits counts the commits that no ref holds, the base commit
+// included.
+func unreferencedCommits(ctx context.Context, root string, commits []string) (int, error) {
 	count := 0
 	for _, commit := range commits {
-		if commit == base {
-			continue
-		}
 		held, _, err := worktree.Holders(ctx, root, commit)
 		if err != nil {
 			return 0, err
@@ -147,7 +152,7 @@ func (c *worktreeCleaner) judgeRef(ctx context.Context, ref worktree.Ref) (cliWo
 	facts := refOfRun(run.record, runID, ref)
 	item.NodeID = facts.nodeID
 	facts.Symbolic = ref.Symref != ""
-	facts.CheckedOut = c.survey.Targets[ref.Name] || slices.ContainsFunc(c.survey.Worktrees, func(w worktree.Listed) bool { return w.Branch == ref.Name })
+	facts.CheckedOut = c.survey.Targets[ref.Name] || c.survey.Heads[ref.Name]
 	if !facts.Symbolic && facts.Expected {
 		var err error
 		if _, facts.Contained, err = worktree.Holders(ctx, c.survey.Root, ref.Commit); err != nil {
