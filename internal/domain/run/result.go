@@ -33,6 +33,17 @@ const (
 	FailureCheckBroken   FailureKind = FailureKind(events.BaselineCheckBroken)
 )
 
+// Known reports whether k is one of the failure kinds above.
+func (k FailureKind) Known() bool {
+	switch k {
+	case FailureNeedsIntervention, FailureExecutor, FailureRejected, FailureBinding, FailureOutputContract,
+		FailureGraphOutput, FailureScheduler, FailureTimeout, FailureShutdown, FailurePolicyBlocked,
+		FailureBaselineGreen, FailureCheckBroken:
+		return true
+	}
+	return false
+}
+
 // Failure preserves the error cause or structured diagnostics within the
 // local run result. Events expose only the kind and diagnostic codes.
 // When the run redacts secrets, Err is a presented error: errors.Is answers from
