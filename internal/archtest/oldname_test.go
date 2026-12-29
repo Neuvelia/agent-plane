@@ -17,7 +17,7 @@ var oldName = regexp.MustCompile("(?i)agent" + "[-_ ]?plane")
 // decided, run or measured under it, and the texts that describe the rename.
 // Validation records are listed one by one: a validation not run yet must name
 // the command that exists.
-var oldNameRecords = regexp.MustCompile(`^(docs/adr/(00[0-8]\d|009[0-3])-|docs/adr/README\.md$|docs/validation/(F1\.2-codex-smoke|F1\.7-real-codex-demo|F2\.14-desktop-agents|F2\.8b-codex-diff-demo|F3\.1-codex-worktree-spike|F3\.1-real-codex-demo|REL1-macos-dmg)\.md$|docs/audits/|docs/roadmap/audit/|docs/superpowers/|docs/reference/full-roadmap-features\.md$|docs/features/REL1-release-engineering\.md$|experiments/run-log\.csv$|experiments/spikes/)`)
+var oldNameRecords = regexp.MustCompile(`^(docs/adr/(00[0-8]\d|009[0-3])-|docs/adr/README\.md$|docs/validation/(F1\.2-codex-smoke|F1\.7-real-codex-demo|F2\.14-desktop-agents|F3\.1-codex-worktree-spike|F3\.1-real-codex-demo|REL1-macos-dmg)\.md$|docs/audits/|docs/roadmap/audit/|docs/superpowers/|docs/reference/full-roadmap-features\.md$|docs/features/REL1-release-engineering\.md$|experiments/run-log\.csv$|experiments/spikes/)`)
 
 // repositoryAddress is the GitHub address until the owner renames the repository.
 var repositoryAddress = regexp.MustCompile(`(?i)github\.com/neuvelia/agent` + `-plane`)
