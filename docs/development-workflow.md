@@ -148,6 +148,14 @@ check.
 `check (macos-arm64)` (`macos-latest`) runs `scripts/check.sh` and `make
 build`; lint and `-race` stay Linux-only. Linux and macOS are required targets.
 
+Actions of other repositories are pinned to a full commit SHA with the exact version in a
+comment (`uses: actions/checkout@<sha> # v4.4.0`, REL1 requirement 9). `make check` fails
+on a tag, a branch, a short SHA or a missing version; it does not compare the SHA with the
+version, so check that yourself. To update a pin, read the commit of the new release from
+the action's own repository:
+`git ls-remote https://github.com/actions/checkout 'refs/tags/v4.4.0*'`. If a line ending
+in `^{}` is listed, use its SHA: the other one is the tag object, not the commit.
+
 `desktop` runs `npm ci --ignore-scripts` (Electron fetches its binary on
 first launch) and `npm run check` (typecheck, reducer tests, build, Storybook
 build, bundle scan), builds `bin/tarmind`, installs the Playwright Chromium
