@@ -57,6 +57,14 @@ The review of #436 found two gaps (#448):
    (`scan_not_completed`, also used when a resumable run loses its log) still records only the green secret check:
    it runs after the node's outcome is settled, so it cannot block, and it is not expected to fire.
 
+**Amendment 2026-12-29 (#455 decision 2 = A).** Decision 5 changes for the safety net: a window closed unread after its
+node ended, failed or cancelled, also records its `scan_unobserved` violations, `recorded` in audit mode and `blocked`
+in enforce mode. This includes a loop cancelled before its retry because a sibling failed, and a loop whose next attempt
+could not begin. The violation follows `node_finished`. The settled state and failure kind stay and no
+`execution_policy` check is added, so `blocked` here does not mean that the violation is why the node failed. A node the
+policy had already blocked gets no second violation, and a cancelled or interrupted run records nothing. The event
+vocabulary and schema do not change.
+
 ## Alternatives considered
 
 ### B: enforce only, audit unchanged (#448 decision 1)

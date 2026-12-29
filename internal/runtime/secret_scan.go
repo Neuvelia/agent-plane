@@ -41,12 +41,12 @@ type ScanWindow interface {
 const scanTimeout = 30 * time.Second
 
 // scanSession is the open window of one node run, or why there is none.
-// secrets records whether the node holds a grant, so that only such a node
-// ever gets a secret_in_workspace result.
+// permissions is what the window was opened for (observedPermissions), so that
+// only a node that holds a grant ever gets a secret_in_workspace result.
 type scanSession struct {
-	window  ScanWindow
-	err     error
-	secrets bool
+	window      ScanWindow
+	err         error
+	permissions []string
 }
 
 // scanBook holds the open scan sessions by node ID. A node is driven by one
@@ -111,7 +111,7 @@ func (m *runMachine) scanned(ctx context.Context, request nodeWork, produce func
 	}
 	if _, open := m.scans.lookup(request.id); !open && ctx.Err() == nil {
 		session := m.beginScan(ctx, request)
-		session.secrets = len(plan.targets) > 0
+		session.permissions = plan.observedPermissions()
 		m.scans.store(request.id, session)
 	}
 	work := produce()
@@ -237,7 +237,7 @@ func (m *runMachine) emitSecretScan(id string, check events.GateCheckPayload) {
 // for a retry that never comes. Rather than trust that the two copies stay in
 // step, the coordinator, which makes the final decision, closes every window of
 // a node it is not retrying and records an unobserved scan (reason
-// scan_not_completed). A cancelled run records nothing, like the worker.
+// scan_not_completed) and its policy violations. A cancelled run records nothing, like the worker.
 func (m *runMachine) closeUnscannedWindows(ctx context.Context, results []completedNode, retry []string) {
 	for _, work := range results {
 		if !slices.Contains(retry, work.id) {
@@ -249,7 +249,12 @@ func (m *runMachine) closeUnscannedWindows(ctx context.Context, results []comple
 // closeUnscannedWindow does that for one node the coordinator has ended; it does
 // nothing without an open window.
 func (m *runMachine) closeUnscannedWindow(ctx context.Context, id string) {
-	if session := m.scans.take(id); ctx.Err() == nil && session.secrets {
+	session := m.scans.take(id)
+	if ctx.Err() != nil {
+		return
+	}
+	if slices.Contains(session.permissions, events.PolicyPermissionSecrets) {
 		m.emitSecretScan(id, unobservedCheck(scanObservation{}, "scan_not_completed"))
 	}
+	m.recordUnscannedWindow(id, session.permissions)
 }

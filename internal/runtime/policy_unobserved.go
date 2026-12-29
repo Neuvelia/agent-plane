@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // A scan window that could not be read (F3.9a follow-up, owner decision 1 = A
@@ -108,9 +109,30 @@ func (m *runMachine) recordUnobservedScan(work *completedNode, permissions []str
 		m.emitPolicyBlock(work.id, "", *work.blocked)
 		return
 	}
+	m.emitUnobserved(work.id, permissions, events.PolicyOutcomeRecorded)
+}
+
+// recordUnscannedWindow records the gap of a window that was closed unread
+// after the node had ended (#455 decision 2 = A). The node was not accepted and
+// its outcome is settled, failed or cancelled, so enforce mode records the block
+// without a red execution_policy check and without a change to that outcome. A
+// node that the policy already blocked gets no second violation.
+func (m *runMachine) recordUnscannedWindow(id string, permissions []string) {
+	evaluated, ok := m.policy[id]
+	if failure := m.nodes[id].Failure; !ok || failure != nil && failure.Kind == run.FailurePolicyBlocked {
+		return
+	}
+	outcome := events.PolicyOutcomeRecorded
+	if evaluated.Mode == events.PolicyModeEnforce {
+		outcome = events.PolicyOutcomeBlocked
+	}
+	m.emitUnobserved(id, permissions, outcome)
+}
+
+func (m *runMachine) emitUnobserved(id string, permissions []string, outcome string) {
 	for _, permission := range permissions {
-		violation := unobservedViolation(permission, events.PolicyOutcomeRecorded)
-		m.appendEvent(events.Event{Type: events.PolicyViolation, NodeID: work.id, NodeRunID: m.nodes[work.id].NodeRunID, Payload: violation})
+		violation := unobservedViolation(permission, outcome)
+		m.appendEvent(events.Event{Type: events.PolicyViolation, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, Payload: violation})
 	}
 }
 

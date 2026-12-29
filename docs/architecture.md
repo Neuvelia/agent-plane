@@ -378,7 +378,9 @@ asks the workspace manager what integration would deliver after each attempt and
 base commit and the merged tree with the previous tip. Either gives a `blocked` `out_of_scope_write` violation and
 `policy_blocked`; the worktree is no sandbox, so a write outside it is not seen. A window that could not be read (event schema 24, ADR-0086) blocks the
 node in enforce mode (`scan_unobserved`, a red `execution_policy` Check Result, `policy_blocked`) and is recorded as a
-`scan_unobserved` violation in audit mode, while the F3.8 check stays green `secret_scan_unobserved`.
+`scan_unobserved` violation in audit mode, while the F3.8 check stays green `secret_scan_unobserved`. A window closed
+unread after its node ended gives the same violation after `node_finished`, with no red `execution_policy` check and an
+unchanged failure kind (#455).
 
 ## Run provenance, test commands and abandoned executors (schema 15)
 
