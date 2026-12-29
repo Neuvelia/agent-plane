@@ -22,7 +22,7 @@ spec before changing an IPC or API boundary.
 | "Record run values", "Record file diffs" and "Keep full Shell logs" preferences and `serve` flags (ADR-0023, ADR-0071, ADR-0074) | `recording.cjs` |
 | "Default max concurrency" (F2.5i): `execution.json`, the logical-core bound, the `--max-concurrency` argument and the save through the restart gate | `execution.cjs` |
 | Stored artifact read for the renderer (`ap:readArtifact`, F3.5): ids validated, own `Range`, 1 MiB cap | `artifacts.cjs` |
-| `serve --codex-bin` from an absolute `TARMIND_CODEX_BIN` (F2.11; deprecated fallback under F2.14) | `capabilities.cjs` |
+| Which agent program paths count as absolute (Go's rule, also on Windows) | `absolutePath.cjs` |
 | `agents.json` load/validate/save and the engine's adapter table (`adapters --json`) (F2.14) | `agents.cjs` |
 | Provider catalogue names stripped when the table read fails (F2.14, pinned by a Go test) | `knownProviderEnv.json` |
 | Settings, Agents state: rows, dialog choice, model, extra names, `{name, set}` (F2.14) | `agentSettings.cjs` |
@@ -228,8 +228,8 @@ requirements, when describing implemented behavior.
 - Repository list, persistence, re-registration, id-only bridge: `desktop/test/repositories.test.ts`.
 - Recording preference, validation and `serve` flags: `desktop/test/recording.test.tsx`.
 - Artifact read handler (ids, own Range, 1 MiB cap, states): `desktop/test/artifact-read.test.ts`.
-- Capability routes and `--codex-bin`: `desktop/test/allowlist.test.ts`,
-  `desktop/test/capabilities-flags.test.ts`.
+- Capability routes: `desktop/test/allowlist.test.ts`; absolute agent program paths:
+  `desktop/test/absolute-path.test.ts`.
 - `agents.json`, the adapter table and the agent bridge: `desktop/test/agents.test.ts`.
 - PATH search, confirmation and `connectFoundAgent`: `desktop/test/connect-found-agent.test.ts`.
 - Sidecar adapter flags, environment, redaction, fallback and restart: `desktop/test/sidecar-env.test.ts`.

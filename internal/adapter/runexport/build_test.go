@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -172,6 +173,44 @@ func TestBuildAttemptsOutcomeDurationAndChecks(t *testing.T) {
 	}
 	if a2.Checks[0].DurationMS != nil || a2.Checks[1].Reason != "no secrets" || *a2.Checks[1].DurationMS != 1 {
 		t.Fatalf("attempt 2 checks = %+v", a2.Checks)
+	}
+}
+
+// The recorded duration_ms wins over the timestamps, which end only when the
+// batch did (ADR-0093); zero is a duration, not a missing one. A log without
+// the field keeps the timestamp difference.
+//
+// roadmap: F3.7-AC2
+func TestBuildAttemptDurationIsTheRecordedOne(t *testing.T) {
+	cases := map[string]struct {
+		recorded *int64
+		want     int64
+		csv      string
+	}{
+		"recorded":  {recorded: i64(7), want: 7, csv: ",7,"},
+		"zero":      {recorded: i64(0), want: 0, csv: ",0,"},
+		"older log": {recorded: nil, want: 2000, csv: ",2000,"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := loopRun()
+			p := s.list[4].Payload.(events.AttemptFinishedPayload)
+			p.DurationMS = c.recorded
+			s.list[4].Payload = p
+			finish(s, "succeeded", 10_000)
+			run := mustBuild(t, runexport.Input{Events: s.list, NodeTypes: map[string]string{"loop": "agent"}})
+			a := nodeByID(t, run, "loop").Attempts[0]
+			if a.DurationMS == nil || *a.DurationMS != c.want {
+				t.Fatalf("attempt 1 = %+v, want %d", a, c.want)
+			}
+			var out bytes.Buffer
+			if err := runexport.WriteCSV(&out, run); err != nil {
+				t.Fatal(err)
+			}
+			if row := strings.Split(out.String(), "\n")[1]; !strings.Contains(row, c.csv) {
+				t.Errorf("CSV row %q lacks %q", row, c.csv)
+			}
+		})
 	}
 }
 

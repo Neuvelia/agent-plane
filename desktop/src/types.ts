@@ -1,4 +1,4 @@
-// Wire shapes of the Tarmind event stream (event schema 24; older schemas are
+// Wire shapes of the Tarmind event stream (event schema 26; older schemas are
 // still delivered for older stored runs). Payloads are kept loose on purpose:
 // the reducer reads only the fields it needs and ignores the rest, so additive
 // schema changes never break the renderer. Schema 10 adds opt-in
@@ -7,6 +7,10 @@
 // human gate panel shows for the attempt being approved (F2.10). Schema 23 adds
 // baseline_check (ADR-0067), which the event log lists with its classification.
 // Schema 24 widens policy_violation (ADR-0086), which the renderer does not read.
+// Schema 25 adds run_interrupted (ADR-0091), which the event log lists; the run
+// status stays derived.
+// Schema 26 adds attempt_finished.duration_ms (ADR-0093), the time of an attempt
+// without the wait for its batch; the timeline draws that wait separately.
 export interface ApEvent {
   event_schema_version: number
   type: string
@@ -235,8 +239,7 @@ export interface AgentRow {
   id: string
   display: string
   file: string | null
-  /** `env_fallback`: from TARMIND_CODEX_BIN (deprecated, read-only). */
-  source: 'chosen' | 'env_fallback' | 'none'
+  source: 'chosen' | 'none'
   option: { placeholder: string } | null
   model: string | null
   extraNames: string[]

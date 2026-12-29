@@ -12,7 +12,7 @@
 const childProcess = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
-const { isAbsolutePath } = require('./capabilities.cjs')
+const { isAbsolutePath } = require('./absolutePath.cjs')
 
 const MAX_FILE_BYTES = 64 * 1024
 const MAX_PATH = 4096

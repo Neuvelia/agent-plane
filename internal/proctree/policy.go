@@ -45,8 +45,8 @@ type Outcome struct {
 	Grace   time.Duration // configured
 	Elapsed time.Duration // request to verified empty
 	Leaked  int           // members counted after force, unreaped zombies included; at least 1 if the tree is not proven empty
-	// LeaderEnded is true when the leader had ended before this call sent a
-	// signal, so its exit status is its own; false means unknown. It says nothing
+	// LeaderEnded is true when the leader had ended before a signal of this
+	// call reached the tree, so its exit status is its own; false means unknown. It says nothing
 	// about the rest of the tree. Always false on Windows.
 	LeaderEnded bool
 }

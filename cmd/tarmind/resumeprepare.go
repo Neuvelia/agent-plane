@@ -164,7 +164,7 @@ func resumeStart(loaded loadedResume, planned plannedResume, comment string) fun
 	return func(ctx context.Context, executor runtime.Executor, opts runtime.Options) (run.Result, error) {
 		result, err := runtime.Resume(ctx, loaded.graph.def, resumption, executor, opts)
 		if err != nil && ctx.Err() != nil {
-			return result, &interruptedError{ctx.Err()} // nothing was appended
+			return result, interruptedResume(ctx, resumption.Log[0].RunID, err)
 		}
 		var preflight *run.PreflightError
 		if errors.As(err, &preflight) {
@@ -172,6 +172,17 @@ func resumeStart(loaded loadedResume, planned plannedResume, comment string) fun
 		}
 		return result, err
 	}
+}
+
+// interruptedResume is err of a cancelled resume of the run id. Nothing was
+// appended, except for a *runtime.ResumeStoppedError: then the log has
+// run_resumed and, after a hangup, run_interrupted.
+func interruptedResume(ctx context.Context, id events.RunID, err error) error {
+	var stopped *runtime.ResumeStoppedError
+	if errors.As(err, &stopped) {
+		return &interruptedError{err: stopped, resumed: id}
+	}
+	return &interruptedError{err: ctx.Err()}
 }
 
 // suggestDecisionFlags words each human node that no one can answer: what it

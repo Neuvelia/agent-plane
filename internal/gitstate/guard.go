@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+
+	domainrun "github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // GuardResolver resolves the Git control locations of a worktree root. The
@@ -93,41 +95,57 @@ func NewGuard(ctx context.Context, root string, resolve GuardResolver) (*Guard, 
 
 // Verify fails with a *GuardError when Git would now read other locations, or
 // when any guarded entry was added, changed, removed or had its mode changed,
-// or when a `.git` entry appeared below the workspace.
+// or when a `.git` entry appeared below the workspace. Only these errors carry a
+// *run.GitControlChange; an error without one says that the guard could not
+// look. A change is reported also when another part of the check failed.
 // It runs even when the caller's context was cancelled: a cancelled run must
 // still report what it left behind. The message names no path.
 func (g *Guard) Verify(ctx context.Context) error {
-	control, err := resolveControl(context.WithoutCancel(ctx), g.resolve, g.root)
+	ctx = context.WithoutCancel(ctx)
+	control, err := resolveControl(ctx, g.resolve, g.root)
+	changed, unread := g.controlChanged()
+	failure := guardError
+	if changed {
+		failure = changeError
+	}
 	if err != nil {
-		return guardError("cannot resolve the Git directory after execution; output rejected", err)
+		return failure("cannot resolve the Git directory after execution; output rejected", err)
 	}
 	if !reflect.DeepEqual(control, g.control) {
-		return guardError("Git now reads a different Git directory, config or hooks location; output rejected", nil)
+		return changeError("Git now reads a different Git directory, config or hooks location; output rejected", nil)
 	}
-	after, err := fingerprintControl(g.root, g.control)
+	if unread != nil {
+		return failure(guardFailure(unread), unread)
+	}
+	nested, err := nestedGitEntries(ctx, g.root, maxWorkspaceEntries)
 	if err != nil {
-		return guardError(guardFailure(err), err)
+		return failure(guardFailure(err), err)
 	}
-	if err := g.verifyNested(context.WithoutCancel(ctx)); err != nil {
-		return err
+	if appeared(g.nested, nested) {
+		return changeError("a new .git entry appeared below the workspace during execution; output rejected. Look for new .git entries, ignored folders included, and delete them before you run again", nil)
 	}
-	before := maps.Clone(g.before)
-	dropTransientWorktrees(before, after)
-	if !maps.Equal(before, after) {
-		return guardError("Git configuration, hooks, exclude rules or other Git files changed during execution; output rejected", nil)
+	if changed {
+		return changeError("Git configuration, hooks, exclude rules or other Git files changed during execution; output rejected", nil)
 	}
 	return nil
 }
 
-func (g *Guard) verifyNested(ctx context.Context) error {
-	nested, err := nestedGitEntries(ctx, g.root, maxWorkspaceEntries)
+// controlChanged compares the guarded entries with the baseline. Entries that
+// exceed the guard budget have changed as well, because the baseline was within
+// it; the error is returned beside that answer.
+func (g *Guard) controlChanged() (bool, error) {
+	after, err := fingerprintControl(g.root, g.control)
 	if err != nil {
-		return guardError(guardFailure(err), err)
+		return errors.Is(err, errGuardBudget), err
 	}
-	if appeared(g.nested, nested) {
-		return guardError("a new .git entry appeared below the workspace during execution; output rejected. Look for new .git entries, ignored folders included, and delete them before you run again", nil)
-	}
-	return nil
+	before := maps.Clone(g.before)
+	dropTransientWorktrees(before, after)
+	return !maps.Equal(before, after), nil
+}
+
+// changeError is a guardError for a change that the guard observed.
+func changeError(message string, cause error) error {
+	return guardError(message, &domainrun.GitControlChange{Cause: cause})
 }
 
 func resolveControl(ctx context.Context, resolve GuardResolver, root string) (ControlPaths, error) {

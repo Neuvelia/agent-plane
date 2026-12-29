@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -35,7 +36,7 @@ func (s schedule) execute(ctx context.Context, limit runDeadline) run.Result {
 // reports whether it ended the run.
 func (s schedule) round(ctx context.Context) bool {
 	m := s.machine
-	if m.endCancelled(ctx) {
+	if m.endStopped(ctx) {
 		return true
 	}
 	failures := m.promoteReady(ctx, s.prepared.plan, s.prepared.graphInputs, s.dependencies)
@@ -43,7 +44,7 @@ func (s schedule) round(ctx context.Context) bool {
 		m.endFailed(ctx, failures[0])
 		return true
 	}
-	if m.endCancelled(ctx) {
+	if m.endStopped(ctx) {
 		return true
 	}
 	batch := m.nextBatch(min(s.prepared.limit, len(m.ids)))
@@ -59,10 +60,15 @@ func (s schedule) round(ctx context.Context) bool {
 	return s.endAfterBatch(ctx)
 }
 
-// endCancelled ends the run as cancelled once the run context is done.
-func (m *runMachine) endCancelled(ctx context.Context) bool {
+// endStopped ends the run as cancelled once the run context is done, or leaves
+// it unfinished after a hangup of a resumable run.
+func (m *runMachine) endStopped(ctx context.Context) bool {
 	if ctx.Err() == nil {
 		return false
+	}
+	if m.suspending() {
+		m.endSuspended()
+		return true
 	}
 	m.cancelUnstarted()
 	m.finish(ctx, run.RunCancelled)
@@ -99,6 +105,7 @@ func newBatchState() batchState {
 		feedbacks: map[string]*run.CorrectionFeedback{},
 		baselines: map[string]*gitstate.Baseline{},
 		diffs:     map[string]DiffSnapshot{},
+		started:   map[string]time.Time{},
 		ladders:   map[string]*tierLadder{},
 		baselined: map[string]bool{},
 	}
@@ -114,7 +121,7 @@ func (s schedule) runBatch(ctx context.Context, batch []string) {
 		m.releaseIsolated(ctx)
 		if m.anyFailed() || ctx.Err() != nil {
 			for _, id := range retry {
-				m.transitionNode(id, run.NodeCancelled)
+				m.stopNode(id)
 			}
 			return
 		}
@@ -132,21 +139,26 @@ func (m *runMachine) anyFailed() bool {
 }
 
 // endAfterBatch cancels what the batch left running and ends the run after a
-// failure or a cancellation.
+// failure or a cancellation. In a suspended run without a failed node, what is
+// still running stays as it is.
 func (s schedule) endAfterBatch(ctx context.Context) bool {
 	m := s.machine
+	m.takeFailure()
+	if m.result.Failure == nil && ctx.Err() != nil && m.suspending() {
+		m.endSuspended()
+		return true
+	}
 	for _, id := range m.ids {
 		if m.nodes[id].State == run.NodeRunning && !slices.Contains(m.waiting, id) {
 			m.transitionNode(id, run.NodeCancelled)
 		}
 	}
-	m.takeFailure()
 	if m.result.Failure != nil {
 		m.skipUnstarted()
 		m.finish(ctx, run.RunFailed)
 		return true
 	}
-	return m.endCancelled(ctx)
+	return m.endStopped(ctx)
 }
 
 // takeFailure makes the failure of the first failed node by ID the run's.

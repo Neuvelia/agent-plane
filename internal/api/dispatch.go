@@ -92,6 +92,7 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, run background
 			slot.Stop(stopped.Message)
 		}
 		slot.discard() // does nothing once an event was appended
+		slot.close()
 		failed <- err
 	}()
 	select {

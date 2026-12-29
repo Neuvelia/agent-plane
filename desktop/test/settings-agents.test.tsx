@@ -281,23 +281,19 @@ describe('Settings, Agents rows', () => {
     expect(q('agent-invalid-claude')).toBeNull()
   })
 
-  it('shows Codex from TARMIND_CODEX_BIN as the deprecated read-only source, and a chosen path wins [F2.14-AC7]', async () => {
-    bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex-env', source: 'env_fallback' } })))
+  it('shows a program chosen for Codex, which Clear removes [F2.14-AC7]', async () => {
     await openAgents()
-    expect(q('agent-fallback-codex')?.textContent).toBe('from TARMIND_CODEX_BIN (deprecated)')
     expect(q('agent-clear-codex')).toBeNull()
     expect(q('agent-choose-codex')?.textContent).toBe('Choose program…')
     bridge.chooseAgentBinary.mockResolvedValue({ ok: true, applied: 'restarted', settings: view(table({ codex: { file: 'codex', source: 'chosen' } })) })
     await click(q('agent-choose-codex'))
     expect(q('agent-file-codex')?.textContent).toBe('codex')
-    expect(q('agent-fallback-codex')).toBeNull()
     expect(q('agent-clear-codex')).not.toBeNull()
   })
 
-  it('shows the fallback source, the pending restart and an unset variable together [F2.14-AC7]', async () => {
-    bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex', source: 'env_fallback' } }), { pending: true }))
+  it('shows the pending restart and an unset variable together', async () => {
+    bridge.agentSettings.mockResolvedValue(view(table({ codex: { file: 'codex', source: 'chosen' } }), { pending: true }))
     await openAgents()
-    expect(q('agent-fallback-codex')?.textContent).toBe('from TARMIND_CODEX_BIN (deprecated)')
     expect(q('agents-restart')?.textContent).toBe('Restart now')
     expect(q('agent-claude')?.textContent).toContain('not set in the app\'s environment')
   })
@@ -397,7 +393,6 @@ describe('Settings, Agents: Connect (F2.14 requirement 1a, ADR-0088)', () => {
     expect(canConnect(line('no_binary_configured'), 'linux')).toBe(false)
     expect(canConnect(line('platform_not_supported'), 'linux')).toBe(false)
     expect(canConnect(line('found_on_path', { file: 'claude', source: 'chosen' }), 'linux')).toBe(false)
-    expect(canConnect(line('found_on_path', { file: 'codex', source: 'env_fallback' }), 'linux')).toBe(false)
     expect(canConnect({ id: 'claude', tool: line('found_on_path').tool }, 'linux')).toBe(false)
   })
 

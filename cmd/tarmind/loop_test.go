@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -104,6 +105,9 @@ outputs: {}
 			if mode == "watch" {
 				if strings.Count(out.String(), "accepted") != 1 || strings.Count(errout.String(), "attempt 1/3 started") != 1 || strings.Count(errout.String(), "attempt 2/3 started") != 1 || strings.Count(errout.String(), ": rejected") != 1 || strings.Count(errout.String(), ": accepted") != 1 {
 					t.Fatalf("watch repeated/missing acceptance %s %s", &out, &errout)
+				}
+				if !regexp.MustCompile(`: rejected \d+ms\n`).MatchString(errout.String()) {
+					t.Fatalf("attempt line without its duration: %s", &errout)
 				}
 				return
 			}

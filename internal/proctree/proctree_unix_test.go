@@ -81,6 +81,46 @@ func TestTerminateGracefulWithinGrace(t *testing.T) {
 	}
 }
 
+// macOS answers EPERM for a group whose last member is just exiting. Nobody got
+// the signal, so the child ended on its own and its stop did not fail.
+//
+// roadmap: F3.4-AC1
+func TestASignalThatReachedNobodyDidNotStopTheTree(t *testing.T) {
+	tree, r := startHelper(t, "hold")
+	readReadyPID(t, r)
+	realKill := tree.kill
+	tree.kill = func(pid int, sig syscall.Signal) error {
+		if sig != syscall.SIGTERM {
+			return realKill(pid, sig)
+		}
+		if err := realKill(pid, syscall.SIGKILL); err != nil { // stands in for an exit of its own
+			t.Error(err)
+		}
+		return syscall.EPERM
+	}
+	out, err := tree.Terminate(context.Background(), Policy{Grace: testGrace})
+	if err != nil || out.Method != MethodAlreadyExited || !out.LeaderEnded {
+		t.Fatalf("Terminate = %+v, %v; want already_exited with an ended leader", out, err)
+	}
+}
+
+// A signal that fails while the tree lives on is still an error.
+func TestAFailedSignalToALivingTreeIsReported(t *testing.T) {
+	tree, r := startHelper(t, "hold")
+	readReadyPID(t, r)
+	realKill := tree.kill
+	tree.kill = func(pid int, sig syscall.Signal) error {
+		if sig == syscall.SIGTERM {
+			return syscall.EPERM
+		}
+		return realKill(pid, sig)
+	}
+	out, err := tree.Terminate(context.Background(), Policy{Grace: 50 * time.Millisecond})
+	if !errors.Is(err, syscall.EPERM) || out.Method != MethodForced || out.LeaderEnded {
+		t.Fatalf("Terminate = %+v, %v; want forced with EPERM", out, err)
+	}
+}
+
 func TestTerminateForcedAfterGrace(t *testing.T) {
 	const grace = 100 * time.Millisecond
 	tree, r := startHelper(t, "ignore-term")

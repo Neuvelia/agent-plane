@@ -227,8 +227,8 @@ the engine is stopped is only saved; the next start uses it.
   agent from `GET /capabilities` and main's agent settings, with Connect or the
   install command to copy; the app runs no installer and opens no web page), and
   the first graph. The report is also under Settings, Agents and About.
-  `serve --codex-bin` is passed only from `TARMIND_CODEX_BIN` (see
-  `electron/capabilities.cjs`, `electron/agentSettings.cjs`).
+  An agent program comes only from Settings, Agents, never from an environment
+  variable (`electron/agentSettings.cjs`).
 - **Agent adapters (F2.14 main slice, ADR-0060, ADR-0062).** Before each
   sidecar start main runs `tarmind adapters --json` (empty environment, 10 s,
   64 KiB) and reads `agents.json` from user data (`electron/agents.cjs`). For each

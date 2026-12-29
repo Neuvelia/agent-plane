@@ -18,12 +18,16 @@ const (
 // State is the lifecycle of one started graph run.
 type State string
 
-// Run lifecycle states. A started run has exactly one terminal state.
+// Run lifecycle states. A run that ended has exactly one terminal state.
 const (
 	RunRunning   State = "running"
 	RunSucceeded State = "succeeded"
 	RunFailed    State = "failed"
 	RunCancelled State = "cancelled"
+	// RunInterrupted is how the scheduler returns a run that a hangup suspended
+	// (ADR-0091). It is no state an event can carry: the run did not end and has
+	// no terminal state yet, so no transition leads to it.
+	RunInterrupted State = "interrupted"
 )
 
 // ValidNodeTransition reports whether a node may move from one state to another.

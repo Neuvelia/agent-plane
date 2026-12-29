@@ -86,6 +86,10 @@ Unknown and missing required names are graph input errors. Inputs are bound to
 node ports. Shell nodes can expose selected string inputs to the child through
 an explicit `input_env` mapping; values are never interpolated into argv.
 
+```bash
+tarmind run .agents/graphs/phase0-cli.yaml --input message=hello --json
+```
+
 The `.agents/graphs/phase0-cli.yaml` example has three Shell nodes, two independent branches,
 explicit graph and edge bindings, and a deterministic final graph output. Its
 Shell nodes map selected string inputs to child environment variables with
@@ -112,8 +116,9 @@ text unchanged; `--json` is never changed.
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,
 `diagnostics`, `failure`, and `error`. A started run also has `graph_id`,
 `graph_version`, `run_id`, `nodes`, `outputs`, and `events`. Graph output values
-carry `name`, `type`, and a JSON value of that type. Events use event schema 24 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
-numbers. A preflight failure has no run ID or events. A started run includes
+carry `name`, `type`, and a JSON value of that type. Events use event schema 26 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
+numbers. An `attempt_finished` event carries `duration_ms`, the attempt's own time without the wait for its batch
+(ADR-0093). A preflight failure has no run ID or events. A started run includes
 `nodes` and `outputs` arrays even when empty. The CLI does not automatically
 discover secrets in child output. Repeat `--redact-env NAME` to redact the
 current value of each named environment variable from event logs, normalized
@@ -157,7 +162,8 @@ and warned about on stderr. Artifacts are removed with their run by `runs prune`
 
 `--resumable` (off by default, on `run` and `serve`; `run` needs `--store-dir`,
 otherwise a usage error, exit 2) stores what a later resume of an interrupted run
-needs (F3.3, ADR-0070); `runs resume` (above) continues it. The run directory
+needs (F3.3, ADR-0070); `runs resume` (above) continues it. A hangup interrupts
+such a run instead of cancelling it (see [the signals below](#signals-and-a-closed-terminal)). The run directory
 then also holds:
 
 - `values/<sha256>.json` (0600): the graph inputs and every accepted output,
@@ -179,8 +185,11 @@ written, the node's result is unchanged and a warning on stderr says that a resu
 may be refused.
 
 If a human-output write fails, the CLI reports the error on stderr when
-possible and exits 1. A closed stdout or stderr pipe also returns exit 1;
-`--watch` cancels an active run when rendering fails. With unblocked output,
+possible and exits 1, except that a run cancelled by a signal still exits 130.
+A closed stdout or stderr pipe also returns exit 1;
+`--watch` cancels an active run when rendering fails, unless the signal of a
+closed terminal arrives within 250 ms (5 s once the terminal is known to be
+gone). With unblocked output,
 `--watch` presents retained lifecycle/evidence, including cancellation, through
 replay without duplicates. Progress can be omitted: retained logs/progress are
 bounded to 4 MiB encoded whole-event JSON / 4096 items; the live FIFO is bounded
@@ -195,7 +204,8 @@ evidence size; legacy Shell output capture is unchanged. These are progress
 bounds, not a constant-total-memory guarantee.
 
 If JSON cannot be written, the CLI reports the write error on stderr and
-exits 1; stdout may contain an incomplete document in that case.
+exits 1 (130 for a run cancelled by a signal); stdout may contain an incomplete
+document in that case.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -205,13 +215,35 @@ exits 1; stdout may contain an incomplete document in that case.
 | 3 | Graph file, parse, validation, or input preflight error |
 | 4 | Started graph run failed; also an unknown run ID and every `runs resume` refusal |
 | 124 | The run deadline passed (`--run-timeout` or the graph's limit) |
-| 130 | Run cancelled by Ctrl+C or SIGTERM |
+| 130 | Run cancelled by Ctrl+C, SIGTERM or SIGHUP, or interrupted by a SIGHUP (`--resumable`) |
 
-On Ctrl+C or SIGTERM, the CLI cancels the run context and waits for the
-scheduler. Shell and Codex executors terminate the whole process tree on
+### Signals and a closed terminal
+
+On Ctrl+C, SIGTERM or SIGHUP (a closed terminal, a lost SSH session), the CLI
+cancels the run context and waits for the scheduler. Shell and Codex executors terminate the whole process tree on
 cancellation (`internal/proctree`, ADR-0028; Unix, Windows is F3.4a). If a watch output pipe stops
 reading, cancellation may omit late live presentation, while the retained
-lifecycle/evidence remains complete and progress loss is explicit.
+lifecycle/evidence remains complete and progress loss is explicit. A run
+cancelled by a signal exits 130 even if its output can no longer be written.
+
+A second Ctrl+C or SIGTERM skips the rest of `--cancel-grace`; a repeated
+SIGHUP does not. A SIGHUP that was already ignored when the CLI started
+(`nohup`) stays ignored. SIGQUIT (Ctrl+\\) is left to the Go runtime: it prints a
+stack dump and exits without cancelling, so node processes can keep running
+(`runs orphans` lists the recorded ones).
+
+A hangup ends an ordinary run as `cancelled`. A run started with `--resumable`
+(also by `serve --resumable`), or continued with `runs resume`, is only
+interrupted (ADR-0091): its processes are stopped, the log gets
+`run_interrupted` and no end, `--json` has status `interrupted`, the exit code
+is 130 (0 for `serve`) and stderr names the `runs resume` command. Finished nodes
+are kept; the stopped ones need `--retry`, and `--json` still shows them as
+`running`, because no end was recorded. The first signal decides: Ctrl+C or
+SIGTERM after the hangup only skips the grace, and a session manager that sends
+SIGTERM first, as systemd does by default when it stops a unit, cancels the run.
+To let a run go on through a disconnect, start it under `nohup` or `setsid` with
+its output redirected to a file, or inside `tmux`; that keeps the hangup away,
+not a SIGTERM.
 
 ## Other commands and flags
 
@@ -221,7 +253,8 @@ lifecycle/evidence remains complete and progress loss is explicit.
   weakened guarantees, and `--workdir DIR` resolves relative `cwd` values. See
   [F0.1a](features/F0.1a-agentctl-graph-import.md).
 - `--policy-mode audit|enforce` (`run`, `serve`; default `audit`) sets the runner's execution policy mode. A graph
-  can raise it, never lower it. `audit` blocks nothing. See [graph-spec](graph-spec.md).
+  can raise it, never lower it. `audit` blocks nothing. The policy covers only graphs that declare a `policy` or a
+  secret. See [graph-spec](graph-spec.md).
 - `--record-diffs` (`run`, `serve`; off by default) records bounded, redacted file diffs of each attempt of Agent
   loop nodes as `attempt_diff` events. See [F2.8](features/F2.8-attempt-compare.md).
 - `--worktree-root ABSOLUTE_PATH` (`run`, `serve`) is where the worktrees of `isolation: worktree` nodes are
@@ -274,7 +307,7 @@ outputs only, with usage and raw provider metadata absent. See
 
 Event schema 3 added `text_delta`, `tool_call_started/finished`,
 `command_started/finished`, `file_changed`, `status` and `progress_omitted`; events are now written at
-schema 24. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
+schema 26. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
 `attempt_id`. The
 optional normalized adapter interface preserves legacy adapters and callbacks.
 Codex projects supported JSONL public item fields: completed assistant text,

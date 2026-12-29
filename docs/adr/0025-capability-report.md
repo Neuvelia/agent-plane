@@ -5,6 +5,8 @@
 **Amended by:** [ADR-0060](0060-serve-executes-agent-nodes-with-start-configured-adapters.md) (2026-12-03): decision 4
 no longer holds as "detection only"; `serve --<id>-bin` also registers the adapter for execution. The report is
 unchanged.
+**Amended by:** [ADR-0092](0092-rename-to-tarmind.md) decision 7 (2026-12-29, #544): Electron main reads no
+environment variable for Codex; it passes `--codex-bin` only for a program chosen in Settings, Agents (F2.14).
 **Amended by:** [ADR-0064](0064-per-run-max-concurrency.md) (2026-12-03): `engine.max_concurrency` (additive within version 1).
 
 ## Context

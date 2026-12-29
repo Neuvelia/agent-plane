@@ -58,6 +58,9 @@ func TestLoopTimedOutAttemptConsumesOneAttemptThenAccepts(t *testing.T) {
 	if got := outcomes(r); len(got) != 2 || got[0] != "timeout" || got[1] != "accepted" {
 		t.Fatalf("outcomes = %v", got)
 	}
+	if first := attemptFinishes(r)[0].DurationMS; first == nil || *first < 20 {
+		t.Fatalf("the timed-out attempt ran for its whole limit, got %v", first)
+	}
 }
 
 // Exhaustion ends the node failed/timeout and never exceeds max_attempts.

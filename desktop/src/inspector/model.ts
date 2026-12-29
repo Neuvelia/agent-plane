@@ -64,17 +64,16 @@ function attemptState(a: Attempt, run: RunView): AttemptState {
 }
 
 function attemptSteps(n: NodeView, run: RunView): AttemptStep[] {
-  const durations = n.attempts.map((a) => ms(a.startedAt, a.finishedAt))
-  const longest = Math.max(1, ...durations.map((d) => d ?? 0))
-  return n.attempts.map((a, i) => ({
+  const longest = Math.max(1, ...n.attempts.map((a) => a.durationMs ?? 0))
+  return n.attempts.map((a) => ({
     id: a.id,
     number: a.number,
     max: a.max,
     state: attemptState(a, run),
     nodeRunId: a.nodeRunId,
     reason: a.check?.reason || undefined,
-    durationMs: durations[i],
-    share: (durations[i] ?? 0) / longest,
+    durationMs: a.durationMs,
+    share: (a.durationMs ?? 0) / longest,
   }))
 }
 
