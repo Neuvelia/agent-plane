@@ -919,6 +919,8 @@ features:
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsALiveAndAKilledRun"
           - "internal/app/cleanup/verdict_test.go::TestOnlyAFinishedRunWithNothingAliveIsRemovedFrom"
           - "internal/app/cleanup/record_test.go::TestRecordHoldsEveryCommitAndPathTheLogRecords"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesRemovesALeftoverGoldenWorktreeOnlyWhenAsked"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesKeepsALeftoverGoldenWorktreeThatItsRunCannotProve"
       - id: F3.1-AC5
         text: "A worktree with changes or commits held nowhere else, and a ref whose commit no ref outside refs/tarmind contains, are removed only with `--include-unintegrated`."
         status: met
@@ -928,6 +930,7 @@ features:
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesKeepsEveryKindOfContentUntilAsked"
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesDoesNotCountAReplacementAsAHolder"
           - "internal/app/cleanup/verdict_test.go::TestContentHeldNowhereElseNeedsTheFlag"
+          - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesRemovesALeftoverGoldenWorktreeOnlyWhenAsked"
       - id: F3.1-AC6
         text: "A locked, moved, replaced or changed worktree, and a ref that is checked out, symbolic, moved or of an unexpected name, are kept; nothing else of the user is touched."
         status: met
@@ -4101,6 +4104,10 @@ features:
           - "internal/worktree/golden_test.go::TestApplyPatchChangesOnlyTheFilesOfItsWorktree"
           - "internal/worktree/golden_test.go::TestApplyPatchRefusesWithoutShowingThePatch"
           - "cmd/tarmind/baseline_test.go::TestCLIGoldenPatchExitCodeAndRunsShow"
+          - "internal/runtime/golden_test.go::TestGoldenCheckThatCannotStartIsUnproven"
+          - "internal/runtime/golden_test.go::TestGoldenCheckThatThePolicyRefusesBlocksTheNode"
+          - "internal/runtime/golden_test.go::TestGoldenProofOfAnIsolatedNodeStartsFromTheBaseOfTheRun"
+          - "internal/worktree/golden_test.go::TestPreflightGoldenRefusesSubmodules"
       - id: F1.4c-AC5
         text: "Without a baseline the F1.4b tests pass unchanged and the semantic hash is identical."
         status: met
