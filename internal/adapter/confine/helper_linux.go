@@ -60,6 +60,9 @@ func becomeCommand(status *os.File) error {
 	if err != nil {
 		return err
 	}
+	if err := errors.Join(checkStandardStreams(), detachTerminal()); err != nil {
+		return err
+	}
 	runtime.LockOSThread() // the restriction holds for this thread and what it executes
 	if err := restrictWrites(grants); err != nil {
 		return err

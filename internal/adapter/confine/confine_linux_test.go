@@ -18,6 +18,7 @@ import (
 // The test binary is the helper, as the tarmind binary is in production.
 func TestMain(m *testing.M) {
 	RunHelper()
+	playRole(os.Getenv(roleVariable))
 	os.Exit(m.Run())
 }
 
@@ -321,5 +322,48 @@ func TestStatusTellsAnUnconfinedLaunchFromAFailedExec(t *testing.T) {
 		if (err != nil) != want.failed || confined != want.confined {
 			t.Errorf("parseStatus(%q) = %v, %v", status, confined, err)
 		}
+	}
+}
+
+// The command starts in another directory than the runner, so a relative
+// temporary directory of the runner must not reach it as it is.
+func TestScratchDirectoryOfARelativeTMPDIRIsReachable(t *testing.T) {
+	requireLandlock(t)
+	runner := t.TempDir()
+	if err := os.Mkdir(filepath.Join(runner, "tmp"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	t.Chdir(runner)
+	t.Setenv("TMPDIR", "tmp")
+	got := runConfined(t, root, nil, nil, "sh", "-c", `case "$TMPDIR" in /*) echo x > "$TMPDIR/a";; *) exit 9;; esac`)
+	if got.await != nil || got.err != nil {
+		t.Fatalf("await %v, run %v, output %s", got.await, got.err, got.output)
+	}
+}
+
+func TestMissingTemporaryDirectoryIsToldWithoutItsPath(t *testing.T) {
+	requireLandlock(t)
+	missing := filepath.Join(t.TempDir(), "private-name")
+	t.Setenv("TMPDIR", missing)
+	root := resolvedPath(t, t.TempDir())
+	command := exec.Command("/bin/true")
+	command.Dir = root
+	_, err := Confine(command, root, nil)
+	if err == nil || strings.Contains(err.Error(), "private-name") || !strings.Contains(err.Error(), "TMPDIR") {
+		t.Fatalf("err = %v, want a fixed text that names TMPDIR only", err)
+	}
+}
+
+// A device node in a granted directory would lead to the disk behind it.
+func TestConfinedCommandCannotMakeADevice(t *testing.T) {
+	requireLandlock(t)
+	if !administers(t) {
+		t.Skip("only an administrator can make a device node anywhere")
+	}
+	root := t.TempDir()
+	got := runConfined(t, root, []string{"."}, []string{"PATH=" + os.Getenv("PATH")}, "sh", "-c", "mkfifo pipe && ! mknod disk b 7 99 && ! mknod tty c 5 0")
+	if got.await != nil || got.err != nil || exists(filepath.Join(root, "disk")) || exists(filepath.Join(root, "tty")) {
+		t.Fatalf("await %v, run %v, output %s", got.await, got.err, got.output)
 	}
 }

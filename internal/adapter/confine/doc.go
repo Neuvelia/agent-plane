@@ -11,9 +11,17 @@
 // affect the helper before the restriction is in place.
 //
 // The restriction covers creating, writing, truncating, renaming, linking and
-// removing files. It does not cover reading, the network, file metadata (mode,
-// owner, times) or a program outside the node's own processes that is asked to
-// write on its behalf.
+// removing files. The helper also gives up the controlling terminal, and from
+// Landlock version 5 the kernel refuses commands to devices, so the command
+// cannot type into the user's shell.
+//
+// It does not cover reading, the network, file metadata (mode, owner, times,
+// extended attributes, the flags of chattr), signals to the user's other
+// processes, the runner included, or a program outside the node's own processes
+// that is asked to act on its behalf (tmux, Docker, the user's systemd). A bind
+// mount or hard link inside a granted directory leads outside, and a granted
+// repository root includes .git and its hooks. Before version 5 a command with
+// CAP_SYS_ADMIN can still type into a terminal it opens by name.
 //
 // It is imported by the composition root alone, as hostprobe is.
 package confine

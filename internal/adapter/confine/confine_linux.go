@@ -83,9 +83,9 @@ func (s *Start) openPipes() error {
 // scratch directory and every granted directory. Nothing is created below root
 // until every directory that exists has been accepted.
 func (s *Start) openDirectories(cwd, root string, directories []string) error {
-	base, err := os.MkdirTemp("", "tarmind-node-")
+	base, err := makeBase()
 	if err != nil {
-		return fmt.Errorf("create the scratch directory: %w", err)
+		return err
 	}
 	s.base = base
 	own, err := unix.Open(base, directoryFlags|unix.O_NOFOLLOW, 0)
@@ -108,6 +108,23 @@ func (s *Start) openDirectories(cwd, root string, directories []string) error {
 	}
 	return s.grant(resolved, directories)
 }
+
+// makeBase makes the private directory. Its path is absolute, because the command
+// gets it in TMPDIR and starts in another directory than the runner. The error
+// is shown with the node, so it does not quote a path of the runner.
+func makeBase() (string, error) {
+	parent, err := filepath.Abs(os.TempDir())
+	if err != nil {
+		return "", errNoScratch
+	}
+	base, err := os.MkdirTemp(parent, "tarmind-node-")
+	if err != nil {
+		return "", errNoScratch
+	}
+	return base, nil
+}
+
+var errNoScratch = errors.New("the scratch directory cannot be created; check that the runner's TMPDIR names a directory it can write to")
 
 func (s *Start) grant(root int, directories []string) error {
 	for _, directory := range directories {
