@@ -12,12 +12,29 @@ make build
 ./bin/tarmind version    # 0.0.0-dev
 ```
 
-Stamp a version at link time:
+Stamp a version, the commit and the build date at link time:
 
 ```bash
-go build -trimpath -ldflags "-X github.com/Neuvelia/tarmind/internal/version.current=1.2.3" -o bin/tarmind ./cmd/tarmind
-./bin/tarmind version    # 1.2.3
+ldflags="$(go run ./scripts/versionstamp 1.2.3)" &&
+  go build -trimpath -ldflags "$ldflags" -o bin/tarmind ./cmd/tarmind
+./bin/tarmind version
 ```
+
+```text
+1.2.3
+commit: 0123456789abcdef0123456789abcdef01234567
+date: 2026-12-29T10:11:12Z
+```
+
+- The first line is always the bare version. Scripts and the packaged desktop app compare that line only.
+- `commit` is the full commit ID. It ends in `-dirty` when the work tree had changed, staged or untracked
+  files; ignored files do not count. Do not publish such a build.
+- `date` is in UTC. It is the time of the commit, or `SOURCE_DATE_EPOCH` when that is set, not the time of
+  the build, so building a commit again gives the same value.
+- A line is left out when its value was not stamped. Outside a Git checkout, such as in an unpacked source
+  archive, `versionstamp` stamps the version, and the date only from `SOURCE_DATE_EPOCH`.
+
+`make desktop-package` stamps its engine this way. `make build` and a plain `go build` stamp nothing.
 
 On an Apple silicon Mac, build the unsigned desktop package for local use:
 
@@ -39,7 +56,6 @@ cd desktop && npm ci --ignore-scripts && npm run notices
 - A workflow that turns a `v*` tag into a draft GitHub Release, with release notes that state the limits
   of REL1 requirement 11.
 - CLI archives for Linux and macOS, `SHA256SUMS`, build provenance and a reproducibility check.
-- `version` output with commit and build date.
 - macOS x64 or universal and Linux `AppImage` and `.deb` packages.
 - Developer ID signing and notarization.
 - `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and the font licenses inside the packages, and a check that

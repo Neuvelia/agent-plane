@@ -94,8 +94,9 @@ var openFields = map[string]string{
 	"editBody.ops": "ADR-0020 edit ops, decoded and validated by internal/adapter/yamlgraph/edit; set_config edits in-memory text, never writes or runs",
 }
 
-// decodeHelpers are the only functions allowed to decode a request body.
-var decodeHelpers = []string{"readJSON", "readJSONLimit", "readOptionalEmptyObject"}
+// decodeHelpers are the only functions allowed to decode a request body;
+// decodeSingleJSON is the decoder the three readers share.
+var decodeHelpers = []string{"decodeSingleJSON", "readJSON", "readJSONLimit", "readOptionalEmptyObject"}
 
 // parsePackageSources parses the non-test Go files of this package.
 func parsePackageSources(t *testing.T) []*ast.File {
@@ -247,7 +248,7 @@ func sortedKeys(set map[string]bool) []string {
 
 // decodingFunctions returns the sorted names of the functions that call a
 // Decode or Unmarshal method (edit.Decode excepted: it parses edit operations
-// from an already-read field, not a request body).
+// from an already-read field, not a request body) or decodeSingleJSON.
 func decodingFunctions(files []*ast.File) []string {
 	set := map[string]bool{}
 	for _, f := range files {
@@ -268,6 +269,9 @@ func decodingFunctions(files []*ast.File) []string {
 }
 
 func isBodyDecodeCall(call *ast.CallExpr) bool {
+	if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "decodeSingleJSON" {
+		return true
+	}
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || (sel.Sel.Name != "Decode" && sel.Sel.Name != "Unmarshal") {
 		return false

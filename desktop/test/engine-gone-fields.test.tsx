@@ -287,7 +287,9 @@ describe('leaving a graph with text in a field', () => {
     request.mockClear()
     await run(() => g.save())
     expect(g.error?.message).toBe('this graph is no longer connected to its file.')
-    await run(() => g.saveAndRun([]))
+    let ready: unknown
+    await run(async () => (ready = await g.prepareRun()))
+    expect(ready).toBeNull()
     expect(request.mock.calls.filter(([, path]) => path === '/graphs/save' || path === '/runs')).toEqual([])
   })
 })

@@ -258,7 +258,9 @@ could not be read: enforce mode blocks the node (`outcome: blocked`, a red
 `execution_policy` Check Result, failure kind `policy_blocked`), audit mode records
 it (`outcome: recorded`); its evidence is empty. A window closed unread after its node
 ended gives the same violation after `node_finished`, with no red `execution_policy`
-Check Result and an unchanged failure kind (#455 decision 2 = A). A reader rejects both
+Check Result and an unchanged failure kind (#455 decision 2 = A). Enforce preflight refuses
+a node that holds a secret where the window could not open: `policy_unenforceable`, no
+events (#455 decision 1 = A). A reader rejects both
 values below schema 24.
 
 Schema 25 (ADR-0091, F3.4, #533) adds `run_interrupted {reason: hangup}`: the live

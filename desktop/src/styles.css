@@ -406,7 +406,8 @@ main:focus{outline:none}
 /* Only the list scrolls: the choices and the buttons stay in view under it. */
 .picker[open],.picker form{display:flex;flex-direction:column;min-height:0}
 .picker::backdrop{background:var(--scrim)}
-.picker h2{margin:0 0 var(--space-4);font-size:18px}
+.picker>h2,.picker form>h2{margin:0 0 var(--space-4);font-size:18px;overflow-wrap:anywhere}
+.picker>p{margin:0}
 .picker-scroll{flex:1 1 auto;min-height:96px;overflow:auto;margin:var(--space-8) 0;padding:2px}
 .picker-list{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
 .picker-other summary{cursor:pointer;padding:var(--space-8) var(--space-10);color:var(--muted)}
@@ -889,6 +890,9 @@ main:has(>.nr){padding:0}
 .perm-blockers ul{margin:4px 0 0;padding-left:18px;overflow-wrap:anywhere}
 .perm-details summary{cursor:pointer;color:var(--muted)}
 .perm-step{display:grid;gap:6px;padding-top:var(--space-12)}
+.run-panel>h2{align-self:flex-start;max-width:100%;margin-bottom:var(--space-8)}
+.run-panel-body{margin-inline:-2px;display:grid;gap:var(--space-12);align-content:start}
+.run-panel-head{margin:0;font-size:15px;font-weight:600}
 .perm-step h3{margin:0;font-size:var(--type-small-size);font-weight:600}
 /* F3.3a: the Resume control of an interrupted run, in the Inbox and the inspector. */
 .run-resume{display:flex;flex-direction:column;gap:var(--space-8);font-size:var(--type-small-size)}

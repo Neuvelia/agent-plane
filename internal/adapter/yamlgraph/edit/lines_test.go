@@ -1,10 +1,13 @@
 package edit
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
+
+	"go.yaml.in/yaml/v3"
 )
 
 const linesGraph = `# header
@@ -97,7 +100,7 @@ func TestParseErrorColumnComesFromTheFailingNodeNotFromTheMessage(t *testing.T) 
 		if got := ParseErrorLine(err.Error()); got != tc.line {
 			t.Errorf("%s: line %d, want %d (%v)", name, got, tc.line, err)
 		}
-		if got := ParseErrorColumn([]byte(tc.text), err.Error()); got != tc.col {
+		if got := ParseErrorColumn([]byte(tc.text), err); got != tc.col {
 			t.Errorf("%s: column %d, want %d (%v)", name, got, tc.col, err)
 		}
 	}
@@ -105,20 +108,23 @@ func TestParseErrorColumnComesFromTheFailingNodeNotFromTheMessage(t *testing.T) 
 
 func TestParseErrorLineAndColumnComeFromTheFirstEntry(t *testing.T) {
 	text := []byte("schema_version: 0\nid: g\nnodes:\n  a:\n    type: shell\n    first: 1\nsecond: 2\n")
-	message := "yaml: unmarshal errors:\n  line 6: field first not found in type graph.Definition\n  line 7: field second not found in type graph.Definition"
-	if got := ParseErrorLine(message); got != 6 {
+	err := &yaml.TypeError{Errors: []string{
+		"line 6: field first not found in type graph.Definition",
+		"line 7: field second not found in type graph.Definition",
+	}}
+	if got := ParseErrorLine(err.Error()); got != 6 {
 		t.Errorf("line %d, want 6", got)
 	}
-	if got := ParseErrorColumn(text, message); got != 5 {
+	if got := ParseErrorColumn(text, err); got != 5 {
 		t.Errorf("column %d, want 5 (the line 6 entry; the line 7 entry is at column 1)", got)
 	}
 }
 
 func TestParseErrorColumnIsZeroWhenThereIsNothingToLocate(t *testing.T) {
-	if got := ParseErrorColumn([]byte("a: 1"), "parse graph definition: schema_version is required"); got != 0 {
+	if got := ParseErrorColumn([]byte("a: 1"), errors.New("parse graph definition: schema_version is required")); got != 0 {
 		t.Errorf("a message without a line has no column: %d", got)
 	}
-	if got := ParseErrorColumn([]byte("id: ["), "yaml: line 1: field id not found in type x"); got != 0 {
+	if got := ParseErrorColumn([]byte("id: ["), &yaml.TypeError{Errors: []string{"line 1: field id not found in type x"}}); got != 0 {
 		t.Errorf("text that does not parse has no tree: %d", got)
 	}
 }

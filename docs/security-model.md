@@ -44,7 +44,13 @@ Agent grants are not implemented. The execution policy (F3.9a) refuses some laun
 `docs/graph-spec.md`; it is not a sandbox either.
 
 A node's `shell` and `commands` policy governs the command the runner starts for it, including its loop's
-`test_command` Gate; it does not confine what that process does or starts. A `test_command` Gate runs in the
+`test_command` Gate; it does not confine what that process does or starts. In enforce mode on Linux, `paths.write` of a
+Shell node does confine where that command and its descendants write (F3.9b T8, ADR-0094), and gives them no
+terminal. It confines nothing else: they still read everything the user can read, reach the network, signal the user's
+other processes (the runner included), change flags of the user's files as `chattr` does, and ask a service to act for
+them, such as tmux, Docker or the user's systemd. A bind mount or hard link inside an allowed folder leads outside, and
+`./` at a repository root includes `.git`, whose hooks a later `git` command runs. With Landlock version 3 or 4, a step
+with `CAP_SYS_ADMIN` can still type into a terminal. A `test_command` Gate runs in the
 workspace its node wrote, so it is evidence only as far as the node could not change the check
 (F1.4b, "Security / trust considerations").
 
@@ -90,7 +96,9 @@ characters (such as C1 and bidirectional controls) unescaped. A line break is ke
 that reads like a message of the CLI. A character device that is not a terminal is treated as one.
 
 This covers only what the CLI itself prints. It does not confine a node: a node process can still open the terminal
-directly (for example `/dev/tty`) and write control characters to it. A Windows terminal that gives the program a pipe
+directly (for example `/dev/tty`), write control characters to it and, where the kernel allows it, type a command into
+the user's shell. The exception is a Shell node whose `paths.write` enforce mode holds (ADR-0094): it has no controlling
+terminal and can write to none. A Windows terminal that gives the program a pipe
 instead of a console (Git Bash or mintty without ConPTY) is not recognised as a terminal, so its output is not
 escaped; this case is not tested.
 

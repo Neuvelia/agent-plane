@@ -15,6 +15,7 @@ it and reaches Git only through `gitstate.Run`.
 | --- | --- |
 | Start, Wait, idempotent Terminate, the `Prepare` hook | `proctree.go` |
 | `Policy`, `Outcome`, `Method`, `LeakError` | `policy.go` |
+| `WithEscalation`/`EscalationFrom`: the owner of a context ends the grace (server stop); `Policy.Under(ctx)` applies it in `gitstate.Run`, the capability probe and `cliproc.Run` | `escalate.go` |
 | Unix process group, request, grace, force, verify | `proctree_unix.go` |
 | Exact leaked-member count and per-thread liveness (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
 | Host, process identity, group members (ADR-0083 decision 3) | `identity.go`, `identity_linux.go`, `procfs_linux.go` (mounts, last process id), `identity_darwin.go`, `identity_unix.go`, `identity_other.go` |

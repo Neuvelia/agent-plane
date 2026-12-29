@@ -48,8 +48,13 @@ func grantedNode(id string) string {
 	return "  " + id + ":\n    type: shell\n    config: {command: /bin/true, secret_env: {GH_TOKEN: gh_token}}\n"
 }
 
+// runWorkspace runs def over fake ports. With nil trees the runner's own
+// directory, where grantedNode works, is a Git work tree.
 func runWorkspace(t *testing.T, def *graph.Definition, exec runtime.Executor, scanner runtime.WorkspaceScanner, trees namedWorkTrees) scanRun {
 	t.Helper()
+	if trees == nil {
+		trees = namedWorkTrees{"": true}
+	}
 	var sink []events.Event
 	options := deliveryOptions(tokenResolver{}, &sink)
 	options.WorkspaceScanner = scanner
@@ -209,7 +214,7 @@ func TestSecretInSharedWorkspaceBlocksEveryGrantHolderInTheWindow(t *testing.T) 
 	var sink []events.Event
 	options := deliveryOptions(tokenResolver{}, &sink)
 	options.WorkspaceScanner, options.MaxConcurrency = workspace, 2
-	options.Policy = runtime.PolicyOptions{Paths: absoluteRoots{}}
+	options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, WorkTrees: everyWorkTree{}, Paths: absoluteRoots{}}
 	result, err := runtime.Run(context.Background(), def, nil, pair, options)
 	if err != nil {
 		t.Fatal(err)

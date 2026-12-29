@@ -117,6 +117,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		awaitInputEnd(serveCtx, stdin, wait)
 		cancel(run.CancelCause{Reason: run.CancelInterrupt})
 	}()
+	checks := newGitChecks() // shared by every request; runs do not use it
 	server := &api.Server{
 		Token: token, Store: runStore, Hub: api.NewHub(),
 		MaxConcurrency:     *concurrency,
@@ -126,11 +127,12 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		DrainBound:         term.drainBound(),
 		Capabilities:       &capability.Service{Detect: serveCapabilityDetector(serveAgents.bins, adapters, *concurrency).Detect},
 		ValidateRepository: gitstate.CanonicalWorkspace,
-		WorkspaceCount:     countWorkspace,
-		Permissions:        permissionsPreview(policyMode),
+		WorkspaceCount:     checks.limitCount(countWorkspace),
+		Permissions:        permissionsPreview(policyMode, checks),
+		Escalate:           term.escalate,
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
-	config := serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, policyMode: policyMode, warnings: stderr}
+	config := serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, server: server, policyMode: policyMode, warnings: stderr}
 	server.Start, server.Resume = starter(runStore, config), resumer(runStore, config)
 	server.Resumability = resumability(runStore)
 	if onServe != nil {
@@ -210,6 +212,8 @@ type serveRunOptions struct {
 	// registered reads the sidecar's registered repository set (ADR-0063); nil
 	// means an empty set, so every Agent graph is refused.
 	registered registeredRoots
+	// server owns the processes a run start leaves to it; nil owns none.
+	server *api.Server
 	// policyMode is --policy-mode, the runner's mode for every run this
 	// sidecar starts; a graph can raise it, never lower it (owner decision N3
 	// of #376). Served runs show no report: the desktop view is F3.9c.
@@ -262,7 +266,8 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		}
 		// ADR-0060 decision 4: the Agent checks 4.1 to 4.4 run here, in order,
 		// before the store writer exists.
-		if err := beginAgentStart(ctx, def, agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}); err != nil {
+		checks := agentStartChecks{redacted: config.redactEnv, roots: config.registered, adapters: config.agents}
+		if err := config.server.OwnChecks(ctx, func(owned context.Context) error { return beginAgentStart(owned, def, checks) }); err != nil {
 			return err
 		}
 		writer := openPersister(runStore, graphBytes)
@@ -278,7 +283,9 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			}
 			return persist(e)
 		}
-		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), RunMetadata: runMetadataFor(graphPath), TimeLimits: config.term.limits(), CancelHandle: request.Cancel}
+		opts := runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}, MaxConcurrency: config.runConcurrency(request), LogRedactions: config.redactions, RecordValues: config.recordValues, Decisions: decisions, Persist: sink, SecretResolver: secretResolver(), TimeLimits: config.term.limits(), CancelHandle: request.Cancel}
+		opts.RunMetadata = config.server.OwnMetadata(runMetadataFor(graphPath))
+		opts.OwnPreflight = config.server.OwnWork
 		if config.resumable != nil {
 			manifest, err := config.launchSettings(graphPath).manifest()
 			if err != nil {

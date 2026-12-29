@@ -35,7 +35,7 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 	if validation.HasErrors() {
 		return invalidGraphResult("graph permissions", def.ID, validation.Diagnostics, *jsonMode, stdout, stderr)
 	}
-	report, _, err := buildPermissions(ctx, def, graph.PolicyModeAudit)
+	report, _, err := buildPermissions(ctx, def, graph.PolicyModeAudit, gitWorkTrees{})
 	if err != nil {
 		return commandError("graph permissions", "error", "graph", err, nil, *jsonMode, stdout, stderr, exitGraph)
 	}
@@ -58,11 +58,11 @@ const previewWorkTreeBudget = 5 * time.Second
 // buildPermissions is the permissions report of this machine in the effective
 // mode of runner and graph, after the run preflight's admission step, with the
 // faults that would stop such a run. `graph permissions` and the serve route use
-// it.
-func buildPermissions(ctx context.Context, def *graph.Definition, runner graph.PolicyMode) (permissions.Report, []permissions.Fault, error) {
+// it; prober answers its Git questions.
+func buildPermissions(ctx context.Context, def *graph.Definition, runner graph.PolicyMode, prober permissions.WorkTreeProber) (permissions.Report, []permissions.Fault, error) {
 	report, err := permissions.BuildForRunner(def, runner, permissions.Machine{
 		Facts: permissions.ProbeFacts(ctx, hostprobe.Host{}), Mechanisms: builtMechanisms(),
-		WorkTrees: observeWorkTreesWithin(ctx, previewWorkTreeBudget, def, gitWorkTrees{}),
+		WorkTrees: observeWorkTreesWithin(ctx, previewWorkTreeBudget, def, prober),
 	})
 	if err != nil {
 		return permissions.Report{}, nil, err
@@ -80,9 +80,11 @@ func observeWorkTreesWithin(ctx context.Context, budget time.Duration, def *grap
 
 // permissionsPreview answers POST /graphs/permissions (F3.9c) for a server in
 // the given --policy-mode: a request can raise the mode and never lower it.
-func permissionsPreview(server graph.PolicyMode) api.PermissionsFunc {
+// Its Git questions take their turn in checks.
+func permissionsPreview(server graph.PolicyMode, checks gitChecks) api.PermissionsFunc {
+	prober := limitedWorkTrees{checks: checks, prober: gitWorkTrees{}}
 	return func(ctx context.Context, def *graph.Definition, requested graph.PolicyMode) (api.PermissionsPreview, error) {
-		report, blockers, err := buildPermissions(ctx, def, graph.EffectiveMode(server, requested))
+		report, blockers, err := buildPermissions(ctx, def, graph.EffectiveMode(server, requested), prober)
 		if err != nil {
 			return api.PermissionsPreview{}, err
 		}
@@ -104,10 +106,11 @@ func permissionsPreview(server graph.PolicyMode) api.PermissionsFunc {
 // policy_blocked (F3.9a T6a; owner decisions D2=A of #376 and #407).
 // AgentWorktreeIntegrationChecks is set because the runtime checks an isolated
 // Agent's changes and worktree.Manager.Integrate refuses an out-of-scope one
-// (F3.9a T7; owner decision 2026-12-22 on PR #401). F3.9b adds the kernel
-// mechanisms.
+// (F3.9a T7; owner decision 2026-12-22 on PR #401). ShellWriteConfinement is set
+// because nodeExecutor gives the Shell launcher the Landlock helper that main
+// answers (F3.9b T8, ADR-0094).
 func builtMechanisms() permissions.Mechanisms {
-	return permissions.Mechanisms{ShellLauncherChecks: true, AgentWorktreeIntegrationChecks: true}
+	return permissions.Mechanisms{ShellLauncherChecks: true, AgentWorktreeIntegrationChecks: true, ShellWriteConfinement: true}
 }
 
 // policyModeFlag registers --policy-mode (F3.9 requirement 4): the runner's

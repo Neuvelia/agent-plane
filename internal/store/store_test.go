@@ -564,7 +564,22 @@ func TestReadOfARunWhoseGraphSnapshotIsGoneReportsItWithoutPanicking(t *testing.
 	if err := os.Remove(filepath.Join(s.Dir, runA, "graph.yaml")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Read(runA); err == nil || !strings.Contains(err.Error(), "read graph snapshot") {
+	if _, err := s.Read(runA); err == nil || errors.Is(err, ErrNoRun) || !strings.Contains(err.Error(), "read graph snapshot") {
 		t.Fatalf("a missing snapshot must be a read error, got %v", err)
+	}
+}
+
+func TestReadOfAnUnknownRunIsErrNoRun(t *testing.T) {
+	dir := t.TempDir()
+	for _, s := range []Store{{Dir: dir}, {Dir: filepath.Join(dir, "missing")}} {
+		if _, err := s.Read(runA); !errors.Is(err, ErrNoRun) || !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("store %s: %v", s.Dir, err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, runA), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Store{Dir: dir}).Read(runA); err == nil || errors.Is(err, ErrNoRun) {
+		t.Errorf("an empty run directory: %v", err)
 	}
 }

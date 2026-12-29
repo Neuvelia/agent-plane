@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Tarmind version
-      description: Output of `tarmind version`. A source build prints 0.0.0-dev, so add the commit.
+      description: Output of `tarmind version`. A source build prints only 0.0.0-dev, so add the commit.
       placeholder: 0.0.0-dev, commit c6644b4
     validations:
       required: true

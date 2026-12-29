@@ -7,6 +7,7 @@ package permissions
 
 import (
 	"context"
+	"strings"
 	"sync"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -22,7 +23,8 @@ const (
 // Facts are what the machine can do, as reported by a Prober. The zero value
 // means nothing is available, which is also what a failing probe yields.
 type Facts struct {
-	// Landlock is true when the kernel offers Landlock filesystem rules.
+	// Landlock is true when the kernel offers the Landlock filesystem rules the
+	// confinement needs (confine.MinimumABI).
 	Landlock bool
 	// UserNamespaces is true when unprivileged user and network namespaces work.
 	UserNamespaces bool
@@ -43,8 +45,8 @@ type Prober interface {
 // `shell: off` and `commands` to the launcher T5 built in internal/shell
 // (owner decision D2=A of #376, 2026-12-21, and D2=A of #407, 2026-12-22); T7 sets AgentWorktreeIntegrationChecks together with the
 // integration refusal of an isolated Agent's out-of-scope change (owner
-// decision 2026-12-22 on PR #401, the same rule for Agent writes); F3.9b adds
-// the Landlock helper and the namespaces, and each flips one field.
+// decision 2026-12-22 on PR #401, the same rule for Agent writes); F3.9b T8 sets
+// ShellWriteConfinement with the Landlock helper, and T9 adds the namespaces.
 type Mechanisms struct {
 	ShellLauncherChecks            bool
 	ShellWriteConfinement          bool
@@ -61,6 +63,16 @@ type Machine struct {
 	// WorkTrees holds the IDs of the Shell and Agent nodes whose root is a Git
 	// work tree (ObserveWorkTrees). An absent node is unobserved.
 	WorkTrees map[string]bool
+	// Idle lists the nodes a resume keeps: they do not execute, so their secret
+	// is not delivered and needs no scan.
+	Idle []string
+}
+
+// observes reports whether Git evidence is expected to show what node id
+// changed. Where it is not, the node's scan window cannot open (F3.8
+// requirement 13).
+func (m Machine) observes(id string) bool {
+	return m.Facts.GitEvidence && m.WorkTrees[id]
 }
 
 // WorkTreeProber tells whether F1.8 Git evidence can observe the writes made
@@ -68,7 +80,8 @@ type Machine struct {
 type WorkTreeProber interface {
 	// WorkTreeRoot reports whether dir, resolved against the runner's working
 	// directory and through symbolic links, is the root of a non-bare Git work
-	// tree with a commit, as F1.8 resolves a workspace; a subdirectory is not.
+	// tree with a commit, as F1.8 resolves a workspace, whose index Git evidence
+	// can capture (no submodule, no unresolved merge); a subdirectory is not.
 	// An empty dir is the runner's working directory. Any failure is false.
 	WorkTreeRoot(ctx context.Context, dir string) bool
 }
@@ -156,12 +169,15 @@ func ProbeFacts(ctx context.Context, prober Prober) Facts {
 
 // subject is one node as the decision table sees it.
 type subject struct {
-	nodeType  string
-	mode      string // the effective mode: audit or enforce
-	worktree  bool   // Agent with isolation: worktree
-	workTree  bool   // the node's writes land in a Git work tree F1.8 can read
-	facts     Facts
-	mechanism Mechanisms
+	nodeType string
+	mode     string // the effective mode: audit or enforce
+	worktree bool   // Agent with isolation: worktree
+	workTree bool   // the node's writes land in a Git work tree F1.8 can read
+	// confinable is true for a Shell node whose paths.write the kernel can hold
+	// exactly (confinableWrites).
+	confinable bool
+	facts      Facts
+	mechanism  Mechanisms
 }
 
 // state is the enforcement state of one requested permission on this machine,
@@ -177,7 +193,7 @@ func (s subject) state(permission string) string {
 		}
 		return events.PolicyStateUnenforceable // a build without the launcher check (D2=A of #376 and #407)
 	case events.PolicyPermissionPathsWrite:
-		if s.mechanism.ShellWriteConfinement && s.facts.Landlock {
+		if s.mode == events.PolicyModeEnforce && s.mechanism.ShellWriteConfinement && s.facts.Landlock && s.confinable {
 			return events.PolicyStatePrevented
 		}
 		return s.unconfined(s.afterTheFact())
@@ -187,6 +203,23 @@ func (s subject) state(permission string) string {
 		}
 		return s.unconfined(events.PolicyStateUnobserved) // nothing sees a connection
 	}
+}
+
+// confinableWrites reports whether the kernel can hold exactly what a Shell node
+// requests (ADR-0094): every pattern names a directory, because a rule for one
+// file could not let the node create or replace it; the node works in its own
+// cwd, since the patterns of an isolated node start at its worktree; and no
+// test_command Gate runs a second command that nothing would confine.
+func confinableWrites(node graph.NodeDefinition, writes graph.PathSet) bool {
+	if node.Config["isolation"] == "worktree" || node.Loop != nil && node.Loop.Gate.Config["kind"] == "test_command" {
+		return false
+	}
+	for _, rule := range writes.Rules {
+		if !strings.HasSuffix(rule, "/") {
+			return false
+		}
+	}
+	return true
 }
 
 // unconfined is the state of a Shell request that nothing prevents: enforce

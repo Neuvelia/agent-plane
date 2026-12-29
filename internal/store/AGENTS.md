@@ -49,7 +49,8 @@ it does not execute graphs or define event payloads.
   marked `truncated` while earlier events remain readable. Mid-log
   corruption is an error. `List` scans directories newest first, skips
   foreign entries, and reports unreadable run directories as `corrupt` with
-  a reason instead of silently dropping them. A finished run is listed from
+  a reason instead of silently dropping them. `Read` answers `ErrNoRun` only when
+  the run directory is absent; a directory that lacks a file is a damaged run. A finished run is listed from
   its `summary.json` without parsing the log, but only while the snapshot names
   the run, describes a complete finished log and its `log_bytes` equals the
   log size; otherwise the log decides and the snapshot is rewritten best effort
