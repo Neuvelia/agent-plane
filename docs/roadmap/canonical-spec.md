@@ -88,7 +88,7 @@ tarmind version
 
 Every event carries:
 
-- `event_schema_version` (currently **25**, ADR-0091), `type`, timestamp and `sequence`
+- `event_schema_version` (currently **26**, ADR-0093), `type`, timestamp and `sequence`
   (monotonic per run);
 - `run_id`, `node_run_id` and `attempt_id` where relevant;
 - `graph_version`;
@@ -259,6 +259,8 @@ ending it. It is run-scoped, names no node, stands in place of the run-scoped
 `cancel_requested` and never follows `run_finished`. The run status stays derived
 (`interrupted`), and a resume ignores the event. A reader rejects it below schema 25
 and with any other reason.
+
+From schema 26 `attempt_finished` may carry `duration_ms`, the attempt's own time (ADR-0093).
 
 ## 4. Graph format (ADR-0033)
 

@@ -236,6 +236,9 @@ func TestUnloggedRetryDurationEndsWithTheLastAttempt(t *testing.T) {
 				t.Fatalf("persist error %v", result.PersistError)
 			}
 			wantNode(t, result, "work", "failed", 2*time.Second)
+			if lost.kind == events.AttemptStarted {
+				wantAttempts(t, result, 2*time.Second, 0)
+			}
 			wantNode(t, result, "peer", "succeeded", 7*time.Second)
 		})
 	}

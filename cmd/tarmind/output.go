@@ -99,7 +99,11 @@ func (r *eventRenderer) Event(event events.Event) error {
 			return err
 		}
 		p := event.Payload.(events.AttemptFinishedPayload)
-		_, err := fmt.Fprintf(r.stderr, "%s attempt %s: %s\n", event.NodeID, event.AttemptID, p.Outcome)
+		text := p.Outcome
+		if p.DurationMS != nil {
+			text = fmt.Sprintf("%s %dms", text, *p.DurationMS)
+		}
+		_, err := fmt.Fprintf(r.stderr, "%s attempt %s: %s\n", event.NodeID, event.AttemptID, text)
 		return err
 	case events.RunInterrupted:
 		_, err := fmt.Fprintln(r.stderr, interruptedText(event.Payload.(events.RunInterruptedPayload).Reason))

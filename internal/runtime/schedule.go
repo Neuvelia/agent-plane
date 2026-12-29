@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -104,6 +105,7 @@ func newBatchState() batchState {
 		feedbacks: map[string]*run.CorrectionFeedback{},
 		baselines: map[string]*gitstate.Baseline{},
 		diffs:     map[string]DiffSnapshot{},
+		started:   map[string]time.Time{},
 		ladders:   map[string]*tierLadder{},
 		baselined: map[string]bool{},
 	}
