@@ -33,6 +33,11 @@ type release struct {
 // write builds every target into a temporary directory beside out and moves the
 // files into out only when all of them succeeded.
 func (r release) write(ctx context.Context, out string, log io.Writer) (err error) {
+	// The compiler runs in the repository root, so its output path is made absolute.
+	out, err = filepath.Abs(out)
+	if err != nil {
+		return fmt.Errorf("resolve the output directory: %w", err)
+	}
 	if err := requireEmpty(out); err != nil {
 		return err
 	}

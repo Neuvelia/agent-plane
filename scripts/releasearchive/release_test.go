@@ -282,3 +282,24 @@ func TestSmokeScriptPassesOnABuiltArchive(t *testing.T) {
 		t.Fatalf("smoke accepted the wrong version:\n%s", got)
 	}
 }
+
+// The compiler runs in the repository root; a relative output is still meant
+// from the directory the command was started in.
+// roadmap: REL1-AC10
+func TestARelativeOutputIsResolvedFromTheStartingDirectory(t *testing.T) {
+	root, err := filepath.Abs(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := t.TempDir()
+	t.Chdir(start)
+	src := testSource()
+	src.root = root
+	rel := release{version: "1.2.3", source: src, targets: []target{{"linux", "amd64"}}, build: goBuild}
+	if err := rel.write(context.Background(), "dist", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(t, filepath.Join(start, "dist")); len(got) != 2 {
+		t.Fatalf("output = %v, want one archive and SHA256SUMS", got)
+	}
+}
