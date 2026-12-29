@@ -114,9 +114,9 @@ func (m *runMachine) recordUnobservedScan(work *completedNode, permissions []str
 
 // recordUnscannedWindow records the gap of a window that was closed unread
 // after the node had ended (#455 decision 2 = A). The node was not accepted and
-// its failure is settled, so enforce mode records the block without a red
-// execution_policy check and without a change to the failure kind. A node that
-// the policy already blocked gets no second violation.
+// its outcome is settled, failed or cancelled, so enforce mode records the block
+// without a red execution_policy check and without a change to that outcome. A
+// node that the policy already blocked gets no second violation.
 func (m *runMachine) recordUnscannedWindow(id string, permissions []string) {
 	evaluated, ok := m.policy[id]
 	if failure := m.nodes[id].Failure; !ok || failure != nil && failure.Kind == run.FailurePolicyBlocked {
