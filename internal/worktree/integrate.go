@@ -15,11 +15,23 @@ const MaxConflictPaths = 64
 
 // Unit is one unit to integrate.
 type Unit struct {
-	// Commit is the snapshot of the unit, a child of the base commit.
+	// Commit is the snapshot of the unit, a child of the commit its worktree
+	// was created at.
 	Commit string
+	// Base is that commit, the merge base of the unit, when it is a view
+	// (F3.1b); empty means the base commit of the run.
+	Base string
 	// Rules, when set, are the only paths the unit may change (F3.9
 	// requirement 15). Empty rules allow no change; nil restricts nothing.
 	Rules *scope.Rules
+}
+
+// base is the merge base of the unit.
+func (u Unit) base(src Source) string {
+	if u.Base != "" {
+		return u.Base
+	}
+	return src.BaseSHA
 }
 
 // IntegrateResult is the outcome of merging one unit onto the run's tip.
@@ -38,7 +50,7 @@ type IntegrateResult struct {
 }
 
 // Integrate three-way merges the unit's commit onto the commit at tipRef with
-// src.BaseSHA as merge base, using `git merge-tree --write-tree`. That needs no
+// the unit's base (src.BaseSHA unless it has one) as merge base, using `git merge-tree --write-tree`. That needs no
 // working tree or index, so the user's checkout is never involved. recorded is
 // the commit the run last recorded for tipRef, empty when it recorded none and
 // the ref must not exist yet; a ref that is anywhere else is refused. On
@@ -53,6 +65,9 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded stri
 	unitCommit := unit.Commit
 	if err := validateIntegrateInput(src, tipRef, unitCommit, recorded); err != nil {
 		return IntegrateResult{}, err
+	}
+	if unit.Base != "" && !shaPattern.MatchString(unit.Base) {
+		return IntegrateResult{}, fail(CodeInvalidInput, "the base of the unit is not a full commit id", nil)
 	}
 	ctx = src.context(ctx)
 	if err := rejectSymbolicRef(ctx, src, CodeIntegrate, tipRef); err != nil {
@@ -94,11 +109,11 @@ func (*Manager) Integrate(ctx context.Context, src Source, tipRef, recorded stri
 // the unchanged tip.
 func mergeWithinRules(ctx context.Context, src Source, tip string, unit Unit) (tree string, stopped *IntegrateResult, err error) {
 	// Before the merge, so that a unit that also conflicts is refused.
-	refused, err := outOfScope(ctx, src, unit.Rules, src.BaseSHA, unit.Commit)
+	refused, err := outOfScope(ctx, src, unit.Rules, unit.base(src), unit.Commit)
 	if err != nil || len(refused) > 0 {
 		return "", &IntegrateResult{TipCommit: tip, OutOfScope: refused}, err
 	}
-	tree, stopped, err = mergeUnit(ctx, src, tip, unit.Commit)
+	tree, stopped, err = mergeUnit(ctx, src, tip, unit)
 	if err != nil || stopped != nil {
 		return "", stopped, err
 	}
@@ -169,8 +184,8 @@ func readTip(ctx context.Context, src Source, tipRef, recorded string) (tip, exp
 
 // mergeUnit three-way merges the unit onto tip. A conflict is a normal result,
 // not an error: it is returned with an unchanged tip and bounded paths.
-func mergeUnit(ctx context.Context, src Source, tip, unitCommit string) (tree string, conflict *IntegrateResult, err error) {
-	merged, runErr := gitstate.Run(ctx, src.Root, src.stored(), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--merge-base="+src.BaseSHA, tip, unitCommit)
+func mergeUnit(ctx context.Context, src Source, tip string, unit Unit) (tree string, conflict *IntegrateResult, err error) {
+	merged, runErr := gitstate.Run(ctx, src.Root, src.stored(), "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--merge-base="+unit.base(src), tip, unit.Commit)
 	if runErr != nil {
 		if !isGitExit(runErr, 1) {
 			return "", nil, fail(CodeIntegrate, "git could not merge the unit", runErr)
