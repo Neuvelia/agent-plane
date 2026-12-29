@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -17,6 +18,7 @@ import (
 // ParseErrorColumn tests pin the wording.
 const (
 	mismatchWord   = "cannot unmarshal "
+	fieldWord      = "field "
 	mismatchType   = " into "
 	unknownType    = " not found in type "
 	repeatedType   = " already set in type "
@@ -24,65 +26,138 @@ const (
 	collectionKeys = "a list or a mapping as a key"
 )
 
-// place is a node of the document and the way to it from the root.
+// maxNamedLength bounds the bytes of a path or field name in one message: a file
+// can repeat a long name through aliases or in many errors.
+const maxNamedLength = 200
+
+// place is a node of the document and the way to it from the root: the key or
+// the index it stands under in its parent.
 type place struct {
-	node    *yaml.Node
-	parent  *place
-	segment string
-	isKey   bool
+	node   *yaml.Node
+	parent *place
+	key    *yaml.Node
+	index  int
+	isKey  bool
 }
 
-// placeIndex maps the library's rendering of a node to its place. Nodes that
-// render the same share a nil entry: a position is never guessed.
-type placeIndex map[string]*place
+// sighting is the place of the nodes that render as one subject. Two nodes that
+// render the same leave no place: a position is never guessed.
+type sighting struct {
+	place *place
+	seen  bool
+}
 
-func indexPlaces(data []byte) placeIndex {
-	index := placeIndex{}
+func (s *sighting) add(p *place) {
+	if s == nil {
+		return
+	}
+	if s.seen {
+		p = nil
+	}
+	s.place, s.seen = p, true
+}
+
+// fieldSubject is a key by its line and the number of its name. Names are
+// numbered so that a key used through many aliases is read only once.
+type fieldSubject struct{ line, name int }
+
+// placeIndex finds the places of the subjects the library's errors name. Only
+// those are kept, so the index stays small however often a file repeats a key.
+type placeIndex struct {
+	subjects map[string]*sighting
+	fields   map[fieldSubject]*sighting
+	lines    map[int]bool
+	names    map[string]int
+	nameOf   map[*yaml.Node]int
+}
+
+func indexPlaces(data []byte, subjects ...string) *placeIndex {
+	x := &placeIndex{
+		subjects: map[string]*sighting{}, fields: map[fieldSubject]*sighting{}, lines: map[int]bool{},
+		names: map[string]int{}, nameOf: map[*yaml.Node]int{},
+	}
+	for _, subject := range subjects {
+		x.want(subject)
+	}
 	var document yaml.Node
 	if err := yaml.Unmarshal(data, &document); err != nil || len(document.Content) == 0 {
-		return index
+		return x
 	}
-	index.visit(&place{node: document.Content[0]})
-	return index
+	x.visit(&place{node: document.Content[0]})
+	return x
+}
+
+func (x *placeIndex) want(subject string) {
+	if x.subjects[subject] != nil {
+		return
+	}
+	wanted := &sighting{}
+	x.subjects[subject] = wanted
+	head, rest, _ := strings.Cut(subject, ": ")
+	line, err := strconv.Atoi(strings.TrimPrefix(head, "line "))
+	if err != nil {
+		return
+	}
+	x.lines[line] = true
+	if name, isField := strings.CutPrefix(rest, fieldWord); isField {
+		if x.names[name] == 0 {
+			x.names[name] = len(x.names) + 1
+		}
+		x.fields[fieldSubject{line, x.names[name]}] = wanted
+	}
+}
+
+// at is the place of a wanted subject, or nil.
+func (x *placeIndex) at(subject string) *place {
+	if found := x.subjects[subject]; found != nil {
+		return found.place
+	}
+	return nil
 }
 
 // visit does not follow aliases: the library names the line of the anchor.
-func (x placeIndex) visit(p *place) {
+func (x *placeIndex) visit(p *place) {
 	n := p.node
 	if n.Kind == yaml.AliasNode {
 		return
 	}
-	x.add(renderValue(n), p)
+	if x.lines[n.Line] {
+		x.subjects[renderValue(n)].add(p)
+	}
 	if n.Style&yaml.TaggedStyle != 0 && n.Kind == yaml.ScalarNode {
-		x.add(renderTagged(n), p)
+		x.subjects[renderTagged(n)].add(p)
 	}
 	for i, child := range n.Content {
-		next := &place{node: child, parent: p}
-		switch {
-		case n.Kind == yaml.SequenceNode:
-			next.segment = fmt.Sprintf("[%d]", i)
-		case i%2 == 1:
-			next.segment = decodedKey(n.Content[i-1])
-		default:
-			next.isKey = true
+		next := &place{node: child, parent: p, index: i}
+		if n.Kind == yaml.MappingNode {
+			next.isKey = i%2 == 0
+			next.key = n.Content[i-i%2]
+		}
+		if next.isKey {
 			x.addKey(next)
 		}
 		x.visit(next)
 	}
 }
 
-func (x placeIndex) addKey(p *place) {
-	x.add(fmt.Sprintf("line %d: field %s", p.node.Line, decodedKey(p.node)), p)
+func (x *placeIndex) addKey(p *place) {
 	if p.node.Kind == yaml.SequenceNode || p.node.Kind == yaml.MappingNode {
-		x.add(collectionKeys, p)
+		x.subjects[collectionKeys].add(p)
 	}
-}
-
-func (x placeIndex) add(rendering string, p *place) {
-	if _, taken := x[rendering]; taken {
-		p = nil
+	if !x.lines[p.node.Line] || len(x.names) == 0 {
+		return
 	}
-	x[rendering] = p
+	key := resolveAlias(p.node)
+	name, known := x.nameOf[key]
+	if !known {
+		name = x.names[decodedKey(key)]
+		if key.Anchor != "" {
+			x.nameOf[key] = name
+		}
+	}
+	if name != 0 {
+		x.fields[fieldSubject{p.node.Line, name}].add(p)
+	}
 }
 
 // decodedKey is the text the library reads for a key, which is also what it
@@ -122,35 +197,43 @@ func renderTagged(n *yaml.Node) string {
 }
 
 // path is the dotted path of a place, or "" when it cannot be named: the root,
-// a key, a value shared through an anchor (the failing use may be elsewhere),
-// or a key outside the identifier grammar, which may be a pasted secret and is
-// not echoed (F3.8 criterion 18).
+// a key, a value shared through an anchor (the failing use may be elsewhere), a
+// path too long for a message, or a key outside the identifier grammar, which
+// may be a pasted secret and is not echoed (F3.8 criterion 18).
 func (p *place) path() string {
 	if p == nil || p.isKey {
 		return ""
 	}
-	var segments []string
+	path := ""
 	for ; p.parent != nil; p = p.parent {
-		if p.node.Anchor != "" {
+		segment := p.segment()
+		if p.node.Anchor != "" || segment == "" || len(path)+len(segment) > maxNamedLength {
 			return ""
 		}
-		if p.parent.node.Kind != yaml.SequenceNode {
-			if !graph.ValidIdentifier(p.segment) {
-				return ""
-			}
-			segments = append(segments, "."+p.segment)
-			continue
-		}
-		segments = append(segments, p.segment)
+		path = segment + path
 	}
 	if p.node.Anchor != "" {
 		return ""
 	}
-	var path strings.Builder
-	for i := len(segments) - 1; i >= 0; i-- {
-		path.WriteString(segments[i])
+	return strings.TrimPrefix(path, ".")
+}
+
+// segment is the step of a path to a place from its parent, or "" when the key
+// cannot be named.
+func (p *place) segment() string {
+	if p.key == nil {
+		return fmt.Sprintf("[%d]", p.index)
 	}
-	return strings.TrimPrefix(path.String(), ".")
+	// Base64 text is longer than what it encodes, so no short key is lost but
+	// one padded with line breaks.
+	if len(resolveAlias(p.key).Value) > 2*maxNamedLength {
+		return ""
+	}
+	key := decodedKey(p.key)
+	if !graph.ValidIdentifier(key) {
+		return ""
+	}
+	return "." + key
 }
 
 // FailingNode returns the node of data that the first type error or unknown
@@ -165,7 +248,7 @@ func FailingNode(data []byte, err error) *yaml.Node {
 	if !ok {
 		return nil
 	}
-	if found := indexPlaces(data)[subject]; found != nil {
+	if found := indexPlaces(data, subject).at(subject); found != nil {
 		return found.node
 	}
 	return nil
@@ -180,7 +263,7 @@ func splitEntry(entry string) (subject, typeName string, ok bool) {
 	switch {
 	case strings.HasPrefix(rest, mismatchWord):
 		separators = []string{mismatchType}
-	case !strings.HasPrefix(rest, "field "):
+	case !strings.HasPrefix(rest, fieldWord):
 		return "", "", false
 	}
 	for _, separator := range separators {

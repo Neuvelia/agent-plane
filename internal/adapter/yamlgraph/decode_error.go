@@ -110,7 +110,13 @@ func explainDecodeError(data []byte, err error) error {
 	if !errors.As(err, &types) {
 		return explainValueError(data, err)
 	}
-	places := indexPlaces(data)
+	var subjects []string
+	for _, entry := range types.Errors {
+		if subject, _, ok := splitEntry(entry); ok {
+			subjects = append(subjects, subject)
+		}
+	}
+	places := indexPlaces(data, subjects...)
 	lines := make([]string, len(types.Errors))
 	for i, entry := range types.Errors {
 		lines[i] = explainEntry(places, entry)
@@ -125,7 +131,7 @@ func explainDecodeError(data []byte, err error) error {
 var entryLine = regexp.MustCompile(`^line \d+: `)
 
 // explainEntry rewrites one entry of a yaml.TypeError and keeps its line.
-func explainEntry(places placeIndex, entry string) string {
+func explainEntry(places *placeIndex, entry string) string {
 	line := entryLine.FindString(entry)
 	rest := entry[len(line):]
 	if strings.HasPrefix(rest, "mapping key ") {
@@ -135,7 +141,7 @@ func explainEntry(places placeIndex, entry string) string {
 	if !ok {
 		return line + "the value does not fit this field"
 	}
-	at := places[subject]
+	at := places.at(subject)
 	if value, mismatch := strings.CutPrefix(rest, mismatchWord); mismatch {
 		tag, quoted, _ := strings.Cut(value[:len(subject)-len(line)-len(mismatchWord)], " ")
 		return line + at.prefix() + describeMismatch(tag, quoted, typeName)
@@ -143,11 +149,18 @@ func explainEntry(places placeIndex, entry string) string {
 	if at != nil {
 		at = at.parent
 	}
-	name := strings.TrimPrefix(subject[len(line):], "field ")
+	name := shorten(strings.TrimPrefix(subject[len(line):], fieldWord))
 	if strings.HasSuffix(entry, repeatedType+typeName) {
 		return fmt.Sprintf("%s%sfield %q is set twice", line, at.prefix(), name)
 	}
 	return fmt.Sprintf("%s%sunknown field %q", line, at.prefix(), name)
+}
+
+func shorten(name string) string {
+	if len(name) <= maxNamedLength {
+		return name
+	}
+	return strings.ToValidUTF8(name[:maxNamedLength], "") + "..."
 }
 
 // prefix names a place at the start of a message, as far as it can be named.
@@ -196,7 +209,7 @@ func explainValueError(data []byte, err error) error {
 	default:
 		return err
 	}
-	switch at := indexPlaces(data)[subject]; {
+	switch at := indexPlaces(data, subject).at(subject); {
 	case at != nil:
 		message = fmt.Sprintf("line %d: %s%s", at.node.Line, at.prefix(), message)
 	case subject == collectionKeys:

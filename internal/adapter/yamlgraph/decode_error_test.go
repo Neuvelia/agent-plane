@@ -1,8 +1,11 @@
 package yamlgraph_test
 
 import (
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -184,4 +187,70 @@ func graphWithNodeReplaced(t *testing.T, index int, text string) ([]byte, bool) 
 		t.Fatal(err)
 	}
 	return data, true
+}
+
+// Text that aliases or errors repeat must not be copied for each of them. The
+// file with the error is compared with the same file without it, because the
+// library itself decodes a binary key at every use.
+func TestExplainingAnErrorCostsMemoryLinearInTheFile(t *testing.T) {
+	const length, count = 50_000, 1_000 // a copy per use would be 50 MB
+	long := strings.Repeat("a", length)
+	binary := "!!binary " + base64.StdEncoding.EncodeToString([]byte(long))
+	uses := func(separator string) string { return strings.Repeat("{*k : 1}"+separator, count) }
+	perLine := func(format string) string {
+		var out strings.Builder
+		for i := range count {
+			fmt.Fprintf(&out, format, i)
+		}
+		return out.String()
+	}
+	for name, test := range map[string]struct{ text, bad, good string }{
+		"alias keys":                    {"schema_version: 0\nmetadata:\n  k: &k " + long + "\n  l:\n  - " + strings.ReplaceAll(uses("\n"), "}\n", "}\n  - ") + "x\nid: %s\n", "[1]", "x"},
+		"binary alias keys":             {"schema_version: 0\nmetadata:\n  k: &k " + binary + "\n  l:\n  - " + strings.ReplaceAll(uses("\n"), "}\n", "}\n  - ") + "x\nid: %s\n", "[1]", "x"},
+		"alias keys on the line":        {"{schema_version: 0, metadata: {k: &k " + long + ", l: [" + uses(", ") + "]}, %s: x}\n", "colour", "id"},
+		"binary alias keys on the line": {"{schema_version: 0, metadata: {k: &k " + binary + ", l: [" + uses(", ") + "]}, %s: x}\n", "colour", "id"},
+		"many errors under a long id":   {"schema_version: 0\nnodes:\n  ? " + long + "\n  : inputs:\n" + perLine("      p%d: %%[1]s\n"), "5", "{type: string}"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad, good := []byte(fmt.Sprintf(test.text, test.bad)), []byte(fmt.Sprintf(test.text, test.good))
+			if _, err := yamlgraph.Parse(good); err != nil {
+				t.Fatal(err)
+			}
+			_, err := yamlgraph.Parse(bad)
+			if err == nil {
+				t.Fatal("the file parsed")
+			}
+			const limit = 16 << 20 // the race detector allocates more than twice as much
+			parse := func(data []byte) func() { return func() { _, _ = yamlgraph.Parse(data) } }
+			if extra := allocated(parse(bad)) - allocated(parse(good)); extra > limit {
+				t.Errorf("explaining an error of %d KB allocates %d KB more than reading the file", len(bad)>>10, extra>>10)
+			}
+			if used := allocated(func() { yamlgraph.FailingNode(bad, err) }); used > limit {
+				t.Errorf("locating the error allocates %d KB", used>>10)
+			}
+			if len(err.Error()) > 1<<20 {
+				t.Errorf("the message has %d KB", len(err.Error())>>10)
+			}
+		})
+	}
+}
+
+func allocated(run func()) int64 {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	run()
+	runtime.ReadMemStats(&after)
+	return int64(after.TotalAlloc - before.TotalAlloc)
+}
+
+func TestLongNamesAreCutOrLeftOut(t *testing.T) {
+	long := strings.Repeat("a", 1000)
+	for text, want := range map[string]string{
+		long + ": 1":               `line 2: unknown field "` + long[:200] + `..."`,
+		"nodes: {" + long + ": 5}": "line 2: expected a mapping, found a whole number",
+	} {
+		if _, err := yamlgraph.Parse([]byte("schema_version: 0\n" + text + "\n")); err == nil || err.Error() != "parse graph definition: "+want {
+			t.Errorf("got %v, want %s", err, want)
+		}
+	}
 }
