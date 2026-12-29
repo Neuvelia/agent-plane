@@ -53,6 +53,17 @@ func (v AffectedValue) String() string {
 	return name + " (sha256 " + v.SHA256 + ")"
 }
 
+// UncertainStep is what --retry of one uncertain node does besides running it.
+type UncertainStep struct {
+	NodeID string
+	// DeletesWorktree is the worktree, with all the work in it, that the retry
+	// deletes; empty when there is none.
+	DeletesWorktree string
+	// Decision is the recorded decision of a node that asks again; empty when
+	// none is recorded.
+	Decision string
+}
+
 // Refusal is a typed answer that the run cannot be resumed now. Only the fields
 // that belong to Code are set.
 type Refusal struct {
@@ -74,6 +85,9 @@ type Refusal struct {
 	Paths []LeftoverPath
 	// Worktrees lists the worktree paths that Detail quotes.
 	Worktrees []string
+	// Steps says, for the uncertain nodes of which there is more to say than
+	// their id, what running them again does; sorted as Nodes.
+	Steps []UncertainStep
 	// RecordedGraph and CurrentGraph are the two hashes of a changed graph.
 	RecordedGraph string
 	CurrentGraph  string
@@ -94,7 +108,11 @@ type uncertainNotes struct{ decided, worktrees map[string]string }
 func refuseUncertain(nodes []string, notes uncertainNotes) *Refusal {
 	detail := "nodes started without a recorded end and may have had side effects: " + strings.Join(nodes, ", ") + "; pass --retry for each to run it again"
 	var named []string
+	var steps []UncertainStep
 	for _, id := range nodes {
+		if step := (UncertainStep{NodeID: id, DeletesWorktree: notes.worktrees[id], Decision: notes.decided[id]}); step.DeletesWorktree != "" || step.Decision != "" {
+			steps = append(steps, step)
+		}
 		if path := notes.worktrees[id]; path != "" {
 			detail += fmt.Sprintf("; --retry of node %q deletes its worktree %s with all the work in it", id, strconv.Quote(path))
 			named = append(named, path)
@@ -103,7 +121,7 @@ func refuseUncertain(nodes []string, notes uncertainNotes) *Refusal {
 			detail += fmt.Sprintf("; node %q was already decided (%s) and asks again when retried", id, decision)
 		}
 	}
-	return &Refusal{Code: CodeUncertainNodes, Nodes: nodes, Worktrees: named, Detail: detail}
+	return &Refusal{Code: CodeUncertainNodes, Nodes: nodes, Worktrees: named, Steps: steps, Detail: detail}
 }
 
 func refuseValues(code Code, what string, values []AffectedValue) *Refusal {

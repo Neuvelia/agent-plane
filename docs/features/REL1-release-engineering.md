@@ -144,7 +144,7 @@ These follow ADR-0030 and need no ADR of their own.
     current limits: nodes share one workspace unless a loop Agent or loop Shell unit
     opts in to `isolation: worktree` (F3.1, F3.1c; Linux and macOS; not a sandbox);
     an interrupted run can be resumed only if it was started with `--resumable`
-    (F3.3; Linux and macOS; no desktop control); unsigned builds; supported platforms.
+    (F3.3; Linux and macOS; in the app with "Make runs resumable", F3.3a); unsigned builds; supported platforms.
 
 12. **Contributions.** Outside contributions are accepted only after the author
     signs a Contributor License Agreement that lets the owner license the
@@ -273,7 +273,8 @@ vulnerability reporting (owner, repository settings).
 ## Third step: actions pinned by commit (#501)
 
 The first sentence of requirement 9, and nothing else of it: the release workflow, the
-`npm ci` rules of a release build and the provenance attestations do not exist yet, and no
+`npm ci` rules of a release build do not exist yet, the provenance attestation is written by
+the release workflow but no run has produced one (REL1-AC15), and no
 check covers workflow `permissions`.
 
 - REL1-AC9: every `uses:` in a YAML file under `.github/` and in any composite action of
@@ -353,7 +354,8 @@ Acceptance criteria of this step:
   changed do not reach the archives.
 - REL1-AC14: a test fails unless `release.yml` starts only on `v*` tags, is read-only by
   default, gives write permissions only to `attest` and `release` as above, chains every
-  job, puts no expression into a script and creates only a draft; no other workflow may
+  job, puts no expression into a script and creates only a draft; its `attest`, `release` and
+  `smoke` jobs are pinned and the second build is compared with the first; no other workflow may
   write contents; a failed upload leaves no draft.
 - REL1-AC15: a pushed tag has produced a draft release with the archives, `SHA256SUMS`
   and a provenance attestation that `gh attestation verify` accepts, with the smoke test green on all
@@ -410,10 +412,15 @@ raise only the affected packages, to exact versions:
 | `tar@^7` to 8.1.12 | 7.5.24 | `^7` (`app-builder-lib`, `node-gyp` 12) | No 7.x release fixes the advisories. |
 | `node-gyp@^12` to 13.2.0 | 12.4.0 | `^12.2.0` (`@electron/rebuild`) | `tar` 8 has a new stream API that `node-gyp` 12 does not use correctly; 13 is written for it. (`npmRebuild` is off, so packaging runs neither.) |
 | `minimatch@^9`, `^10` to 11.0.14 | 9.0.9, 10.2.6 | `^9.0.3`, `^10.2.2`, `^10.2.5` | No 9.x or 10.x release fixes them. 3.x and 5.x are not affected and stay. |
-| `glob@^13` to 14.0.9 | 13.0.7 | `^13.0.1` (Storybook's docgen plugin) | No 13.x release after 13.0.4 is unaffected. |
+| `glob@^13` to 14.0.9 | 13.0.7 | `^13.0.1` (Storybook's docgen plugin) | No 13.x release after 13.0.4 is unaffected, and going back to 13.0.4 would hold later fixes. |
 | `semver@~7.7.3` to 7.8.6 | 7.7.4 | `~7.7.3` (`app-builder-lib`) | No 7.7.x release fixes it. |
 
 Each override names the range it replaces, so another major version of the same package is never changed.
+
+`tar` 8 leaves out a symbolic link whose target goes up again after a named part (`a/../b`), which 7.5.24
+extracts, and `electron-builder` does not report it. It unpacks the tools for the `.dmg` and the AppImage this
+way. So a real package of each kind has to be built and started with these versions before the first release.
+
 The other lock file changes follow from these: `@isaacs/nonrecursive-glob-match` is new (needed by
 `minimatch` 11); `abbrev`, `nopt`, `proc-log`, `which`, `undici` and `path-scurry` take the versions
 `node-gyp` 13 and `glob` 14 ask for; `brace-expansion` 2, `balanced-match` 1, `minizlib`,

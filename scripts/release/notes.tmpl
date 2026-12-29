@@ -19,7 +19,7 @@ shasum -a 256 --ignore-missing -c SHA256SUMS    # macOS
 With the GitHub CLI you can also check that this repository's release workflow built it:
 
 ```bash
-gh attestation verify FILE --owner Neuvelia
+gh attestation verify FILE --repo Neuvelia/agent-plane --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml
 ```
 
 Unpack it and run `./tarmind version`. The `README` in the archive has the first steps.

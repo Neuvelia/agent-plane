@@ -17,7 +17,9 @@ describe('no graph rules in the renderer', () => {
   const sources = files(join(__dirname, '..', 'src')).map((p) => ({ p, text: readFileSync(p, 'utf8') }))
 
   // Capture diagnostics (E_DIFF_*, ADR-0026 Q9) are not validator codes: only diffView.tsx may name them, to localize them.
-  const validatorCodes = (s: { p: string; text: string }) => (s.p.endsWith('diffView.tsx') ? s.text.replace(/E_DIFF_[A-Z_]+/g, '') : s.text)
+  // The refusal codes of a resume (E_RESUME_*, F3.3a) are not validator codes either: only resumeModel.ts may name them, to explain them.
+  const notValidator: [file: string, codes: RegExp][] = [['diffView.tsx', /E_DIFF_[A-Z_]+/g], ['resumeModel.ts', /E_RESUME_[A-Z_]+/g]]
+  const validatorCodes = (s: { p: string; text: string }) => notValidator.reduce((text, [file, codes]) => (s.p.endsWith(file) ? text.replace(codes, '') : text), s.text)
   it('never names a validator diagnostic code', () => {
     const hits = sources.filter((s) => !s.p.endsWith('hints.ts') && /['"`][EW]_[A-Z][A-Z_]{4,}['"`]/.test(validatorCodes(s))).map((s) => s.p)
     expect(hits).toEqual([])

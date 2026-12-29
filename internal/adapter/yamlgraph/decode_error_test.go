@@ -197,7 +197,7 @@ func graphWithNodeReplaced(t *testing.T, index int, text string) ([]byte, bool) 
 // file with the error is compared with the same file without it, because the
 // library itself decodes a binary key at every use.
 func TestExplainingAnErrorCostsMemoryLinearInTheFile(t *testing.T) {
-	const length, count = 50_000, 1_000 // a copy per use would be 50 MB
+	const length, count = 50_000, 120 // a copy per use would be 6 MB; more uses reach the limit for alias text
 	long := strings.Repeat("a", length)
 	binary := "!!binary " + base64.StdEncoding.EncodeToString([]byte(long))
 	uses := func(separator string) string { return strings.Repeat("{*k : 1}"+separator, count) }
@@ -224,7 +224,7 @@ func TestExplainingAnErrorCostsMemoryLinearInTheFile(t *testing.T) {
 			if err == nil {
 				t.Fatal("the file parsed")
 			}
-			const limit = 16 << 20 // the race detector allocates more than twice as much
+			const limit = 4 << 20
 			parse := func(data []byte) func() { return func() { _, _ = yamlgraph.Parse(data) } }
 			if extra := allocated(parse(bad)) - allocated(parse(good)); extra > limit {
 				t.Errorf("explaining an error of %d KB allocates %d KB more than reading the file", len(bad)>>10, extra>>10)

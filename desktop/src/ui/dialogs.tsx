@@ -23,9 +23,11 @@ interface ModalProps {
   /** Buttons placed before Close, right-aligned with it. */
   actions?: ReactNode
   wide?: boolean
+  /** Names the close button and gives it the initial focus, for a dialog that asks something. */
+  closeLabel?: string
 }
 
-function Modal({ title, titleId, onClose, children, testId, actions, wide = false }: ModalProps) {
+export function Modal({ title, titleId, onClose, children, testId, actions, wide = false, closeLabel }: ModalProps) {
   const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
   const [closing, setClosing] = useState(false)
@@ -34,14 +36,18 @@ function Modal({ title, titleId, onClose, children, testId, actions, wide = fals
   const exitTimer = useRef<number | undefined>(undefined)
   // Where the last press started: only a press that starts and ends on the backdrop closes.
   const pressedOn = useRef<EventTarget | null>(null)
+  const closeRef = useRef<HTMLDivElement>(null)
+  const asks = closeLabel !== undefined
   useEffect(() => {
     const d = ref.current
     if (d && !d.open && typeof d.showModal === 'function') d.showModal()
+    // The close button is the last one: Enter right after opening confirms nothing.
+    if (asks) closeRef.current?.querySelector<HTMLButtonElement>('button:last-of-type')?.focus()
     return () => {
       window.clearTimeout(exitTimer.current)
       d?.close()
     }
-  }, [])
+  }, [asks])
   const close = () => {
     if (closing) return
     setClosing(true)
@@ -73,10 +79,11 @@ function Modal({ title, titleId, onClose, children, testId, actions, wide = fals
       <div className="modal-body">
         <h2 id={titleId}>{title}</h2>
         {children}
-        <div className="modal-actions">
+        {/* A dialog on its way out takes no further answer. */}
+        <div className="modal-actions" ref={closeRef} onClickCapture={(e) => closing && e.stopPropagation()}>
           {actions}
           <Button onClick={close} data-testid={`${testId}-close`}>
-            {t('dialog.close')}
+            {closeLabel ?? t('dialog.close')}
           </Button>
         </div>
       </div>

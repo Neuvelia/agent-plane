@@ -50,6 +50,12 @@ export function draftAfterToggle(draft: string, before: readonly string[], saved
   return namesDirty(draft, before) ? draft : saved.join(' ')
 }
 
+/** The session line of "Make runs resumable" (F3.3a): same restart rule and same names. */
+export function resumableSessionKey(s: RecordingSettings): MessageKey {
+  if (s.resumableActive) return 'settings.resumable.sessionOn'
+  return s.resumable && s.resumableSupported && s.missing.length > 0 ? 'settings.resumable.sessionMissing' : 'settings.resumable.sessionOff'
+}
+
 export interface Recording {
   current: RecordingSettings | null
   loadFailed: boolean
@@ -57,6 +63,7 @@ export interface Recording {
   pending: boolean | null
   pendingDiffs: boolean | null
   pendingShellLogs: boolean | null
+  pendingResumable: boolean | null
   names: string
   setNames: (text: string) => void
   busy: boolean
@@ -64,12 +71,18 @@ export interface Recording {
   toggle: (enabled: boolean) => void
   toggleDiffs: (diffs: boolean) => void
   toggleShellLogs: (shellLogs: boolean) => void
+  toggleResumable: (resumable: boolean) => void
   saveNames: () => void
 }
 
+/** The saved switches and names, as a save sends them. */
+function preferenceOf(s: RecordingSettings): RecordingPreference {
+  return { enabled: s.enabled, redactEnv: s.redactEnv, diffs: s.diffs, shellLogs: s.shellLogs, resumable: s.resumable }
+}
+
 // F2.3 E6 "Record run values" (ADR-0023), F2.10 "Record file diffs"
-// (ADR-0026) and F3.5 "Keep full Shell logs" (ADR-0074), held by the main
-// process. Each switch saves at once with the other switches and the saved
+// (ADR-0026), F3.5 "Keep full Shell logs" (ADR-0074) and F3.3a "Make runs
+// resumable" (ADR-0097), held by the main process. Each switch saves at once with the other switches and the saved
 // names, and leaves an unsaved names draft as typed; the names row saves the
 // draft with the saved switches. The state lives above the Settings panes, so a
 // save in flight and a draft survive switching panes.
@@ -79,6 +92,7 @@ export function useRecording(): Recording {
   const [pending, setPending] = useState<boolean | null>(null)
   const [pendingDiffs, setPendingDiffs] = useState<boolean | null>(null)
   const [pendingShellLogs, setPendingShellLogs] = useState<boolean | null>(null)
+  const [pendingResumable, setPendingResumable] = useState<boolean | null>(null)
   const [names, setNames] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -114,6 +128,7 @@ export function useRecording(): Recording {
     setPending(null)
     setPendingDiffs(null)
     setPendingShellLogs(null)
+    setPendingResumable(null)
     setBusy(false)
   }
 
@@ -121,7 +136,7 @@ export function useRecording(): Recording {
   const saveSwitch = (change: Partial<RecordingPreference>) => {
     if (!current || busy) return
     const before = current.redactEnv
-    const next = { enabled: current.enabled, redactEnv: before, diffs: current.diffs, shellLogs: current.shellLogs, ...change }
+    const next = { ...preferenceOf(current), ...change }
     void save(next, (saved) => setNames((draft) => draftAfterToggle(draft, before, saved)))
   }
   const toggle = (enabled: boolean) => {
@@ -139,11 +154,16 @@ export function useRecording(): Recording {
     setPendingShellLogs(shellLogs)
     saveSwitch({ shellLogs })
   }
+  const toggleResumable = (resumable: boolean) => {
+    if (!current || busy) return
+    setPendingResumable(resumable)
+    saveSwitch({ resumable })
+  }
   const saveNames = () => {
     if (!current || busy) return
-    void save({ enabled: current.enabled, redactEnv: parseNames(names), diffs: current.diffs, shellLogs: current.shellLogs }, (saved) => setNames(saved.join(' ')))
+    void save({ ...preferenceOf(current), redactEnv: parseNames(names) }, (saved) => setNames(saved.join(' ')))
   }
-  return { current, loadFailed, pending, pendingDiffs, pendingShellLogs, names, setNames, busy, notice, toggle, toggleDiffs, toggleShellLogs, saveNames }
+  return { current, loadFailed, pending, pendingDiffs, pendingShellLogs, pendingResumable, names, setNames, busy, notice, toggle, toggleDiffs, toggleShellLogs, toggleResumable, saveNames }
 }
 
 // ADR-0023: what is and is not hidden is stated next to the switch and is part
@@ -162,7 +182,12 @@ export function RecordingGroup({ recording, ring, onRingEnd }: { recording: Reco
   const shellLogsId = useId()
   const shellLogsHintId = useId()
   const shellLogsWarningId = useId()
+  const resumableId = useId()
+  const resumableHintId = useId()
+  const resumableWarningId = useId()
   const { current, busy, names } = recording
+  const resumableSupported = current?.resumableSupported ?? true
+  const resumableChecked = resumableSupported && (recording.pendingResumable ?? current?.resumable ?? false)
   const checked = recording.pending ?? current?.enabled ?? false
   const diffsChecked = recording.pendingDiffs ?? current?.diffs ?? false
   const shellLogsChecked = recording.pendingShellLogs ?? current?.shellLogs ?? false
@@ -199,6 +224,9 @@ export function RecordingGroup({ recording, ring, onRingEnd }: { recording: Reco
           <Row title={<label htmlFor={shellLogsId}>{t('settings.shellLogs.record')}</label>} hint={t('settings.shellLogs.recordHint')} hintId={shellLogsHintId} warning={t('settings.shellLogs.warning')} warningId={shellLogsWarningId} testId="settings-shell-logs">
             <Switch id={shellLogsId} checked={shellLogsChecked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggleShellLogs(e.target.checked)} aria-describedby={`${shellLogsHintId} ${shellLogsWarningId}`} data-testid="shell-logs-record" />
           </Row>
+          <Row title={<label htmlFor={resumableId}>{t('settings.resumable.record')}</label>} hint={t(resumableSupported ? 'settings.resumable.recordHint' : 'settings.resumable.unsupported')} hintId={resumableHintId} warning={t('settings.resumable.warning')} warningId={resumableWarningId} testId="settings-resumable">
+            <Switch id={resumableId} checked={resumableChecked} disabled={!current || !resumableSupported} aria-disabled={busy || undefined} onChange={(e) => recording.toggleResumable(e.target.checked)} aria-describedby={`${resumableHintId} ${resumableWarningId}`} data-testid="resumable-record" />
+          </Row>
         </>
       )}
     </Group>
@@ -219,6 +247,9 @@ function RecordingFoot({ current, notice }: { current: RecordingSettings | null;
           </p>
           <p role="status" data-testid="shell-logs-session">
             {t(shellLogsSessionKey(current), { names: current.missing.join(', ') })}
+          </p>
+          <p role="status" data-testid="resumable-session">
+            {t(resumableSessionKey(current), { names: current.missing.join(', ') })}
           </p>
         </>
       )}

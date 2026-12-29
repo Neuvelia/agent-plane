@@ -76,6 +76,31 @@ func TestOnlyTheCommitIsReleased(t *testing.T) {
 	}
 }
 
+// A replacement ref makes Git hand out another object under the ID of a
+// committed one; the release must hold the committed bytes.
+//
+// roadmap: REL1-AC13
+func TestReplacementRefsDoNotChangeTheRelease(t *testing.T) {
+	dir := smallCheckout(t)
+	other := filepath.Join(t.TempDir(), "other")
+	if err := os.WriteFile(other, []byte("replaced license\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "replace", git(t, dir, "rev-parse", "HEAD:LICENSE"), git(t, dir, "hash-object", "-w", other))
+	if status := git(t, dir, "status", "--porcelain"); status != "" {
+		t.Fatalf("the checkout must look clean, or the refusal is what is tested: %s", status)
+	}
+	output := filepath.Join(t.TempDir(), "dist")
+	if err := build(io.Discard, dir, testVersion, output); err != nil {
+		t.Fatal(err)
+	}
+	name := targets[0].archiveName(testVersion)
+	members := readArchive(t, filepath.Join(output, name+".tar.gz"))
+	if got := string(members[name+"/LICENSE"].content); got != "committed license\n" {
+		t.Errorf("LICENSE in the archive = %q, want the committed one", got)
+	}
+}
+
 func TestCommittedLinkIsRefused(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("making a link needs a privilege on Windows")

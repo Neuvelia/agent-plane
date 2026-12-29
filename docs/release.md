@@ -122,7 +122,9 @@ a pre-release. Build metadata (`+...`) is refused.
 4. `release` creates a **draft** GitHub release with the archives, `SHA256SUMS` and the notes from
    `scripts/release/notes.tmpl`. A version with a pre-release part is marked as a pre-release.
 
-Any failure stops the run before a draft exists. If an upload fails, the draft is deleted. A second release for a tag is
+Any failure stops the run before a draft exists. If an upload fails, the draft is deleted. A run that is
+cancelled, times out or loses its runner during the upload can leave a partial draft: delete it (see "Undo a
+draft") before the next run, which refuses a second release for the tag. A second release for a tag is
 refused. Nothing publishes.
 
 ## Cut a release
@@ -132,7 +134,8 @@ refused. Nothing publishes.
 2. Update `CHANGELOG.md` before that commit, not after the tag.
 3. `git tag -a v0.1.0-alpha.1 -m "Tarmind 0.1.0-alpha.1" COMMIT && git push origin v0.1.0-alpha.1`
 4. Wait for the workflow, open the draft, and download the files from it. Run `sha256sum -c SHA256SUMS` and
-   `gh attestation verify FILE --owner Neuvelia`, and compare with a local `make release-archives` of that commit.
+   `gh attestation verify FILE --repo Neuvelia/agent-plane
+   --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml`, and compare with a local `make release-archives` of that commit.
 5. Edit the notes if needed and publish by hand.
 
 For a trial of the workflow use a version you will not publish, such as `v0.0.1-rc.1`. The draft and the tag can be
@@ -151,13 +154,17 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
 ## What is missing
 
 - A first run of the release workflow (REL1-AC15).
-- Desktop packages in the release: macOS amd64 `.dmg`, and the CI and release jobs for the Linux packages,
-  which build and pass their checks locally on amd64 (REL1-AC17 to AC21).
+- Desktop packages in the release: macOS arm64 and amd64 `.dmg`, and the CI and release jobs for the Linux
+  `AppImage` and `.deb`, which build and pass their checks locally on amd64 (REL1-AC17 to AC21).
 - A license notice for the AppImage runtime, before an AppImage is published.
+- A `.dmg` built and started with the raised build tooling (REL1 spec, "Build tooling"). The advisory macOS job
+  builds and checks one, but it is skipped for a draft pull request and does not turn a run red, so read its result.
 - The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
 - Developer ID signing and notarization.
 - A check of the license files in a built macOS package (REL1-AC18); the Linux packages have one
-  (`desktop/e2e/package-contents.cjs`).
+  (`desktop/e2e/package-contents.cjs`). The configuration puts `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`
+  (with the font licenses) into the app's resources, and `electron-builder` keeps Electron's
+  `LICENSE.electron.txt` and `LICENSES.chromium.html` there on macOS and beside the executable on Linux.
 - A packet capture in a CI or release run (REL1-AC20). `desktop/e2e/netcapture.py` was run locally on Linux.
 - Download and checksum instructions in the README.
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.

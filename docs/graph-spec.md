@@ -441,7 +441,7 @@ Changed files come from Git with `observed` provenance. The protocol is an uncon
 only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`), which must be named in `environment_refs`
 (ADR-0056 D2); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
 GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
-`.github/hooks`, `.copilot`, `.mcp.json`, `.vscode/mcp.json`, `.github/mcp.json`,
+`.claude/agents`, `.github/hooks`, `.copilot`, `.mcp.json`, `.vscode/mcp.json`, `.github/mcp.json`,
 `.github/copilot/settings.json`, `.github/copilot/settings.local.json`, `.claude/settings.json` or
 `.claude/settings.local.json`, or a parent directory holding one of these (except `.copilot`, `.claude/settings.json` and
 `.claude/settings.local.json` in the real user home, owner decision A),
@@ -675,8 +675,8 @@ version uses a `sha256-v0:` prefix so a future algorithm can be distinguished.
 - A graph definition is exactly one YAML document.
 - Anchors, aliases and merge keys are read, within limits: no value contains
   itself, values nest at most 200 deep (counted through aliases), and aliases add
-  at most 100,000 values (plus one per input byte). A document over a limit is a
-  parse error that names the line (ADR-0001 amendment).
+  at most 100,000 values (plus one per input byte) and about 8 MB of text. A
+  document over a limit is a parse error that names the line (ADR-0001 amendments).
 - `schema_version` is required, must be a YAML integer, and schemas 0 and 1
   are supported. Any other version is rejected with the unsupported-version
   error, which is also how an older build rejects a v1 graph.
