@@ -102,6 +102,13 @@ describe('the graph output form', () => {
     expect([name().value, source().value]).toEqual(['second', choices[1]])
   })
 
+  it('keeps the source of a next output that reads the same one', async () => {
+    await addFirst()
+    await enter(name(), 'second')
+    await answer(true)
+    expect([name().value, source().value]).toEqual(['second', choices[0]])
+  })
+
   it('is emptied when nothing was changed since', async () => {
     await addFirst()
     await answer(true)

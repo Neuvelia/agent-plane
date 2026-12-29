@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { useI18n } from '../i18n'
 import { Button, Card, StateMessage } from '../ui/primitives'
-import { clearSubmitted } from './clearSubmitted'
 import { outputChoices, outputOptions, outputRows } from './graphData'
 import type { Definition, Op } from './types'
 import type { GraphDocument } from './useGraphDocument'
@@ -22,8 +21,8 @@ export function GraphOutputsCard({ g, def, readOnly }: Props) {
   const uid = useId()
   const rows = outputRows(def)
   const choices = outputChoices(def)
-  const [name, setName] = useState('')
-  const [from, setFrom] = useState('')
+  const [entry, setEntry] = useState({ name: '', from: '' })
+  const { name, from } = entry
   const [refusal, setRefusal] = useState<string | null>(null)
   const errorId = `${uid}-error`
 
@@ -74,15 +73,13 @@ export function GraphOutputsCard({ g, def, readOnly }: Props) {
               e.preventDefault()
               if (!name.trim() || !from) return
               void send([{ op: 'set_graph_output', id: name.trim(), from }], t('editor.graphOutputs.announce.set', { name: name.trim(), from })).then((ok) => {
-                if (ok) {
-                  setName(clearSubmitted(name))
-                  setFrom(clearSubmitted(from))
-                }
+                // Emptied as one entry: the next one can keep the same source (#548).
+                if (ok) setEntry((now) => (now.name === name && now.from === from ? { name: '', from: '' } : now))
               })
             }}
           >
-            <input data-entry className="input mono" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('editor.graphOutputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphOutputs.newName')} data-testid="add-graph-output-name" />
-            <select className="input mono" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('editor.graphOutputs.source')} data-testid="add-graph-output-source">
+            <input data-entry className="input mono" value={name} onChange={(e) => setEntry({ name: e.target.value, from })} aria-label={t('editor.graphOutputs.newName')} aria-describedby={refusal ? errorId : undefined} placeholder={t('editor.graphOutputs.newName')} data-testid="add-graph-output-name" />
+            <select className="input mono" value={from} onChange={(e) => setEntry({ name, from: e.target.value })} aria-label={t('editor.graphOutputs.source')} data-testid="add-graph-output-source">
               <option value="">{t('editor.graphOutputs.sourcePlaceholder')}</option>
               {choices.map((ref) => (
                 <option key={ref} value={ref}>
