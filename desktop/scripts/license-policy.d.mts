@@ -1,1 +1,3 @@
-export function licenseProblems(npmPackages: { name: string; license?: string }[], goModules: string[]): string[]
+export function packageProblems(packages: { name: string; license?: string }[]): string[]
+export function textProblems(texts: { name: string; text: string }[]): string[]
+export function fontProblems(files: string[]): string[]

@@ -55,8 +55,8 @@ After a change of dependencies, regenerate the third-party notices and commit th
 cd desktop && npm ci --ignore-scripts && npm run notices
 ```
 
-The command and the desktop tests refuse a shipped dependency whose license nobody has accepted. Read the
-license, then add it to `desktop/scripts/license-policy.mjs`, or do not use the dependency.
+The command and the desktop tests refuse a shipped dependency or font whose license nobody has accepted, also
+when an upgrade changed the text. Read the license, then add it, or the hash from the message, to `desktop/scripts/license-policy.mjs`, or do not use the dependency.
 
 ## Build the CLI archives locally
 
@@ -68,6 +68,9 @@ scripts/release/smoke.sh dist v0.1.0-alpha.1 "$(git rev-parse HEAD)"
 This needs a clean checkout and an empty `dist/`. The tag does not have to exist, and none is created. The result
 is one `tarmind-<version>-<os>-<arch>.tar.gz` for linux and darwin on amd64 and arm64, and
 `SHA256SUMS`. The second command checks and runs the archive of your own platform.
+
+The tool builds from the files of the commit: ignored files and local changes that Git was told to skip are
+not used.
 
 The same commit and tag give the same bytes on every machine. For that the make target uses the exact Go version
 of `go.mod` (the go command downloads it if needed), and the tool refuses another one.
@@ -117,11 +120,9 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
   tests (REL1-AC17 to AC21).
 - `npm audit` findings in the build tooling and a Go vulnerability check (REL1-AC22).
 - Developer ID signing and notarization.
-- `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES` and the font licenses inside the desktop packages (the CLI
-  archives have the first three).
-- Electron's `LICENSE` and `LICENSES.chromium.html` in the packages. `desktop/electron-builder.cjs` adds no
-  license file of its own (its only extra resource is the engine), and no built package was inspected for
-  the files Electron ships.
+- A check of the license files in a built desktop package (REL1-AC18). The configuration puts `LICENSE`, `NOTICE`
+  and `THIRD_PARTY_NOTICES` (with the font licenses) into the app's resources, and `electron-builder` puts
+  Electron's `LICENSE` and `LICENSES.chromium.html` there; no built package was inspected.
 - A packet capture or proxy log in the release smoke test (requirement 8).
 - Download and checksum instructions in the README.
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.

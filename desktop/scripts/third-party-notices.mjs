@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { licenseProblems } from './license-policy.mjs';
+import { fontProblems, packageProblems, textProblems } from './license-policy.mjs';
 
 const desktop = fileURLToPath(new URL('..', import.meta.url));
 const root = join(desktop, '..');
@@ -43,13 +43,14 @@ function goEntries() {
     go(['list', '-deps', '-f', format, './cmd/tarmind'], { GOOS: os, GOARCH: 'arm64' }).split('\n'),
   );
   const used = [...new Set(lines.filter(Boolean))].sort();
-  refuse(licenseProblems([], used.map((line) => line.split(' ')[0])));
   const modules = used.map((line) => {
     const [path, version, ...dir] = line.split(' ');
-    return entry(`Go module ${path} ${version}`, licenseTexts(dir.join(' '), path));
+    return { name: `Go module ${path} ${version}`, text: licenseTexts(dir.join(' '), path) };
   });
   const goroot = go(['env', 'GOROOT']).trim();
-  return [entry('Go standard library and runtime', read(join(goroot, 'LICENSE'))), ...modules];
+  const texts = [{ name: 'Go standard library and runtime', text: read(join(goroot, 'LICENSE')) }, ...modules];
+  refuse(textProblems(texts));
+  return texts.map(({ name, text }) => entry(name, text));
 }
 
 // Every package the lock file does not mark as development-only.
@@ -58,7 +59,7 @@ function npmEntries() {
   const shipped = Object.entries(lock.packages)
     .filter(([path, meta]) => path !== '' && !meta.dev)
     .sort(([a], [b]) => (a < b ? -1 : 1));
-  refuse(licenseProblems(shipped.map(([name, { license }]) => ({ name, license })), []));
+  refuse(packageProblems(shipped.map(([name, { license }]) => ({ name, license }))));
   return shipped
     .map(([path, meta]) => {
       const name = path.split('node_modules/').pop();
@@ -75,10 +76,13 @@ function apacheEntry() {
 
 function fontEntries() {
   const dir = join(desktop, 'src', 'design', 'fonts');
-  return readdirSync(dir)
+  const files = readdirSync(dir);
+  const texts = files
     .filter((name) => licenseName.test(name))
     .sort()
-    .map((name) => entry(`Bundled font: ${name}`, read(join(dir, name))));
+    .map((name) => ({ name: `Bundled font: ${name}`, text: read(join(dir, name)) }));
+  refuse([...fontProblems(files), ...textProblems(texts)]);
+  return texts.map(({ name, text }) => entry(name, text));
 }
 
 const header = `THIRD PARTY NOTICES

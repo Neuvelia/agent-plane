@@ -321,7 +321,8 @@ the Go toolchain of `go.mod` and writes the same bytes to `dist/`.
   checkout is: `CGO_ENABLED=0`, `-trimpath`, no VCS stamp of the go command, a fixed
   environment, a fixed file order, owner 0:0, and the commit's time (or `SOURCE_DATE_EPOCH`)
   for every file. The tool refuses another Go version than the one in `go.mod` and a work
-  tree with changes.
+  tree with changes. It compiles and packs an export of the commit, so an ignored or
+  unwatched file of the checkout never reaches an archive; a committed link is refused.
 - **Checksums.** `SHA256SUMS` lists every archive in the format of `sha256sum -c`.
 - **Workflow.** `.github/workflows/release.yml` starts only on a `v*` tag, without a Go build
   cache. `build` checks the tag, builds everything twice, the second time with an empty
@@ -336,9 +337,9 @@ the Go toolchain of `go.mod` and writes the same bytes to `dist/`.
   repository code. The tag reaches a shell only through `env`.
 - **Licenses.** `THIRD_PARTY_NOTICES` holds the full text of the Apache License 2.0, which
   `go.yaml.in/yaml/v3` only links to. A shipped npm package whose license is not on a
-  fixed list, or a Go module nobody has reviewed, fails the desktop tests and stops `npm run
-  notices`. The Go review is by module path: an upgrade that changes the license shows only
-  in the diff of the notices.
+  fixed list, a Go module or font whose license text nobody has approved, or a font without a
+  license file fails the desktop tests and stops `npm run notices`. Texts are approved by
+  hash, so an upgrade that changes a license fails until a person has read it.
 
 Acceptance criteria of this step:
 
@@ -348,7 +349,8 @@ Acceptance criteria of this step:
   static on Linux, built for its target, and prints the tag's version, the commit and its
   date; `SHA256SUMS` covers every archive and `sha256sum -c` accepts it.
 - REL1-AC13: building one commit in two different directories gives byte-identical archives
-  and `SHA256SUMS`; a changed work tree is refused.
+  and `SHA256SUMS`; a changed work tree is refused, and files that Git does not show as
+  changed do not reach the archives.
 - REL1-AC14: a test fails unless `release.yml` starts only on `v*` tags, is read-only by
   default, gives write permissions only to `attest` and `release` as above, chains every
   job, puts no expression into a script and creates only a draft; no other workflow may
@@ -356,7 +358,7 @@ Acceptance criteria of this step:
 - REL1-AC15: a pushed tag has produced a draft release with the archives, `SHA256SUMS`
   and a provenance attestation that `gh attestation verify` accepts, with the smoke test green on all
   four platforms. Only a real tag can show this.
-- REL1-AC16: a shipped npm package or Go module without an accepted license fails a
+- REL1-AC16: a shipped npm package, Go module or font without an accepted license fails a
   test, shown with a fixture, and `THIRD_PARTY_NOTICES` holds the Apache License text.
 
 ## Sixth step: desktop packages (#503, part b; not started)
@@ -384,8 +386,9 @@ Tasks, in this order; each can be its own pull request:
 1. Build tooling: fix the `npm audit` findings and add `govulncheck` to CI (AC22).
 2. Version: `electron-builder` and `scripts/versionstamp` take the version from the tag;
    `desktop/package.json` keeps `0.0.0` for local builds.
-3. License files as extra resources, with a test of the package contents (AC18). Check
-   first which of Electron's files `electron-builder` already copies.
+3. A test of the package contents (AC18). `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`, which
+   holds the Geist licenses, are extra resources already, and `electron-builder` copies
+   Electron's two files.
 4. macOS amd64: a second architecture in `electron-builder.cjs` and `make desktop-package`,
    built and started on an Intel runner.
 5. Linux `AppImage` and `.deb` on amd64 and arm64: metadata, the icon, and what the Chromium

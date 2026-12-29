@@ -39,7 +39,8 @@ const (
 var legalFiles = []string{"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES"}
 
 // build writes one archive per target and SHA256SUMS into output, which must be
-// empty or not exist, and reports each file with its size and checksum.
+// empty or not exist, and reports each file with its size and checksum. It builds
+// from an export of the commit, not from the files of the checkout.
 func build(out io.Writer, source string, release version, output string) error {
 	stamp, err := readStamp(source, release)
 	if err != nil {
@@ -53,9 +54,13 @@ func build(out io.Writer, source string, release version, output string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(work) }()
+	exported := filepath.Join(work, "source")
+	if err := export(source, stamp.commit, exported); err != nil {
+		return err
+	}
 	var checksums strings.Builder
 	for _, platform := range targets {
-		archive, err := buildArchive(source, work, output, release, stamp, platform)
+		archive, err := buildArchive(exported, work, output, release, stamp, platform)
 		if err != nil {
 			return fmt.Errorf("%s/%s: %w", platform.os, platform.arch, err)
 		}
@@ -125,6 +130,7 @@ func compile(source, binary, ldflags string, platform target) error {
 
 // sourceStamp is what scripts/versionstamp says about the checkout.
 type sourceStamp struct {
+	commit  string
 	ldflags string
 	time    time.Time
 }
@@ -157,5 +163,5 @@ func readStamp(source string, release version) (sourceStamp, error) {
 	if err != nil {
 		return sourceStamp{}, err
 	}
-	return sourceStamp{ldflags: ldflags, time: modified}, nil
+	return sourceStamp{commit: commit[1], ldflags: ldflags, time: modified}, nil
 }
