@@ -133,6 +133,8 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
 - A first run of the release workflow (REL1-AC15).
 - Desktop packages in the release: macOS arm64 and amd64 `.dmg`, Linux `AppImage` and `.deb`, with their smoke
   tests (REL1-AC17 to AC21).
+- A `.dmg` built and started with the raised build tooling (REL1 spec, "Build tooling"). The advisory macOS job does
+  this, but it is skipped for a draft pull request and does not turn a run red, so read its result.
 - The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
 - Developer ID signing and notarization.
 - A check of the license files in a built desktop package (REL1-AC18). The configuration puts `LICENSE`, `NOTICE`

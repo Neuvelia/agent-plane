@@ -410,10 +410,15 @@ raise only the affected packages, to exact versions:
 | `tar@^7` to 8.1.12 | 7.5.24 | `^7` (`app-builder-lib`, `node-gyp` 12) | No 7.x release fixes the advisories. |
 | `node-gyp@^12` to 13.2.0 | 12.4.0 | `^12.2.0` (`@electron/rebuild`) | `tar` 8 has a new stream API that `node-gyp` 12 does not use correctly; 13 is written for it. (`npmRebuild` is off, so packaging runs neither.) |
 | `minimatch@^9`, `^10` to 11.0.14 | 9.0.9, 10.2.6 | `^9.0.3`, `^10.2.2`, `^10.2.5` | No 9.x or 10.x release fixes them. 3.x and 5.x are not affected and stay. |
-| `glob@^13` to 14.0.9 | 13.0.7 | `^13.0.1` (Storybook's docgen plugin) | No 13.x release after 13.0.4 is unaffected. |
+| `glob@^13` to 14.0.9 | 13.0.7 | `^13.0.1` (Storybook's docgen plugin) | No 13.x release after 13.0.4 is unaffected, and going back to 13.0.4 would hold later fixes. |
 | `semver@~7.7.3` to 7.8.6 | 7.7.4 | `~7.7.3` (`app-builder-lib`) | No 7.7.x release fixes it. |
 
 Each override names the range it replaces, so another major version of the same package is never changed.
+
+`tar` 8 leaves out a symbolic link whose target goes up again after a named part (`a/../b`), which 7.5.24
+extracts, and `electron-builder` does not report it. It unpacks the tools for the `.dmg` and the AppImage this
+way. So a real package of each kind has to be built and started with these versions before the first release.
+
 The other lock file changes follow from these: `@isaacs/nonrecursive-glob-match` is new (needed by
 `minimatch` 11); `abbrev`, `nopt`, `proc-log`, `which`, `undici` and `path-scurry` take the versions
 `node-gyp` 13 and `glob` 14 ask for; `brace-expansion` 2, `balanced-match` 1, `minizlib`,
