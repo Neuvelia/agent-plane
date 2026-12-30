@@ -25,7 +25,7 @@ func (c *checker) checkSpec(f *feature) {
 	name := path.Base(f.Spec)
 	own := strings.HasPrefix(name, f.ID+"-")
 	parents := f.Kind == kindDerived && strings.HasPrefix(name, f.Parent+"-")
-	if f.Spec != path.Join(specDir, name) || !(own || parents) {
+	if f.Spec != path.Join(specDir, name) || (!own && !parents) {
 		c.out.errorf(f.location(), "spec %s does not match the id: want %s/<id>-*.md (a derived entry may use its parent's id)", f.Spec, specDir)
 	}
 }
