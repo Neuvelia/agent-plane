@@ -1869,7 +1869,7 @@ features:
         note: "Owner decision 4 = A on #448 (F3.9a T7), source changed from the F1.8 result to the scan window by the owner on 2026-12-27 (ADR-0029 amendment). One recorded policy_violation (paths_write, out_of_scope_write) over the node's F3.8 scan window, which reads the same Git comparison as the F1.8 changed-files check, for a shared workspace and for an isolated one; the node's outcome and integration are unchanged. An unread window is scan_unobserved."
       - id: F3.9-AC15
         text: "Enforce mode on Linux with user namespaces: a Shell node with network: off cannot connect to a loopback listener; with network: on it can."
-        status: open
+        status: met
         evidence:
           - "cmd/tarmind/policy_netns_linux_test.go::TestNetworkNamespaceBlocksLoopbackConnect"
           - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceWithoutNamespacesFailsPreflight"
@@ -1880,7 +1880,7 @@ features:
           - "internal/adapter/confine/namespaces_linux_test.go::TestFinishedOfflineStartAndProbeLeaveNoChild"
           - "internal/adapter/confine/namespaces_linux_test.go::TestHelperRefusesAnInterfaceThatIsUp"
           - "desktop/test/permissions.test.tsx::F3.9-AC15"
-        note: "Spec criterion 7 (F3.9b T9, ADR-0096 proposed). Proven locally on Linux 6.6; open until a CI job runs the tests with TARMIND_REQUIRE_NETNS=1."
+        note: "Spec criterion 7 (F3.9b T9, ADR-0096 proposed). The Linux CI job runs the tests as an ordinary user with TARMIND_REQUIRE_NETNS=1, after lifting Ubuntu's AppArmor user namespace restriction."
     out_of_scope:
       - "A full policy language and organization policies only in F5.9."
     decisions: ["ADR-0029", "ADR-0036", "ADR-0085", "ADR-0086"]
@@ -4341,7 +4341,7 @@ features:
     decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, a CI job with TARMIND_REQUIRE_NETNS=1 is open. T10-T11 not started."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI job requires it (TARMIND_REQUIRE_NETNS=1). T10-T11 not started."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
