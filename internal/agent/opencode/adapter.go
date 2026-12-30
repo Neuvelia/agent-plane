@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/agent"
@@ -55,10 +56,10 @@ type Adapter struct {
 // ID returns the logical adapter identifier used by graphs and the CLI.
 func (Adapter) ID() agent.AdapterID { return adapterID }
 
-// AcceptsSecret reports whether secret_env may set variable (ADR-0099): a
-// provider API key name that the adapter does not own.
-func (Adapter) AcceptsSecret(variable string) bool {
-	return loginKeyPattern.MatchString(variable) && !reserved(variable)
+// AcceptsSecret reports whether secret_env may set variable (ADR-0099): the key
+// variable of the provider of Model, unless the adapter owns the name.
+func (a Adapter) AcceptsSecret(variable string) bool {
+	return slices.Contains(loginVariables(a.Model), variable) && environmentRules().Settable(variable)
 }
 
 // Error retains a cause for programmatic inspection but prints only a safe message.
@@ -113,6 +114,8 @@ type invocation struct {
 	config    []byte
 	observed  Observation
 	guard     agent.GitGuard
+	// keyField is the graph field a rejected provider key came from.
+	keyField string
 }
 
 func (a Adapter) execute(ctx context.Context, in agent.AgentExecutionInput, normalized func(events.Type, events.Payload)) (agent.AgentExecutionOutput, error) {
@@ -157,7 +160,7 @@ func (a Adapter) run(ctx context.Context, inv invocation, normalized func(events
 		return out, cliproc.WithTermination(err, runErr)
 	}
 	stream.flush()
-	if err := processFailure(ctx, stream, runErr); err != nil {
+	if err := processFailure(ctx, stream, inv.keyField, runErr); err != nil {
 		return out, err
 	}
 	result, err := stream.finish()
@@ -202,7 +205,16 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
-	return preparePrivate(invocation{workspace: workspace, prompt: prompt, env: env, observed: observed, guard: guard})
+	return preparePrivate(invocation{workspace: workspace, prompt: prompt, env: env, observed: observed, guard: guard, keyField: keyField(in)})
+}
+
+// keyField names secret_env when it delivered a variable: it takes only the
+// provider's key. Otherwise the key can only come from environment_refs.
+func keyField(in agent.AgentExecutionInput) string {
+	if len(in.SecretEnv.Names()) > 0 {
+		return "secret_env"
+	}
+	return "environment_refs"
 }
 
 // preparePrivate creates the private HOME outside the workspace, writes the
@@ -228,12 +240,12 @@ func preparePrivate(inv invocation) (invocation, error) {
 // process itself. A model failure reported in the stream wins over the exit
 // status, which does not tell it apart from other failures, but not over a
 // cancellation by the caller.
-func processFailure(ctx context.Context, stream *progress, err error) error {
+func processFailure(ctx context.Context, stream *progress, keyField string, err error) error {
 	if stream.err != nil {
 		return cliproc.WithTermination(stream.err, err)
 	}
 	if stream.modelFailure && ctx.Err() == nil {
-		return fail("model", "OpenCode rejected the provider or model (unknown model or missing credentials); check --opencode-model and the provider key in environment_refs; details withheld", nil)
+		return fail("model", "OpenCode rejected the provider or model (unknown model or missing credentials); check --opencode-model and the provider key in "+keyField+"; details withheld", nil)
 	}
 	if err == nil {
 		return nil

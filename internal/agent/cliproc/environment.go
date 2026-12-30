@@ -37,7 +37,7 @@ func (e Environment) Build(fail Fail) ([]string, error) {
 		return nil, err
 	}
 	for _, name := range e.Secrets.Names() {
-		if !e.settable(name) || seen[name] {
+		if !e.Settable(name) || seen[name] {
 			return nil, fail("environment", "secret_env must name valid, non-reserved variables that environment_refs does not name", nil)
 		}
 		seen[name] = true
@@ -51,7 +51,7 @@ func (e Environment) referenced(fail Fail) ([]string, map[string]bool, error) {
 	env := make([]string, 0, len(e.Refs)+4)
 	seen := map[string]bool{}
 	for _, name := range e.Refs {
-		if !e.settable(name) {
+		if !e.Settable(name) {
 			return nil, nil, fail("environment", "environment_refs must contain valid, non-reserved variable names"+e.Owned, nil)
 		}
 		if seen[name] {
@@ -67,7 +67,9 @@ func (e Environment) referenced(fail Fail) ([]string, map[string]bool, error) {
 	return env, seen, nil
 }
 
-func (e Environment) settable(name string) bool {
+// Settable reports whether either source may set name: a valid variable name
+// that the adapter does not own.
+func (e Environment) Settable(name string) bool {
 	owned := func(prefix string) bool { return strings.HasPrefix(name, prefix) }
 	return envName.MatchString(name) && !e.Reserved[name] && !slices.ContainsFunc(e.ReservedPrefixes, owned)
 }

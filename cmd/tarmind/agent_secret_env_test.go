@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/opencode"
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
@@ -58,7 +59,7 @@ func TestRunWithoutTheAdapterFlagsNamesThem(t *testing.T) {
 
 // The names an adapter accepts are exactly those of its row of the adapter
 // table, the Codex adapter accepts none (ADR-0099 decisions 1 and 7), and
-// OpenCode, whose row lists none, follows its own suffix rule.
+// OpenCode, whose row lists none, follows the provider of its model.
 //
 // roadmap: F3.8-AC5
 func TestAdapterSecretNamesAgreeWithTheTable(t *testing.T) {
@@ -83,6 +84,28 @@ func TestAdapterSecretNamesAgreeWithTheTable(t *testing.T) {
 	}
 }
 
+// OpenCode takes another agent program's login name only when that name is the
+// documented key of the model's provider.
+//
+// roadmap: F3.8-AC5
+func TestOpenCodeTakesAnotherProgramsLoginOnlyForItsOwnProvider(t *testing.T) {
+	var logins []string
+	for _, row := range installedAdapters() {
+		logins = append(logins, row.providerEnv...)
+	}
+	for model, want := range map[string][]string{
+		"anthropic/m": {"ANTHROPIC_API_KEY"}, "google/m": {"GEMINI_API_KEY"}, "xai/m": {"XAI_API_KEY"},
+		"openai/m": nil, "openrouter/v/m": nil, "github-copilot/m": nil, "cursor/m": nil, "gemini/m": nil,
+		"copilot/m": nil, "grok/m": nil, "claude/m": nil, "": nil,
+	} {
+		receiver := opencode.Adapter{Model: model}
+		accepted := slices.DeleteFunc(slices.Clone(logins), func(name string) bool { return !receiver.AcceptsSecret(name) })
+		if !slices.Equal(accepted, want) {
+			t.Errorf("model %q accepts the logins %v, want %v", model, accepted, want)
+		}
+	}
+}
+
 // nonLoginNames are variables no adapter takes from secret_env: they change
 // what a program loads, where it connects or where it keeps its state, or are
 // a login of a program without one here.
@@ -103,7 +126,7 @@ func TestRunRefusesAnAgentVariableThatIsNotTheLogin(t *testing.T) {
 		"gemini":       {"GOOGLE_GEMINI_BASE_URL", "XAI_API_KEY"},
 		"grok":         {"GROK_HOME", "GEMINI_API_KEY"},
 		"copilot":      {"COPILOT_ALLOW_ALL", "GITHUB_TOKEN"},
-		"opencode":     {"OPENCODE_API_KEY", "ANTHROPIC_BASE_URL", "NODE_OPTIONS"},
+		"opencode":     {"OPENCODE_API_KEY", "ANTHROPIC_BASE_URL", "NODE_OPTIONS", "OPENAI_API_KEY", "GEMINI_API_KEY", "TAVILY_API_KEY"},
 	} {
 		for _, variable := range variables {
 			args := []string{"run", agentSecretGraph(t, adapter, variable), "--json", "--adapter", adapter, "--" + adapter + "-bin", testenv.AbsPath("/bin/agent")}

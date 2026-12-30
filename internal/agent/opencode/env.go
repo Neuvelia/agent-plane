@@ -3,7 +3,6 @@ package opencode
 import (
 	"errors"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
@@ -70,25 +69,20 @@ var reservedPrefixes = []string{"OPENCODE_", "XDG_"}
 // reservedEnvironment are reserved exact names.
 var reservedEnvironment = map[string]bool{"HOME": true}
 
-// loginKeyPattern is the shape of a provider's API key variable, which depends
-// on the model: an upper-case provider name and the suffix _API_KEY. Variables
-// that move the CLI's configuration, its endpoint or what it loads do not end
-// so; a name the adapter owns is refused too.
-var loginKeyPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]*_API_KEY$`)
+// environmentRules are the names the adapter owns, for both fields.
+func environmentRules() cliproc.Environment {
+	return cliproc.Environment{
+		Reserved: reservedEnvironment, ReservedPrefixes: reservedPrefixes,
+		Owned: " (HOME, OPENCODE_* and XDG_* are owned by the adapter)",
+	}
+}
 
 // environment builds the caller-controlled child variables: environment_refs
 // and the granted secret_env values.
 func environment(refs []string, granted secrets.Env) ([]string, error) {
-	return cliproc.Environment{
-		Refs: refs, Secrets: granted, Reserved: reservedEnvironment, ReservedPrefixes: reservedPrefixes,
-		Owned: " (HOME, OPENCODE_* and XDG_* are owned by the adapter)",
-	}.Build(fail)
-}
-
-// reserved reports whether the adapter owns name.
-func reserved(name string) bool {
-	owned := func(prefix string) bool { return strings.HasPrefix(name, prefix) }
-	return reservedEnvironment[name] || slices.ContainsFunc(reservedPrefixes, owned)
+	rules := environmentRules()
+	rules.Refs, rules.Secrets = refs, granted
+	return rules.Build(fail)
 }
 
 // privateVars are the variables the adapter points into its private HOME.
