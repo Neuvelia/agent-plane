@@ -1,5 +1,5 @@
 import type { MessageKey } from './i18n'
-import { NOT_DECLARED, type Permission } from './permissionsModel'
+import { NOT_DECLARED, type CheckConfinement, type Permission } from './permissionsModel'
 
 // F3.9c: the closed vocabulary of the permissions report in plain words. A value
 // this build does not know is shown as received. A state says what this computer
@@ -83,4 +83,17 @@ export function heldWord(p: Permission, mode: string): Word | null {
   // Containment is a check at acceptance, not a sandbox: never "enforced".
   if (p.state === 'contained') return { key: 'permissions.held.contained' }
   return p.state === 'prevented' ? { key: 'permissions.held.enforced' } : null
+}
+
+/** What a step's test command is held to, one sentence each, from the engine's typed fields only. */
+export function checkLines(c: CheckConfinement): MessageKey[] {
+  const lines: MessageKey[] = [c.required ? 'permissions.check.required' : 'permissions.check.policy']
+  lines.push(c.held ? 'permissions.check.held' : c.code ? 'permissions.check.unavailable' : 'permissions.check.refused')
+  if (c.network) lines.push('permissions.check.network')
+  if (c.writes) lines.push(c.required ? 'permissions.check.writes' : 'permissions.check.writesPolicy')
+  if (c.credentials) lines.push('permissions.check.credentials')
+  if (c.localhost === 'private') lines.push('permissions.check.localhostPrivate')
+  if (c.localhost === 'unavailable') lines.push('diagnostic.W_CONFINEMENT_LOCALHOST')
+  if (c.network && c.held) lines.push('permissions.note.network')
+  return lines
 }

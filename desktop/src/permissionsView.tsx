@@ -1,8 +1,9 @@
 import { useId } from 'react'
 import { useI18n } from './i18n'
 import { isDirty, type DocState } from './editor/doc'
-import { declaringSteps, NOT_DECLARED, type Blocker, type NodePermissions, type Permission, type PermissionsReady } from './permissionsModel'
-import { heldWord, modeWord, permissionName, requestNote, requestWords, sourceWord, stateWord, type Word } from './permissionsText'
+import { declaringSteps, NOT_DECLARED, type Blocker, type CheckConfinement, type NodePermissions, type Permission, type PermissionsReady } from './permissionsModel'
+import { plainDiagnostic } from './diagnosticText'
+import { checkLines, heldWord, modeWord, permissionName, requestNote, requestWords, sourceWord, stateWord, type Word } from './permissionsText'
 import { SafeText } from './safeText'
 import { Button } from './ui/primitives'
 import type { Permissions, PermissionsView } from './usePermissions'
@@ -56,7 +57,22 @@ function PermissionRow({ permission: p, nodeType, mode, source }: { permission: 
   )
 }
 
-/** One step's permissions, secret names and warnings. */
+/** What the step's test command is held to. */
+function StepCheck({ check }: { check: CheckConfinement }) {
+  const { t } = useI18n()
+  return (
+    <div className="perm-note" data-testid="permission-check" data-held={check.held}>
+      <b>{t('permissions.check.title')}</b>
+      {checkLines(check).map((key) => (
+        <span className="perm-meta" key={key}>
+          {t(key)}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** One step's permissions, secret names, protected test command and warnings. */
 function StepPermissions({ node, mode, sources }: { node: NodePermissions; mode: string; sources?: Record<string, string> }) {
   const { t } = useI18n()
   if (node.permissions.length === 0) return <p className="perm-note">{t('permissions.none')}</p>
@@ -67,6 +83,7 @@ function StepPermissions({ node, mode, sources }: { node: NodePermissions; mode:
           <PermissionRow key={p.name} permission={p} nodeType={node.type} mode={mode} source={sources?.[p.name]} />
         ))}
       </dl>
+      {node.check && <StepCheck check={node.check} />}
       {node.secrets.length > 0 && (
         <p className="perm-note" data-testid="permission-secrets">
           {t('permissions.secrets')} <Values values={node.secrets} />
@@ -145,10 +162,16 @@ export function PermissionsSection({ doc, nodeId, permissions }: { doc: DocState
 
 /** Predicted refusals of one step in the engine's words: message, suggestion, then the code. */
 function Findings({ blockers }: { blockers: Blocker[] }) {
+  const { t } = useI18n()
+  const plain = (code: string) => {
+    const key = plainDiagnostic(code)
+    return key && <span className="nr-chk-d">{t(key)}</span>
+  }
   return (
     <ul>
       {blockers.map((b, i) => (
         <li key={i}>
+          {plain(b.code)}
           <SafeText text={stepMessage(b)} />
           {b.suggestion && (
             <span className="nr-chk-d">
