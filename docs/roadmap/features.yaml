@@ -5314,7 +5314,8 @@ features:
       - id: REL2-AC6
         text: "A human has once reviewed the phase states of current main against an independently written expectation."
         status: open
-        evidence: []
+        evidence:
+          - "scripts/roadmapcheck/phase_states_test.go::TestRealFeedMatchesExpectedPhaseStates"
         note: "Needs the owner's review of docs/roadmap.json."
       - id: REL2-AC7
         text: "A status change merged to main produces a landing pull request with only the data file change within 10 minutes."
