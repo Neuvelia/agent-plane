@@ -202,3 +202,31 @@ func TestServeStartRetentionReportsToStderrAndNeverFailsServe(t *testing.T) {
 		t.Fatalf("err=%v stderr=%q", err, stderr.String())
 	}
 }
+
+// roadmap: F3.2-AC1
+func TestRunsPrunePreservesDamagedHistoryDespiteAMatchingSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	id := finishedStoredRun(t, dir, 1, 90)
+	configureRetention(t, dir, store.Retention{MaxAgeDays: 30})
+	path := filepath.Join(dir, id, "events.jsonl")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An unknown event type, exactly as long as the original.
+	damaged := bytes.Replace(data, []byte("run_started"), []byte("secretvalue"), 1)
+	if err := os.WriteFile(path, damaged, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errout := cli(t, "runs", "prune", "--store-dir", dir, "--json")
+	var doc struct {
+		Prune cliPrune `json:"prune"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil || code != exitInternal ||
+		len(doc.Prune.Failed) != 1 || doc.Prune.Failed[0].RunID != id || !runOnDisk(dir, id) {
+		t.Fatalf("expected a refusal for the damaged run, exit %d, JSON error %v", code, err)
+	}
+	if strings.Contains(out+errout, "secretvalue") {
+		t.Fatal("prune disclosed event data")
+	}
+}
