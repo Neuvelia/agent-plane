@@ -115,11 +115,12 @@ func (l *limitedStart) inForce() string {
 	if l.start == nil {
 		return ""
 	}
-	localhost := "unavailable"
+	const limits = "; confinement: network, writes, credentials; localhost: "
+	const noLocalhost = limits + "unavailable"
 	if l.start.Localhost() {
-		localhost = "private"
+		return limits + "private"
 	}
-	return "; confinement: network, writes, credentials; localhost: " + localhost
+	return noLocalhost
 }
 
 // close removes the temporary directory, once. One that cannot be removed does

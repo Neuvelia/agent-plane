@@ -39,13 +39,13 @@ const selfExecutable = "/proc/self/exe"
 // namespace is up where the system allows it; Localhost of the Start tells
 // after Await, and a system that does not allow it is no error.
 func Confine(command *exec.Cmd, limits Limits) (*Start, error) {
-	return ConfineContext(context.Background(), command, limits)
+	return WithContext(context.Background(), command, limits)
 }
 
-// ConfineContext is Confine under ctx: the probe that Localhost asks for before
+// WithContext is Confine under ctx: the probe that Localhost asks for before
 // the start ends with it. A caller whose ctx ended must not start the command,
 // which would then have no localhost for that reason alone.
-func ConfineContext(ctx context.Context, command *exec.Cmd, limits Limits) (*Start, error) {
+func WithContext(ctx context.Context, command *exec.Cmd, limits Limits) (*Start, error) {
 	if limits.Writes == nil && !limits.Offline {
 		return nil, errors.New("nothing to hold the command to")
 	}

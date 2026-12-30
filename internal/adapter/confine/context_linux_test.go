@@ -14,7 +14,7 @@ import (
 // preparedLaunch is the request a start would send to its helper.
 func preparedLaunch(t *testing.T, ctx context.Context, command *exec.Cmd, limits Limits) launch {
 	t.Helper()
-	start, err := ConfineContext(ctx, command, limits)
+	start, err := WithContext(ctx, command, limits)
 	if err != nil {
 		t.Fatal(err)
 	}

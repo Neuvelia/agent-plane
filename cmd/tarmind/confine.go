@@ -40,7 +40,7 @@ type checkConfiner struct{}
 
 // Confine implements gate.Confiner.
 func (checkConfiner) Confine(ctx context.Context, command *exec.Cmd, root string) (gate.ConfinedStart, error) {
-	start, err := confine.ConfineContext(ctx, command, checkLimits(root))
+	start, err := confine.WithContext(ctx, command, checkLimits(root))
 	if err != nil {
 		return nil, err // never a typed nil in the interface
 	}
