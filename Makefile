@@ -13,7 +13,8 @@ check:
 	./scripts/check.sh
 
 # Validates docs/roadmap/features.yaml and phases.yaml and regenerates
-# docs/roadmap/STATUS.md (ADR-0038). `make check` verifies it is up to date.
+# docs/roadmap/STATUS.md (ADR-0038) and the public feed docs/roadmap.json
+# (REL2, ADR-0031). `make check` verifies both are up to date.
 roadmap:
 	go run ./scripts/roadmapcheck -write
 

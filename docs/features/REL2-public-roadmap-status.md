@@ -16,7 +16,7 @@ must not overstate progress.
 ## Goal
 
 The roadmap and feature status shown publicly are generated from the repository's
-own specs, reviewed before they go live, and updated by a pull request in the
+roadmap registry (ADR-0038), reviewed before they go live, and updated by a pull request in the
 landing repository, with no manual copying.
 
 ## Non-goals
@@ -25,55 +25,76 @@ landing repository, with no manual copying.
   The public view shows Now / Next / Later, never delivery dates.
 - A live API or a runtime fetch from the visitor's browser.
 - Voting, comments or an issue-tracker UI (see "Wider sharing" in ADR-0031).
-- Changing how specs are written beyond one machine-readable status line.
+- Changing how specs are written; their `**Status:**` lines are not read.
 
 ## Source of truth
 
-> **Amended by ADR-0038 (2026-11-26):** phase, ID, title, priority and status come from
-> `docs/roadmap/features.yaml`; the generator below must read the registry instead of
-> `docs/roadmap.md` and the spec status lines. The rest of this section is the original
-> draft and must be rewritten before implementation.
-
-`docs/roadmap.md` supplies phase, ID, title and priority. Each spec under
-`docs/features/` supplies status through its existing `**Status:**` line, using a
-closed vocabulary: `draft`, `accepted`, `in progress`, `implemented`. A roadmap ID
-without a spec is `planned`. A spec may add an optional `**Public note:**` line
-(one sentence, for example "real-agent demo not yet run") that is published as a
-known limit. Nothing else from the specs is exported.
+The roadmap registry is the only source (ADR-0038):
+`docs/roadmap/features.yaml` supplies each entry's ID, title, phase, priority,
+status and spec path; `docs/roadmap/phases.yaml` supplies each phase's ID, name,
+goal, release label and exit status. `docs/roadmap.md` and the spec
+`**Status:**` lines are informative and are not read.
 
 ## Functional requirements
 
-1. A deterministic generator (Go, standard library, under `scripts/`) reads the
-   roadmap tables and spec headers and writes `docs/roadmap.json`. Same input
-   gives byte-identical output; no timestamps in the file.
-2. `docs/roadmap.json` has an explicit `schema_version`. Each item has `id`,
-   `title`, `phase`, `priority`, `status`, optional `public_note`, and `spec_path`.
-   Each phase has `id`, `name`, `goal`, `release` (label only) and a derived state
-   `done | now | next | later`.
-3. Phase state is derived, not typed: `done` when every P0 item is `implemented`;
-   `now` for the first phase that is not done and has any item beyond `planned`;
-   the following phase is `next`; the rest are `later`.
-4. The generator rejects: an unknown status value, a duplicate ID, a spec whose ID
-   is missing from the roadmap, and a roadmap ID whose spec file name does not match.
-   Errors name the file and line.
-5. `make roadmap` regenerates the file; `make check` fails if the committed file is
-   stale (same pattern as the desktop token sync check).
-6. A workflow in this repository, on push to `main` that changes the roadmap or any
-   spec header, notifies the landing repository (mechanism in ADR-0031). The landing
+1. `scripts/roadmapcheck` (the registry checker, no second generator) writes
+   `docs/roadmap.json` from the registry with `-write`. The same input gives
+   byte-identical output: items in registry order, phases by ID, two-space
+   indentation, a trailing newline, no timestamps and no paths of the local
+   machine. Strings are plain JSON strings (not HTML-encoded entities).
+2. The file holds these fields and no others:
+   - `schema_version`: `1`;
+   - `phases[]`: `id`, `name`, `goal`, `release` (label only) and the derived
+     `state` (`done | now | next | later`);
+   - `items[]`: `id`, `title`, `phase`, `priority`, `status` and optional
+     `spec_path` (a repository-relative path under `docs/features/`).
+
+   Items are the registry entries of `kind: roadmap`. Derived entries are slices
+   of a roadmap entry and are not published: a parent can be `done` while a
+   derived slice is still open (for example F3.4 and F3.4a), and the feed does
+   not show that. Enablers and future entries are not part of the roadmap and
+   have no phase. A phase's state therefore follows from the items in the file
+   and its exit status.
+
+   `status` is the registry's own word: `not_started`, `in_progress`, `partial`,
+   `done`, `diverged` (every criterion met, scope changed by an ADR) or
+   `deferred`. The mapping is explicit, and a status without a public word is an
+   error. Consumers must not show `partial`, `in_progress`, `not_started` or
+   `deferred` as implemented, and must not present `diverged` as plain `done`.
+3. Phase state is derived, not typed:
+   - `done`: the phase's `exit_status` is `met`, it has at least one P0 item and
+     every P0 item is `done` or `diverged`;
+   - `now`: the first phase (by ID) that is not `done` and has an item that is
+     `in_progress`, `partial`, `done` or `diverged`;
+   - `next`: the first phase after `now` that is not `done`; without a `now`
+     phase, the first phase that is not `done`;
+   - `later`: every other phase.
+4. The checker rejects: an unknown status value, a duplicate ID, a `done` or
+   `diverged` entry with an open or unproven criterion (or with neither criteria
+   nor evidence), a spec that does not exist, an entry whose spec is not `docs/features/<id>-*.md` (a
+   derived entry may use its parent's spec), a spec file in `docs/features/`
+   (other than `README.md` and `_template.md`) whose ID is not in the registry,
+   and a roadmap entry whose phase is not in `phases.yaml`. Errors name the file
+   and the entry, with the line of a registry entry for the status, duplicate and
+   spec cases. A registry with errors is not written to the feed.
+5. `make roadmap` regenerates the file; `make check` fails if the committed file
+   is stale (the same pattern as `STATUS.md`).
+6. A workflow in this repository, on push to `main` that changes the feed,
+   notifies the landing repository (mechanism in ADR-0031). The landing
    repository opens a pull request that updates its copy of the file; a human
    merges it. No direct push to the landing `main`.
 7. The landing build renders the ledger, the rail and (new) a `/roadmap/` page from
    that file at build time, using the same marker pattern as the changelog
    (`<!-- @roadmap ... -->`). The page works without JavaScript. Counts, progress
-   bar, "done / next" pills and the "Known limit" line come from the data.
+   bar and "done / next" pills come from the data.
 8. The landing build fails when the file is missing, has an unknown
    `schema_version`, or contradicts itself (for example a `done` phase containing a
-   non-implemented P0 item).
+   P0 item that is neither `done` nor `diverged`).
 
 ## Data / API contracts affected
 
 - New public contract: `docs/roadmap.json` (versioned schema).
-- Spec header convention: closed `Status` vocabulary and optional `Public note`.
+- Spec file naming: `<id>-*.md`, checked against the registry.
 - No runtime, graph, event or CLI change.
 
 ## Failure behavior
@@ -82,23 +103,30 @@ known limit. Nothing else from the specs is exported.
   merged; CI on the landing repository fails the PR with the validation error).
 - Notification failure: the landing repository also syncs on a daily schedule and on
   manual dispatch, so a missed notification delays updates by at most a day.
-- Status disagreement (a spec says `implemented` but a PR is open): the feed follows
-  the merged spec on `main`; open PRs never change public status.
+- Status disagreement (a registry change sits in an open PR): the feed follows the
+  merged registry on `main`; open PRs never change public status.
 
 ## Acceptance criteria
 
-- [ ] Running the generator twice yields identical bytes; it contains no time or path
+The registry entry `REL2` tracks these as `REL2-AC1` to `REL2-AC10`, in order.
+
+- [x] Running the generator twice yields identical bytes; it contains no time or path
       of the local machine.
-- [ ] Each rejection case in requirement 4 has a test with the exact error text.
-- [ ] `make check` fails when a spec status changes without regenerating the file.
+- [x] Each rejection case in requirement 4 has a test with the exact error text.
+- [x] `make check` fails when a registry change that affects the feed is committed
+      without regenerating the file.
+- [x] The file holds only the fields and entries of requirement 2: a fixture's notes,
+      criterion texts, divergences, issue numbers, decisions and evidence do not
+      appear in it.
+- [x] Statuses are mapped, and phase states derived, as in requirements 2 and 3.
 - [ ] Given the current `main`, the generator output matches an independently
-      written expectation for phase states (Phase 0 and 1 done or with a named
-      limit, Phase 2 now, Phase 3 next) reviewed by a human once.
+      written expectation for phase states (Phases 0 to 2 done, Phase 3 now,
+      Phase 4 next, Phases 5 and 6 later) reviewed by a human once.
 - [ ] A status change merged to `main` produces a landing pull request containing
       only the data file change, within 10 minutes of the merge.
 - [ ] The landing build renders the ledger count and progress bar from the data;
-      changing one item from `implemented` to `in progress` in a test fixture
-      changes the count, the pill, the bar value and `aria-valuenow`.
+      changing one item from `done` to `in_progress` in a test fixture changes the
+      count, the pill, the bar value and `aria-valuenow`.
 - [ ] The rendered `/roadmap/` page has no script requirement and passes the
       landing repository's existing contrast and lint checks.
 - [ ] The cross-repository credential is scoped to one repository and one permission
@@ -107,16 +135,17 @@ known limit. Nothing else from the specs is exported.
 
 ## Required tests
 
-- Unit: generator parsing, phase-state derivation, rejection cases.
-- Integration: golden file for the repository's real roadmap and specs.
+- Unit: status mapping, phase-state derivation, allow-list, rejection cases.
+- Integration: the committed `docs/roadmap.json` equals the output for the
+  repository's real registry.
 - Landing: renderer tests with fixtures (as `vite/changelog.test.ts`), build failure
   on invalid data.
 
 ## Security / trust considerations
 
-The feed is public output derived from untrusted-ish text (spec headers). The
-generator exports only allow-listed fields and escapes them; the landing renderer
-treats every string as text, not HTML. Secrets, internal URLs, branch names and
+The feed is public output derived from repository text (names and goals). The
+generator exports only allow-listed fields as JSON strings; the landing renderer
+must treat every string as text and escape it, not insert it as HTML. Secrets, internal URLs, branch names and
 PR content must never enter the file. The sync credential is a fine-grained token
 or GitHub App installation limited to the landing repository.
 
@@ -133,8 +162,14 @@ body lists changed items (ID, old status, new status).
    the cross-repository secret is not needed for the pull model.
 2. Resolved: pull on a schedule and on manual dispatch (ADR-0031); an optional
    push-style nudge needs a token and is deferred.
-3. Which spec status shows as "Known limit" on the landing: only `Public note` lines,
-   or also a fixed platform statement (Windows)?
+3. **Open (owner's decision):** what shows as "Known limit" on the landing: a
+   per-entry public note, a fixed platform statement (Windows), both or neither?
+   Schema version 1 has no such field; an optional `public_note` can be added once
+   this is decided. The decision should also cover:
+   - Windows: F3.4 is published as `done` while its slice F3.4a (Windows
+     process-tree termination) is `in_progress` and not published;
+   - how to label `diverged`: for example F2.9 is titled "Local Run History +
+     SQLite" but the history is stored as JSONL (ADR-0027).
 
 ## Out of scope for this iteration
 

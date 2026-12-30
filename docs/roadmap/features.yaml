@@ -5182,15 +5182,70 @@ features:
     kind: enabler
     phase: null
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: release
     spec: docs/features/REL2-public-roadmap-status.md
     depends_on: ["REL3"]
+    acceptance:
+      - id: REL2-AC1
+        text: "Running the generator twice yields identical bytes with no time or local path."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestFeedIsByteIdenticalAcrossRunsAndRepositoryLocations"
+      - id: REL2-AC2
+        text: "Each rejection case of requirement 4 has a test with the exact error text."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"
+          - "scripts/roadmapcheck/feed_test.go::TestFeedRefusesAStatusWithoutPublicWord"
+          - "scripts/roadmapcheck/feed_test.go::TestDivergedRequiresEveryCriterionLikeDone"
+      - id: REL2-AC3
+        text: "make check fails when the committed docs/roadmap.json is stale."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestStaleOrMissingFeedFailsVerification"
+          - "scripts/roadmapcheck/feed_test.go::TestCommittedFeedMatchesTheRegistry"
+      - id: REL2-AC4
+        text: "The feed holds only the allow-listed fields of the roadmap entries and phases."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestFeedPublishesOnlyAllowListedFieldsOfRoadmapEntries"
+      - id: REL2-AC5
+        text: "Statuses are mapped and phase states derived as in requirements 2 and 3."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestEveryRegistryStatusHasItsOwnPublicWord"
+          - "scripts/roadmapcheck/feed_test.go::TestPhaseStateDerivation"
+      - id: REL2-AC6
+        text: "A human has once reviewed the phase states of current main against an independently written expectation."
+        status: open
+        evidence: []
+        note: "Needs the owner's review of docs/roadmap.json."
+      - id: REL2-AC7
+        text: "A status change merged to main produces a landing pull request with only the data file change within 10 minutes."
+        status: open
+        evidence: []
+        note: "Landing repository and sync workflows; not started."
+      - id: REL2-AC8
+        text: "The landing build renders the ledger count and progress bar from the data."
+        status: open
+        evidence: []
+        note: "Landing repository; not started."
+      - id: REL2-AC9
+        text: "The /roadmap/ page needs no script and passes the landing contrast and lint checks."
+        status: open
+        evidence: []
+        note: "Landing repository; not started."
+      - id: REL2-AC10
+        text: "The cross-repository credential is scoped to the landing repository and absent from logs."
+        status: open
+        evidence: []
+        note: "Sync workflows; not started. The pull model of spec open question 1 needs no cross-repository secret."
     out_of_scope: []
     decisions: ["ADR-0031", "ADR-0038"]
     divergences: []
     tasks: []
-    note: "The feed is to be generated from features.yaml (ADR-0038)."
+    note: "docs/roadmap.json is generated from the registry by scripts/roadmapcheck (spec requirements 1-5). Open: the landing repository, the sync workflows (requirements 6-8), and spec open question 3 (known limits)."
   - id: REL3
     name: "Roadmap tracking harness"
     kind: enabler
