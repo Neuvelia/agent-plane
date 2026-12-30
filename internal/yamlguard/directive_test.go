@@ -40,6 +40,8 @@ func TestCheckDirectivesRefusesTagDirectives(t *testing.T) {
 		"comments between":      {directive + "\n\n  # c\n\t\n%YAML 1.1\n--- {}\n", 1},
 		"second document":       {"a: 1\n...\n" + directive + "\n---\nb: 2\n", 3},
 		"no end marker":         {"a: 1\n" + directive + "\n---\nb: 2\n", 2},
+		"tab after the marker":  {directive + "\n---\ta\n", 1},
+		"BOM before the marker": {directive + "\n\ufeff\n---\na: 1\n", 1},
 		"third document":        {"a: 1\n---\nb: 2\n" + directive + "\n---\n", 4},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -54,17 +56,18 @@ func TestCheckDirectivesRefusesTagDirectives(t *testing.T) {
 // roadmap: F0.1-AC1
 func TestCheckDirectivesKeepsTextThatOnlyLooksLikeOne(t *testing.T) {
 	for name, text := range map[string]string{
-		"block text":        "a: |\n  " + directive + "\n  ---\nb: 1\n",
-		"root text":         "---\n" + directive + "\n",
-		"quoted text":       "a: \"x\n" + directive + "\ny\"\n",
-		"flow text":         "{a: x\n" + directive + "\n}\n",
-		"comment":           "# " + directive + "\n---\na: 1\n",
-		"value":             "a: '" + directive + "'\n---\n",
-		"indented":          " " + directive + "\n---\n",
-		"other name":        "%TAGS x y\n---\n",
-		"version directive": "%YAML 1.1\n---\na: 1\n",
-		"marker-like text":  directive + "\n---x\n",
-		"empty":             "",
+		"block text":           "a: |\n  " + directive + "\n  ---\nb: 1\n",
+		"root text":            "---\n" + directive + "\n",
+		"quoted text":          "a: \"x\n" + directive + "\ny\"\n",
+		"flow text":            "{a: x\n" + directive + "\n}\n",
+		"comment":              "# " + directive + "\n---\na: 1\n",
+		"value":                "a: '" + directive + "'\n---\n",
+		"indented":             " " + directive + "\n---\n",
+		"other name":           "%TAGS x y\n---\n",
+		"version directive":    "%YAML 1.1\n---\na: 1\n",
+		"marker-like text":     directive + "\n---x\n",
+		"text before a marker": "---\n" + directive + "\nx\n---\na: 1\n",
+		"empty":                "",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := yamlguard.CheckDirectives([]byte(text)); err != nil {
