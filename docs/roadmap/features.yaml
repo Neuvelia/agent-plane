@@ -5466,6 +5466,7 @@ features:
         status: open
         issue: 503
         evidence:
+          - "scripts/release/inventory_test.go::TestDesktopNotesRefuseUnexpectedEntries"
           - "docs/install.md::Install Tarmind"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
