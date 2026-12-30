@@ -197,7 +197,7 @@ no `serve`. It publishes nothing, uploads no artifact and uses no secret.
 
 `.github/workflows/ci-other-os.yml` runs `scripts/check.sh` on `windows-x64`
 (`windows-latest`), only when started by hand on a branch (Actions,
-`ci-other-os`, Run workflow). Windows is not a supported platform: Agent nodes and `runs resume` do not work there, and no validation record covers a run on Windows.
+`ci-other-os`, Run workflow). Windows is not a supported platform: Agent nodes and `runs resume` do not work there. The two PowerShell templates passed a [native CI run](https://github.com/Neuvelia/agent-plane/actions/runs/52764195198).
 The job is manual because it has not been
 observed green (below). Only that job checks out with LF line endings so
 `gofmt -l` means the same on every OS. The desktop shell stays outside this

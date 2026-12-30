@@ -25,7 +25,7 @@ first release is on the releases page, [build from source](#install).
 
 ## Platforms
 
-Linux and macOS. Windows is not a supported platform: Agent nodes and `runs resume` do not work there, and no validation record covers a run on Windows.
+Linux and macOS. Windows is not a supported platform: Agent nodes and `runs resume` do not work there. The two PowerShell templates passed a [native CI run](https://github.com/Neuvelia/agent-plane/actions/runs/52764195198).
 
 ## Install
 
