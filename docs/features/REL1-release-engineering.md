@@ -87,6 +87,8 @@ installer is published, and public copy must not claim Windows support.
 - **macOS signing (#503 D2 = A).** The first alpha is unsigned (ad-hoc signature only), with
   the documented Gatekeeper steps, as ADR-0030 says.
 - **Version (#503 D3 = A).** The first tag is `v0.1.0-alpha.1`, marked as a pre-release.
+- **Linux desktop formats (2026-12-30).** The first alpha publishes only the `.deb` for the Linux desktop
+  app, no AppImage (ADR-0098). The AppImage is still built and checked locally.
 - **Visibility (#501 D1 = B).** The repository stays public. Requirement 1 used to forbid
   that before the license files exist; it now restricts published artifacts only.
 
@@ -399,6 +401,17 @@ Tasks, in this order; each can be its own pull request:
 7. Desktop jobs in `release.yml`: `SHA256SUMS`, attestation and draft cover all files (AC21).
 8. README install section and the notes for AppImage and Gatekeeper (AC23), then the tag.
 
+### Instructions for users (task 8, 2026-12-30)
+
+[docs/install.md](../install.md), linked from the top of the README, says which file is for which computer
+and how to download, check, install and first start it, where data is stored, what has not been tried and
+where to report. It is written for `v0.1.0-alpha.1` before that release exists and says so. With only the
+`.deb` published for Linux it has no AppImage steps. Two tests keep it honest: its file names are the ones
+the builds give, and the example graph it has a person write (the archives hold none) runs.
+
+REL1-AC23 stays open until the files are published and the page's download, attestation and install steps
+have been tried on them.
+
 ### Build tooling (task 1, 2026-12-29)
 
 `npm audit` reported one high advisory (`tar`) and eight moderate findings (`glob`, `minimatch`, `semver`
@@ -496,8 +509,7 @@ link, which the unpacking of `electron-builder` leaves out with a warning it doe
 three toolsets unpack as listed.
 
 **AppImage and publishing.** An AppImage is not published until the license notice of its
-runtime exists (ADR-0098). Open owner choice: that notice with its license texts, or only the
-`.deb` in the first alpha.
+runtime exists (ADR-0098). The first alpha publishes only the `.deb` (owner, 2026-12-30).
 
 **Not done.** The arm64 packages were built and inspected, but never started. No package has run on another distribution than Ubuntu 24.04 under
 WSL2 (which does not restrict user namespaces) or on a real desktop session; the `.deb` has
