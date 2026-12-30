@@ -943,6 +943,7 @@ features:
         text: "An attempt that was not accepted does not reach the main workspace."
         status: met
         evidence:
+          - "internal/runtime/isolation_git_test.go::TestIsolationRealConflictKeepsTipAndRetainsTheWorktree"
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
           - "internal/runtime/isolation_replaced_test.go::TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory"
       - id: F3.1-AC3
