@@ -57,7 +57,9 @@ The root `AGENTS.md` still applies. This file adds rules for
   error has none but a code on `node_finished` (`E_BASELINE_CHECK_*`), a cancellation
   neither. Files the check leaves stay: they precede the snapshots of attempt 1.
   A `golden_patch` adds a run of the Gate in a worktree of its own after a red baseline;
-  that worktree is removed on every path before the worker returns.
+  that worktree is removed on every path before the worker returns. The one `baseline_check`
+  is recorded after the proof, with its `golden` result when it gave an answer (schema 28);
+  without one the red baseline is recorded alone.
 - For a valid enrolled attempt, preserve the relative order `gate_check` ->
   `return_envelope` -> `attempt_finished`. Operational errors must not invent
   an envelope. Lifecycle facts accompany state transitions; bounded worker

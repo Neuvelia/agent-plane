@@ -1240,7 +1240,8 @@ nodes:
   the temporary worktree, whose path differs in every run, so a `policy.commands` list cannot hold it and in
   `enforce` mode the proof is `policy_blocked`. With such a list, run the script through a listed interpreter:
   `command: /bin/sh`, `args: [./check.sh]`. The proof has no event
-  of its own yet; `node_finished` carries the failure kind.
+  of its own: since event schema 28 `baseline_check` holds its `golden` result, and `node_finished`
+  carries the failure kind.
 - The baseline is not an attempt and does not use `max_attempts` or a tier. The run
   records one `baseline_check` event (event schema 23) without an attempt ID:
 

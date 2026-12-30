@@ -2,6 +2,7 @@ package runtime_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -90,10 +91,36 @@ func TestGoldenPatchThatTurnsTheCheckGreenLetsAttemptOneRun(t *testing.T) {
 	if len(a.calls) != 2 || result.Failure == nil || result.Failure.Kind != run.FailureNeedsIntervention {
 		t.Fatalf("producer starts %d, failure %+v", len(a.calls), result.Failure)
 	}
-	if p := onlyBaseline(t, result); p.Classification != events.BaselineRed || result.Isolation != nil {
+	p := onlyBaseline(t, result)
+	if p.Classification != events.BaselineRed || result.Isolation != nil {
 		t.Fatalf("baseline %+v, isolation %+v", p, result.Isolation)
 	}
+	if g := p.Golden; g == nil || g.Classification != events.GoldenGreen || g.Reason != "" || *g.ExitCode != 0 || g.Check.Verdict != events.CheckGreen {
+		t.Fatalf("golden %+v", p.Golden)
+	}
 	requireNoTrace(t, src, before, w)
+}
+
+// requireGoldenFact proves what baseline_check holds of a proof that stopped the
+// node: its own result, without the patch or the path of its file.
+func requireGoldenFact(t *testing.T, p events.BaselineCheckPayload, kind run.FailureKind, patch string) {
+	t.Helper()
+	g := p.Golden
+	if g == nil || string(g.Classification) != string(kind) || (g.Check != nil) != (kind == run.FailureCheckUnproven) {
+		t.Fatalf("golden %+v, want %s", g, kind)
+	}
+	if p.Reason != "" || *p.ExitCode == 0 || strings.Contains(g.Reason, filepath.Dir(patch)) || strings.Contains(g.Reason, "patch-content") {
+		t.Fatalf("baseline %+v, golden reason %q", p, g.Reason)
+	}
+}
+
+// requireRedWithoutGolden proves that the observed red baseline stays in the
+// trace when the proof gave no answer.
+func requireRedWithoutGolden(t *testing.T, result run.Result) {
+	t.Helper()
+	if p := onlyBaseline(t, result); p.Classification != events.BaselineRed || p.Check == nil || p.Golden != nil {
+		t.Fatalf("baseline %+v", p)
+	}
 }
 
 // roadmap: F1.4c-AC4
@@ -123,6 +150,7 @@ func TestGoldenProofThatFailsStopsTheLoopWithoutStartingTheProducer(t *testing.T
 			if text := result.Failure.Err.Error(); !strings.Contains(text, tc.mention) || strings.Contains(text, "patch-content") {
 				t.Fatalf("failure text %q, want %q and no content of the patch", text, tc.mention)
 			}
+			requireGoldenFact(t, onlyBaseline(t, result), tc.kind, tc.patch)
 			if finished := eventsOf(result, events.NodeFinished)[0].Payload.(events.NodeFinishedPayload); finished.FailureKind != string(tc.kind) {
 				t.Fatalf("node_finished %+v", finished)
 			}
@@ -184,6 +212,7 @@ func TestGoldenPatchThatReplacesTheCheckDirectoryIsNoProof(t *testing.T) {
 	if finished := eventsOf(result, events.NodeFinished)[0].Payload.(events.NodeFinishedPayload); len(finished.DiagnosticCodes) != 1 || finished.DiagnosticCodes[0] != "E_WORKSPACE_REPLACED" {
 		t.Fatalf("node_finished %+v, error %v", finished, result.Failure.Err)
 	}
+	requireRedWithoutGolden(t, result)
 	requireNoTrace(t, src, before, w)
 }
 
@@ -220,6 +249,7 @@ func TestCancellationDuringTheGoldenProofCancelsTheNodeAndRemovesTheWorktree(t *
 	if node := nodeResult(result, "work"); result.State != run.RunCancelled || node.State != run.NodeCancelled || node.Failure != nil || len(a.calls) != 0 {
 		t.Fatalf("run %s, node %+v, producer starts %d", result.State, node, len(a.calls))
 	}
+	requireRedWithoutGolden(t, result)
 	requireNoTrace(t, src, before, w)
 }
 
@@ -246,6 +276,7 @@ func TestGoldenProofWithoutAnExitStatusIsAnOperationalError(t *testing.T) {
 			if finished := eventsOf(result, events.NodeFinished)[0].Payload.(events.NodeFinishedPayload); len(a.calls) != 0 || len(finished.DiagnosticCodes) != 1 || finished.DiagnosticCodes[0] != tc.code {
 				t.Fatalf("producer starts %d, node_finished %+v, want %s", len(a.calls), finished, tc.code)
 			}
+			requireRedWithoutGolden(t, result)
 			requireNoTrace(t, src, before, w)
 		})
 	}
@@ -339,6 +370,9 @@ func TestGoldenCheckThatCannotStartIsUnproven(t *testing.T) {
 	if text := result.Failure.Err.Error(); len(a.calls) != 0 || !strings.Contains(text, "the check could not start") {
 		t.Fatalf("producer starts %d, failure %q", len(a.calls), text)
 	}
+	if g := onlyBaseline(t, result).Golden; g == nil || g.Classification != events.GoldenCheckUnproven || g.Check != nil || g.ExitCode != nil {
+		t.Fatalf("golden %+v", g)
+	}
 	requireNoTrace(t, src, before, w)
 }
 
@@ -364,6 +398,7 @@ func TestGoldenCheckThatThePolicyRefusesBlocksTheNode(t *testing.T) {
 		t.Fatalf("baseline %+v", p)
 	}
 	requireNoTrace(t, src, before, w)
+	requireRedWithoutGolden(t, result)
 }
 
 // movingHead commits to the source right after the isolation preflight.
@@ -396,5 +431,47 @@ func TestGoldenProofOfAnIsolatedNodeStartsFromTheBaseOfTheRun(t *testing.T) {
 	// The baseline, the proof and the attempt.
 	if got := strings.Fields(string(data)); !slices.Equal(got, []string{base, base, base}) || isoGit(t, src, "rev-parse", "HEAD") == base {
 		t.Fatalf("the check saw %q, base %s", got, base)
+	}
+}
+
+type brokenApply struct{ *gitWorkspaces }
+
+func (brokenApply) ApplyPatch(context.Context, runtime.Workspace, string) error {
+	return errors.New("git did not run")
+}
+
+// A Git that cannot apply says nothing about the patch: the red baseline stays in
+// the trace and there is no golden result.
+//
+// roadmap: F1.4c-AC4
+func TestGoldenPatchThatGitCannotApplyLeavesTheRedBaseline(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "a golden proof")
+	src, w, a := isoRepo(t), newGitWorkspaces(t), newLoopAdapter()
+	result := runBaselined(t, context.Background(), goldenAgent(src, "exit 1", goldenPatch(t, goldenDone)), compose(a), goldenOptions(brokenApply{w}))
+	requireStopped(t, result, "work", run.FailureExecutor)
+	requireRedWithoutGolden(t, result)
+}
+
+// The golden Check Result is bounded and redacted as the baseline's is.
+//
+// roadmap: F1.4c-AC6
+func TestGoldenEvidenceAndReasonAreBoundedAndRedacted(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "a golden proof")
+	options := goldenOptions(newGitWorkspaces(t))
+	options.LogRedactions = []string{"CANARY"}
+	long := `i=0; while [ $i -lt 400 ]; do printf 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'; i=$((i+1)); done; `
+	script := `if test -f done; then ` + long + `( ` + long + ` ) >&2; printf '\\ntool CANARY missing\\n' >&2; exit 3; fi; exit 1`
+	result := runBaselined(t, context.Background(), goldenAgent(isoRepo(t), script, goldenPatch(t, goldenDone)), compose(newLoopAdapter()), options)
+	golden := onlyBaseline(t, result).Golden
+	if golden == nil || golden.Classification != events.GoldenCheckUnproven {
+		t.Fatalf("golden %+v", golden)
+	}
+	evidence := golden.Check.Evidence[0]
+	if len(evidence.Stdout) > events.MaxGateStream || len(evidence.Stderr) > events.MaxGateStream || len(golden.Reason) > events.MaxBaselineReason || evidence.StdoutOmitted == 0 {
+		t.Fatalf("unbounded: %d/%d/%d", len(evidence.Stdout), len(evidence.Stderr), len(golden.Reason))
+	}
+	encoded, err := json.Marshal(result.Events)
+	if err != nil || strings.Contains(string(encoded), "CANARY") || strings.Contains(string(evidence.Stderr), "CANARY") {
+		t.Fatalf("a secret is in the trace (%v)", err)
 	}
 }

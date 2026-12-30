@@ -1,4 +1,4 @@
-// Wire shapes of the Tarmind event stream (event schema 26; older schemas are
+// Wire shapes of the Tarmind event stream (event schema 28; older schemas are
 // still delivered for older stored runs). Payloads are kept loose on purpose:
 // the reducer reads only the fields it needs and ignores the rest, so additive
 // schema changes never break the renderer. Schema 10 adds opt-in
