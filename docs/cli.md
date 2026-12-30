@@ -413,8 +413,12 @@ See [the example graph](examples/scoped-retry.yaml),
 ## Test command as a loop check (F1.4b)
 
 A loop's embedded Gate with `kind: test_command` runs a command and is green on
-exit 0. It runs as your user, held to fixed limits only with `confinement: required`
-([graph spec](graph-spec.md)), in the workspace the node wrote, so a node that
+exit 0. It runs as your user. On Linux it is held to fixed limits when it says `confinement: required`, and in
+enforce mode the check of a Shell node is held to the node's `paths.write` and `network: off`
+([graph spec](graph-spec.md), [security model](security-model.md)); neither is a sandbox. Where the limits of
+`confinement: required` cannot be applied, the run is refused before it starts (`E_CONFINEMENT_UNAVAILABLE`), and a
+start that cannot be confined fails the node (`E_CONFINEMENT_FAILED`, or `policy_blocked` where the policy holds the
+check too). The check runs in the workspace the node wrote, so a node that
 may edit the tests or the check script can change what is checked. To limit this,
 keep the check program (and, if possible, the tests) outside the node's workspace
 and name them by absolute path, or put a Human node after the loop and review the

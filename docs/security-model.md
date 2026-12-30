@@ -47,11 +47,24 @@ A node's `shell` and `commands` policy governs the command the runner starts for
 `test_command` Gate; it does not confine what that process does or starts. In enforce mode on Linux, `paths.write` of a
 Shell node does confine where that command and its descendants write (F3.9b T8, ADR-0094), and `network: off` gives
 them no network interface (F3.9b T9, ADR-0096); either gives them no terminal. Both also hold the node's loop's
-`test_command` Gate, which may get a localhost of its own (F3.9f, ADR-0068). Unix sockets with a file path and
-sockets outside network namespaces (vsock) stay reachable. Nothing else is confined: they still read everything the
-user can read, reach the network unless `network: off` is enforced, signal the user's
-other processes (the runner included), change flags of the user's files as `chattr` does, and ask a service to act for
-them, such as tmux, Docker or the user's systemd. A bind mount or hard link inside an allowed folder leads outside, and
+`test_command` Gate, which may get a localhost of its own (F3.9f, ADR-0068).
+
+A `test_command` Gate can also ask for limits itself, with `confinement: required`, on Linux, in any policy mode and in
+the loop of a Shell or an Agent node (F3.9f, ADR-0068). The check then has no network (only a localhost of its own,
+where the system allows one), writes only below its `cwd` and a private temporary directory, and cannot read the files
+of a fixed list of credential locations below `HOME`. Where these limits cannot be applied, the check does not run.
+A check that neither asks for them nor belongs to a Shell node with an enforced `paths.write` or `network: off` runs
+with the runner's rights. `confinement: required` confines the check only, not the Agent that wrote the code.
+
+Unix sockets with a file path and sockets outside network namespaces (vsock) stay reachable under these limits.
+Nothing that is not named above is confined: commands still read every other file the user can read (under
+`confinement: required`, the credential list excepted), reach the network unless it is taken away as above, signal the
+user's other processes (the runner included), change flags of the user's files as `chattr` does, and ask a service to
+act for them, such as tmux, Docker or the user's systemd. There is no limit on CPU, memory, disk or the number of
+processes. These limits are not a sandbox; the [F3.9f spec](features/F3.9f-check-confinement.md) lists what a check's
+limits do not protect.
+
+A bind mount or hard link inside an allowed folder leads outside, and
 `./` at a repository root includes `.git`, whose hooks a later `git` command runs. With Landlock version 3 or 4, a step
 with `CAP_SYS_ADMIN` can still type into a terminal. A `test_command` Gate runs in the
 workspace its node wrote, so it is evidence only as far as the node could not change the check

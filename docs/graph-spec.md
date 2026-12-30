@@ -1045,7 +1045,8 @@ it, a localhost of its own (where it does not, preflight warns with `W_CONFINEME
 directory that `TMPDIR` names and that also holds `GOCACHE` unless the check gives one; and it cannot read the files
 of a fixed list of credential locations below `HOME`. Where the limits cannot be applied, preflight fails with
 `E_CONFINEMENT_UNAVAILABLE` and nothing starts; a start that cannot be confined fails the node with
-`E_CONFINEMENT_FAILED`, without a verdict or a further attempt. The Check Result reason ends with the limits in force.
+`E_CONFINEMENT_FAILED` (`policy_blocked` where an enforced policy holds the check too), without a verdict or a further
+attempt. The Check Result reason ends with the limits in force.
 It is not a sandbox; the [feature spec](features/F3.9f-check-confinement.md) lists what it does not protect. The key
 enters the semantic hash only when present.
 

@@ -78,7 +78,8 @@ may write caches, build output, reports or workspace files. The policy is:
    not offer it standalone.
 3. **No isolation claimed.** Side effects of the check persist across attempts.
    There is no rollback, no filesystem or network confinement and no resource
-   quota; a diff-based or scope Gate must not be assumed to see changes the test
+   quota (changed for confinement by F3.9f, ADR-0068: on Linux a check can ask
+   for fixed limits, and an enforced Shell policy holds its check); a diff-based or scope Gate must not be assumed to see changes the test
    command makes. Process-tree termination follows `internal/proctree` and the
    platform limits documented there.
 4. **No input interpolation; secrets follow ADR-0029.** The embedded Gate

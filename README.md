@@ -215,8 +215,8 @@ secrets and resume are described in [docs/cli.md](docs/cli.md).
 ## Security
 
 Tarmind runs commands and agents with your user rights. **It is not a sandbox.** `isolation: worktree`
-gives a step its own directory, not a permission boundary. The execution policy only records by default,
-and it never confines a process. Redaction covers only the values you configure. Agents send what they
+gives a step its own directory, not a permission boundary. The execution policy only records by default.
+On Linux, limits for Shell commands and test checks are opt-in and narrow. Redaction covers only the values you configure. Agents send what they
 work on to their providers. See [docs/security-model.md](docs/security-model.md) for the limits, and
 [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
