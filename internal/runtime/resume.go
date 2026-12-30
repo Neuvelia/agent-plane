@@ -46,7 +46,8 @@ const unknownRuntimeVersion = "unknown"
 // Options.Persist and Options.AcceptedValues are required, and
 // Options.TimeLimits must be those of the first process: the run limit that is
 // armed is Plan.Remaining.
-func Resume(ctx context.Context, definition *graph.Definition, resumption Resumption, executor Executor, options Options) (run.Result, error) {
+func Resume(ctx context.Context, definition *graph.Definition, resumption Resumption, executor Executor, options Options) (_ run.Result, err error) {
+	defer func() { err = shownRefusal(err) }()
 	resumed, err := checkResumption(ctx, definition, resumption, options)
 	if err != nil {
 		return run.Result{}, err
@@ -140,7 +141,7 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 	if err := checkSameSource(prepared.isolation, r.recorded.Isolation); err != nil {
 		return run.Result{}, err
 	}
-	if err := prepared.policy.announce(r.options.Policy.Report); err != nil {
+	if err := prepared.announce(r.options); err != nil {
 		return run.Result{}, err
 	}
 	runCtx, cancelRun := runContext(ctx, limit, r.options.CancelHandle)
@@ -185,7 +186,7 @@ func (r resumedRun) checkOutputValues() error {
 	}
 	for _, source := range sources {
 		if _, ok := r.Outputs[source.NodeID][source.Port]; !ok && slices.Contains(r.Plan.Kept, source.NodeID) {
-			return fmt.Errorf("resume: no value for output %q of kept node %q", source.Port, source.NodeID)
+			return fmt.Errorf("resume: no value for output %q of kept node %q", graph.ShownName(source.Port), source.NodeID)
 		}
 	}
 	return nil

@@ -129,11 +129,11 @@ func (e Executor) command(ctx context.Context, c config, in map[string]graph.Val
 func openOperands(c config, in map[string]graph.Value) (left, right *os.File, err error) {
 	l, ok := in[c.Left].AsString()
 	if !ok {
-		return nil, nil, fmt.Errorf("input %q must resolve to a string path", c.Left)
+		return nil, nil, fmt.Errorf("input %q must resolve to a string path", graph.ShownName(c.Left))
 	}
 	r, ok := in[c.Right].AsString()
 	if !ok {
-		return nil, nil, fmt.Errorf("input %q must resolve to a string path", c.Right)
+		return nil, nil, fmt.Errorf("input %q must resolve to a string path", graph.ShownName(c.Right))
 	}
 	left, err = openCompared(c.Cwd, l)
 	if err != nil {
@@ -155,6 +155,9 @@ func runDiff(ctx context.Context, cmd *exec.Cmd) (int, error) {
 type ownership struct {
 	policy   proctree.Policy
 	recorder proctree.Recorder
+	// started, when set, is called once the process runs and its cancellation
+	// is watched, before the wait for its exit.
+	started func()
 }
 
 func (e Executor) ownership() ownership {
@@ -197,7 +200,7 @@ func runOwned(ctx context.Context, cmd *exec.Cmd, own ownership, what string) (w
 		}
 		go func(r *os.File, w io.Writer) { defer r.Close(); _, e := io.Copy(w, r); drained <- e }(r, target)
 	}
-	waitErr, termErr := waitOwned(ctx, tree, own.policy)
+	waitErr, termErr := waitOwned(ctx, tree, own)
 	tree.Settle()
 	drainErr := awaitDrain(readers, drained, what)
 	if termErr != nil {
@@ -257,14 +260,17 @@ func (e notStartedError) CheckStartFailure() (missingCwd bool) { return e.missin
 
 // waitOwned waits for the leader, terminating the tree if ctx ends first. A
 // leader that exited on its own has descendants it left in the group swept.
-func waitOwned(ctx context.Context, tree *proctree.Tree, policy proctree.Policy) (waitErr, termErr error) {
+func waitOwned(ctx context.Context, tree *proctree.Tree, own ownership) (waitErr, termErr error) {
 	exited := make(chan struct{})
-	stopped := watchCancellation(ctx, tree, policy, exited)
+	stopped := watchCancellation(ctx, tree, own.policy, exited)
+	if own.started != nil {
+		own.started() // ending the tree also ends what it waits for
+	}
 	waitErr = tree.Wait()
 	close(exited)
 	c := <-stopped
 	if !c.requested {
-		_, c.err = tree.Terminate(context.Background(), policy)
+		_, c.err = tree.Terminate(context.Background(), own.policy)
 	}
 	return waitErr, c.err
 }

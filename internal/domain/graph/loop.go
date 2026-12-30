@@ -13,7 +13,7 @@ func (v *definitionValidator) validateLoops() {
 			continue
 		}
 		fail := func(message string) {
-			v.error("E_LOOP_INVALID", message, DiagnosticLocation{NodeID: id, Path: "nodes." + id + ".loop"}, "declare an Agent or Shell loop with a bounded budget and explicit typed Gate bindings")
+			v.error("E_LOOP_INVALID", message, DiagnosticLocation{NodeID: id, Path: mapPath("nodes", id) + ".loop"}, "declare an Agent or Shell loop with a bounded budget and explicit typed Gate bindings")
 		}
 		if !LoopProducer(n.Type) {
 			fail("loop producer must be an Agent or Shell node")
@@ -60,7 +60,7 @@ func (v *definitionValidator) validateLoops() {
 		}
 		for _, name := range sortedPortIDs(l.Gate.Inputs) {
 			port := l.Gate.Inputs[name]
-			path := mapPath("nodes."+id+".loop.gate.inputs", name)
+			path := mapPath(mapPath("nodes", id)+".loop.gate.inputs", name)
 			v.validateIdentifier(name, path, "Gate input", id)
 			v.validateValueType(port.Type, path, id)
 			if port.Required && !targets[name] {

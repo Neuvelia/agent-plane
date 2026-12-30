@@ -22,6 +22,10 @@ before adapter detection. Sort membership for semantic hashing; list order
 never implies execution order. Absent units preserves F1.6 graphs/hashes and
 large authored-scope behavior.
 
+Amended 2026-12-30 (ADR-0001, "length of node IDs"): every node ID, enrolled or
+not, has at most 128 characters. That replaces the 256-byte bound and the
+allowance for unenrolled IDs above.
+
 A static batch is authored sibling nodes, one logical retryable item per node.
 Existing NODE.outputs.PORT bindings select accepted values. Multi-item
 producers must be split into nodes to gain independent retry; no opaque batch

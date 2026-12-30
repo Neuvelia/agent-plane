@@ -70,7 +70,7 @@ func refuseUnredactedEnvironment(def *graph.Definition, checks agentStartChecks)
 	if len(names) == 0 {
 		return nil
 	}
-	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: agentEnvironmentNotRedactedCode, Message: "agent environment_refs deliver " + strings.Join(names, ", ") + " without redaction; add the name to the adapter's extra environment names in Settings, Agents, or start serve with --redact-env NAME, then restart the engine (ADR-0058)"}
+	return &api.StartError{Status: http.StatusUnprocessableEntity, Code: agentEnvironmentNotRedactedCode, Message: "agent environment_refs deliver " + strings.Join(shownNames(names), ", ") + " without redaction; add the name to the adapter's extra environment names in Settings, Agents, or start serve with --redact-env NAME, then restart the engine (ADR-0058)"}
 }
 
 // nodesByAdapter maps each adapter an Agent node names, in its config or in a
@@ -118,7 +118,7 @@ func refuseUnregisteredAdapters(def *graph.Definition, adapters serveAdapters) e
 			continue
 		}
 		nodes = append(nodes, byAdapter[id]...)
-		remedies = append(remedies, "adapter "+string(id)+" is not registered: "+adapters.remedy(id))
+		remedies = append(remedies, "adapter "+graph.ShownName(string(id))+" is not registered: "+adapters.remedy(id))
 	}
 	if len(nodes) == 0 {
 		return nil

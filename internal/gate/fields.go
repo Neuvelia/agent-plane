@@ -85,6 +85,7 @@ func testCommandFields(input fields.Field) []fields.Field {
 		{ID: "gate.config.test_command.env_allowlist", Key: "env_allowlist", Kind: fields.List, Item: envName},
 		{ID: "gate.config.test_command.env", Key: "env", Kind: fields.Map},
 		{ID: "gate.config.test_command.side_effects", Key: "side_effects", Kind: fields.Enum, Required: true, Enum: []string{SideEffectsNone, SideEffectsWorkspace}},
+		{ID: "gate.config.test_command.confinement", Key: graph.GateConfinementKey, Kind: fields.Enum, Enum: []string{graph.ConfinementNone, graph.ConfinementRequired}},
 		input,
 	}
 }

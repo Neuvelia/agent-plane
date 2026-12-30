@@ -109,6 +109,37 @@ features:
           - "cmd/tarmind/validation_test.go::TestEdgeIntoAnInputTheTargetDoesNotReadWarns"
         issue: 180
         note: "From the scope of roadmap F0.2 (gap #180, owner decision Q17 in docs/roadmap/audit/AUDIT-2026-11-25.md). Edges to a human node and from its decision are approval dependencies (ADR-0017) and are not reported."
+      - id: F0.2-AC5
+        text: "A node id longer than 128 characters is a blocking diagnostic with its path and a suggestion, and other diagnostics do not repeat it whole."
+        status: met
+        evidence:
+          - "internal/domain/graph/shown_name_test.go::TestNodeIDLengthLimit"
+          - "internal/domain/graph/shown_name_test.go::TestLongNodeIDIsCarriedOnceHoweverMuchIsWrongWithTheNode"
+      - id: F0.2-AC6
+        text: "Diagnostics and configuration errors show a name longer than 128 characters shortened; shorter names are shown whole."
+        status: met
+        evidence:
+          - "internal/domain/graph/shown_name_test.go::TestShownName"
+          - "internal/domain/graph/shown_name_test.go::TestLongNamesAreShortenedInDiagnostics"
+          - "cmd/tarmind/long_node_id_test.go::TestNodeChecksShortenANodeIDOverTheLimit"
+          - "cmd/tarmind/long_names_test.go::TestCommandMessagesShortenLongNames"
+          - "cmd/tarmind/resume_stored_graph_test.go::TestResumeOfARunWhoseGraphIsNoLongerAcceptedNeedsANewRun"
+          - "internal/domain/graph/long_names_test.go::TestEveryRuleShortensLongNames"
+          - "internal/domain/graph/long_names_test.go::TestBindingDiagnosticsShortenLongNames"
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestRefusedOperationsShortenLongNames"
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestConnectionListsLeaveOutANodeIDOverTheLimit"
+          - "internal/gate/long_names_test.go::TestConfigErrorsShortenLongNames"
+          - "internal/agent/long_names_test.go::TestErrorsShortenLongNames"
+          - "internal/shell/long_names_test.go::TestErrorsShortenLongNames"
+          - "internal/runtime/long_names_test.go::TestPreflightDiagnosticsShortenALongGraphID"
+          - "internal/domain/resume/long_names_test.go::TestValueRefusalShortensALongPortName"
+      - id: F0.2-AC7
+        text: "The graph editor's add and rename and graph import refuse a node id longer than 128 characters; the editor can rename one that a file already has."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestAddAndRenameRefuseANodeIDOverTheLimit"
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestALongNodeIDCanBeRenamedAndItsDiagnosticHasALine"
+          - "internal/adapter/agentctl/import_test.go::TestANodeNameOverTheIDLimitIsRefused"
     out_of_scope:
       - "Autofix and intelligent LLM suggestions stay outside the phase."
     decisions: ["ADR-0002"]
@@ -542,6 +573,12 @@ features:
         evidence:
           - "internal/adapter/yamlgraph/edit/edit_test.go::TestPresentationOperations"
           - "internal/adapter/yamlgraph/version_test.go::TestSemanticVersionIgnoresPresentationAndMapInsertionOrder"
+      - id: F2.1-AC3
+        text: "The memory an edit needs grows with the size of the file, not with the number of keys times the length of their paths."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestEditingAllocatesInProportionToTheFile"
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestBlankLinesFollowARenamedPath"
     out_of_scope:
       - "Advanced auto-layout and visual groups may be P1."
     decisions: ["ADR-0020", "ADR-0021", "ADR-0022"]
@@ -1671,7 +1708,6 @@ features:
         status: open
         evidence:
           - "cmd/tarmind/policy_netns_linux_test.go::TestNetworkNamespaceBlocksLoopbackConnect"
-          - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceRefusesNetworkOffBesideATestCommandCheck"
           - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceWithoutNamespacesFailsPreflight"
           - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkReachesNoListener"
           - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkKeepsItsIdentityAndHasNoPower"
@@ -4300,17 +4336,20 @@ features:
     acceptance:
       - id: F3.9f-AC1
         text: "With confinement: required the check cannot connect to the test's loopback listener; with none it can."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
       - id: F3.9f-AC2
         text: "A write outside cwd fails and the file does not exist; writes to cwd and TMPDIR work, and TMPDIR is gone after the check."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
       - id: F3.9f-AC3
         text: "Files on the credential list (for example HOME/.ssh, HOME/.netrc), the target of a linked entry and a file replaced during the check are unreadable to the check and stay unchanged outside it."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/credentials_linux_test.go::TestEveryListedEntryIsUnreadableAndItsNeighboursAreNot"
           - "internal/adapter/confine/credentials_linux_test.go::TestLinkedEntriesCoverTheirTargets"
@@ -4318,42 +4357,91 @@ features:
           - "internal/adapter/confine/directories_linux_test.go::TestDirectoryThatOverlapsTheListStartsNothing"
           - "internal/adapter/confine/mounts_layouts_linux_test.go::TestFurtherMountsOfAListedPlaceAreUnreadable"
           - "internal/adapter/confine/mounts_layouts_linux_test.go::TestReadOnlySecondMountKeepsTheProfileAvailable"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
       - id: F3.9f-AC4
         text: "A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeStartsNoCommandAndWritesNothing"
+          - "internal/runtime/check_confinement_test.go::TestCheckThatCannotBeHeldStopsTheRunBeforeItStarts"
+          - "internal/runtime/check_confinement_test.go::TestRunnerThatDoesNotConfineChecksStopsTheRun"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunWhoseCheckCannotBeConfinedDoesNotStart"
+          - "cmd/tarmind/check_confinement_other_test.go::TestConfinedCheckIsRefusedOnThisPlatform"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunnerTemporaryDirectoryInsideTheCheckIsRefusedInPreflight"
+          - "internal/runtime/check_cleanup_internal_test.go::TestConfinerThatIsNotObservedCannotConfine"
+          - "internal/adapter/confine/profile_message_linux_test.go::TestProbeRefusalIsSaidWithoutTheExitStatus"
       - id: F3.9f-AC5
         text: "The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason."
         status: open
         evidence: []
       - id: F3.9f-AC6
         text: "Graphs without confinement keep F1.4b behaviour, events and the semantic hash, and start no probe."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/check_confinement_test.go::TestGraphWithoutConfinementIsNotProbed"
+          - "internal/gate/confinement_test.go::TestCheckWithoutConfinementAsksForNone"
       - id: F3.9f-AC7
         text: "In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/check_policy_linux_test.go::TestShellLoopCheckIsHeldToItsPolicy"
+          - "cmd/tarmind/check_policy_linux_test.go::TestCheckOfAStepInAWorktreeRunsWithoutNetwork"
+          - "cmd/tarmind/check_confinement_other_test.go::TestShellLoopUnderAPolicyIsRefusedOnThisPlatform"
+          - "internal/runtime/check_policy_test.go::TestEnforcedPolicyHoldsTheCheckAndAuditHoldsNothing"
+          - "internal/runtime/check_policy_test.go::TestPolicyThatTheCheckCannotBeHeldToStartsNothing"
+          - "internal/runtime/check_policy_test.go::TestBuildThatDoesNotHoldTheCheckRefusesEachPermission"
+          - "internal/gate/confinement_policy_test.go::TestLimitsOfARequiredCheckUnderAPolicyAreTheNarrowerOnes"
+          - "internal/app/permissions/permissions_test.go::TestCoveredByTheNodesOwnLimits"
       - id: F3.9f-AC8
         text: "A start that cannot be confined never runs the command: E_CONFINEMENT_FAILED without a verdict or retry for required, policy_blocked for the policy."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/gate/confinement_policy_test.go::TestCheckThePolicyCannotHoldIsRefused"
+          - "internal/gate/confinement_directory_test.go::TestCheckInADirectoryTheUserCannotEnterDoesNotStart"
+          - "internal/runtime/check_policy_test.go::TestCheckThatCannotBeHeldToThePolicyBlocksTheNode"
+          - "internal/runtime/check_policy_test.go::TestBaselineThatCannotBeHeldToThePolicyBlocksBeforeTheProducer"
+          - "internal/runtime/check_policy_test.go::TestGoldenProofThatCannotBeHeldBlocksTheNode"
+          - "cmd/tarmind/check_policy_linux_test.go::TestCheckThatCannotBeHeldBlocksTheShellLoop"
+          - "internal/gate/confinement_test.go::TestCheckThatCannotBeConfinedGivesNoVerdict"
+          - "internal/gate/confinement_test.go::TestCommandThatIsNotThereStaysAStartFailure"
+          - "internal/runtime/check_confinement_test.go::TestUnconfinedStartEndsTheNodeWithoutASecondAttempt"
+          - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
       - id: F3.9f-AC9
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
-        status: open
+        status: met
         evidence:
+          - "internal/runtime/check_policy_test.go::TestMissingLocalhostOfAPolicyWarnsForTheNetworkOnly"
           - "internal/adapter/confine/loopback_linux_test.go::TestLocalhostOfACommandIsItsOwn"
           - "internal/adapter/confine/loopback_linux_test.go::TestWithheldCapabilityStartsTheCommandWithoutLocalhost"
           - "internal/adapter/confine/loopback_linux_test.go::TestCheckProfileWithLocalhost"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckReachesAServerItStarted"
+          - "internal/runtime/check_confinement_test.go::TestMissingLocalhostWarnsBeforeTheRunStarts"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestRunSaysThatItsCheckHasNoLocalhost"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestServeSaysThatItsCheckHasNoLocalhost"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
+          - "internal/gate/confinement_test.go::TestReasonOfAConfinedCheckNamesItsLimits"
       - id: F3.9f-AC10
         text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/check_policy_test.go::TestGoldenProofHoldsTheCheckToItsOwnWorktree"
+          - "internal/runtime/check_policy_internal_test.go::TestMovedCheckWithoutAProofHasNoWriteRoot"
+          - "cmd/tarmind/check_policy_linux_test.go::TestGoldenProofOfAShellLoopWritesInItsOwnWorktree"
+          - "cmd/tarmind/check_policy_linux_test.go::TestResumedRunHoldsItsCheckToThePolicy"
+          - "internal/runtime/check_confinement_test.go::TestBaselineAndGoldenProofAreConfinedEachInItsDirectory"
+          - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestResumedRunConfinesItsCheck"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
       - id: F3.9f-AC11
-        text: "A confined check that times out or is cancelled leaves no process and no private directory."
-        status: open
-        evidence: []
+        text: "A confined check that times out or is cancelled has its process group ended and its private directory removed."
+        status: met
+        evidence:
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckThatIsStoppedLeavesNothing"
+          - "internal/gate/confinement_test.go::TestWaitForTheHelperEndsWithTheCheck"
+          - "internal/adapter/confine/context_linux_test.go::TestLocalhostProbeEndsWithItsContext"
+          - "internal/gate/confinement_test.go::TestConfinerGetsTheContextOfTheCheck"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestLocalhostProbeOfACheckEndsWithItsContext"
       - id: F3.9f-AC12
         text: "graph permissions, its API route and the run preflight agree on whether the check can be confined, and the desktop shows the engine's answer."
         status: open
@@ -4565,14 +4653,44 @@ features:
     parent: F3.7
     phase: 3
     priority: P1
-    status: not_started
+    status: done
     owner_package: local-store
+    spec: docs/features/F3.7c-run-export-api-and-desktop.md
     depends_on: ["F3.7"]
+    acceptance:
+      - id: F3.7c-AC1
+        text: "GET /runs/{id}/export returns, for JSON and CSV, the bytes runs export produces for the same stored run."
+        status: met
+        evidence:
+          - "cmd/tarmind/export_route_test.go::TestExportRouteBytesEqualRunsExport"
+      - id: F3.7c-AC2
+        text: "The route needs the token, takes only a run id and format=json|csv, refuses a running or starting run, an unknown run and a newer schema with the documented statuses, and writes nothing."
+        status: met
+        evidence:
+          - "internal/api/export_test.go::TestExportRouteAnswersTheDocumentWithSafeHeaders"
+          - "internal/api/export_test.go::TestExportRouteRefusesBeforeTheExporterRuns"
+          - "internal/api/export_test.go::TestExportRouteMapsFailures"
+          - "internal/api/export_test.go::TestExportRouteWithoutAnExporterIsUnavailable"
+          - "internal/api/export_test.go::TestExportRouteRefusesARunThisServerIsStillExecuting"
+          - "cmd/tarmind/export_route_test.go::TestExportRouteRefusesARunningAndAnUnknownRun"
+          - "cmd/tarmind/export_route_test.go::TestExportRouteBytesEqualRunsExport"
+      - id: F3.7c-AC3
+        text: "Desktop main takes only a run id and a format, saves through a native dialog atomically with mode 0600, treats cancel as no error and refuses a target inside the run store."
+        status: met
+        evidence:
+          - "desktop/test/run-export.test.ts::F3.7c-AC3"
+          - "desktop/e2e/demo.cjs::F3.7c-AC3"
+      - id: F3.7c-AC4
+        text: "The Run Inspector offers Export as JSON or CSV for a finished run, gives a reason while it is unavailable and shows a failure."
+        status: met
+        evidence:
+          - "desktop/test/run-export-control.test.tsx::F3.7c-AC4"
+          - "desktop/e2e/demo.cjs::F3.7c-AC4"
     out_of_scope: []
-    decisions: ["ADR-0075"]
+    decisions: ["ADR-0075", "ADR-0100"]
     divergences: []
     tasks: []
-    note: "No spec. A serve route and an export button in the Run Inspector for export format v1 (ADR-0075 decision 6), after format v1 is accepted."
+    note: "A serve route and an export button in the Run Inspector for export format v1 (ADR-0075 decision 6). ADR-0100 is proposed."
   - id: F2.13
     name: "Repository list and manual folder add"
     kind: future
@@ -4978,7 +5096,7 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC1"
           - ".github/workflows/ci.yml::desktop-package-macos"
-        note: "First step (#384). The configuration half is pinned by the vitest (arm64 dmg only, publish null, ad-hoc identity, sidecar copied to the path the packaged resolver reads, asar file list). The build half runs in the advisory CI job desktop package (macos-arm64): make desktop-package, the .dmg and .app exist, the sidecar is Mach-O arm64 and prints the app version, codesign verifies, app.asar has no excluded files, the mounted image holds the app and an Applications link. Green on the macos-arm64 runner on 2026-12-22 (PR #386): Tarmind-0.0.0-arm64.dmg, 31 files in app.asar, ad-hoc signature verified."
+        note: "First step (#384), extended to Intel by AC17 (#503 D1). The configuration half is pinned by the vitest (native dmg by default, publish null, ad-hoc identity, sidecar copied to the path the packaged resolver reads, asar file list). The build half runs in the advisory CI job desktop package (macos-arm64): make desktop-package, the .dmg and .app exist, the sidecar is Mach-O arm64 and prints the app version, codesign verifies, app.asar has no excluded files, the mounted image holds the app and an Applications link. Green on the macos-arm64 runner on 2026-12-22 (PR #386): Tarmind-0.0.0-arm64.dmg, 31 files in app.asar, ad-hoc signature verified."
       - id: REL1-AC2
         text: "In a packaged app main resolves the sidecar only from process.resourcesPath, also when TARMIND_BIN names another binary; a missing bundled sidecar is an error with no fallback; an unpackaged app keeps TARMIND_BIN and the repository default."
         status: met
@@ -5095,7 +5213,9 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC17"
           - "desktop/test/package-linux.test.ts::REL1-AC17"
-        note: "Linux half built locally on 2026-12-29 (amd64 native, arm64 cross-built, not run): make desktop-package-linux, version from TAG when set. Open: no macOS amd64 .dmg, and no release run has built any package."
+          - "desktop/test/package-mac.test.ts::REL1-AC17"
+          - "desktop/e2e/mac-contents.cjs"
+        note: "Linux half built locally on 2026-12-29 (amd64 native, arm64 cross-built, not run): make desktop-package-linux, version from TAG when set. macOS builds target Intel and Apple silicon. Both DMGs passed local checks with TAG=v0.1.0-alpha.1 on Apple silicon (Intel via Rosetta). No release run has built any package."
       - id: REL1-AC18
         text: "Every desktop package holds LICENSE, NOTICE, THIRD_PARTY_NOTICES, the Geist font licenses, Electron's LICENSE and LICENSES.chromium.html; a test lists the package contents."
         status: open
@@ -5103,7 +5223,9 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC18"
           - "desktop/test/package-linux.test.ts::REL1-AC18"
-        note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb (license files, modes, owners, listed paths, reviewed scripts and AppArmor profile); it passed on the four Linux packages built locally. Open: no such check of a .dmg, it runs in no CI yet, and the AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098). Owner, 2026-12-30: the first alpha publishes only the .deb, so no AppImage is published."
+          - "desktop/test/package-mac.test.ts::REL1-AC18"
+          - "desktop/e2e/mac-contents.cjs"
+        note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb (license files, modes, owners, listed paths, reviewed scripts and AppArmor profile); it passed on the four Linux packages built locally. mac-contents.cjs passed on both DMGs and runs in advisory macOS CI. The AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098). Owner, 2026-12-30: the first alpha publishes only the .deb, so no AppImage is published."
       - id: REL1-AC19
         text: "On each supported platform CI installs or unpacks the desktop package and shows that the bundled sidecar listens on loopback only, that TARMIND_BIN is ignored, that the app reaches a running state and that quitting leaves no sidecar process."
         status: open
@@ -5112,7 +5234,10 @@ features:
           - "desktop/e2e/package-smoke.cjs"
           - "desktop/e2e/without-userns.sh"
           - "desktop/test/sandbox-refusal.test.ts::REL1-AC19"
-        note: "Passed locally on 2026-12-29 on linux/amd64 for the .deb and the AppImage (unpacked, and the AppImage also mounted), with a second start that must be refused because the environment asks for no sandbox. Open: not in CI (workflow change), arm64 built and inspected but never started, not run on macOS."
+          - "desktop/test/mac-smoke.test.ts::REL1-AC19"
+          - "desktop/e2e/mac-smoke.cjs"
+          - ".github/workflows/ci.yml::desktop-package-macos"
+        note: "Passed locally on 2026-12-29 on linux/amd64 for the .deb and the AppImage (unpacked, and the AppImage also mounted), with a second start that must be refused because the environment asks for no sandbox. Both DMGs passed locally on 2026-12-30 with TAG=v0.1.0-alpha.1 on Apple silicon (Intel via Rosetta). Both macOS targets have advisory CI jobs. Linux CI and a native Linux arm64 start remain open."
       - id: REL1-AC20
         text: "A packet capture or proxy log of the packaged app's smoke test shows no request outside loopback (requirement 8)."
         status: open
@@ -5134,7 +5259,7 @@ features:
           - ".github/workflows/ci.yml::known vulnerabilities"
           - "internal/archtest/vulnworkflow_test.go::TestVulnerabilityCheckRunsInCI"
           - "internal/archtest/vulnworkflow_test.go::TestVulnerabilityLaneFollowsWhatTheCheckReads"
-        note: "Build tooling raised by overrides on 2026-12-29 (electron-builder unchanged); an unpacked Linux build made offline had the same app.asar apart from package.json. The known vulnerabilities job of ci.yml runs make vuln (govulncheck 1.11.0 and npm audit --audit-level=high) since 2026-12-30; it has no schedule. npm audit on 2026-12-30: no high advisory, 1 low and 6 moderate ones. The macOS .dmg was not rebuilt."
+        note: "Build tooling raised by overrides on 2026-12-29 (electron-builder unchanged); an unpacked Linux build made offline had the same app.asar apart from package.json. The known vulnerabilities job of ci.yml runs make vuln (govulncheck 1.11.0 and npm audit --audit-level=high) since 2026-12-30; it has no schedule. npm audit on 2026-12-30: no high advisory."
       - id: REL1-AC23
         text: "README.md has download, checksum and first-start instructions for the published files, and no public text calls Tarmind open source or claims Windows support."
         status: open
@@ -5143,12 +5268,13 @@ features:
           - "docs/install.md::Install Tarmind"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
-        note: "Instructions written on 2026-12-30 in docs/install.md, linked from the top of the README, for v0.1.0-alpha.1 before it exists. Cannot be met until files are published: the download links, gh attestation verify, the .deb installation and the macOS approval steps have not been tried on released files. The checksum, unpack, per-user install, self-check and first-run steps were run on Linux amd64 with locally built archives, and the first-graph steps of the desktop app from a checkout. README, release texts and package metadata call Tarmind source-available and claim no Windows support (read on 2026-12-30); no test covers that half."
+          - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
+        note: "Instructions written on 2026-12-30 in docs/install.md, linked from the top of the README, for v0.1.0-alpha.1 before it exists. Cannot be met until files are published: the download links, gh attestation verify, the .deb installation and the macOS approval steps have not been tried on released files. The checksum, unpack, per-user install, self-check and first-run steps were run on Linux amd64 with locally built archives, and the first-graph steps of the desktop app from a checkout. README, release texts and package metadata call Tarmind source-available and claim no Windows support (read on 2026-12-30); TestPublicReleaseClaims checks wording in the README, install guide, release notes and archive READMEs."
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092", "ADR-0098"]
     divergences: []
     tasks: [384, 389, 500, 501, 503, 544]
-    note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Later: signing and notarization. The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Actions are pinned by commit (#501, REL1-AC9); the rest of requirement 9 and the other findings of #501 are open. Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting. From #503 the commit and build date in tarmind version are done (REL1-AC10). Owner decisions of 2026-12-29 are in the spec: all targets in the first release, macOS amd64 desktop included (#503 D1 = C), first alpha unsigned (D2 = A), first version v0.1.0-alpha.1 as a pre-release (D3 = A), repository stays public (#501 D1 = B). The rest of #503 is split into the CLI release (REL1-AC11 to AC16), implemented except that no tag has started the workflow yet (AC15), and the desktop packages (REL1-AC17 to AC23): AC22 is met; the Linux AppImage and .deb build and pass their checks locally on amd64 (arm64 built and inspected, never started; ADR-0098 proposed), with no CI or release job yet. No AppImage is published until its runtime's license notice exists; the first alpha publishes only the .deb (owner, 2026-12-30)."
+    note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Later: signing and notarization. The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Actions are pinned by commit (#501, REL1-AC9); the rest of requirement 9 and the other findings of #501 are open. Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting. From #503 the commit and build date in tarmind version are done (REL1-AC10). Owner decisions of 2026-12-29 are in the spec: all targets in the first release, macOS amd64 desktop included (#503 D1 = C), first alpha unsigned (D2 = A), first version v0.1.0-alpha.1 as a pre-release (D3 = A), repository stays public (#501 D1 = B). The rest of #503 is split into the CLI release (REL1-AC11 to AC16), implemented except that no tag has started the workflow yet (AC15), and the desktop packages (REL1-AC17 to AC23): AC22 is met; the Linux AppImage and .deb build and pass their checks locally on amd64 (arm64 built and inspected, never started; ADR-0098 proposed), with no Linux desktop CI or release job yet. The Intel and Apple silicon DMG builds have advisory CI checks. Both DMGs passed local contents and startup checks on Apple silicon (Intel via Rosetta). No AppImage is published until its runtime's license notice exists; the first alpha publishes only the .deb (owner, 2026-12-30)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler

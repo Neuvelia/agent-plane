@@ -3,7 +3,6 @@ package graph
 import (
 	"fmt"
 	"sort"
-	"strings"
 )
 
 // validateSecretFlowToAgent rejects every Agent node reachable over data edges
@@ -91,12 +90,12 @@ func shortestPaths(source string, steps map[string][]edgeStep) map[string][]edge
 func (v *definitionValidator) reportSecretFlow(path []edgeStep) {
 	first, last := path[0], path[len(path)-1]
 	location := edgeLocation(first.edgeIndex, fmt.Sprintf("edges[%d]", first.edgeIndex))
-	suggestion := fmt.Sprintf("remove the edge, pass the data through a node without a secret, or remove secret_env from node %q; an agent's inputs are sent to a remote model", first.from)
+	suggestion := fmt.Sprintf("remove the edge, pass the data through a node without a secret, or remove secret_env from node %q; an agent's inputs are sent to a remote model", ShownName(first.from))
 	if len(path) == 1 {
 		edge := v.definition.Edges[first.edgeIndex]
 		v.error("E_SECRET_FLOWS_TO_AGENT",
 			fmt.Sprintf("edge %s to %s carries the output of node %q, which is assigned secrets, into agent node %q",
-				edge.From, edge.To, first.from, last.to),
+				ShownName(string(edge.From)), ShownName(string(edge.To)), ShownName(first.from), ShownName(last.to)),
 			location, suggestion)
 		return
 	}
@@ -107,7 +106,7 @@ func (v *definitionValidator) reportSecretFlow(path []edgeStep) {
 	edge := v.definition.Edges[first.edgeIndex]
 	v.error("E_SECRET_FLOWS_TO_AGENT",
 		fmt.Sprintf("the output of node %q, which is assigned secrets, can reach agent node %q through the path %s (first edge %s to %s)",
-			first.from, last.to, strings.Join(ids, " -> "), edge.From, edge.To),
+			ShownName(first.from), ShownName(last.to), shownChain(ids), ShownName(string(edge.From)), ShownName(string(edge.To))),
 		location, suggestion)
 }
 

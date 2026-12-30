@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { locateSidecar } from '../electron/sidecar.cjs'
@@ -28,6 +30,7 @@ interface PackageConfig {
   extraResources: { from: string; to: string }[]
   publish: unknown
   mac: { target: { target: string; arch: string[] }[]; identity: string; notarize: boolean }
+  dmg: { artifactName: string }
   asar: boolean
   electronFuses?: Record<string, boolean>
 }
@@ -35,9 +38,58 @@ interface PackageConfig {
 const config = createRequire(import.meta.url)('../electron-builder.cjs') as PackageConfig
 const packageJson = createRequire(import.meta.url)('../package.json') as Record<string, string>
 
+// Run the actual recipe against stand-ins in an empty checkout. In particular,
+// a missing architecture argument must not silently package the host Electron.
+function macBuild(host: string, arch?: string) {
+  const cwd = mkdtempSync(join(tmpdir(), 'tarmind-mac-'))
+  const stub = (name: string, script: string) => writeFileSync(join(cwd, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
+  try {
+    mkdirSync(join(cwd, 'desktop'))
+    stub('uname', 'echo Darwin')
+    stub('go', `case "$1" in
+      env) echo "$HOST_ARCH" ;;
+      run) echo "$3" ;;
+      build) echo "sidecar $GOOS/$GOARCH $*" ;;
+    esac`)
+    stub('npm', 'echo "npm $*"')
+    stub('npx', 'echo "npx $*"')
+    const args = ['-sf', resolve(__dirname, '../../Makefile'), 'desktop-package', 'TAG=v0.1.0-alpha.1']
+    if (arch !== undefined) args.push(`ARCH=${arch}`)
+    return spawnSync('make', args, { cwd, env: { PATH: `${cwd}:${process.env.PATH}`, HOST_ARCH: host }, encoding: 'utf8' })
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
+}
+
+describe.skipIf(process.platform === 'win32')('macOS packaging recipe', () => {
+  // roadmap: REL1-AC17
+  it.each([
+    ['arm64', undefined, 'arm64', 'arm64'],
+    ['amd64', undefined, 'amd64', 'x64'],
+    ['arm64', 'amd64', 'amd64', 'x64'],
+    ['amd64', 'arm64', 'arm64', 'arm64'],
+  ])('[REL1-AC17] pairs the tagged app and sidecar on %s with ARCH=%s', (host, arch, go, electron) => {
+    const result = macBuild(host!, arch)
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain(`sidecar darwin/${go} build -trimpath -ldflags 0.1.0-alpha.1 -o desktop/release-sidecar/tarmind`)
+    expect(result.stdout).toContain(`electron-builder --mac dmg --${electron} --publish never -c.extraMetadata.version=0.1.0-alpha.1`)
+  })
+
+  it('[REL1-AC17] refuses an unsupported architecture before building', () => {
+    const result = macBuild('arm64', 'universal')
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('ARCH is amd64 or arm64')
+    expect(result.stdout).toBe('')
+  })
+})
+
 describe('desktop package configuration', () => {
-  it('[REL1-AC1] builds only a macOS arm64 .dmg, publishes nothing and has no signing identity', () => {
-    expect(config.mac.target).toEqual([{ target: 'dmg', arch: ['arm64'] }])
+  it('[REL1-AC17] names the Intel and Apple silicon disk images by Electron architecture', () => {
+    expect(config.mac.target).toEqual([{ target: 'dmg', arch: ['x64', 'arm64'] }])
+    expect(config.dmg.artifactName).toBe('${productName}-${version}-${arch}.${ext}')
+  })
+
+  it('[REL1-AC1] publishes nothing and uses only an ad-hoc signature', () => {
     expect(config.publish).toBeNull()
     expect(config.mac.identity).toBe('-')
     expect(config.mac.notarize).toBe(false)

@@ -20,7 +20,22 @@ func TestVulnerabilityCheckRunsInCI(t *testing.T) {
 			t.Errorf("ci.yml does not run on %s", event)
 		}
 	}
+	push := ci.On["push"]
+	var trigger struct {
+		Branches []string `yaml:"branches"`
+	}
+	if err := push.Decode(&trigger); err != nil || !slices.Equal(trigger.Branches, []string{"main"}) {
+		t.Errorf("push branches = %q (%v), want main", trigger.Branches, err)
+	}
+	// Without the output or `needs`, the condition is false and the job is
+	// skipped, which reads as passed.
+	if got := ci.Jobs["detect"].Outputs["vuln"]; got != "${{ steps.lanes.outputs.vuln }}" {
+		t.Errorf("detect output vuln = %q", got)
+	}
 	job := ci.Jobs["vuln"]
+	if job.Needs.Value != "detect" {
+		t.Errorf("job vuln needs %q, want detect", job.Needs.Value)
+	}
 	const condition = "${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.vuln == 'true') }}"
 	if job.If != condition || !job.ContinueOnError.IsZero() {
 		t.Errorf("job vuln: if = %q, want %q and no continue-on-error", job.If, condition)

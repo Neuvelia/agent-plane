@@ -66,6 +66,10 @@ type ExecutionObservation struct {
 	// Launch holds the launcher restrictions of a Shell node run or of a loop's
 	// test_command Gate (F3.9a T6a). It is empty for every other invocation.
 	Launch LaunchRestrictions
+	// CheckRoot is, for a loop Gate with confinement: required that runs in the
+	// directory its graph names, that directory as preflight resolved it
+	// (F3.9f). Empty means the Gate's own cwd, which must then hold no link.
+	CheckRoot string
 }
 type ObservedExecutor interface {
 	ExecuteNodeObserved(context.Context, string, graph.NodeDefinition, map[string]graph.Value, ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error)
@@ -143,6 +147,11 @@ type Options struct {
 	// version (graph.Encoder). It is required: the runtime has no serialization
 	// format of its own, and the composition root supplies the YAML adapter.
 	GraphVersion graph.Encoder
+	// PreflightWarnings receives, as the last preflight step before
+	// run_started, what preflight found that does not stop the run (F3.9f
+	// requirement 4). Nil shows nothing; an error stops the run before it
+	// starts.
+	PreflightWarnings func([]graph.Diagnostic) error
 	// Clock stamps events. Required: the engine never reads the wall clock.
 	Clock trace.Clock
 	// IDs generates run, node-run and attempt identifiers. Required.
@@ -229,8 +238,10 @@ type runMachine struct {
 	views      map[string]builtView
 	// abandoned are the worktrees still on disk that belong to no node run of
 	// worktrees: of node runs given up by a resume, and of golden proofs.
-	abandoned  []run.RetainedWorkspace
-	golden     map[string]goldenProof
+	abandoned []run.RetainedWorkspace
+	golden    map[string]goldenProof
+	// checkRoots holds the resolved cwd of each confined test_command Gate.
+	checkRoots map[string]string
 	tipRef     string
 	tipCommit  string
 	definition *graph.Definition
@@ -315,13 +326,14 @@ type runMachine struct {
 // Run executes one validated graph in memory. A non-nil error means preflight
 // failed and no run started. Runtime failures are represented in RunResult.
 // Callers must not mutate definition or inputs while Run is active.
-func Run(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (run.Result, error) {
+func Run(ctx context.Context, definition *graph.Definition, inputs map[string]graph.Value, executor Executor, options Options) (_ run.Result, err error) {
+	defer func() { err = shownRefusal(err) }()
 	prepared, err := preflightRun(ctx, definition, inputs, executor, options)
 	if err != nil {
 		return run.Result{}, err
 	}
 	defer prepared.diffs.close() // every exit path, including a panic, removes scratch
-	if err := prepared.policy.announce(options.Policy.Report); err != nil {
+	if err := prepared.announce(options); err != nil {
 		return run.Result{}, err
 	}
 	// The run deadline and a cancel handle cancel a derived run context with a
@@ -682,6 +694,7 @@ func copyValues(values map[string]graph.Value) map[string]graph.Value {
 
 func validateNodeOutputs(graphID, nodeID string, declared map[string]graph.PortDefinition, values map[string]graph.Value) []graph.Diagnostic {
 	var diagnostics []graph.Diagnostic
+	graphID = graph.ShownName(graphID)
 	names := make([]string, 0, len(declared))
 	for name := range declared {
 		names = append(names, name)
@@ -690,11 +703,11 @@ func validateNodeOutputs(graphID, nodeID string, declared map[string]graph.PortD
 	for _, name := range names {
 		port := declared[name]
 		value, present := values[name]
-		location := graph.DiagnosticLocation{NodeID: nodeID, Path: "nodes." + nodeID + ".outputs." + name}
+		location := graph.DiagnosticLocation{NodeID: nodeID, Path: graph.MemberPath("nodes."+nodeID+".outputs", name)}
 		if !present && port.Required {
-			diagnostics = append(diagnostics, graph.Diagnostic{Severity: graph.SeverityError, Code: "E_NODE_OUTPUT_VALUE_MISSING", GraphID: graphID, Location: location, Message: fmt.Sprintf("required output %q on node %q has no value", name, nodeID), Suggestion: "return the declared output value"})
+			diagnostics = append(diagnostics, graph.Diagnostic{Severity: graph.SeverityError, Code: "E_NODE_OUTPUT_VALUE_MISSING", GraphID: graphID, Location: location, Message: fmt.Sprintf("required output %q on node %q has no value", graph.ShownName(name), nodeID), Suggestion: "return the declared output value"})
 		} else if present && value.Type() != port.Type {
-			diagnostics = append(diagnostics, graph.Diagnostic{Severity: graph.SeverityError, Code: "E_NODE_OUTPUT_VALUE_TYPE_MISMATCH", GraphID: graphID, Location: location, Message: fmt.Sprintf("output %q on node %q expects %s but received %s", name, nodeID, port.Type, value.Type()), Suggestion: "return a value with the declared type"})
+			diagnostics = append(diagnostics, graph.Diagnostic{Severity: graph.SeverityError, Code: "E_NODE_OUTPUT_VALUE_TYPE_MISMATCH", GraphID: graphID, Location: location, Message: fmt.Sprintf("output %q on node %q expects %s but received %s", graph.ShownName(name), nodeID, port.Type, value.Type()), Suggestion: "return a value with the declared type"})
 		}
 	}
 	names = names[:0]
@@ -705,7 +718,7 @@ func validateNodeOutputs(graphID, nodeID string, declared map[string]graph.PortD
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		diagnostics = append(diagnostics, graph.Diagnostic{Severity: graph.SeverityError, Code: "E_NODE_OUTPUT_UNDECLARED", GraphID: graphID, Location: graph.DiagnosticLocation{NodeID: nodeID, Path: fmt.Sprintf("nodes.%s.outputs[%q]", nodeID, name)}, Message: fmt.Sprintf("node %q returned undeclared output %q", nodeID, name), Suggestion: "declare the output or stop returning it"})
+		diagnostics = append(diagnostics, undeclaredOutput(graphID, nodeID, name))
 	}
 	return diagnostics
 }
@@ -802,7 +815,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 		}
 		if hasObserved {
 			call(func() execOutcome {
-				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation)})
+				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation), CheckRoot: m.checkRootFor(id, node)})
 				return execOutcome{outputs: o, evidence: ev, err: e}
 			})
 		} else {

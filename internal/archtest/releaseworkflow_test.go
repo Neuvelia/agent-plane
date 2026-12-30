@@ -25,6 +25,7 @@ type workflow struct {
 }
 
 type workflowJob struct {
+	Outputs         map[string]string `yaml:"outputs"`
 	If              string         `yaml:"if"`
 	Needs           yaml.Node      `yaml:"needs"`
 	Uses            string         `yaml:"uses"`

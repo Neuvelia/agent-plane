@@ -70,6 +70,8 @@ func (e *baselineError) DiagnosticCode() string { return e.code }
 func operationalBaseline(err error) *baselineError {
 	var signal interface{ CheckSignalled() bool }
 	switch {
+	case unconfinedStart(err): // the node's code says what failed, as for an attempt
+		return &baselineError{code: CodeConfinementFailed, err: err}
 	case errors.Is(err, context.DeadlineExceeded):
 		return &baselineError{code: events.CodeBaselineTimeout, err: err}
 	case errors.As(err, &signal) && signal.CheckSignalled():
@@ -109,7 +111,7 @@ func (m *runMachine) runBaseline(ctx context.Context, e Executor, request nodeWo
 		return work
 	}
 	if gate.blocked != nil { // the Gate's command never ran: there is nothing to classify
-		work.blocked, work.err = gate.blocked, gate.blocked.cause()
+		work.blocked, work.err = gate.blocked, gate.err // the refusal says why
 		return work
 	}
 	work.loopBaseline.fact, work.err = classifyBaseline(gate)

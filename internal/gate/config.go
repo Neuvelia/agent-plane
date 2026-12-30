@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -34,6 +35,7 @@ type config struct {
 	EnvAllowlist []string          `json:"env_allowlist"`
 	Env          map[string]string `json:"env"`
 	SideEffects  string            `json:"side_effects"`
+	Confinement  string            `json:"confinement"`
 	// View is F3.1b's key; the runtime acts on it, the Gate only checks it.
 	View string `json:"workspace_view"`
 }
@@ -50,7 +52,7 @@ func parse(n graph.NodeDefinition) (config, error) {
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
 	if err = d.Decode(&c); err != nil {
-		return c, err
+		return c, shownDecodeError(err)
 	}
 	if strings.TrimSpace(c.CheckID) == "" || len(c.CheckID) > 256 {
 		return c, fmt.Errorf("check_id must be nonempty and at most 256 bytes")
@@ -58,7 +60,7 @@ func parse(n graph.NodeDefinition) (config, error) {
 	port := func(name string, t graph.ValueType) error {
 		p, ok := n.Inputs[name]
 		if name == "" || !ok || p.Type != t || !p.Required {
-			return fmt.Errorf("input %q must be a required %s port", name, t)
+			return fmt.Errorf("input %q must be a required %s port", graph.ShownName(name), t)
 		}
 		return nil
 	}
@@ -144,12 +146,12 @@ func parse(n graph.NodeDefinition) (config, error) {
 		}
 		candidate, ok := n.Inputs[c.Input]
 		if c.Input == "" || !ok || !candidate.Required || (candidate.Type != graph.ValueTypeString && candidate.Type != graph.ValueTypeJSON) {
-			return c, fmt.Errorf("changed_files_scope input %q must be a required string or JSON port", c.Input)
+			return c, fmt.Errorf("changed_files_scope input %q must be a required string or JSON port", graph.ShownName(c.Input))
 		}
 	case KindTestCommand:
 		err = validateTestCommand(c, n)
 	default:
-		return c, fmt.Errorf("unsupported gate kind %q", c.Kind)
+		return c, fmt.Errorf("unsupported gate kind %q", graph.ShownName(c.Kind))
 	}
 	keys := make([]string, 0, len(n.Config))
 	for k := range n.Config {
@@ -177,6 +179,19 @@ func parse(n graph.NodeDefinition) (config, error) {
 	}
 	return c, nil
 }
+
+// shownDecodeError shortens the field name the JSON decoder quotes. It is the
+// only author text in the errors of decoding a node's configuration.
+func shownDecodeError(err error) error {
+	const unknownField = "json: unknown field "
+	quoted, found := strings.CutPrefix(err.Error(), unknownField)
+	name, unquoteErr := strconv.Unquote(quoted)
+	if !found || unquoteErr != nil {
+		return err
+	}
+	return fmt.Errorf("%s%q", unknownField, graph.ShownName(name))
+}
+
 func normalize(p string) (string, error) {
 	if p == "" || strings.HasPrefix(p, "/") || strings.ContainsAny(p, "\x00\\") || filepath.VolumeName(p) != "" {
 		return "", fmt.Errorf("invalid portable relative path")

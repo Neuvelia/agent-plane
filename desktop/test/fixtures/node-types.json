@@ -409,6 +409,15 @@
        ]
       },
       {
+       "id": "gate.config.test_command.confinement",
+       "key": "confinement",
+       "kind": "enum",
+       "enum": [
+        "none",
+        "required"
+       ]
+      },
+      {
        "id": "gate.config.test_command.input",
        "key": "input",
        "kind": "input_name",
@@ -1135,6 +1144,15 @@
        "enum": [
         "none",
         "workspace_writes"
+       ]
+      },
+      {
+       "id": "gate.config.test_command.confinement",
+       "key": "confinement",
+       "kind": "enum",
+       "enum": [
+        "none",
+        "required"
        ]
       },
       {

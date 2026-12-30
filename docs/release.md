@@ -42,14 +42,25 @@ date: 2026-12-29T10:11:12Z
 
 `make desktop-package` stamps its engine this way. `make build` and a plain `go build` stamp nothing.
 
-On an Apple silicon Mac, build the unsigned desktop package for local use:
+On macOS, build for the host by default. To choose a target, pass `ARCH=amd64`
+(Intel, file suffix `x64`) or `ARCH=arm64` (Apple silicon). The local version
+defaults to `desktop/package.json`. To test a release version without publishing,
+pass a tag as shown here.
 
 ```bash
-make desktop-package     # desktop/release/Tarmind-<version>-arm64.dmg
+make desktop-package TAG=v0.1.0-alpha.1
+# On Intel, replace arm64 with x64 in the next line.
+dmg=desktop/release/Tarmind-0.1.0-alpha.1-arm64.dmg
+node desktop/e2e/mac-contents.cjs "$dmg"
+node desktop/e2e/mac-smoke.cjs "$dmg" --version=0.1.0-alpha.1
 ```
 
-The version is the `version` field of `desktop/package.json`. The advisory CI job
-`desktop package (macos-arm64)` builds and checks the same package and uploads nothing.
+Use these checks only on your own build. Both copy the app from a read-only
+mount and execute code from it. Run them on the target architecture in a
+desktop session. The first lists files and verifies the ad-hoc signature,
+architectures, versions, licenses and renderer archive. The second runs the
+app with a temporary profile, checks the renderer and engine, and closes it.
+The advisory macOS CI jobs run both checks and upload nothing.
 
 On Linux, build the unsigned desktop packages (AppImage and `.deb`), for the machine's
 architecture or the other one:
@@ -172,13 +183,7 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
   `AppImage` and `.deb`, which build and pass their checks locally on amd64 (REL1-AC17 to AC21).
 - A license notice for the AppImage runtime. An AppImage is not published until it exists (ADR-0098); the
   first alpha publishes only the `.deb`.
-- A `.dmg` built and started with the raised build tooling (REL1 spec, "Build tooling"). The advisory macOS job
-  builds and checks one, but it is skipped for a draft pull request and does not turn a run red, so read its result.
 - Developer ID signing and notarization.
-- A check of the license files in a built macOS package (REL1-AC18); the Linux packages have one
-  (`desktop/e2e/package-contents.cjs`). The configuration puts `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`
-  (with the font licenses) into the app's resources, and `electron-builder` keeps Electron's
-  `LICENSE.electron.txt` and `LICENSES.chromium.html` there on macOS and beside the executable on Linux.
 - A packet capture in a CI or release run (REL1-AC20). `desktop/e2e/netcapture.py` was run locally on Linux.
 - A check of [install.md](install.md) against published files (REL1-AC23): its download links, attestation
   command, `.deb` installation and macOS approval steps have not been tried on a release.

@@ -1,6 +1,6 @@
 # REL1 - Release engineering (alpha binaries and desktop installers)
 
-**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (#503) implemented, actions pinned by commit (#501); the CLI release (fifth step, #503) implemented but not yet run by a real tag; of the desktop packages (sixth step) the Linux AppImage and `.deb` build locally, unpublished; macOS amd64 and the CI and release jobs remain
+**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (#503) implemented, actions pinned by commit (#501); the CLI release (fifth step, #503) implemented but not yet run by a real tag; of the desktop packages (sixth step) the Linux AppImage and `.deb` build locally, unpublished; both macOS architectures have build targets and advisory CI checks, with release jobs still open
 **Priority:** P0 for the first public preview (not a roadmap F-ID; see "Roadmap placement")
 **Target phase:** between v0.3 (Local IDE) and v0.4 (Local Production Ready)
 
@@ -400,6 +400,21 @@ Tasks, in this order; each can be its own pull request:
 6. The per-platform smoke test and the traffic capture (AC19, AC20).
 7. Desktop jobs in `release.yml`: `SHA256SUMS`, attestation and draft cover all files (AC21).
 8. README install section and the notes for AppImage and Gatekeeper (AC23), then the tag.
+
+### macOS packages (tasks 2, 3, 4 and the smoke part of 6, 2026-12-30)
+
+The sixth step extends the first step's Apple silicon target to Intel (#503 D1).
+`make desktop-package` defaults to the host architecture and accepts
+`ARCH=amd64` or `ARCH=arm64`. The app and engine share the same target and
+version. Electron names Intel files `x64`. The two advisory macOS CI jobs
+check each native build using the commands in [release.md](../release.md).
+
+`mac-contents.cjs` checks a copy from the disk image. `mac-smoke.cjs` runs
+that build using an isolated profile and a debugging pipe. It waits for the UI
+and a capabilities response, checks the engine executable, parent process,
+listener and version, then closes the window and checks process exit. This
+checks the local listener only. AC20 still requires traffic capture.
+The release workflow still produces CLI archives only.
 
 ### Instructions for users (task 8, 2026-12-30)
 

@@ -99,7 +99,7 @@ func (v *definitionValidator) acceptEdge(edgeIndex int, edge EdgeDefinition, res
 			return
 		}
 	} else if fromType != toType {
-		v.error("E_BINDING_TYPE_MISMATCH", fmt.Sprintf("edge binds %q (%s) to %q (%s)", edge.From, fromType, edge.To, toType), edgeLocation(edgeIndex, fmt.Sprintf("edges[%d]", edgeIndex)), "bind ports with the same declared type")
+		v.error("E_BINDING_TYPE_MISMATCH", fmt.Sprintf("edge binds %q (%s) to %q (%s)", ShownName(string(edge.From)), fromType, ShownName(string(edge.To)), toType), edgeLocation(edgeIndex, fmt.Sprintf("edges[%d]", edgeIndex)), "bind ports with the same declared type")
 		return
 	}
 	if v.countProvider(resolved.to.nodeID, resolved.to.portID) {

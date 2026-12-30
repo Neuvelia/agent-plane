@@ -19,6 +19,7 @@ document or event contract.
 | Server stop: routes that start processes are wrapped in `owning` (cancelled at once, killed 3 s after the stop began, given up at 5 s); a probe calls `refuseStopped` before reading a failure. A run start or resume owns its checks (`OwnChecks`) and its preflight (`runtime.Options.OwnPreflight` = `OwnWork`), never the run itself | `owned.go` |
 | Run cancel route `POST /runs/{id}/cancel` (ADR-0079) | `cancel.go`; the record-then-cancel operation in `internal/runtime/cancel_handle.go` |
 | Artifact content route and `artifacts[]` on `GET /runs/{id}` (F3.5 T4, ADR-0074) | `artifacts.go`; the reader and listing in `internal/store/artifact_read.go`, `artifact_list.go` |
+| Run export route `GET /runs/{id}/export?format=json\|csv` (F3.7c, ADR-0100): read-only, the bytes of `runs export`; 409 `run_running` | `export.go`; the shared read and render in `cmd/tarmind/runsexport.go` |
 | Resume route `POST /runs/{id}/resume` (F3.3 T9) and background execution of a started or resumed run | `resume.go`, `dispatch.go`; composition and every precondition in `cmd/tarmind/serveresume.go` |
 | CLI composition of store, validators and executors | `cmd/tarmind/serve.go` |
 | Node-type catalogue from the validators' descriptors | `cmd/tarmind/catalogue.go` |
@@ -163,6 +164,7 @@ authentication mechanism.
 ## Choose regression tests
 
 - Auth, routes, lifecycle, store/SSE and decisions: `server_test.go`.
+- Export route refusals and headers: `export_test.go`; bytes against the command: `cmd/tarmind/export_route_test.go`.
 - Resume route around its `ResumeFunc`: `resume_test.go`; the route against the
   command: `cmd/tarmind/resume_api*_test.go`.
 - Artifact route headers, Range, 404/409, symlinks and `artifacts[]` states:

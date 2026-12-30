@@ -202,6 +202,11 @@ the engine is stopped is only saved; the next start uses it.
   `grant` to `POST /graphs/permissions` (F3.9c). Recently opened
   graphs, including those chosen on New run, are kept by main in the user data
   directory (`electron/recents.cjs`).
+- **Export a run (F3.7c, ADR-0100).** The run inspector's "Export…" button saves
+  a finished run as export format v1, JSON or CSV, with the bytes of
+  `tarmind runs export` ([format](../docs/reference/run-export.md)). A native
+  save dialog chooses the file, written with mode 0600; a place inside the app's
+  run store is refused. It is unavailable while the run is running.
 - **Stop run (ADR-0079).** A running run offers "Stop run…" in the run inspector
   and on its Inbox item. It asks once, then sends `POST /runs/{id}/cancel`,
   which main forwards only without a body. A 202 shows "Stopping…"; the run
