@@ -153,7 +153,10 @@ The `opencode` variable is the provider name in upper case, `-` as `_`, plus `_A
 `FIREWORKS_API_KEY`; `huggingface` `HF_TOKEN`; `minimax-cn` and `minimax-coding-plan` `MINIMAX_API_KEY`;
 `moonshotai` and `moonshotai-cn` `MOONSHOT_API_KEY`; `togetherai` `TOGETHER_API_KEY`; `vercel` `AI_GATEWAY_API_KEY`;
 `zai`, `zai-coding-plan`, `zhipuai` and `zhipuai-coding-plan` `ZHIPU_API_KEY`. `github-copilot`, `google-vertex`,
-`cursor`, `gemini`, `codex`, names the adapter reserves (`OPENCODE_*`, `XDG_*`) and a run without a model take none. See `docs/features/F3.8-secrets-references.md`.
+`cursor`, `gemini`, `codex`, names the adapter reserves (`OPENCODE_*`, `XDG_*`) and a run without a model take none.
+
+An output of an Agent node that holds its key is not accepted (`agent_output_holds_secret`); a changed file stops
+the run only with `--policy-mode enforce`. See `docs/features/F3.8-secrets-references.md`.
 
 `--record-values` (off by default, on `run` and `serve`) adds one
 `value_recorded` event per supplied graph input and per accepted output port
@@ -438,9 +441,12 @@ See [the example graph](examples/scoped-retry.yaml),
 A loop's embedded Gate with `kind: test_command` runs a command and is green on
 exit 0. Any other exit is red and the loop corrects it, except 126 and 127: the
 command, interpreter or a file it runs is missing or cannot be executed, so the
-node fails at once as `check_broken` (run exit 4). It runs as your user, held to
-fixed limits only with `confinement: required` ([graph spec](graph-spec.md)), in
-the workspace the node wrote, so a node that
+node fails at once as `check_broken` (run exit 4). It runs as your user. On Linux it is held to fixed limits when it
+says `confinement: required`, and in enforce mode the check of a Shell node is held to the node's `paths.write` and
+`network: off` ([graph spec](graph-spec.md), [security model](security-model.md)); neither is a sandbox. Where the
+limits of `confinement: required` cannot be applied, the run is refused before it starts
+(`E_CONFINEMENT_UNAVAILABLE`), and a start that cannot be confined fails the node (`E_CONFINEMENT_FAILED`, or
+`policy_blocked` where the policy holds the check too). The check runs in the workspace the node wrote, so a node that
 may edit the tests or the check script can change what is checked. To limit this,
 keep the check program (and, if possible, the tests) outside the node's workspace
 and name them by absolute path, or put a Human node after the loop and review the

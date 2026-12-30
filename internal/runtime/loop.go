@@ -165,7 +165,7 @@ func (m *runMachine) cycle(ctx context.Context, e Executor, request nodeWork, in
 		return request.isolated.checked(ctx, m.invoke(ctx, e, id, n, in, aid, number, f, baseline, baselineError, r))
 	})
 	work.baseline = baseline
-	work = m.checkContained(ctx, request, work)
+	work = m.checkAgentOutputs(id, n, m.checkContained(ctx, request, work))
 	if n.Loop == nil {
 		return work
 	}

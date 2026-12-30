@@ -1,3 +1,5 @@
+import { failureSentence, redCheck } from './failureReason'
+import type { MessageKey } from './i18n'
 import { displayStatus, nodeView, type Attempt, type NodeStatus, type NodeView, type RunView } from './reducer'
 import type { GraphSummary } from './types'
 
@@ -40,12 +42,16 @@ function tail(text: string, lines: number): string {
 /**
  * What the person reads first about a failure: the newest check's reason and
  * its output, else the node's own log. Output is cut to the last FAILURE_LINES lines.
+ * A failed node shows a check only when it is red; a diagnostic code with its own
+ * sentence replaces the check of an earlier attempt.
  */
-export function failureText(n: NodeView): { reason?: string; output: string } {
-  const check = [...n.attempts].reverse().find((a) => a.check)?.check ?? n.check
+export function failureText(n: NodeView): { reason?: string; sentence?: MessageKey; output: string } {
+  const sentence = failureSentence(n)
+  const newest = [...n.attempts].reverse().find((a) => a.check)?.check ?? n.check
+  const check = sentence ? undefined : n.status === 'failed' ? redCheck(newest) : newest
   const evidence = check?.evidence.find((e) => e.stderr || e.stdout)
   const output = evidence ? (evidence.stderr || evidence.stdout || '') : n.log
-  return { reason: check?.reason || undefined, output: tail(output, FAILURE_LINES) }
+  return { reason: check?.reason || undefined, sentence, output: tail(output, FAILURE_LINES) }
 }
 
 export interface NodeRow {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { approvalContext } from '../approvalContext'
 import { AttemptCompare } from '../AttemptCompare'
 import { canCompare, defaultPair } from '../compare'
+import { endingRedCheck, failureSentence } from '../failureReason'
 import { useI18n } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { ActivityView, AttemptInputSummary, ChangedFiles, NodeFacts } from '../nodeDetailView'
@@ -227,8 +228,12 @@ function stepText(run: RunView, step: Step, graph: GraphSummary | null): { key: 
   switch (step.status) {
     case 'succeeded':
       return { key: 'ri.node.succeeded', params: {} }
-    case 'failed':
-      return node.approval?.decision === 'rejected' ? { key: 'ri.node.rejected', params: { comment: node.approval.comment ?? '' } } : { key: 'ri.node.failed', params: { reason: node.check?.reason ?? node.failureKind ?? '' } }
+    case 'failed': {
+      if (node.approval?.decision === 'rejected') return { key: 'ri.node.rejected', params: { comment: node.approval.comment ?? '' } }
+      const sentence = failureSentence(node)
+      if (sentence) return { key: sentence, params: {} }
+      return { key: 'ri.node.failed', params: { reason: endingRedCheck(node)?.reason || (node.diagnosticCodes[0] ?? node.failureKind ?? '') } }
+    }
     case 'running':
     case 'retrying':
       return { key: 'ri.node.running', params: {} }

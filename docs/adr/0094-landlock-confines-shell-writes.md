@@ -61,6 +61,10 @@ Requirement 13 left open what "held" means for a pattern that names one file, fo
 8. **No device nodes.** Making a device node is refused also in an allowed directory. Only an administrator could make
    one, and it would lead to the disk or terminal behind it.
 
+**Note (F3.9f, ADR-0068, amendment 2026-12-30).** The same helper also holds a loop's `test_command` check, which asks
+for more than a Shell step: its writable tree can differ from its working directory, and with `confinement: required`
+reading is limited too. The decisions above are unchanged for a Shell node's own command.
+
 ## Alternatives considered
 
 ### Enforce a single-file pattern at its parent directory

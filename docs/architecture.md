@@ -277,7 +277,8 @@ The progression is:
    `isolation: worktree` on loop Agent units, and by F3.1c on loop Shell units (see "Workspace isolation facts"). F3.1b adds opt-in views (`workspace_view: integrated`) of the integrated
    units a node depends on;
 3. process-level restrictions (F3.9, in progress: some launches and changes are
-   refused or detected, see "Secret and policy facts"; processes are not confined);
+   refused or detected, see "Secret and policy facts"; on Linux, Shell commands and a loop's test command can be held
+   to fixed limits, ADR-0094, ADR-0096, ADR-0068; Agent processes are not confined);
 4. optional container isolation;
 5. ephemeral VM/sandbox for managed execution.
 
