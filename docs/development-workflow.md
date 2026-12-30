@@ -233,8 +233,9 @@ for an owner decision on native Windows support:
   Still open there: `TestBuiltBinarySIGTERMCancelsRun` skips because SIGTERM
   cannot be sent to a process on Windows (Go raises it only on console close,
   logoff and shutdown), the broken-pipe tests skip because they use Unix
-  signals, the Codex smoke on Windows (above), and the race detector,
-  which needs cgo and a C toolchain (see F3.4a open question 2).
+  signals, and the Codex smoke on Windows (above). The Windows process timeouts workflow
+  also runs `go test -race` for the process helper, Shell, shared CLI helper and Codex
+  with the runner's GCC and cgo (F3.4a Q2).
 - Shell-node fixtures and `.agents/graphs/demo-vertical.yaml` start
   `/usr/bin/printf`, `/usr/bin/printenv` and `/bin/sh`.
 

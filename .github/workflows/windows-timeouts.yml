@@ -75,3 +75,39 @@ jobs:
             TestBuiltBinaryInterruptCancelsRun \
             TestBuiltBinaryInterruptReportsInterruptReasonInJSON \
             TestBuiltBinaryRunTimeoutExits124WithReason
+
+  process-race:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Run process packages with the Windows race detector (F3.4a Q2)
+        env:
+          CGO_ENABLED: "1"
+          CC: gcc
+        run: |
+          set -euo pipefail
+          gcc --version
+          go test -race -count=1 -timeout=10m -json \
+            ./internal/proctree ./internal/shell ./internal/agent/cliproc ./internal/agent/codex \
+            | tee race.jsonl
+          # Some Unix-only cases skip on Windows. Require the native proofs
+          # in addition to a successful package exit, with no silent fallback.
+          jq -se --args '
+            ($ARGS.positional - [.[] | select(.Action == "pass") | .Test]) == []
+          ' TestWindowsStartRaceKillsDescendants TestWindowsNestedJob \
+            TestExecuteCancellationKillsGrandchildOnWindows TestExecuteDeadlineKillsGrandchildOnWindows \
+            TestClassifyTellsACancelFromACompletedLeader \
+            TestWindowsCodexFakeCLINoProcessLeftAfterCancel TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded \
+            < race.jsonl
