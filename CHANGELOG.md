@@ -5,9 +5,9 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
-- A Claude Code Agent node can take its login key from `config.secret_env` (`ANTHROPIC_API_KEY` or
-  `CLAUDE_CODE_OAUTH_TOKEN`). The key needs no `--redact-env`, and a missing one stops the run before any step.
-  A step that holds it can't feed another Agent step yet (ADR-0099).
+- An Agent node of the Claude Code, Cursor, Gemini, Grok, Copilot or OpenCode adapter can take the login key of
+  that CLI from `config.secret_env`. The key needs no `--redact-env`, and a missing one stops the run before any
+  step. A step that holds it can't feed another Agent step yet (ADR-0099).
 - [docs/install.md](docs/install.md) says how to download, check and first start the files of the first
   release. It was written before that release exists.
 - A `v*` tag builds CLI archives for Linux and macOS (amd64 and arm64) with checksums and a provenance

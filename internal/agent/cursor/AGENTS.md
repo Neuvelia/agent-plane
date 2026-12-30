@@ -20,7 +20,7 @@ it only for details it confirmed.
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
 | Detection data (version regex, required `--help` flags, remedy text) for the shared `cliproc.Detector` (absolute binary, platform gate, bounded probes in a private HOME, #273) | `detect.go` |
-| argv, `environment_refs`, private HOME/config dir variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
+| argv, `environment_refs` and `secret_env`, private HOME/config dir variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Private `cli-config.json` (allow/deny rules) and the workspace configuration check (`cursor_workspace_config`) | `permissions.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |
 | Final message (`result` string) validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
@@ -64,12 +64,14 @@ it only for details it confirmed.
   always checked in full. Rules files and
   `AGENTS.md` are untrusted context, never configuration. The file list is
   provisional until the spike.
-- The child environment is only `environment_refs` values plus the private `HOME`
-  and `CURSOR_CONFIG_DIR`. Refs may not name those. Auth is `CURSOR_API_KEY`
-  through `environment_refs`; it is not redacted automatically, so runs pass
-  `--redact-env CURSOR_API_KEY` (ADR-0058: `run` refuses a set ref it does not
-  name). The private HOME is a fresh temp directory outside
-  the workspace, removed after the run (a failed removal is always reported).
+- The child environment is only `environment_refs` values, a granted
+  `secret_env` value (ADR-0099) and the private `HOME` and `CURSOR_CONFIG_DIR`.
+  Neither source may name those. `AcceptsSecret` allows only `CURSOR_API_KEY`; a
+  detection probe never gets it. Auth is `CURSOR_API_KEY` through `secret_env`,
+  which is redacted automatically, or through `environment_refs`, which is not,
+  so those runs pass `--redact-env CURSOR_API_KEY` (ADR-0058: `run` refuses a set
+  ref it does not name). The private HOME is a fresh temp directory outside the
+  workspace, removed after the run (a failed removal is always reported).
 - Process tree, cancellation and cleanup are owned by `cliproc.Run` over
   `internal/proctree`. Stderr is discarded by `cliproc` and never surfaces.
 - Diagnostic codes: `cursor_detection`, `cursor_unsupported_platform`,

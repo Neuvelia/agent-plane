@@ -56,8 +56,8 @@ In the desktop app the first point is already covered by F2.14. The gain is real
    | `cursor-agent` | `CURSOR_API_KEY` |
    | `gemini` | `GEMINI_API_KEY` |
    | `grok` | `XAI_API_KEY` |
-   | `copilot` | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` |
-   | `opencode` | a name ending in `_API_KEY` that the adapter does not reserve; the provider depends on the model |
+   | `copilot` | `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`; not both when one comes from `secret_env` |
+   | `opencode` | an upper-case name ending in `_API_KEY` that the adapter does not reserve; the provider depends on the model |
    | `codex` | none (decision 7) |
 
 2. **Refused before anything is read.** A name the adapter does not accept, and an adapter that declares none, fail

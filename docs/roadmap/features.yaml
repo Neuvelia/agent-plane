@@ -1531,9 +1531,10 @@ features:
           - "cmd/tarmind/agent_secret_env_test.go::TestGraphValidateAcceptsAgentSecretEnv"
       - id: F3.8-AC4
         text: "Only the CLI process of the assigned Agent node gets the value, under the mapped name; argv, stdin, probes, siblings and the loop's Gate do not."
-        status: open
+        status: met
         evidence:
           - "cmd/tarmind/agent_secret_delivery_unix_test.go::TestOnlyTheAssignedAgentProcessGetsItsSecret"
+          - "cmd/tarmind/agent_secret_delivery_unix_test.go::TestAMissingAgentKeyStartsNoCLI"
           - "internal/agent/secretenv_test.go::TestAgentInputHoldsOnlyTheAcceptedSecret"
           - "internal/agent/claudecode/secretenv_test.go::TestSecretEnvAPIKeyKeepsTheAPIKeyInvocation"
       - id: F3.8-AC5
@@ -1544,6 +1545,9 @@ features:
           - "internal/runtime/secret_agent_preflight_test.go::TestPreflightAgentVariableAcceptedByOneTier"
           - "cmd/tarmind/agent_secret_env_test.go::TestRunRefusesAnAgentSecretNoAdapterAccepts"
           - "cmd/tarmind/agent_secret_env_test.go::TestAdapterSecretNamesAgreeWithTheTable"
+          - "cmd/tarmind/agent_secret_env_test.go::TestRunRefusesAnAgentVariableThatIsNotTheLogin"
+          - "internal/agent/opencode/secretenv_test.go::TestAdapterAcceptsOnlyProviderAPIKeyNames"
+          - "internal/agent/copilot/secretenv_test.go::TestSecretEnvNamesOneTokenOnly"
           - "internal/agent/secretenv_test.go::TestExecutorAcceptsSecretOnlyForTheNodesRegisteredAdapter"
       - id: F3.8-AC6
         text: "The Claude login rules (one login name, the empty-token and project-settings guard) hold for a value from secret_env."
@@ -1572,7 +1576,7 @@ features:
     divergences:
       - text: "Only the env provider and Shell nodes; keychain and Agent secret_env deferred."
         adr: ADR-0029
-      - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3, AC5 and AC6 are met, and AC4 and AC7 stay open with partial evidence); only the Claude adapter accepts a secret, and the Codex adapter waits for its spike."
+      - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3 to AC6 are met, and AC7 stays open with partial evidence); the Codex adapter accepts no secret until its spike."
         adr: ADR-0099
     tasks: []
   - id: F3.9

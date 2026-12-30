@@ -752,8 +752,11 @@ secrets:
   Gate).
 - Shell and Agent nodes may have `secret_env` (ADR-0099). An Agent node's secret
   can only be the login key of its own program, under a variable its adapter
-  accepts: `claude` accepts `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, and
-  no other adapter accepts one yet. Which variables are accepted is not part of
+  accepts: `claude` accepts `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`,
+  `cursor-agent` `CURSOR_API_KEY`, `gemini` `GEMINI_API_KEY`, `grok`
+  `XAI_API_KEY`, `copilot` `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`, `opencode` an
+  upper-case name ending in `_API_KEY` that it does not reserve (`OPENCODE_*`,
+  `XDG_*`), and `codex` none. Which variables are accepted is not part of
   graph validation: the run refuses any other before a secret is read
   (`secret_delivery_unsupported`). In a loop with tiers each variable must be
   accepted by at least one tier's adapter, and an attempt gets only those of its
