@@ -1494,11 +1494,13 @@ features:
         text: "A check ended by its timeout or a cancel keeps the output received before it, without a verdict."
         status: met
         evidence:
+          - "cmd/tarmind/checkoutput_resume_unix_test.go::TestCheckOutputSurvivesHangupAndRetry"
           - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputKeepsTheOutputBeforeATimeout"
       - id: F3.5a-AC8
         text: "A resumed run restores the flag from the launch manifest."
         status: met
         evidence:
+          - "cmd/tarmind/checkoutput_resume_unix_test.go::TestCheckOutputSurvivesHangupAndRetry"
           - "cmd/tarmind/resume_settings_unix_test.go::TestRunsResumeRestoresKeepCheckOutput"
           - "internal/store/manifest_test.go::TestManifestFormatFollowsKeepCheckOutput"
       - id: F3.5a-AC9
