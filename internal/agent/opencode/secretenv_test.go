@@ -17,7 +17,7 @@ var secretCandidates = []string{
 	"CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_KEY", "FIREWORKS_API_KEY", "HF_TOKEN", "MINIMAX_API_KEY", "MOONSHOT_API_KEY",
 	"TOGETHER_API_KEY", "AI_GATEWAY_API_KEY", "ZHIPU_API_KEY", "MY_GATEWAY_API_KEY", "TAVILY_API_KEY", "COPILOT_GITHUB_TOKEN",
 	"GH_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "AWS_SECRET_ACCESS_KEY", "OPENCODE_API_KEY", "OPENCODE_GO_API_KEY",
-	"XDG_API_KEY", "ANTHROPIC_BASE_URL", "HOME", "PATH", "LD_PRELOAD", "NODE_OPTIONS", "HTTPS_PROXY", "API_KEY",
+	"XDG_API_KEY", "GITHUB_COPILOT_API_KEY", "GOOGLE_VERTEX_API_KEY", "ANTHROPIC_BASE_URL", "HOME", "PATH", "LD_PRELOAD", "NODE_OPTIONS", "HTTPS_PROXY", "API_KEY",
 	"_API_KEY", "openai_API_KEY", "openai_api_key", "OPENAI_API_KEY ", "OPENAI_API_KEY_FILE", "",
 }
 
@@ -56,6 +56,7 @@ func TestAdapterAcceptsOnlyTheKeyOfTheModelProvider(t *testing.T) {
 		"cloudflare-ai-gateway/model":   "CLOUDFLARE_API_TOKEN",
 		"cloudflare-workers-ai/model":   "CLOUDFLARE_API_KEY",
 		"fireworks-ai/accounts/m/model": "FIREWORKS_API_KEY",
+		"google/model":                  "GOOGLE_GENERATIVE_AI_API_KEY",
 		"huggingface/org/model":         "HF_TOKEN",
 		"minimax-cn/model":              "MINIMAX_API_KEY",
 		"minimax-coding-plan/model":     "MINIMAX_API_KEY",
@@ -70,7 +71,6 @@ func TestAdapterAcceptsOnlyTheKeyOfTheModelProvider(t *testing.T) {
 	} {
 		requireAccepted(t, model, want)
 	}
-	requireAccepted(t, "google/model", "GOOGLE_GENERATIVE_AI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY")
 }
 
 // No model, a name without a provider, a provider with no key of its own, a

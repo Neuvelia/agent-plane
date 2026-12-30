@@ -94,7 +94,7 @@ func TestOpenCodeTakesAnotherProgramsLoginOnlyForItsOwnProvider(t *testing.T) {
 		logins = append(logins, row.providerEnv...)
 	}
 	for model, want := range map[string][]string{
-		"anthropic/m": {"ANTHROPIC_API_KEY"}, "google/m": {"GEMINI_API_KEY"}, "xai/m": {"XAI_API_KEY"},
+		"anthropic/m": {"ANTHROPIC_API_KEY"}, "xai/m": {"XAI_API_KEY"}, "google/m": nil,
 		"openai/m": nil, "openrouter/v/m": nil, "github-copilot/m": nil, "cursor/m": nil, "gemini/m": nil,
 		"copilot/m": nil, "grok/m": nil, "claude/m": nil, "": nil,
 	} {
