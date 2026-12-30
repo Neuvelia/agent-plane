@@ -120,7 +120,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err != nil {
 		return Source{}, err
 	}
-	if err := rejectLongPaths(ctx, root, sha, resolvedRoot); err != nil {
+	if err := checkBasePaths(ctx, root, sha, resolvedRoot); err != nil {
 		return Source{}, err
 	}
 	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings}, nil
@@ -168,8 +168,8 @@ func hasCommit(ctx context.Context, root, sha string) bool {
 	return err == nil
 }
 
-// rejectLongPaths applies the path limit of the platform, if it has one.
-func rejectLongPaths(ctx context.Context, root, sha, worktreeRoot string) error {
+// checkBasePaths checks names and the path budget on Windows.
+func checkBasePaths(ctx context.Context, root, sha, worktreeRoot string) error {
 	if maxPathUnits == 0 {
 		return nil
 	}
@@ -177,7 +177,11 @@ func rejectLongPaths(ctx context.Context, root, sha, worktreeRoot string) error 
 	if err != nil {
 		return fail(CodeWorkspace, "cannot list the files of the base commit", err)
 	}
-	return checkPathLength(worktreeRoot, string(files.Stdout), maxPathUnits)
+	paths := string(files.Stdout)
+	if err := checkRepresentablePaths(paths); err != nil {
+		return err
+	}
+	return checkPathLength(worktreeRoot, paths, maxPathUnits)
 }
 
 // checkWorktreeRoot requires an absolute root that, once symlinks are resolved
