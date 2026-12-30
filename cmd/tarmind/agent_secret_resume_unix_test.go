@@ -104,8 +104,13 @@ func (r cutAgentRun) requireNothingStored(t *testing.T, texts ...string) {
 		surfaces[fmt.Sprintf("output %d", i)] = text
 	}
 	for _, key := range []string{firstKey, rotatedKey} {
+		requireNoForm(t, surfaces, key)
 		digest := sha256.Sum256([]byte(key))
-		requireNoForm(t, surfaces, append(independentForms(key), hex.EncodeToString(digest[:])))
+		for where, text := range surfaces {
+			if strings.Contains(text, hex.EncodeToString(digest[:])) {
+				t.Errorf("%s holds a hash of the key", where)
+			}
+		}
 	}
 }
 

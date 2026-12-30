@@ -3,13 +3,9 @@
 package main
 
 import (
-	"bytes"
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,104 +15,15 @@ import (
 )
 
 // The byte scan of F3.8-AC7. A stand-in agent puts its key wherever an agent
-// can put text, and the scan reads everything Tarmind records or shows. It
-// computes the forms itself and does not use secrets.Forms, so a form that the
-// redactor loses is still looked for.
+// can put text, and the scan reads everything Tarmind records or shows. It uses
+// the forms of testenv.SecretForms, which are independent of secrets.Forms, so
+// a form that the redactor loses is still looked for.
 
 // leakKeys are fake login keys: one a tool name may hold, and one whose percent
 // and JSON spellings differ from it.
 var leakKeys = map[string]string{
 	"plain":      "sk-ant-fake-e2e-Zq9Xk7Lm2Pw4",
 	"punctuated": "sk-ant-fake+e2e=Zq9<&>k7Lm2",
-}
-
-// independentForms is the value and its hex, percent-encoded, JSON-escaped and
-// Base64 spellings, Base64 at the three offsets inside a longer blob.
-func independentForms(value string) []string {
-	lower := hex.EncodeToString([]byte(value))
-	forms := []string{value, lower, strings.ToUpper(lower), url.QueryEscape(value), url.PathEscape(value)}
-	for _, escapeHTML := range []bool{true, false} {
-		var out bytes.Buffer
-		encoder := json.NewEncoder(&out)
-		encoder.SetEscapeHTML(escapeHTML)
-		_ = encoder.Encode(value)
-		forms = append(forms, strings.Trim(strings.TrimSpace(out.String()), `"`))
-	}
-	for offset, skipped := range []int{0, 2, 3} {
-		for _, encoding := range []*base64.Encoding{base64.RawStdEncoding, base64.RawURLEncoding} {
-			encoded := encoding.EncodeToString(append(make([]byte, offset), value...))
-			if (offset+len(value))%3 != 0 {
-				encoded = encoded[:len(encoded)-1] // shares bits with what follows
-			}
-			forms = append(forms, encoded[skipped:])
-		}
-	}
-	return forms
-}
-
-// holdsForm reports whether text spells a form, as it is or inside a string of
-// a JSON line or SSE data line of it.
-func holdsForm(text string, forms []string) bool {
-	has := func(s string) bool {
-		for _, form := range forms {
-			if strings.Contains(s, form) {
-				return true
-			}
-		}
-		return false
-	}
-	if has(text) {
-		return true
-	}
-	var walk func(any) bool
-	walk = func(v any) bool {
-		switch v := v.(type) {
-		case string:
-			return has(v)
-		case []any:
-			for _, item := range v {
-				if walk(item) {
-					return true
-				}
-			}
-		case map[string]any:
-			for key, item := range v {
-				if has(key) || walk(item) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	for _, line := range strings.Split(text, "\n") {
-		var document any
-		if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &document) == nil && walk(document) {
-			return true
-		}
-	}
-	return false
-}
-
-func TestTheLeakScanFindsEachSpelling(t *testing.T) {
-	key := leakKeys["punctuated"]
-	forms := independentForms(key)
-	escaped := ""
-	for _, b := range []byte(key) {
-		escaped += fmt.Sprintf(`\u%04x`, b)
-	}
-	for name, leak := range map[string]string{
-		"raw": "x" + key, "hex": hex.EncodeToString([]byte("a" + key)), "percent": url.QueryEscape(key),
-		"base64 offset 1": base64.StdEncoding.EncodeToString([]byte("a" + key + "tail")),
-		"base64 offset 2": base64.URLEncoding.EncodeToString([]byte("ab" + key)),
-		"escaped in JSON": `data: {"said":["` + escaped + `"]}`,
-	} {
-		if !holdsForm(leak, forms) {
-			t.Errorf("%s is not found", name)
-		}
-	}
-	if holdsForm("sk-ant-fake and nothing else", forms) {
-		t.Error("a clean text is reported")
-	}
 }
 
 // Shell functions of each stand-in: text is public progress, note a tool call
@@ -240,9 +147,9 @@ func leakGraph(t *testing.T, c loginCase, workspace, task string) string {
 var leakFlags = []string{"--record-values", "--record-diffs", "--keep-check-output", "--resumable"}
 
 // leakSetup is a committed repository, the stand-in and the graph of one run.
-func leakSetup(t *testing.T, c loginCase, run leakRun) (workspace, graphPath, binary string, forms []string) {
+func leakSetup(t *testing.T, c loginCase, run leakRun) (workspace, graphPath, binary, key string) {
 	t.Helper()
-	key := leakKeys[run.key]
+	key = leakKeys[run.key]
 	t.Setenv("TARMIND_TEST_LOGIN", key)
 	workspace = canonicalDir(t)
 	isolationGit(t, workspace, "init", "-q")
@@ -257,7 +164,7 @@ func leakSetup(t *testing.T, c loginCase, run leakRun) (workspace, graphPath, bi
 	if c.adapter == "claude" {
 		toolNames = "yes"
 	}
-	return workspace, leakGraph(t, c, workspace, run.task), leakAgent(t, c, records, toolNames), independentForms(key)
+	return workspace, leakGraph(t, c, workspace, run.task), leakAgent(t, c, records, toolNames), key
 }
 
 // storeSurfaces is every file of the store, by its name below the store and by
@@ -283,12 +190,10 @@ func storeSurfaces(t *testing.T, store string) map[string]string {
 	return surfaces
 }
 
-func requireNoForm(t *testing.T, surfaces map[string]string, forms []string) {
+func requireNoForm(t *testing.T, surfaces map[string]string, key string) {
 	t.Helper()
 	for where, text := range surfaces {
-		if holdsForm(text, forms) {
-			t.Errorf("%s holds a form of the key", where)
-		}
+		testenv.AssertNoSecretText(t, where, text, key)
 	}
 }
 
@@ -305,7 +210,7 @@ func requireRecorded(t *testing.T, run leakRun, exit int, recorded string) {
 }
 
 func requireLeakFreeCLIRun(t *testing.T, c loginCase, run leakRun) {
-	_, graphPath, binary, forms := leakSetup(t, c, run)
+	_, graphPath, binary, key := leakSetup(t, c, run)
 	store := t.TempDir()
 	args := append([]string{"run", graphPath, "--adapter", c.adapter, "--" + c.adapter + "-bin", binary, "--json", "--store-dir", store}, leakFlags...)
 	exit, out, errOut := cli(t, args...)
@@ -321,7 +226,7 @@ func requireLeakFreeCLIRun(t *testing.T, c loginCase, run leakRun) {
 		}
 		surfaces[strings.Join(command, " ")] = shown + complaint
 	}
-	requireNoForm(t, surfaces, forms)
+	requireNoForm(t, surfaces, key)
 }
 
 // roadmap: F3.8-AC7
@@ -344,7 +249,7 @@ func TestNoFormOfAnAgentKeyIsRecordedOrShown(t *testing.T) {
 func TestWatchShowsNoFormOfAnAgentKey(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "the Claude Code adapter")
 	c := loginCaseFor(t, "claude")
-	_, graphPath, binary, forms := leakSetup(t, c, leakRuns()["progress, files and a check"])
+	_, graphPath, binary, key := leakSetup(t, c, leakRuns()["progress, files and a check"])
 	exit, out, errOut := cli(t, append([]string{"run", graphPath, "--adapter", "claude", "--claude-bin", binary, "--watch", "--store-dir", t.TempDir()}, leakFlags...)...)
 	if exit != 0 || !strings.Contains(out+errOut, "work text") {
 		t.Fatalf("exit=%d %s %s", exit, out, errOut)
@@ -352,7 +257,7 @@ func TestWatchShowsNoFormOfAnAgentKey(t *testing.T) {
 	if !strings.Contains(errOut, "only --redact-env and secret-reference values are masked\ntarmind: --keep-check-output") {
 		t.Errorf("the --record-diffs notice does not name both kinds of masked values: %s", errOut)
 	}
-	requireNoForm(t, map[string]string{"watch output": out, "watch stderr": errOut}, forms)
+	requireNoForm(t, map[string]string{"watch output": out, "watch stderr": errOut}, key)
 }
 
 // serveSurfaces is every response about one finished run.
@@ -392,7 +297,7 @@ func TestServeShowsNoFormOfAnAgentKey(t *testing.T) {
 		for _, name := range []string{"progress, files and a check", "summary", "provider failure"} {
 			t.Run(adapter+"/"+name, func(t *testing.T) {
 				run := leakRuns()[name]
-				workspace, graphPath, binary, forms := leakSetup(t, c, run)
+				workspace, graphPath, binary, key := leakSetup(t, c, run)
 				s := startServe(t, append([]string{"--" + c.adapter + "-bin", binary}, leakFlags...)...)
 				s.register(t, workspace)
 				surfaces := serveSurfaces(t, s, graphPath)
@@ -408,7 +313,7 @@ func TestServeShowsNoFormOfAnAgentKey(t *testing.T) {
 					surfaces[where] = text
 				}
 				surfaces["serve output"] = fmt.Sprintf("%d %s %s", exit, <-s.rest, s.stderr.String())
-				requireNoForm(t, surfaces, forms)
+				requireNoForm(t, surfaces, key)
 			})
 		}
 	}
