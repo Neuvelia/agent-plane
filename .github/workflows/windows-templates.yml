@@ -1,0 +1,49 @@
+name: Windows templates
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-templates.yml'
+      - '.agents/templates/**'
+      - 'cmd/tarmind/**'
+      - 'internal/adapter/yamlgraph/**'
+      - 'internal/domain/**'
+      - 'internal/runtime/**'
+      - 'internal/shell/**'
+      - 'internal/proctree/**'
+      - 'internal/store/**'
+      - 'go.mod'
+      - 'go.sum'
+
+permissions:
+  contents: read
+
+jobs:
+  templates:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Run both unedited PowerShell graphs (F2.12-AC3)
+        run: |
+          set -euo pipefail
+          go test -count=1 -timeout=3m -json -run '^TestWindowsTemplatesRunUnedited$' ./cmd/tarmind | tee templates.jsonl
+          # go test also exits zero when nothing ran or a case skipped.
+          jq -se '
+            ["TestWindowsTemplatesRunUnedited/parallel-windows",
+             "TestWindowsTemplatesRunUnedited/human-approval-windows"] as $required |
+            (all(.Action != "skip")) and
+            (($required - [.[] | select(.Action == "pass") | .Test]) == [])
+          ' templates.jsonl

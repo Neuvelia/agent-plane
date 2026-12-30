@@ -901,6 +901,10 @@ features:
       - id: F2.12-AC3
         text: "The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows)."
         status: open
+        evidence:
+          - "cmd/tarmind/templates_test.go::TestWindowsTemplatesRunUnedited"
+          - ".github/workflows/windows-templates.yml"
+        note: "The Windows templates workflow requires both PowerShell graphs to pass. Native execution is pending."
       - id: F2.12-AC4
         text: "Built-in graphs with an agent name no product; the adapter is a value to fill in."
         status: met
