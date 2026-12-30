@@ -1003,6 +1003,9 @@ features:
         evidence:
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesIsNotOfferedOnWindows"
           - "internal/worktree/preflight_test.go::TestPreflightRejectsSubmodulesInRecordedBase"
+          - "internal/worktree/linkprobe_test.go::TestLinkProbeRefusalCleansOnlyCreatedDirectories"
+          - "internal/worktree/linkprobe_test.go::TestLinkProbeCannotRemoveANonemptyDirectory"
+          - "internal/worktree/linkprobe_test.go::TestLinkProbeLeavesNoLink"
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]

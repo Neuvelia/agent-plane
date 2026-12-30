@@ -11,27 +11,27 @@ import (
 // CodeSymlinksUnsupported means a Windows checkout cannot reproduce base links.
 const CodeSymlinksUnsupported Code = "symlinks_unsupported"
 
-func checkBaseSymlinks(ctx context.Context, root, commit string) error {
+func checkBaseSymlinks(ctx context.Context, root, commit string) (bool, error) {
 	if runtime.GOOS != "windows" {
-		return nil
+		return false, nil
 	}
 	return checkWindowsSymlinks(ctx, root, commit)
 }
 
 // checkWindowsSymlinks inspects the base commit, not the current index.
 // A mode-only listing keeps even a path containing a newline out of the scan.
-func checkWindowsSymlinks(ctx context.Context, root, commit string) error {
+func checkWindowsSymlinks(ctx context.Context, root, commit string) (bool, error) {
 	modes, err := gitstate.Run(ctx, root, gitstate.RunOptions{Timeout: preflightTimeout},
 		"ls-tree", "-r", "-z", "--format=%(objectmode)", commit)
 	if err != nil {
-		return fail(CodeWorkspace, "cannot read file modes in the base commit", err)
+		return false, fail(CodeWorkspace, "cannot read file modes in the base commit", err)
 	}
 	for mode := range strings.SplitSeq(string(modes.Stdout), "\x00") {
 		if mode == "120000" {
-			return requireSymlinkConfig(ctx, root)
+			return true, requireSymlinkConfig(ctx, root)
 		}
 	}
-	return nil
+	return false, nil
 }
 
 // requireSymlinkConfig uses Git’s checkout default of true for an unset key. Never
