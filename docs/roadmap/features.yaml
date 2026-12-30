@@ -5291,6 +5291,8 @@ features:
         text: "Each rejection case of requirement 4 has a test with the exact error text."
         status: met
         evidence:
+          - "scripts/roadmapcheck/specs_test.go::TestSpecRequiresRegularMarkdownFile"
+          - "scripts/roadmapcheck/specs_test.go::TestSpecScanTreatsRootLiterally"
           - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"
           - "scripts/roadmapcheck/feed_test.go::TestFeedRefusesAStatusWithoutPublicWord"
           - "scripts/roadmapcheck/feed_test.go::TestDivergedRequiresEveryCriterionLikeDone"
