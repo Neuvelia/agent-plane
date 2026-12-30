@@ -274,7 +274,8 @@ func (c *checker) checkPhases(file phasesFile) {
 	}
 	seen := map[int]bool{}
 	for _, item := range file.Phases {
-		location := fmt.Sprintf("phase %d", item.ID)
+		location := fmt.Sprintf("%s phase %d", phasesPath, item.ID)
+		checkPhaseMetadata(&c.out, location, item)
 		if seen[item.ID] {
 			c.out.errorf(location, "duplicate phase")
 		}
