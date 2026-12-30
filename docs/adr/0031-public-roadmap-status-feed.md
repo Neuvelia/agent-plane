@@ -110,3 +110,20 @@ nodes fail closed on Windows).
 REL2 acceptance criteria: deterministic generator, staleness check in `make check`,
 a landing pull request within ten minutes of a status change, rendering tests, and a
 scoped credential.
+
+## Amendment 2026-12-30 - implementation clarification
+
+Recorded while implementing the generator half (REL2). These are implementation
+choices, not an owner decision; this ADR stays `proposed`. The REL2 spec holds the
+exact rules.
+
+- The source is the registry (ADR-0038), so decision 2 and the note under
+  "Compatibility and migration" about normalizing spec status text no longer apply.
+- `scripts/roadmapcheck` writes `docs/roadmap.json` with `make roadmap`, and
+  `make check` rejects a stale copy.
+- Items are the registry's `kind: roadmap` entries. Derived, enabler and future
+  entries are not published.
+- `status` is the registry's word, including `partial` and `diverged`.
+- A phase is `done` only if its exit criterion is `met` and it has P0 items that
+  are all `done` or `diverged`.
+- Schema version 1 has no `public_note` (REL2 open question 3).

@@ -1041,7 +1041,7 @@ below. Only `verdict: {type: string}` may be declared as an output.
 
 `confinement: required` (F3.9f, ADR-0068) runs the command held to fixed limits, on every run of the check: the
 baseline, the golden proof, every attempt and a resumed run. On Linux it has no network but, where the machine allows
-it, a localhost of its own; it writes only below its `cwd` (the same place of its worktree) and a private temporary
+it, a localhost of its own (where it does not, preflight warns with `W_CONFINEMENT_LOCALHOST`); it writes only below its `cwd` (the same place of its worktree) and a private temporary
 directory that `TMPDIR` names and that also holds `GOCACHE` unless the check gives one; and it cannot read the files
 of a fixed list of credential locations below `HOME`. Where the limits cannot be applied, preflight fails with
 `E_CONFINEMENT_UNAVAILABLE` and nothing starts; a start that cannot be confined fails the node with
@@ -1184,6 +1184,8 @@ loop:
 - `attempt_started` records the 1-based `tier`, its `adapter` and, on the first
   attempt of a later tier, `escalation_reason`: `tier_exhausted` or
   `identical_evidence` (event schema 22).
+- A finished stored run's `summary.json` names in `accepted_tiers` the tier that
+  accepted the result of each succeeded tiered node (F1.6b spec, slice 4).
 
 A loop without `tiers` keeps its semantic hash, behavior and events. The order of
 the tiers is semantic. The visual editor cannot edit tiers. Its targeted loop
@@ -1246,7 +1248,7 @@ nodes:
   | --- | --- |
   | check exits 0 | attempt 1 starts |
   | check exits otherwise or cannot start | node `failed`, `failure_kind: check_unproven`, exit 4 |
-  | the node's policy refuses the check, or cannot hold it at its start | node `failed`, `failure_kind: policy_blocked`, exit 4 |
+  | the node's policy refuses the check, or cannot hold it at its start | node `failed`, `failure_kind: policy_blocked`, exit 4, no `golden` result |
   | patch file missing, unreadable or not applicable | node `failed`, `failure_kind: golden_broken`, exit 4 |
 
   It needs Linux or macOS and a Git repository without submodules and filter drivers whose
@@ -1260,7 +1262,8 @@ nodes:
   the temporary worktree, whose path differs in every run, so a `policy.commands` list cannot hold it and in
   `enforce` mode the proof is `policy_blocked`. With such a list, run the script through a listed interpreter:
   `command: /bin/sh`, `args: [./check.sh]`. The proof has no event
-  of its own yet; `node_finished` carries the failure kind.
+  of its own: since event schema 28 `baseline_check` holds its `golden` result, and `node_finished`
+  carries the failure kind.
 - The baseline is not an attempt and does not use `max_attempts` or a tier. The run
   records one `baseline_check` event (event schema 23) without an attempt ID:
 

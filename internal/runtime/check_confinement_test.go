@@ -26,7 +26,8 @@ type confining struct {
 	missing   error
 	localhost bool
 	root      string // the resolved directory it answers with
-	startErr  error  // every start of a check fails with it
+	startErr  error  // a start of a check fails with it
+	failFrom  int    // the first start that does, counted from 1; zero is every
 	asked     []string
 	asks      []runtime.CheckAsk
 	roots     []string // of each start
@@ -51,6 +52,9 @@ func (c *confining) ExecuteNodeObserved(ctx context.Context, id string, n graph.
 
 func (c *confining) Confine(_ context.Context, _ *exec.Cmd, limits gate.Limits) (gate.ConfinedStart, error) {
 	c.roots, c.limits = append(c.roots, limits.Cwd), append(c.limits, limits)
+	if len(c.limits) < c.failFrom {
+		return unrestricted{}, nil
+	}
 	return unrestricted{}, c.startErr
 }
 
@@ -250,5 +254,29 @@ func TestBaselineAndGoldenProofAreConfinedEachInItsDirectory(t *testing.T) {
 	}
 	if len(executor.roots) != 3 || executor.roots[0] != src || executor.roots[2] != src || !strings.HasPrefix(executor.roots[1], manager.root+string(os.PathSeparator)) {
 		t.Fatalf("baseline, golden proof and attempt started in %v", executor.roots)
+	}
+}
+
+// cancelling is a runner whose run is cancelled while preflight asks.
+type cancelling struct {
+	*confining
+	cancel context.CancelFunc
+}
+
+func (c cancelling) PreflightCheckConfinement(context.Context, runtime.CheckAsk) (runtime.CheckConfinement, error) {
+	c.cancel()
+	return runtime.CheckConfinement{}, errors.New("the probe was ended")
+}
+
+// A cancel during the probe is the run's cancel, not a machine that cannot hold
+// the check.
+func TestCancelDuringTheProbeIsNoUnavailableProfile(t *testing.T) {
+	a := newLoopAdapter()
+	d, executor, _ := confinedAgent(t, a)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	result, err := runtime.Run(ctx, d, map[string]graph.Value{"task": graph.NewStringValue("fix it")}, cancelling{executor, cancel}, loopOptions())
+	if err != nil || result.State != run.RunCancelled || len(a.calls) != 0 {
+		t.Fatalf("err %v, state %s, %d attempts", err, result.State, len(a.calls))
 	}
 }

@@ -122,6 +122,8 @@ func TestPreflightProbesTheWholeProfileForARequiredCheckOnly(t *testing.T) {
 func TestPreflightAsksWhatTheCheckNeeds(t *testing.T) {
 	dir := resolvedTempDir(t)
 	missing := errors.New("missing")
+	host := checkHost
+	t.Cleanup(func() { checkHost = host })
 	for name, c := range map[string]struct {
 		ask       runtime.CheckAsk
 		asked     []string
@@ -133,10 +135,12 @@ func TestPreflightAsksWhatTheCheckNeeds(t *testing.T) {
 		"required check": {ask: runtime.CheckAsk{Cwd: dir, Required: true, NoNetwork: true}, asked: []string{"profile " + dir}, refused: true},
 	} {
 		var asked []string
-		answer, err := answerCheck(context.Background(), c.ask, checkProbes{
-			profile:   func(_ context.Context, root string) error { asked = append(asked, "profile "+root); return missing },
-			localhost: func(context.Context) error { asked = append(asked, "localhost"); return missing },
-		})
+		checkHost.profile = func(_ context.Context, _, directory string) error {
+			asked = append(asked, "profile "+directory)
+			return missing
+		}
+		checkHost.localhost = func(context.Context) error { asked = append(asked, "localhost"); return missing }
+		answer, err := nodeExecutor{}.PreflightCheckConfinement(context.Background(), c.ask)
 		if !slices.Equal(asked, c.asked) || (err != nil) != c.refused || answer.Localhost != c.localhost {
 			t.Errorf("%s: asked %v, %+v, %v", name, asked, answer, err)
 		}

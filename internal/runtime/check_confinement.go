@@ -21,6 +21,11 @@ const (
 	// not be applied at the start of its check.
 	CodeConfinementFailed = "E_CONFINEMENT_FAILED"
 
+	// CheckCleanupNote ends the reason of a confined check whose private
+	// directory could not be removed. It is no part of what two failures are
+	// compared by.
+	CheckCleanupNote = "; private directory: not removed"
+
 	codeConfinementUnavailable = "E_CONFINEMENT_UNAVAILABLE"
 	codeNoLocalhost            = "W_CONFINEMENT_LOCALHOST"
 )
@@ -127,7 +132,7 @@ func confinementUnavailable(graphID, node string, err error) error {
 	return &run.PreflightError{Diagnostics: graph.ValidationResult{Diagnostics: []graph.Diagnostic{{
 		Severity: graph.SeverityError, Code: codeConfinementUnavailable, GraphID: graphID, Location: confinementLocation(node),
 		Message:    fmt.Sprintf("node %q: its check cannot be held to confinement: required: %v", node, err),
-		Suggestion: "run on Linux 6.2 or newer with Landlock and unprivileged user namespaces, with HOME set, a cwd outside the credential locations and the runner's TMPDIR outside that cwd, or remove confinement",
+		Suggestion: "run on Linux 6.2 or newer with Landlock and unprivileged user namespaces, with HOME set, a cwd outside the credential locations and the runner's TMPDIR outside that cwd",
 	}}}}
 }
 

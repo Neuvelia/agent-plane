@@ -289,7 +289,7 @@ outputs: {}
 	if _, err := os.Stat(filepath.Join(work, "produced")); !os.IsNotExist(err) {
 		t.Errorf("the producer ran: %v", err)
 	}
-	if strings.Contains(printed, `\nexit status`) {
-		t.Errorf("the reason spans lines: %s", printed)
+	if strings.Contains(printed, "exit status") {
+		t.Errorf("the reason names an exit status: %s", printed)
 	}
 }

@@ -41,7 +41,22 @@ type checkConfiner struct{}
 
 // Confine implements gate.Confiner.
 func (checkConfiner) Confine(ctx context.Context, command *exec.Cmd, limits gate.Limits) (gate.ConfinedStart, error) {
-	start, err := confine.WithContext(ctx, command, checkLimits(limits))
+	return checkHost.start(ctx, command, checkLimits(limits))
+}
+
+// checkMachine is what confined checks ask of this machine.
+type checkMachine struct {
+	profile   func(ctx context.Context, home, directory string) error
+	localhost func(context.Context) error
+	start     func(context.Context, *exec.Cmd, confine.Limits) (gate.ConfinedStart, error)
+}
+
+// checkHost is the kernel. Tests replace it, as onServe, to prove what is wired
+// to it also where no check can be confined.
+var checkHost = checkMachine{profile: confine.ProfileAvailable, localhost: confine.LocalhostAvailable, start: startCheck}
+
+func startCheck(ctx context.Context, command *exec.Cmd, limits confine.Limits) (gate.ConfinedStart, error) {
+	start, err := confine.WithContext(ctx, command, limits)
 	if err != nil {
 		return nil, err // never a typed nil in the interface
 	}
@@ -64,32 +79,22 @@ func checkLimits(limits gate.Limits) confine.Limits {
 	return held
 }
 
-// PreflightCheckConfinement implements runtime.CheckConfiner.
+// PreflightCheckConfinement implements runtime.CheckConfiner. It resolves the
+// check's cwd and asks what the check needs: the whole profile for
+// confinement: required, a localhost for a check that loses its network. A cwd
+// that does not exist yet is probed without a directory and held against the
+// credential list when the check starts.
 func (nodeExecutor) PreflightCheckConfinement(ctx context.Context, ask runtime.CheckAsk) (runtime.CheckConfinement, error) {
-	return answerCheck(ctx, ask, checkProbes{profile: probeProfile, localhost: confine.LocalhostAvailable})
-}
-
-// checkProbes is what preflight asks this machine about a check.
-type checkProbes struct {
-	profile   func(ctx context.Context, root string) error
-	localhost func(ctx context.Context) error
-}
-
-// answerCheck resolves the check's cwd and asks what the check needs: the whole
-// profile for confinement: required, a localhost for a check that loses its
-// network. A cwd that does not exist yet is probed without a directory and held
-// against the credential list when the check starts.
-func answerCheck(ctx context.Context, ask runtime.CheckAsk, probes checkProbes) (runtime.CheckConfinement, error) {
 	root, err := hostprobe.Roots{}.Resolve(ask.Cwd)
 	if err != nil {
 		return runtime.CheckConfinement{}, errors.New("its cwd cannot be resolved")
 	}
 	if ask.Required {
-		if err := probes.profile(ctx, root); err != nil {
+		if err := probeProfile(ctx, root); err != nil {
 			return runtime.CheckConfinement{}, err
 		}
 	}
-	localhost := !ask.NoNetwork || probes.localhost(ctx) == nil
+	localhost := !ask.NoNetwork || checkHost.localhost(ctx) == nil
 	return runtime.CheckConfinement{Root: root, Localhost: localhost}, nil
 }
 
@@ -99,7 +104,7 @@ func probeProfile(ctx context.Context, root string) error {
 	if info, err := os.Stat(directory); err != nil || !info.IsDir() {
 		directory = ""
 	}
-	if err := confine.ProfileAvailable(ctx, os.Getenv("HOME"), directory); err != nil {
+	if err := checkHost.profile(ctx, os.Getenv("HOME"), directory); err != nil {
 		// A diagnostic is one line; the launcher joins a refusal and its exit.
 		return errors.New(strings.ReplaceAll(missingElement(ctx, err).Error(), "\n", "; "))
 	}

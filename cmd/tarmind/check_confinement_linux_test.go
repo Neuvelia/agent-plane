@@ -322,11 +322,40 @@ func TestConfinedCheckThatIsStoppedLeavesNothing(t *testing.T) {
 	})
 }
 
-func readText(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
+// requiredLimits are what a check with confinement: required in cwd asks for.
+func requiredLimits(cwd string) gate.Limits {
+	return gate.Limits{Cwd: cwd, Writes: &gate.WriteLimit{Root: cwd, Directories: []string{"."}}, Credentials: true, NoNetwork: true}
+}
+
+// The context of a check reaches the launcher: under one that ended, its probe
+// for a localhost does not run.
+//
+// roadmap: F3.9f-AC11
+func TestLocalhostProbeOfACheckEndsWithItsContext(t *testing.T) {
+	requireConfinement(t)
+	testenv.RequireProbedLoopback(t, confine.LocalhostAvailable(context.Background()))
+	t.Setenv("HOME", canonicalDir(t))
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, c := range map[string]struct {
+		ctx  context.Context
+		want bool
+	}{"live": {context.Background(), true}, "ended": {ended, false}} {
+		command := exec.Command("/bin/true")
+		command.Dir = canonicalDir(t)
+		start, err := checkConfiner{}.Confine(c.ctx, command, requiredLimits(command.Dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := command.Start(); err != nil {
+			t.Fatal(err)
+		}
+		confined, awaited := start.Await()
+		if err := errors.Join(awaited, command.Wait(), start.Close()); err != nil || !confined {
+			t.Fatalf("%s: confined %v, %v", name, confined, err)
+		}
+		if start.Localhost() != c.want {
+			t.Errorf("%s context: localhost %v", name, start.Localhost())
+		}
 	}
-	return string(data)
 }

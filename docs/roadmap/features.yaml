@@ -4216,14 +4216,14 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0066 accepted by the owner on 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers over the existing adapters and tier fields in attempt_started (event schema 22); AC1 stays open because its text requires a tier `model`, and the evidence shows only a ladder over fake adapters. No `model` adapter, endpoints, egress, usage or new Check Result kinds; egress consent is per node (F1.6b-Q1 = A, 2026-12-22), so parts B/C are unblocked as far as decisions go. The desktop run inspector shows the tier, adapter and escalation reason of the selected attempt (desktop/test/attempt-tier.test.tsx). The accepted tier in summary.json does not exist yet. Slice 2 (2026-12-23): a parser and applier of SEARCH/REPLACE responses in internal/agent/model, not yet wired anywhere; AC3 stays open because it also requires a red Check Result and feedback. Slice 3 (2026-12-23): the prompt, the egress control (consent and secret scan) and the HTTP client in internal/agent/model, still not wired (no graph, flag or command makes a request); the evidence for AC4-AC7 is only the library part, so the criteria stay open until wiring."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0066 accepted by the owner on 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers over the existing adapters and tier fields in attempt_started (event schema 22); AC1 stays open because its text requires a tier `model`, and the evidence shows only a ladder over fake adapters. No `model` adapter, endpoints, egress, usage or new Check Result kinds; egress consent is per node (F1.6b-Q1 = A, 2026-12-22), so parts B/C are unblocked as far as decisions go. The desktop run inspector shows the tier, adapter and escalation reason of the selected attempt (desktop/test/attempt-tier.test.tsx). summary.json names the accepted tier of each succeeded tiered node (accepted_tiers, 2026-12-30, derived from the log; not in the API or runs show); no criterion covers it, and AC7 stays open. Slice 2 (2026-12-23): a parser and applier of SEARCH/REPLACE responses in internal/agent/model, not yet wired anywhere; AC3 stays open because it also requires a red Check Result and feedback. Slice 3 (2026-12-23): the prompt, the egress control (consent and secret scan) and the HTTP client in internal/agent/model, still not wired (no graph, flag or command makes a request); the evidence for AC4-AC7 is only the library part, so the criteria stay open until wiring."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived
     parent: F1.4
     phase: 1
     priority: P1
-    status: in_progress
+    status: done
     owner_package: execution-core
     spec: docs/features/F1.4c-baseline-and-golden-preflight.md
     depends_on: ["F1.4b", "F1.6", "F3.1"]
@@ -4265,6 +4265,9 @@ features:
           - "internal/runtime/golden_test.go::TestGoldenCheckThatThePolicyRefusesBlocksTheNode"
           - "internal/runtime/golden_test.go::TestGoldenProofOfAnIsolatedNodeStartsFromTheBaseOfTheRun"
           - "internal/worktree/golden_test.go::TestPreflightGoldenRefusesSubmodules"
+          - "internal/runtime/golden_test.go::TestGoldenPatchThatGitCannotApplyLeavesTheRedBaseline"
+          - "internal/domain/events/goldenresult_test.go::TestGoldenResultRoundTripsAndNeedsSchema28"
+          - "internal/store/read_test.go::TestSchemaFixturesRoundTrip"
       - id: F1.4c-AC5
         text: "Without a baseline the F1.4b tests pass unchanged and the semantic hash is identical."
         status: met
@@ -4276,14 +4279,13 @@ features:
         status: met
         evidence:
           - "internal/runtime/check_baseline_test.go::TestBaselineEvidenceAndReasonAreBoundedAndRedacted"
+          - "internal/runtime/golden_test.go::TestGoldenEvidenceAndReasonAreBoundedAndRedacted"
     out_of_scope:
       - "A baseline for other Gate kinds, a success of the already satisfied type, detection of flaky checks."
     decisions: ["ADR-0067"]
-    divergences:
-      - text: "The golden Check Result is not in baseline_check (ADR-0067 decision 6): it needs a new event schema."
-        issue: 204
+    divergences: []
     tasks: [204]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); the golden proof (AC4) on 2026-12-29 without an event of its own, which keeps the feature in progress."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0067 accepted by the owner on 2026-12-21 (PR #208). The baseline was implemented on 2026-12-22 (event schema 23, amendment to ADR-0067 of that day); the golden proof (AC4) on 2026-12-29 and the golden Check Result in baseline_check on 2026-12-30 (event schema 28)."
   - id: F3.9f
     name: "Fail-closed confinement for test_command checks"
     kind: derived
@@ -4329,6 +4331,8 @@ features:
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunWhoseCheckCannotBeConfinedDoesNotStart"
           - "cmd/tarmind/check_confinement_other_test.go::TestConfinedCheckIsRefusedOnThisPlatform"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunnerTemporaryDirectoryInsideTheCheckIsRefusedInPreflight"
+          - "internal/runtime/check_cleanup_internal_test.go::TestConfinerThatIsNotObservedCannotConfine"
+          - "internal/adapter/confine/profile_message_linux_test.go::TestProbeRefusalIsSaidWithoutTheExitStatus"
       - id: F3.9f-AC5
         text: "The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason."
         status: open
@@ -4359,6 +4363,7 @@ features:
           - "internal/gate/confinement_directory_test.go::TestCheckInADirectoryTheUserCannotEnterDoesNotStart"
           - "internal/runtime/check_policy_test.go::TestCheckThatCannotBeHeldToThePolicyBlocksTheNode"
           - "internal/runtime/check_policy_test.go::TestBaselineThatCannotBeHeldToThePolicyBlocksBeforeTheProducer"
+          - "internal/runtime/check_policy_test.go::TestGoldenProofThatCannotBeHeldBlocksTheNode"
           - "cmd/tarmind/check_policy_linux_test.go::TestCheckThatCannotBeHeldBlocksTheShellLoop"
           - "internal/gate/confinement_test.go::TestCheckThatCannotBeConfinedGivesNoVerdict"
           - "internal/gate/confinement_test.go::TestCommandThatIsNotThereStaysAStartFailure"
@@ -4374,6 +4379,9 @@ features:
           - "internal/adapter/confine/loopback_linux_test.go::TestCheckProfileWithLocalhost"
           - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckReachesAServerItStarted"
           - "internal/runtime/check_confinement_test.go::TestMissingLocalhostWarnsBeforeTheRunStarts"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestRunSaysThatItsCheckHasNoLocalhost"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestServeSaysThatItsCheckHasNoLocalhost"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
           - "internal/gate/confinement_test.go::TestReasonOfAConfinedCheckNamesItsLimits"
       - id: F3.9f-AC10
         text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
@@ -4387,13 +4395,16 @@ features:
           - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestResumedRunConfinesItsCheck"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
       - id: F3.9f-AC11
-        text: "A confined check that times out or is cancelled leaves no process and no private directory."
+        text: "A confined check that times out or is cancelled has its process group ended and its private directory removed."
         status: met
         evidence:
           - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckThatIsStoppedLeavesNothing"
           - "internal/gate/confinement_test.go::TestWaitForTheHelperEndsWithTheCheck"
           - "internal/adapter/confine/context_linux_test.go::TestLocalhostProbeEndsWithItsContext"
+          - "internal/gate/confinement_test.go::TestConfinerGetsTheContextOfTheCheck"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestLocalhostProbeOfACheckEndsWithItsContext"
       - id: F3.9f-AC12
         text: "graph permissions, its API route and the run preflight agree on whether the check can be confined, and the desktop shows the engine's answer."
         status: open
@@ -5191,15 +5202,70 @@ features:
     kind: enabler
     phase: null
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: release
     spec: docs/features/REL2-public-roadmap-status.md
     depends_on: ["REL3"]
+    acceptance:
+      - id: REL2-AC1
+        text: "Running the generator twice yields identical bytes with no time or local path."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestFeedIsByteIdenticalAcrossRunsAndRepositoryLocations"
+      - id: REL2-AC2
+        text: "Each rejection case of requirement 4 has a test with the exact error text."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"
+          - "scripts/roadmapcheck/feed_test.go::TestFeedRefusesAStatusWithoutPublicWord"
+          - "scripts/roadmapcheck/feed_test.go::TestDivergedRequiresEveryCriterionLikeDone"
+      - id: REL2-AC3
+        text: "make check fails when the committed docs/roadmap.json is stale."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestStaleOrMissingFeedFailsVerification"
+          - "scripts/roadmapcheck/feed_test.go::TestCommittedFeedMatchesTheRegistry"
+      - id: REL2-AC4
+        text: "The feed holds only the allow-listed fields of the roadmap entries and phases."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestFeedPublishesOnlyAllowListedFieldsOfRoadmapEntries"
+      - id: REL2-AC5
+        text: "Statuses are mapped and phase states derived as in requirements 2 and 3."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestEveryRegistryStatusHasItsOwnPublicWord"
+          - "scripts/roadmapcheck/feed_test.go::TestPhaseStateDerivation"
+      - id: REL2-AC6
+        text: "A human has once reviewed the phase states of current main against an independently written expectation."
+        status: open
+        evidence: []
+        note: "Needs the owner's review of docs/roadmap.json."
+      - id: REL2-AC7
+        text: "A status change merged to main produces a landing pull request with only the data file change within 10 minutes."
+        status: open
+        evidence: []
+        note: "Landing repository and sync workflows; not started."
+      - id: REL2-AC8
+        text: "The landing build renders the ledger count and progress bar from the data."
+        status: open
+        evidence: []
+        note: "Landing repository; not started."
+      - id: REL2-AC9
+        text: "The /roadmap/ page needs no script and passes the landing contrast and lint checks."
+        status: open
+        evidence: []
+        note: "Landing repository; not started."
+      - id: REL2-AC10
+        text: "The cross-repository credential is scoped to the landing repository and absent from logs."
+        status: open
+        evidence: []
+        note: "Sync workflows; not started. The pull model of spec open question 1 needs no cross-repository secret."
     out_of_scope: []
     decisions: ["ADR-0031", "ADR-0038"]
     divergences: []
     tasks: []
-    note: "The feed is to be generated from features.yaml (ADR-0038)."
+    note: "docs/roadmap.json is generated from the registry by scripts/roadmapcheck (spec requirements 1-5). Open: the landing repository, the sync workflows (requirements 6-8), and spec open question 3 (known limits)."
   - id: REL3
     name: "Roadmap tracking harness"
     kind: enabler

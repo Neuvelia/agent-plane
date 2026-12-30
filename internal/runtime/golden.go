@@ -152,6 +152,7 @@ func (m *runMachine) proveGolden(ctx context.Context, check goldenCheck, work co
 	}
 	if err := proof.prepare(ctx, workspace); err != nil {
 		work.err = firstError(ctx, err)
+		work = recordRefusedPatch(work)
 	} else {
 		check.request.node.Loop = proof.moved(check.request.node.Loop, workspace)
 		work = m.checkGolden(ctx, check, work)
@@ -159,6 +160,31 @@ func (m *runMachine) proveGolden(ctx context.Context, check goldenCheck, work co
 	work.loopBaseline.leftover = place.removeGolden(ctx, id, workspace)
 	return work
 }
+
+// recordRefusedPatch records golden_broken for a patch that could not be used.
+// The run result names the patch file; the event does not. A cancelled proof and
+// a Git that did not run are no answer and add nothing.
+func recordRefusedPatch(work completedNode) completedNode {
+	var refused *patchRefused
+	if !errors.As(work.err, &refused) {
+		return work
+	}
+	golden := &events.GoldenResult{Classification: events.GoldenBroken, Reason: "golden patch: " + refused.refusal}
+	if invalid := work.loopBaseline.prove(golden); invalid != nil {
+		work.err = invalid
+	}
+	return work
+}
+
+// patchRefused is a golden_broken stop that also carries the refusal of the
+// patch without the path of its file.
+type patchRefused struct {
+	*baselineStop
+	refusal string
+}
+
+// Unwrap lets the node's failure kind be read from the stop.
+func (e *patchRefused) Unwrap() error { return e.baselineStop }
 
 // firstError is the error of a finished context, else err.
 func firstError(ctx context.Context, err error) error {
@@ -201,7 +227,13 @@ func (m *runMachine) checkGolden(ctx context.Context, check goldenCheck, work co
 		work.blocked, work.err = gate.blocked, gate.err // the refusal says why
 		return work
 	}
-	work.err = judgeGolden(gate)
+	golden, err := judgeGolden(gate)
+	work.err = err
+	if golden != nil {
+		if invalid := work.loopBaseline.prove(golden); invalid != nil {
+			work.err = invalid
+		}
+	}
 	return work
 }
 
@@ -214,26 +246,34 @@ func (p goldenProof) apply(ctx context.Context, workspace Workspace) error {
 	}
 	var refused interface{ PatchRefusal() string }
 	if errors.As(err, &refused) && refused.PatchRefusal() != "" {
-		return &baselineStop{kind: run.FailureGoldenBroken, reason: fmt.Sprintf("golden patch %q: %s", p.patch, refused.PatchRefusal())}
+		stop := &baselineStop{kind: run.FailureGoldenBroken, reason: fmt.Sprintf("golden patch %q: %s", p.patch, refused.PatchRefusal())}
+		return &patchRefused{baselineStop: stop, refusal: refused.PatchRefusal()}
 	}
 	return &baselineError{code: events.CodeBaselineError, err: err}
 }
 
-// judgeGolden is nil for a green check, a stop for any other verdict or a check
-// that could not start, and an operational error for a timeout, a signal or an
-// unusable observation.
-func judgeGolden(gate completedNode) error {
+// judgeGolden gives the fact of the proof and, for any verdict but green, the
+// stop it means. A timeout, a signal or an unusable observation is an operational
+// error without a fact.
+func judgeGolden(gate completedNode) (*events.GoldenResult, error) {
 	const unproven = "the golden patch does not turn the check green: "
 	if startFailureReason(gate) != "" {
-		return &baselineStop{kind: run.FailureCheckUnproven, reason: unproven + "the check could not start"}
+		return stoppedGolden(events.GoldenResult{Classification: events.GoldenCheckUnproven, Reason: unproven + "the check could not start"})
 	}
 	if err := gateObservationError(gate); err != nil {
-		return operationalBaseline(err)
+		return nil, operationalBaseline(err)
 	}
+	evidence := gate.check.Evidence[0] // a valid test_command check has exactly one, with an exit code
+	golden := events.GoldenResult{Classification: events.GoldenGreen, ExitCode: evidence.ExitCode, Check: gate.check}
 	if gate.check.Verdict == events.CheckGreen {
-		return nil
+		return &golden, nil
 	}
-	return &baselineStop{kind: run.FailureCheckUnproven, reason: unproven + exitReason(gate.check.Evidence[0])}
+	golden.Classification, golden.Reason = events.GoldenCheckUnproven, unproven+exitReason(evidence)
+	return stoppedGolden(golden)
+}
+
+func stoppedGolden(golden events.GoldenResult) (*events.GoldenResult, error) {
+	return &golden, &baselineStop{kind: run.FailureKind(golden.Classification), reason: golden.Reason}
 }
 
 // removeGolden removes the worktree of a proof, also after a cancellation. One

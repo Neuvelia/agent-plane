@@ -284,28 +284,7 @@ func TestGoldenProofHoldsTheCheckToItsOwnWorktree(t *testing.T) {
 		"the check below the node": {".", "svc", ".."},
 	} {
 		t.Run(name, func(t *testing.T) {
-			src := isoRepo(t)
-			if err := os.Mkdir(filepath.Join(src, "svc"), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			isoWrite(t, src, "svc/keep", "kept\n")
-			isoGit(t, src, "add", ".")
-			isoGit(t, src, "commit", "-qm", "svc")
-			manager := newGitWorkspaces(t)
-			node := gateLoopNode("shell", filepath.Join(src, "unused"), bothHeld)
-			node.Config["cwd"] = filepath.Join(src, dirs.node)
-			node.Config["args"] = []string{"-c", "echo done"}
-			// The check turns green only with the file the patch and the step add.
-			node.Loop.Gate.Config["args"] = []string{"-c", "test -f " + map[string]string{".": "done", "svc": "../done"}[dirs.check]}
-			node.Loop.Gate.Config["cwd"] = filepath.Join(src, dirs.check)
-			node.Config["args"] = []string{"-c", "echo done; touch " + filepath.Join(src, "done")}
-			node.Inputs = map[string]graph.PortDefinition{"task": {Type: graph.ValueTypeString, Required: true}}
-			node.Loop.Gate.Inputs["task"] = graph.PortDefinition{Type: graph.ValueTypeString, Required: true}
-			node.Loop.Gate.Inputs["candidate"] = graph.PortDefinition{Type: graph.ValueTypeString}
-			node.Loop.Gate.Config["input"] = "task"
-			node.Loop.Bindings = []graph.LoopBinding{{From: "node.inputs.task", To: "gate.inputs.task"}, {From: "candidate.outputs.stdout", To: "gate.inputs.candidate"}}
-			node.Loop.Baseline = &graph.LoopBaseline{Require: "red", GoldenPatch: goldenPatch(t, goldenDone)}
-			d := feedTask(launchGraph(map[string]graph.NodeDefinition{"work": node}), "work")
+			d, src, manager := goldenHeldLoop(t, dirs.node, dirs.check)
 			c := &confining{localhost: true}
 			var sink []events.Event
 			options := holdingOptions(graph.PolicyModeEnforce, &sink)
@@ -323,5 +302,61 @@ func TestGoldenProofHoldsTheCheckToItsOwnWorktree(t *testing.T) {
 				t.Errorf("golden proof in %s writes below %s", golden.Cwd, golden.Writes.Root)
 			}
 		})
+	}
+}
+
+// goldenHeldLoop is a Shell loop under bothHeld with a golden proof, in a
+// repository whose step and check work in the named directories.
+func goldenHeldLoop(t *testing.T, nodeDir, checkDir string) (d *graph.Definition, src string, manager *gitWorkspaces) {
+	t.Helper()
+	src = isoRepo(t)
+	if err := os.Mkdir(filepath.Join(src, "svc"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	isoWrite(t, src, "svc/keep", "kept\n")
+	isoGit(t, src, "add", ".")
+	isoGit(t, src, "commit", "-qm", "svc")
+	manager = newGitWorkspaces(t)
+	node := gateLoopNode("shell", filepath.Join(src, "unused"), bothHeld)
+	node.Config["cwd"] = filepath.Join(src, nodeDir)
+	node.Config["args"] = []string{"-c", "echo done"}
+	// The check turns green only with the file the patch and the step add.
+	node.Loop.Gate.Config["args"] = []string{"-c", "test -f " + map[string]string{".": "done", "svc": "../done"}[checkDir]}
+	node.Loop.Gate.Config["cwd"] = filepath.Join(src, checkDir)
+	node.Config["args"] = []string{"-c", "echo done; touch " + filepath.Join(src, "done")}
+	node.Inputs = map[string]graph.PortDefinition{"task": {Type: graph.ValueTypeString, Required: true}}
+	node.Loop.Gate.Inputs["task"] = graph.PortDefinition{Type: graph.ValueTypeString, Required: true}
+	node.Loop.Gate.Inputs["candidate"] = graph.PortDefinition{Type: graph.ValueTypeString}
+	node.Loop.Gate.Config["input"] = "task"
+	node.Loop.Bindings = []graph.LoopBinding{{From: "node.inputs.task", To: "gate.inputs.task"}, {From: "candidate.outputs.stdout", To: "gate.inputs.candidate"}}
+	node.Loop.Baseline = &graph.LoopBaseline{Require: "red", GoldenPatch: goldenPatch(t, goldenDone)}
+	d = feedTask(launchGraph(map[string]graph.NodeDefinition{"work": node}), "work")
+	return d, src, manager
+}
+
+// A proof whose check cannot be held is the policy's block: the trace keeps the
+// red baseline without a golden result, and the violation says why.
+//
+// roadmap: F3.9f-AC8, F3.9f-AC10
+func TestGoldenProofThatCannotBeHeldBlocksTheNode(t *testing.T) {
+	d, _, manager := goldenHeldLoop(t, ".", ".")
+	c := &confining{localhost: true, startErr: errors.New("the helper refused"), failFrom: 2}
+	var sink []events.Event
+	options := holdingOptions(graph.PolicyModeEnforce, &sink)
+	options.Workspaces = manager
+	result, err := runtime.Run(context.Background(), d, map[string]graph.Value{"task": graph.NewStringValue("x")}, held{confining: c}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireRefusedStart(t, result, sink, events.PolicyPermissionPathsWrite)
+	facts := nodeEvents(sink, "work", events.BaselineCheck)
+	if len(facts) != 1 {
+		t.Fatalf("baselines %+v", facts)
+	}
+	if p := facts[0].Payload.(events.BaselineCheckPayload); p.Classification != events.BaselineRed || p.Golden != nil {
+		t.Errorf("baseline %+v, want red without a golden result", p)
+	}
+	if failure := nodeResult(result, "work").Failure; !strings.Contains(failure.Err.Error(), "the helper refused") {
+		t.Errorf("failure %v, want the cause of the refusal", failure.Err)
 	}
 }

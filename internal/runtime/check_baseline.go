@@ -32,6 +32,18 @@ type baselineOutcome struct {
 	leftover *run.RetainedWorkspace
 }
 
+// prove adds the golden proof to the recorded baseline. A proof that the event
+// cannot hold is dropped, so the observed red baseline stays in the trace.
+func (o *baselineOutcome) prove(golden *events.GoldenResult) error {
+	fact := o.fact.Clone()
+	fact.Golden = golden
+	proven, err := validBaseline(fact)
+	if err == nil {
+		o.fact = proven
+	}
+	return err
+}
+
 // baselineStop ends a node whose baseline or golden proof shows that no attempt
 // can help.
 // It has no cause: a start failure's own error would show a path or OS text.
