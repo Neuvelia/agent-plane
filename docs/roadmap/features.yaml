@@ -3858,8 +3858,12 @@ features:
       - id: F3.4a-AC9
         text: "F3.4 timeout criteria of layer P pass on Windows."
         status: open
-        evidence: []
-        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM cannot be sent to a process on Windows (Go raises it only on console close, logoff and shutdown), so the layer is not complete."
+        evidence:
+          - "internal/shell/executor_windows_test.go::TestExecuteDeadlineKillsGrandchildOnWindows"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
+          - "cmd/tarmind/exitcode_test.go::TestBuiltBinaryRunTimeoutExits124WithReason"
+          - ".github/workflows/windows-timeouts.yml"
+        note: "The Windows process timeouts workflow checks Shell and fake Codex descendant cleanup, Job Object termination, leak reporting, in-process Gate cancellation and CLI exit 124. All 11 cases passed on windows-latest (Actions run 52764482054, commit 885bed74, 2026-12-30). AC9 remains open for a cooperative child reporting graceful termination on Windows. SIGTERM is Unix-only (layer C)."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
