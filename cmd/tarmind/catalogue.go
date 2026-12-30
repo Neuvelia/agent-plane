@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/Neuvelia/tarmind/internal/agent"
 	"github.com/Neuvelia/tarmind/internal/api"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -31,7 +33,7 @@ func loopType(nodeType string) *api.LoopType {
 		return nil
 	}
 	kinds := graph.LoopGateKinds(nodeType)
-	return &api.LoopType{Fields: graph.LoopFields(), Gate: gateFields(kinds), GateKinds: kinds}
+	return &api.LoopType{Fields: graph.LoopFields(), Gate: withoutView(gateFields(kinds)), GateKinds: kinds}
 }
 
 // gateFields narrows the Gate descriptors to kinds: the kind enum lists only
@@ -61,4 +63,15 @@ func gateFields(kinds []string) []fields.Field {
 		out = append(out, f)
 	}
 	return out
+}
+
+// withoutView drops workspace_view from the Gate descriptors of a loop: an
+// embedded Gate reads its producer's workspace, and preflight refuses the key.
+func withoutView(gates []fields.Field) []fields.Field {
+	for i, group := range gates {
+		if group.Kind == fields.Group {
+			gates[i].Fields = slices.DeleteFunc(slices.Clone(group.Fields), func(f fields.Field) bool { return f.Key == graph.WorkspaceViewKey })
+		}
+	}
+	return gates
 }

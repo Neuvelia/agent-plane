@@ -1,6 +1,9 @@
 package gate
 
-import "github.com/Neuvelia/tarmind/internal/fields"
+import (
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/fields"
+)
 
 // Kinds the Gate executor accepts. A standalone Gate node offers the first
 // three; changed_files_scope belongs to an Agent loop's embedded Gate (graph
@@ -40,6 +43,7 @@ func ConfigFields() []fields.Field {
 			{ID: "gate.config.command.cwd", Key: "cwd", Kind: fields.String, Required: true, Format: fields.FormatCleanAbsolutePath},
 			{ID: "gate.config.command.left_input", Key: "left_input", Kind: fields.InputName, Required: true, InputTypes: []string{"string"}, InputRequired: true},
 			{ID: "gate.config.command.right_input", Key: "right_input", Kind: fields.InputName, Required: true, InputTypes: []string{"string"}, InputRequired: true},
+			graph.WorkspaceViewField("gate.config.command.workspace_view"),
 		}},
 		{ID: "gate.config.json_predicate", Kind: fields.Group, Requires: kindIs(KindJSONPredicate), Fields: []fields.Field{
 			input("gate.config.json_predicate.input", "json"),

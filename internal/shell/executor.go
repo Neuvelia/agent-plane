@@ -349,6 +349,9 @@ func parseConfig(node graph.NodeDefinition) (config, error) {
 	if err := validateIsolation(node.Config); err != nil {
 		return cfg, err
 	}
+	if err := graph.ValidateWorkspaceView(node.Config); err != nil {
+		return cfg, err
+	}
 	if value, present := node.Config["env_allowlist"]; present {
 		cfg.envAllowlist, err = stringList(value, "env_allowlist")
 		if err != nil {

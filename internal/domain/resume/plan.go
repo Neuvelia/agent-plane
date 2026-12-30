@@ -66,7 +66,7 @@ type Decision struct {
 // returns a *Refusal when a precondition fails, a *SelectionError when a flag
 // does not apply, and an error wrapping ErrInconsistentLog when the log cannot be trusted. The
 // preconditions are checked in the order of F3.3 FR2: lock and terminal, live
-// processes, manifest and graph, flags, values, workspace, nodes that the policy
+// processes, manifest and graph, views (F3.1b), flags, values, workspace, nodes that the policy
 // blocked, uncertain nodes, what abandoned node runs left outside their scope. A
 // plan that only finishes the run skips the value, workspace, integration ref,
 // policy-block, uncertain-node and leftover checks: it starts no node.
@@ -144,6 +144,9 @@ func checkRun(log []events.Event, facts Facts) ([]Warning, error) {
 	}
 	if recorded := log[0].GraphVersion; recorded == "" || recorded != facts.GraphVersion {
 		return nil, refuseGraphChanged(recorded, facts.GraphVersion)
+	}
+	if nodes := graph.ViewNodes(facts.Definition); len(nodes) > 0 {
+		return nil, refuseViews(nodes)
 	}
 	return warnings, nil
 }

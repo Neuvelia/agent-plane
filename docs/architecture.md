@@ -273,7 +273,8 @@ The progression is:
 1. current workspace during the earliest prototype (still the default, and what
    standalone Shell nodes use);
 2. Git worktree per unit/node: implemented by F3.1 as opt-in
-   `isolation: worktree` on loop Agent units, and by F3.1c on loop Shell units (see "Workspace isolation facts");
+   `isolation: worktree` on loop Agent units, and by F3.1c on loop Shell units (see "Workspace isolation facts"). F3.1b adds opt-in views (`workspace_view: integrated`) of the integrated
+   units a node depends on;
 3. process-level restrictions (F3.9, in progress: some launches and changes are
    refused or detected, see "Secret and policy facts"; processes are not confined);
 4. optional container isolation;
@@ -519,6 +520,12 @@ least one isolated node exists, the runtime captures the source checkout with
 sorted, bounded paths; a failed or timed-out inspection (the capture hashes
 ignored files, see ADR-0016) is emitted with `indeterminate: true` and no paths,
 and an unchanged source emits nothing. The guard never changes run status.
+
+With `workspace_view: integrated` (F3.1b, ADR-0077, event schema 27) the coordinator builds one view commit per
+node run before its worktree is created: the run base plus the integrated units the node depends on, each merged
+against its own base, kept at `refs/tarmind/<run>/views/`. `workspace_prepared` then names the view and its units.
+An isolated Agent starts there and integrates against it; a Shell or `command` Gate gets a worktree that is never
+integrated. The port is the optional `runtime.WorkspaceViews`.
 
 ## Attempt diff facts (F2.8b)
 

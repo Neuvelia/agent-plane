@@ -66,6 +66,13 @@ type WorkspacePreparedPayload struct {
 	Mode       string `json:"mode"`
 	Path       string `json:"path"`        // absolute local worktree directory
 	SourceRoot string `json:"source_root"` // absolute local source repository
+	// The view fields exist from SchemaWorkspaceView, only for a node with
+	// workspace_view: integrated, and all together. BaseSHA stays the run
+	// base; the worktree was checked out at ViewCommit.
+	ViewCommit      string   `json:"view_commit,omitempty"`
+	ViewRef         string   `json:"view_ref,omitempty"`
+	UpstreamUnits   []string `json:"upstream_units,omitempty"` // node IDs in merge order
+	UpstreamOmitted uint64   `json:"upstream_omitted,omitempty"`
 }
 
 // WorkspaceIntegratedPayload records that an accepted unit was merged onto the integration tip.
@@ -84,6 +91,10 @@ type WorkspaceConflictPayload struct {
 	TipCommit  string   `json:"tip_commit"` // integration tip left unchanged
 	Paths      []string `json:"paths"`      // sorted, unique, at most MaxWorkspacePaths
 	Omitted    uint64   `json:"omitted"`
+	// Stage is "view" for a conflict found while building the view of the
+	// node: UnitRef and UnitCommit name the upstream unit that did not merge
+	// and TipCommit the view built so far. Empty for an integration.
+	Stage string `json:"stage,omitempty"`
 }
 
 // WorkspaceReleasedPayload records whether a node run's worktree was removed or retained, and why.
@@ -92,6 +103,8 @@ type WorkspaceReleasedPayload struct {
 	Reason       string `json:"reason"`
 	Path         string `json:"path"`
 	CleanupError string `json:"cleanup_error,omitempty"` // error class, only with reason cleanup_failed
+	// View marks the ephemeral view of a Gate or Shell node.
+	View bool `json:"view,omitempty"`
 }
 
 // SourceWorkspaceChangedPayload is an observation about the source checkout,
@@ -188,7 +201,7 @@ func (p WorkspacePreparedPayload) Validate() error {
 	if !validLocalDirectory(p.Path) || !validLocalDirectory(p.SourceRoot) {
 		return errors.New("workspace paths must be bounded absolute directories")
 	}
-	return nil
+	return p.validateView()
 }
 
 // Validate checks that the refs are under refs/tarmind and the commits are full ids.
@@ -216,6 +229,9 @@ func (p WorkspaceConflictPayload) Validate() error {
 	if uint64(len(p.Paths))+p.Omitted == 0 {
 		return errors.New("a workspace conflict names at least one path")
 	}
+	if p.Stage != "" && p.Stage != WorkspaceStageView {
+		return fmt.Errorf("unknown workspace conflict stage %q", p.Stage)
+	}
 	return nil
 }
 
@@ -223,7 +239,7 @@ func (p WorkspaceConflictPayload) Validate() error {
 func (p WorkspaceReleasedPayload) Validate() error {
 	switch p.Action {
 	case WorkspaceRemoved:
-		if p.Reason != ReleaseIntegrated && p.Reason != ReleasePolicyNever {
+		if p.Reason != ReleaseIntegrated && p.Reason != ReleasePolicyNever && (p.Reason != ReleaseViewCompleted || !p.View) {
 			return fmt.Errorf("reason %q is not valid for a removed workspace", p.Reason)
 		}
 	case WorkspaceRetained:
@@ -272,12 +288,20 @@ func validateWorkspace(e Event) error {
 	if e.SchemaVersion != 0 && e.SchemaVersion < WorkspaceSchema {
 		return fmt.Errorf("%s requires schema %d", e.Type, WorkspaceSchema)
 	}
+	if err := validateWorkspaceViewSchema(e); err != nil {
+		return err
+	}
 	switch e.Type {
 	case SourceWorkspaceChanged:
 		return validateRunScoped(e)
 	case WorkspacePrepared, WorkspaceReleased:
 		return validateNodeRunScoped(e)
-	case WorkspaceIntegrated, WorkspaceConflict:
+	case WorkspaceIntegrated:
+		return validateAttemptScoped(e)
+	case WorkspaceConflict:
+		if p, ok := e.Payload.(WorkspaceConflictPayload); ok && p.Stage == WorkspaceStageView {
+			return validateNodeRunScoped(e)
+		}
 		return validateAttemptScoped(e)
 	}
 	return nil

@@ -26,6 +26,9 @@ const (
 	// an Agent node without isolation; the caller checks it, not Build.
 	CodeStoreInWorkspace Code = "E_RESUME_STORE_IN_WORKSPACE"
 	CodePolicyBlocked    Code = "E_RESUME_POLICY_BLOCKED"
+	// CodeWorkspaceView refuses a graph with workspace_view: integrated: a
+	// resume does not rebuild views yet (F3.1b, ADR-0077).
+	CodeWorkspaceView Code = "E_RESUME_WORKSPACE_VIEW"
 )
 
 // ErrInconsistentLog reports a log whose events contradict each other or the
@@ -130,4 +133,9 @@ func refuseValues(code Code, what string, values []AffectedValue) *Refusal {
 		names = append(names, value.String())
 	}
 	return &Refusal{Code: code, Values: values, Detail: what + ": " + strings.Join(names, ", ")}
+}
+
+func refuseViews(nodes []string) *Refusal {
+	return &Refusal{Code: CodeWorkspaceView, Nodes: nodes,
+		Detail: "a run of a graph with workspace_view: integrated cannot be resumed; start a new run: " + strings.Join(nodes, ", ")}
 }

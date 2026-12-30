@@ -21,16 +21,17 @@ func TestConfigFieldsEqualTheExecutor(t *testing.T) {
 		Fields: ConfigFields(),
 		Base:   shellBase(),
 		Samples: map[string]any{
-			"shell.config.command":       "/bin/echo",
-			"shell.config.args":          []any{"a", "b"},
-			"shell.config.cwd":           t.TempDir(),
-			"shell.config.isolation":     "worktree",
-			"shell.config.env_allowlist": []any{"HOME"},
-			"shell.config.env":           map[string]any{"MODE": "x"},
-			"shell.config.input_env":     map[string]any{"name": "NAME_VAR"},
-			"shell.config.secret_env":    map[string]any{"TOKEN": "gh_token"},
-			"shell.config.stdout_json":   true,
-			"node.config.policy":         map[string]any{"network": "off", "commands": []any{"go"}},
+			"shell.config.command":        "/bin/echo",
+			"shell.config.args":           []any{"a", "b"},
+			"shell.config.cwd":            t.TempDir(),
+			"shell.config.isolation":      "worktree",
+			"shell.config.workspace_view": "integrated",
+			"shell.config.env_allowlist":  []any{"HOME"},
+			"shell.config.env":            map[string]any{"MODE": "x"},
+			"shell.config.input_env":      map[string]any{"name": "NAME_VAR"},
+			"shell.config.secret_env":     map[string]any{"TOKEN": "gh_token"},
+			"shell.config.stdout_json":    true,
+			"node.config.policy":          map[string]any{"network": "off", "commands": []any{"go"}},
 		},
 		Validate: func(n graph.NodeDefinition) error { return Executor{}.ValidateNodeConfig("n", n) },
 	})
@@ -58,5 +59,5 @@ func TestOutputPortsEqualTheExecutor(t *testing.T) {
 }
 
 func TestConfigKeysArePinnedToTheSpec(t *testing.T) {
-	fieldstest.PinKeys(t, ConfigFields(), "command", "args", "cwd", "isolation", "env_allowlist", "env", "input_env", "secret_env", "stdout_json", "policy")
+	fieldstest.PinKeys(t, ConfigFields(), "command", "args", "cwd", "isolation", "env_allowlist", "env", "input_env", "secret_env", "stdout_json", "workspace_view", "policy")
 }

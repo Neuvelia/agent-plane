@@ -68,7 +68,7 @@ func containedBlock(paths []string, redact func(string) string) *policyBlock {
 // integrationUnit is the unit handed to Integrate, with the rules of a
 // contained node.
 func (m *runMachine) integrationUnit(id, commit string) IntegrationUnit {
-	unit := IntegrationUnit{Commit: commit}
+	unit := IntegrationUnit{Commit: commit, Base: m.worktrees[id].base}
 	if rules, ok := m.contained[id]; ok {
 		unit.Rules = &rules
 	}

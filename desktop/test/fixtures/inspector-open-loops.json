@@ -347,6 +347,16 @@
      "kind": "enum"
     },
     {
+     "default": "source",
+     "enum": [
+      "source",
+      "integrated"
+     ],
+     "id": "agent.config.workspace_view",
+     "key": "workspace_view",
+     "kind": "enum"
+    },
+    {
      "fields": [
       {
        "fields": [
@@ -834,6 +844,16 @@
      "id": "shell.config.stdout_json",
      "key": "stdout_json",
      "kind": "bool"
+    },
+    {
+     "default": "source",
+     "enum": [
+      "source",
+      "integrated"
+     ],
+     "id": "shell.config.workspace_view",
+     "key": "workspace_view",
+     "kind": "enum"
     },
     {
      "fields": [

@@ -46,6 +46,7 @@ export const EXPLAINED_CODES = [
   'E_RESUME_SCOPE_VIOLATION',
   'E_RESUME_STORE_IN_WORKSPACE',
   'E_RESUME_POLICY_BLOCKED',
+  'E_RESUME_WORKSPACE_VIEW',
   'resume_other_workspace',
   'resume_refused',
   'adapter_not_registered',

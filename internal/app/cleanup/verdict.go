@@ -112,8 +112,9 @@ type Worktree struct {
 	Deleted, Partial bool
 	// Unreferenced counts commits of the worktree that no ref holds.
 	Unreferenced int
-	// Integrated says that the comparison was with an integrated unit.
-	Integrated bool
+	// Integrated says that the comparison was with an integrated unit, and
+	// View that it was with the view commit the worktree started from.
+	Integrated, View bool
 }
 
 // JudgeWorktree decides about a worktree of a finished run.
@@ -129,6 +130,8 @@ func JudgeWorktree(w Worktree) Verdict {
 		return Verdict{Unintegrated, UnreferencedCommits, "it holds commits that no ref contains"}
 	case w.Integrated:
 		return Verdict{Removable, Integrated, "its files are those of the integrated unit"}
+	case w.View:
+		return Verdict{Removable, Unchanged, "it holds nothing but the view it was made from"}
 	}
 	return Verdict{Removable, Unchanged, "it holds nothing but the base commit"}
 }
