@@ -13,8 +13,8 @@ import (
 const (
 	MaxSecrets     = 64
 	MaxSecretBytes = 16 * 1024
-	// MaxForms is per value. A value has at most 17 whole-value forms and one
-	// or two per line; 512 holds PEM text (64 characters a line) of any size up to
+	// MaxForms is per value. A value has at most 17 whole-value forms (34 with
+	// surrounding white space) and one or two per line; 512 holds PEM text (64 characters a line) of any size up to
 	// MaxSecretBytes, such as a certificate chain.
 	MaxForms = 512
 
@@ -30,7 +30,9 @@ const (
 // blob, and the JSON string escaping with and without HTML escaping. A value of
 // several lines also has its LF and CRLF spellings (raw and JSON) and each line,
 // without surrounding white space, of at least MinFormLength bytes that is not
-// an armor line such as "-----BEGIN ...-----". Hashes, truncation, MIME
+// an armor line such as "-----BEGIN ...-----". A value with surrounding white
+// space also has all of these forms of the value without it, when that is at
+// least MinFormLength bytes. Hashes, truncation, MIME
 // wrapping and other encodings are not covered. The forms are unique; ordering
 // is the caller's concern. Forms does not apply MaxForms: the caller refuses a
 // value that has more.
@@ -43,21 +45,31 @@ func Forms(value string) [][]byte {
 	if len(value) < MinFormLength {
 		return forms.list
 	}
-	raw := []byte(value)
-	lower := hex.EncodeToString(raw)
-	forms.add(lower)
-	forms.add(strings.ToUpper(lower))
-	forms.add(percentEncode(value, true))
-	forms.add(percentEncode(value, false))
-	for k := 0; k < 3; k++ {
-		forms.add(stableBase64(base64.RawStdEncoding, raw, k))
-		forms.add(stableBase64(base64.RawURLEncoding, raw, k))
-	}
-	forms.addEscaped(value)
-	if strings.Contains(value, "\n") {
-		forms.addLineShapes(value)
+	forms.addEncoded(value)
+	// A value is often stored with a newline or a space that its reader drops.
+	if trimmed := strings.TrimSpace(value); trimmed != value && len(trimmed) >= MinFormLength {
+		forms.add(trimmed)
+		forms.addEncoded(trimmed)
 	}
 	return forms.list
+}
+
+// addEncoded adds the encoded forms and line shapes of value, not its raw bytes.
+func (f *formSet) addEncoded(value string) {
+	raw := []byte(value)
+	lower := hex.EncodeToString(raw)
+	f.add(lower)
+	f.add(strings.ToUpper(lower))
+	f.add(percentEncode(value, true))
+	f.add(percentEncode(value, false))
+	for k := 0; k < 3; k++ {
+		f.add(stableBase64(base64.RawStdEncoding, raw, k))
+		f.add(stableBase64(base64.RawURLEncoding, raw, k))
+	}
+	f.addEscaped(value)
+	if strings.Contains(value, "\n") {
+		f.addLineShapes(value)
+	}
 }
 
 // addEscaped adds value as the content of a JSON string. Text that is not UTF-8

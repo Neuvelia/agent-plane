@@ -14,6 +14,8 @@ import (
 
 // gitIn runs plain Git in dir with a clean environment and a fixed identity.
 // It is the test's independent oracle; production code goes through gitstate.Run.
+// Automatic maintenance is off: newer Git runs it in the background after a
+// commit, and a test that lists .git/objects then meets its short-lived lock.
 func gitIn(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := gitCommand(t, dir, args...)
@@ -30,7 +32,7 @@ func gitCommand(t *testing.T, dir string, args ...string) *exec.Cmd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(git, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
+	cmd := exec.Command(git, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false"}, args...)...)
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "SYSTEMROOT=" + os.Getenv("SYSTEMROOT"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "LC_ALL=C"}
 	return cmd
@@ -82,7 +84,11 @@ type fixture struct {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
-	src := newSource(t)
+	return fixtureForSource(t, newSource(t))
+}
+
+func fixtureForSource(t *testing.T, src string) fixture {
+	t.Helper()
 	root := filepath.Join(filepath.Dir(src), "worktrees")
 	pre, err := Preflight(context.Background(), src, root)
 	if err != nil {

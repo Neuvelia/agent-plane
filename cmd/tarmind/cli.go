@@ -92,6 +92,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
 	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store (requires --store-dir)")
+	keepCheckOutput := fs.Bool("keep-check-output", false, "keep the complete, redacted stdout and stderr of test_command checks as artifacts in the run store (requires --store-dir)")
 	resumable := fs.Bool("resumable", false, "store what a later resume needs: complete, unredacted graph input and accepted output values and the launch settings (requires --store-dir)")
 	policyModeText := policyModeFlag(fs)
 	var isolation isolationFlags
@@ -117,6 +118,9 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	if *keepShellLogs && *storeDir == "" {
 		return usageError("run", errKeepShellLogsWithoutStore, *jsonMode, stdout, stderr)
+	}
+	if *keepCheckOutput && *storeDir == "" {
+		return usageError("run", errKeepCheckOutputWithoutStore, *jsonMode, stdout, stderr)
 	}
 	if *resumable && *storeDir == "" {
 		return usageError("run", errResumableWithoutStore, *jsonMode, stdout, stderr)
@@ -183,7 +187,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 		return usageError("run", err, *jsonMode, stdout, stderr)
 	}
 	out := runOutput{command: "run", jsonMode: *jsonMode, watch: *watch, stdout: stdout, stderr: stderr}
-	composition := runComposition{graphPath: path, def: def, material: storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}, redactions: redactions, term: term, concurrency: *concurrency, decisions: decisions, policyMode: policyMode, isolation: isolation, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: *keepShellLogs, resumable: *resumable}
+	composition := runComposition{graphPath: path, def: def, material: storedMaterial{graphBytes: graphBytes, def: def, flags: inputs, values: values}, redactions: redactions, term: term, concurrency: *concurrency, decisions: decisions, policyMode: policyMode, isolation: isolation, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: *keepShellLogs, keepCheckOutput: *keepCheckOutput, resumable: *resumable}
 	opts, shown, err := composition.options(out)
 	if err != nil {
 		return usageError("run", err, *jsonMode, stdout, stderr)
@@ -198,7 +202,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			return commandError("run", "error", "graph", errGraphHoldsSecret, nil, *jsonMode, stdout, stderr, exitGraph)
 		}
 		if *resumable {
-			manifest, err := launchSettings{graphPath: path, redactEnv: redactEnv, term: term, adapters: adapterChoice.manifest(), isolation: isolation, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: *keepShellLogs, policyMode: policyMode}.manifest()
+			manifest, err := launchSettings{graphPath: path, redactEnv: redactEnv, term: term, adapters: adapterChoice.manifest(), isolation: isolation, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: *keepShellLogs, keepCheckOutput: *keepCheckOutput, policyMode: policyMode}.manifest()
 			if err != nil {
 				return commandError("run", "error", "internal", err, nil, *jsonMode, stdout, stderr, exitInternal)
 			}
@@ -207,9 +211,7 @@ func executeCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 			writer = openPersister(runStore, graphBytes)
 		}
 		opts.Persist = writer.Append
-		if *keepShellLogs {
-			opts.ShellLogs = newShellLogStore(runStore, stderr)
-		}
+		configureArtifacts(&opts, runStore, artifactWarnings(*keepShellLogs, stderr), artifactWarnings(*keepCheckOutput, stderr))
 	}
 	return out.execute(ctx, runJob{
 		options: opts, shown: shown, writer: writer, storeDir: *storeDir, diagnostics: allDiagnostics,

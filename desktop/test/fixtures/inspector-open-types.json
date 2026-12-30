@@ -267,6 +267,16 @@
      "kind": "list"
     },
     {
+     "id": "agent.config.secret_env",
+     "item": {
+      "format": "secret_name",
+      "id": "agent.config.secret_name",
+      "kind": "string"
+     },
+     "key": "secret_env",
+     "kind": "map"
+    },
+    {
      "default": "none",
      "enum": [
       "none",

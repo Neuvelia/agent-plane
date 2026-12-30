@@ -1,0 +1,68 @@
+name: Windows process timeouts
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-timeouts.yml'
+      - 'cmd/tarmind/**'
+      - 'internal/runtime/**'
+      - 'internal/proctree/**'
+      - 'internal/shell/**'
+      - 'internal/gate/**'
+      - 'internal/agent/cliproc/**'
+      - 'internal/agent/codex/**'
+      - 'go.mod'
+      - 'go.sum'
+
+permissions:
+  contents: read
+
+jobs:
+  timeouts:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check Windows process deadlines and cleanup (F3.4a-AC9)
+        run: |
+          set -euo pipefail
+          require_tests() {
+            local package=$1
+            shift
+            local IFS='|'
+            go test -count=1 -timeout=3m -json -run "^($*)$" "$package" | tee results.jsonl
+            # A skip or an unmatched name can still give go test exit zero.
+            jq -se --args '
+              (all(.Action != "skip")) and
+              (($ARGS.positional - [.[] | select(.Action == "pass") | .Test]) == [])
+            ' "$@" < results.jsonl
+          }
+          require_tests ./internal/shell \
+            TestExecuteCancellationKillsGrandchildOnWindows \
+            TestExecuteDeadlineKillsGrandchildOnWindows \
+            TestExecuteCancelAfterExitIsNotAnExitFailure \
+            TestExecuteLeakIsShutdownWithCount
+          require_tests ./internal/proctree \
+            TestTerminateNeverStartedTreeIsSuccess \
+            TestWindowsTerminateAfterExitIsIdempotent \
+            TestWindowsCooperativeChildTerminatesGracefully \
+            TestWindowsIgnoringChildIsForcedAfterGrace \
+            TestWindowsDetachedRunnerForcesWithinGrace
+          require_tests ./internal/agent/codex \
+            TestWindowsCodexFakeCLINoProcessLeftAfterCancel \
+            TestWindowsCodexTimeoutLeavesNoProcess
+          # Windows compares files in process, without a diff subprocess.
+          require_tests ./internal/gate TestWindowsCompareCancellationIsErrorNotVerdict
+          require_tests ./cmd/tarmind TestBuiltBinaryRunTimeoutExits124WithReason

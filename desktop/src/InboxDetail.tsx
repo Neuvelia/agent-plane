@@ -78,7 +78,8 @@ function headline(item: InboxItem, run: RunView, t: T): { title: string; lede: s
   const stopped = stopNode(run)
   if (!stopped) return { title: t('inbox.head.failed', { graph }), lede: t('inbox.lede.runFailed') }
   const last = lastAttempt(stopped)
-  const lede = last && last.max > 1 && stopped.attempts.length >= last.max ? t('inbox.lede.attemptsUsed', { used: stopped.attempts.length, max: last.max }) : t('inbox.lede.nodeFailed', { node: stopped.id })
+  // A check that could not run (check_broken) ends the step for that reason, not for its budget.
+  const lede = stopped.failureKind !== 'check_broken' && last && last.max > 1 && stopped.attempts.length >= last.max ? t('inbox.lede.attemptsUsed', { used: stopped.attempts.length, max: last.max }) : t('inbox.lede.nodeFailed', { node: stopped.id })
   return { title: t('inbox.head.failedAt', { graph, node: stopped.id }), lede }
 }
 
@@ -180,12 +181,15 @@ function FailedBody({ run }: { run: RunView }) {
           </ul>
         </Section>
       )}
-      {(failure.reason || failure.output) && (
+      {(failure.sentence || failure.reason || failure.output) && (
         <Section title={t('inbox.sec.lastFailure')} testId="inbox-failure">
-          <pre className="inbox-code">
-            {failure.reason && <span className="r"><SafeText text={failure.reason} /></span>}
-            <SafeText text={failure.output ?? ''} />
-          </pre>
+          {failure.sentence && <p data-testid="inbox-failure-sentence">{t(failure.sentence)}</p>}
+          {(failure.reason || failure.output) && (
+            <pre className="inbox-code">
+              {failure.reason && <span className="r"><SafeText text={failure.reason} /></span>}
+              <SafeText text={failure.output ?? ''} />
+            </pre>
+          )}
         </Section>
       )}
     </>

@@ -6,6 +6,7 @@ import { useI18n } from './i18n'
 import { SafeText } from './safeText'
 import { agentTime, formatDuration, runKpis } from './insight'
 import { filterCounts, filterUnavailable, NODE_FILTERS, type NodeFilter } from './nodeFilter'
+import { plainDiagnostic } from './diagnosticText'
 import { outcomeSummary } from './outcome'
 import type { RunView } from './reducer'
 import type { GraphSummary } from './types'
@@ -161,6 +162,10 @@ export function OutcomeCard({ run, onOpen }: { run: RunView; onOpen: (nodeId: st
               <Tag key={c}>{c}</Tag>
             ))}
           </span>
+          {f.diagnosticCodes.map((c) => {
+            const key = plainDiagnostic(c)
+            return key && <span className="mu" key={c}>{t(key)}</span>
+          })}
           {f.reason && <span className="mu"><SafeText text={t('outcome.reason', { reason: f.reason })} /></span>}
           {f.decision && (
             <span className="mu" data-testid={`outcome-decision-${f.nodeId}`}>

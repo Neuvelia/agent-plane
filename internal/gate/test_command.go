@@ -181,6 +181,9 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 		capture = rt.NewCheckCapture
 	}
 	stdout, stderr := capture(), capture()
+	if o.KeepCheckOutput != nil {
+		o.KeepCheckOutput(stdout, stderr)
+	}
 	bounded, cancel := context.WithTimeout(ctx, e.testBound())
 	defer cancel()
 	cmd := newTestCommand(path, c)

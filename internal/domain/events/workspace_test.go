@@ -35,6 +35,8 @@ func workspaceFacts() []Event {
 		wsEvent(SchemaVersion, WorkspaceReleased, WorkspaceReleasedPayload{Action: WorkspaceRetained, Reason: ReleaseCleanupError, Path: "/cache/tarmind/wt", CleanupError: "worktree_remove"}),
 		wsEvent(SchemaVersion, SourceWorkspaceChanged, SourceWorkspaceChangedPayload{Paths: []string{"x.txt"}}),
 		wsEvent(SchemaVersion, SourceWorkspaceChanged, SourceWorkspaceChangedPayload{Paths: []string{}, Indeterminate: true}),
+		wsEvent(SchemaVersion, WorkspacePrepared, WorkspacePreparedPayload{BaseSHA: shaA, Mode: WorkspaceModeWorktree, Path: `C:\cache\wt`, SourceRoot: `d:\Zażółć gęślą\repo`}),
+		wsEvent(SchemaVersion, WorkspaceReleased, WorkspaceReleasedPayload{Action: WorkspaceRemoved, Reason: ReleaseIntegrated, Path: `C:\cache\wt`}),
 	}
 }
 
@@ -54,6 +56,26 @@ func TestWorkspaceEventsRoundTripStrictly(t *testing.T) {
 		again, _ := json.Marshal(got)
 		if string(again) != string(data) {
 			t.Fatalf("%s re-encoding differs", e.Type)
+		}
+	}
+}
+
+func TestWorkspaceEventsRejectInvalidDrivePaths(t *testing.T) {
+	for _, path := range []string{
+		`relative`, `C:`, `C:repo`, `\repo`, `C:/repo`, `C:\a/b`, `\\server\share`, `\\?\C:\repo`, `1:\repo`,
+		"C:\\a\nb", "C:\\a\rb", "C:\\a\x00b", "C:\\\xff", `C:\` + strings.Repeat("x", MaxWorkspaceLocalPath-2),
+	} {
+		prepared := WorkspacePreparedPayload{BaseSHA: shaA, Mode: WorkspaceModeWorktree, Path: path, SourceRoot: `D:\repo`}
+		if prepared.Validate() == nil {
+			t.Errorf("prepared path accepted %q", path)
+		}
+		prepared.Path, prepared.SourceRoot = `C:\wt`, path
+		if prepared.Validate() == nil {
+			t.Errorf("source root accepted %q", path)
+		}
+		released := WorkspaceReleasedPayload{Action: WorkspaceRemoved, Reason: ReleaseIntegrated, Path: path}
+		if released.Validate() == nil {
+			t.Errorf("released path accepted %q", path)
 		}
 	}
 }

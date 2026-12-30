@@ -179,12 +179,12 @@ func recordRefusedPatch(work completedNode) completedNode {
 // patchRefused is a golden_broken stop that also carries the refusal of the
 // patch without the path of its file.
 type patchRefused struct {
-	*baselineStop
+	*checkStop
 	refusal string
 }
 
 // Unwrap lets the node's failure kind be read from the stop.
-func (e *patchRefused) Unwrap() error { return e.baselineStop }
+func (e *patchRefused) Unwrap() error { return e.checkStop }
 
 // firstError is the error of a finished context, else err.
 func firstError(ctx context.Context, err error) error {
@@ -217,7 +217,7 @@ func (p goldenProof) moved(loop *graph.LoopDefinition, workspace Workspace) *gra
 // checkGolden runs the Gate that check names.
 func (m *runMachine) checkGolden(ctx context.Context, check goldenCheck, work completedNode) completedNode {
 	request := check.request
-	gate := m.invoke(ctx, check.executor, request.id, request.node.Loop.GateNode(), check.bound, "", 0, nil, nil, nil, request.redactor)
+	gate := m.invoke(withoutCheckOutput(ctx), check.executor, request.id, request.node.Loop.GateNode(), check.bound, "", 0, nil, nil, nil, request.redactor)
 	work.shutdown = gate.shutdown
 	if err := ctx.Err(); err != nil {
 		work.err = err
@@ -246,8 +246,8 @@ func (p goldenProof) apply(ctx context.Context, workspace Workspace) error {
 	}
 	var refused interface{ PatchRefusal() string }
 	if errors.As(err, &refused) && refused.PatchRefusal() != "" {
-		stop := &baselineStop{kind: run.FailureGoldenBroken, reason: fmt.Sprintf("golden patch %q: %s", p.patch, refused.PatchRefusal())}
-		return &patchRefused{baselineStop: stop, refusal: refused.PatchRefusal()}
+		stop := &checkStop{kind: run.FailureGoldenBroken, reason: fmt.Sprintf("golden patch %q: %s", p.patch, refused.PatchRefusal())}
+		return &patchRefused{checkStop: stop, refusal: refused.PatchRefusal()}
 	}
 	return &baselineError{code: events.CodeBaselineError, err: err}
 }
@@ -273,7 +273,7 @@ func judgeGolden(gate completedNode) (*events.GoldenResult, error) {
 }
 
 func stoppedGolden(golden events.GoldenResult) (*events.GoldenResult, error) {
-	return &golden, &baselineStop{kind: run.FailureKind(golden.Classification), reason: golden.Reason}
+	return &golden, &checkStop{kind: run.FailureKind(golden.Classification), reason: golden.Reason}
 }
 
 // removeGolden removes the worktree of a proof, also after a cancellation. One

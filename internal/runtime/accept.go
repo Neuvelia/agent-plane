@@ -57,7 +57,12 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 				}
 				if work.check != nil && work.check.Verdict == "red" {
 					outcome = "rejected"
-					if state.exhausted(work.id, definition.Nodes[work.id].Loop, work.check) {
+					if reason := brokenCheckReason(work.check); reason != "" && work.blocked == nil && !work.unverified {
+						// No correction can help: the loop ends here, without
+						// another attempt or tier.
+						outcome = "execution_error"
+						work.err = &checkStop{kind: run.FailureCheckBroken, reason: reason}
+					} else if state.exhausted(work.id, definition.Nodes[work.id].Loop, work.check) {
 						outcome = "needs_intervention"
 					}
 					if ctx.Err() != nil {
@@ -147,6 +152,10 @@ func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *g
 				nodeResult.Failure = &run.Failure{NodeID: work.id, Kind: run.FailureExecutor, Err: work.err}
 				if errors.As(work.err, &rejectedError{}) {
 					nodeResult.Failure.Kind = run.FailureRejected
+				}
+				var stop *checkStop
+				if errors.As(work.err, &stop) {
+					nodeResult.Failure.Kind = stop.kind
 				}
 				// The typed cause, not the error text, makes a timeout distinct
 				// from a failure (ADR-0028).

@@ -25,6 +25,8 @@ Flags:
         graph input as key=value; repeat for multiple inputs
   --json
         emit one JSON document
+  --keep-check-output
+        keep the complete, redacted stdout and stderr of test_command checks as artifacts in the run store (requires --store-dir)
   --keep-shell-logs
         keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store (requires --store-dir)
   --max-concurrency N

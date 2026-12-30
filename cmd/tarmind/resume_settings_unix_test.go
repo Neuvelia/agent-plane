@@ -286,3 +286,25 @@ func TestResumeThatStartsNoAgentNodeNeedsNoBinary(t *testing.T) {
 		t.Fatalf("the recorded binary was started: %v", err)
 	}
 }
+
+// roadmap: F3.5a-AC8
+func TestRunsResumeRestoresKeepCheckOutput(t *testing.T) {
+	work := t.TempDir()
+	graph, err := os.ReadFile(checkGraph(t, "echo checked in "+work, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, id := settingsRun(t, string(graph), exitOK, "--keep-check-output")
+	manifest, err := s.ReadManifest(id)
+	if err != nil || !manifest.KeepCheckOutput || manifest.FormatVersion != 2 {
+		t.Fatalf("manifest %+v: %v", manifest, err)
+	}
+	cutLog(t, s, id, events.NodeStarted, "fix")
+	errout := requireResumed(t, s, id, exitOK, "--retry", "fix")
+	if strings.Count(errout, keepCheckOutputNotice) != 1 {
+		t.Fatalf("stderr = %s", errout)
+	}
+	if position(resumedEvents(t, s, id), events.ArtifactRecorded, "fix") < 0 {
+		t.Fatal("no check output after the resume")
+	}
+}

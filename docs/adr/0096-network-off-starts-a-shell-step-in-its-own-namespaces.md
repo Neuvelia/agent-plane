@@ -52,6 +52,11 @@ the word must not cover a gap.
 10. **Unchanged.** `network: on`, an undeclared `network` and audit mode behave as before: nothing is taken away, the
    state is `unenforceable` or `unobserved` and `applied` is false. macOS, Windows and Agent nodes stay `unenforceable`.
 
+**Note (F3.9f, ADR-0068, amendment 2026-12-30).** A loop's `test_command` check without a network is started the same
+way. Unlike a Shell step it gets the loopback of its namespace brought up where the system allows it, so that it
+reaches servers it started itself; the helper is handed `CAP_NET_ADMIN` for that and gives it up before the command
+starts. A Shell node's own command keeps decision 1.
+
 ## Alternatives considered
 
 ### Move the helper into the namespaces itself (`unshare`)

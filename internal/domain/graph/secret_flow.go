@@ -6,12 +6,14 @@ import (
 )
 
 // validateSecretFlowToAgent rejects every Agent node reachable over data edges
-// from a node that holds secret_env (F3.8, ADR-0029 addendum). A node's accepted
-// output is immutable and flows raw to its dependents, and any node on the way
-// may pass a value on, so no node type (shell, gate, human, agent) interrupts the
-// propagation. An Agent's inputs are rendered into a prompt sent to a remote
-// model. One diagnostic is reported per (source, agent) pair, with the shortest
-// path (ties broken by edge order).
+// from a node other than an Agent that holds secret_env (F3.8, ADR-0029
+// addendum). A node's accepted output is immutable and flows raw to its
+// dependents, and any node on the way may pass a value on, so no node type
+// (shell, gate, human, agent) interrupts the propagation. An Agent's inputs are
+// rendered into a prompt sent to a remote model. An Agent that holds a secret
+// is not a source: the runtime accepts no output of it that holds the value
+// (requirement 22, ADR-0099). One diagnostic is reported per (source, agent)
+// pair, with the shortest path (ties broken by edge order).
 //
 // Not covered, because they are not edges: a shared workspace (a Shell node
 // writes a file an Agent reads; detection after the fact belongs to the
@@ -21,7 +23,7 @@ import (
 func (v *definitionValidator) validateSecretFlowToAgent() {
 	var steps map[string][]edgeStep // indexed on the first secret holder: most graphs have none
 	for _, source := range v.sortedNodes() {
-		if !holdsSecrets(v.definition.Nodes[source]) {
+		if node := v.definition.Nodes[source]; node.Type == nodeTypeAgent || !holdsSecrets(node) {
 			continue
 		}
 		if steps == nil {

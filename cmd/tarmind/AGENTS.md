@@ -254,7 +254,8 @@ executor for both (adapter flags, remedies and constructors are rows of
 `adaptertable.go`, built per command by `installedAdapters()` and passed explicitly, never a global; a new adapter is one row plus its package, and a row either hands the shared Git guard to its adapter, which `TestGuardedAdapterRowsRunTheSharedGitGuard` checks, or states in `unguarded` why not): a plain Shell graph keeps the bare `shell.Executor{}`, but a
 graph with any `secret_env` node, loop or non-Shell node gets `nodeExecutor`,
 the only composed executor that hands `ExecutionObservation.SecretEnv` to Shell
-(`ReceivesSecrets` is true for `shell` only). The CLI document
+(`ReceivesSecret(node, variable)` is true for every `shell` node, and for an
+`agent` node only when its registered adapter accepts that variable, ADR-0099). The CLI document
 prints `run.Result` as the runtime presents it: with an active redaction set the
 runtime already masked the outputs and `Failure.Err` (C4.5), so `cliOutput`
 only maps `PortValue.Redacted`/`Withheld` (`redacted: true`; a withheld value
