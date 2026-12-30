@@ -29,3 +29,15 @@ func TestMovedCheckWithoutAProofHasNoWriteRoot(t *testing.T) {
 		t.Errorf("proof: %q, want %q", got, want)
 	}
 }
+
+// A step that only reads a view runs its check there, so the patterns start in
+// the view and not at the root preflight resolved in the source.
+//
+// roadmap: F3.9f-AC10
+func TestCheckOfAStepInAViewStartsItsWriteRootThere(t *testing.T) {
+	m := &runMachine{isolation: isolationPlan{views: map[string]map[string]bool{"w": {}}}}
+	node := graph.NodeDefinition{Type: nodeTypeGate, Config: graph.NodeConfig{"cwd": "/view"}}
+	if got := m.writesRootFor("w", node, "/source"); got != "/view" {
+		t.Errorf("view: %q", got)
+	}
+}

@@ -64,21 +64,32 @@ func checkLimits(limits gate.Limits) confine.Limits {
 	return held
 }
 
-// PreflightCheckConfinement implements runtime.CheckConfiner. The whole profile
-// is probed for a check with confinement: required; a cwd that does not exist
-// yet is probed without a directory and held against the credential list when
-// the check starts.
+// PreflightCheckConfinement implements runtime.CheckConfiner.
 func (nodeExecutor) PreflightCheckConfinement(ctx context.Context, ask runtime.CheckAsk) (runtime.CheckConfinement, error) {
+	return answerCheck(ctx, ask, checkProbes{profile: probeProfile, localhost: confine.LocalhostAvailable})
+}
+
+// checkProbes is what preflight asks this machine about a check.
+type checkProbes struct {
+	profile   func(ctx context.Context, root string) error
+	localhost func(ctx context.Context) error
+}
+
+// answerCheck resolves the check's cwd and asks what the check needs: the whole
+// profile for confinement: required, a localhost for a check that loses its
+// network. A cwd that does not exist yet is probed without a directory and held
+// against the credential list when the check starts.
+func answerCheck(ctx context.Context, ask runtime.CheckAsk, probes checkProbes) (runtime.CheckConfinement, error) {
 	root, err := hostprobe.Roots{}.Resolve(ask.Cwd)
 	if err != nil {
 		return runtime.CheckConfinement{}, errors.New("its cwd cannot be resolved")
 	}
 	if ask.Required {
-		if err := probeProfile(ctx, root); err != nil {
+		if err := probes.profile(ctx, root); err != nil {
 			return runtime.CheckConfinement{}, err
 		}
 	}
-	localhost := !ask.NoNetwork || confine.LocalhostAvailable(ctx) == nil
+	localhost := !ask.NoNetwork || probes.localhost(ctx) == nil
 	return runtime.CheckConfinement{Root: root, Localhost: localhost}, nil
 }
 
