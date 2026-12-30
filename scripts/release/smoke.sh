@@ -73,6 +73,16 @@ fi
 rm "$work/paths" "$work/types"
 tar -xzf "$archive" -C "$work"
 
+# CI checks out the tag. A correct filename and checksum alone cannot show
+# whether the build included that tag's legal text.
+source_root="$(cd "$graphs/../../.." && pwd)"
+for file in LICENSE NOTICE THIRD_PARTY_NOTICES; do
+  if ! cmp -s "$source_root/$file" "$work/$name/$file"; then
+    echo "smoke: $file differs from the release checkout" >&2
+    exit 1
+  fi
+done
+
 expect() {
   if [[ "$2" != "$3" ]]; then
     printf 'smoke: %s:\n%s\nwant:\n%s\n' "$1" "$2" "$3" >&2

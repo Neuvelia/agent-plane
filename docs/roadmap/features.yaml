@@ -5388,6 +5388,7 @@ features:
         text: "make release-archives builds one .tar.gz each for linux and darwin on amd64 and arm64, holding exactly tarmind, LICENSE, NOTICE, THIRD_PARTY_NOTICES and README; the binary is static on Linux, built for its target, and prints the tag's version, the commit and its date; SHA256SUMS covers every archive and sha256sum -c accepts it."
         status: met
         evidence:
+          - "scripts/release/smoke_legal_test.go::TestSmokeRejectsChangedLegalText"
           - "scripts/release/smoke_archive_test.go::TestSmokeRejectsUnexpectedArchiveMembers"
           - "scripts/release/build_test.go::TestReleaseBuild"
           - "scripts/release/smoke_checksum_test.go::TestSmokeRequiresHostChecksum"
