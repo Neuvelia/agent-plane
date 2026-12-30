@@ -46,7 +46,7 @@ func (h held) ValidateNodeConfig(id string, n graph.NodeDefinition) error {
 	return h.launchRunner.ValidateNodeConfig(id, n)
 }
 
-func (h held) PreflightNode(context.Context, string, graph.NodeDefinition) error { return nil }
+func (held) PreflightNode(context.Context, string, graph.NodeDefinition) error { return nil }
 
 type machineFacts permissions.Facts
 
