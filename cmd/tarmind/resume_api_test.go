@@ -95,6 +95,7 @@ var uncodedAnswers = map[string]routeAnswer{
 	"flag that does not apply": {http.StatusBadRequest, "bad_request"},
 	"approve a shell node":     {http.StatusBadRequest, "bad_request"},
 	"manifest version":         {http.StatusConflict, resumeRefusedCode},
+	"manifest encoding":        {http.StatusConflict, resumeRefusedCode},
 	"manifest field":           {http.StatusConflict, resumeRefusedCode},
 	"policy mode":              {http.StatusConflict, resumeRefusedCode},
 	"retention":                {http.StatusConflict, resumeRefusedCode},
@@ -169,6 +170,8 @@ func requireSameLists(t *testing.T, answer resumeAnswer, problem cliError) {
 
 // F3.3 FR8: the route gives the refusals of the command, with the same codes
 // and lists, and leaves the run as it was.
+//
+// roadmap: F3.3-AC2
 func TestResumeAPIMatchesCLIRefusals(t *testing.T) {
 	testenv.RequireDarwinOrLinux(t, "runs resume is not offered on Windows")
 	for _, c := range refusalCases {

@@ -1087,6 +1087,8 @@ features:
         text: "An uncertain command with a side effect is not replayed automatically."
         status: met
         evidence:
+          - "cmd/tarmind/resume_cli_test.go::TestResumeRefusalsLeaveLogByteIdentical"
+          - "cmd/tarmind/resume_api_test.go::TestResumeAPIMatchesCLIRefusals"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeRetryRunsUncertainNodeAgain"
           - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"

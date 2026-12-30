@@ -180,6 +180,10 @@ func (s Store) ReadManifest(runID string) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, fmt.Errorf("read resume manifest: %w", err)
 	}
+	// encoding/json silently replaces invalid UTF-8, which can change a launch path.
+	if !utf8.Valid(data) {
+		return Manifest{}, errors.New("decode resume manifest: invalid UTF-8")
+	}
 	// The version comes first: another format may have other fields.
 	var format struct {
 		Version int `json:"format_version"`
