@@ -37,8 +37,20 @@
 // directories as they are at the start: what appears later directly in a
 // directory that leads to a listed place (HOME and its parents, for one) cannot
 // be read, and what another program renames out of such a directory keeps its
-// rule, also under a listed name. A hard link or bind mount that exists deeper
-// leads to where it points.
+// rule, also under a listed name.
+//
+// A file system can be mounted more than once. Every other path the mount table
+// gives for a listed place at the start is a listed place too, the layers of an
+// overlay included, and no rule is made for a file or directory that is a listed
+// place, or on the way to one, whatever it is called. Where the table cannot be
+// read or does not tell the paths, nothing starts. Not known are mounts made
+// after the start, and another file system that shows the same files by itself (a
+// network share mounted a second time as its own file system, FUSE).
+//
+// A symbolic link that is an entry of the list is followed; one that lies inside
+// a listed directory is not. What it leads to is covered only where it lies in a
+// listed place itself. A hard link that exists deeper beside the list leads to
+// its file.
 //
 // The write restriction does not cover reading, the network, file metadata (mode, owner, times,
 // extended attributes, the flags of chattr), signals to the user's other

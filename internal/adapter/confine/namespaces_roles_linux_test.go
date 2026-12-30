@@ -31,7 +31,12 @@ const (
 	roleNoCapability = "no-capability"
 	roleNoUse        = "no-use"
 	roleUseLost      = "use-lost" // the capability works for the probe alone
+	// roleMark writes a file: a command that must not start.
+	roleMark = "mark"
 )
+
+// markVariable names the file of roleMark.
+const markVariable = "TARMIND_CONFINE_TEST_MARK"
 
 // The addresses the step is asked to reach, all opened by the test.
 const (
@@ -158,6 +163,8 @@ func playNetworkRole(role string) {
 		err = errors.Join(refuseSystemCall(unix.SYS_IOCTL, -1, unix.SIOCSIFFLAGS), runLocal(os.Environ()[1:], false))
 	case roleUseLost:
 		err = runLosingUse(os.Environ()[1:])
+	case roleMark:
+		err = os.WriteFile(os.Getenv(markVariable), nil, 0o600)
 	default:
 		return
 	}

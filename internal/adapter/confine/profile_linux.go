@@ -31,7 +31,7 @@ func ProfileAvailable(ctx context.Context, home, directory string) (err error) {
 	defer cancel()
 	command := exec.CommandContext(ctx, selfExecutable)
 	command.Dir, command.WaitDelay = directory, time.Second
-	limits := Limits{Writes: &WriteLimit{Root: directory}, Credentials: &CredentialLimit{Home: home}, Offline: true}
+	limits := Limits{Writes: &WriteLimit{Root: directory, Directories: []string{"."}}, Credentials: &CredentialLimit{Home: home}, Offline: true}
 	if err := Available(); err != nil {
 		return err
 	}

@@ -40,6 +40,58 @@ func (s *shield) tree() *waypoint {
 	return root
 }
 
+// eachDirectory opens every directory on the way to a place, and every place
+// that exists, following no symbolic link, and calls do with it.
+func (s *shield) eachDirectory(do func(fd int, at *waypoint) error) error {
+	root, err := unix.Open("/", directoryFlags, 0)
+	if err != nil {
+		return fmt.Errorf("open the root directory: %w", err)
+	}
+	defer func() { _ = unix.Close(root) }()
+	return descend(root, s.tree(), do)
+}
+
+func descend(fd int, at *waypoint, do func(fd int, at *waypoint) error) error {
+	if err := do(fd, at); err != nil || at.excluded {
+		return err
+	}
+	for name, next := range at.next {
+		if err := enter(fd, name, next, do); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func enter(directory int, name string, at *waypoint, do func(fd int, at *waypoint) error) error {
+	flags := unix.O_PATH | unix.O_NOFOLLOW | unix.O_CLOEXEC
+	if !at.excluded { // a place can be a file as well
+		flags |= unix.O_DIRECTORY
+	}
+	child, err := unix.Openat(directory, name, flags, 0)
+	if leftOut(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open a directory on the way to a credential location: %w", err)
+	}
+	defer func() { _ = unix.Close(child) }()
+	return descend(child, at, do)
+}
+
+// identify records what the places and the directories on the way to them are,
+// before any rule is made.
+func (s *shield) identify() error {
+	return s.eachDirectory(func(fd int, _ *waypoint) error {
+		var stat unix.Stat_t
+		if err := unix.Fstat(fd, &stat); err != nil {
+			return fmt.Errorf("look at a directory on the way to a credential location: %w", err)
+		}
+		s.identities[identityOf(&stat)] = true
+		return nil
+	})
+}
+
 // readRules adds the read rules to one ruleset.
 type readRules struct {
 	ruleset    int
@@ -50,22 +102,16 @@ type readRules struct {
 // allowReads grants reading file contents everywhere except below the places of
 // the list.
 func (s *shield) allowReads(ruleset int) error {
-	tree := s.tree()
-	if tree.excluded {
-		return nil
-	}
-	root, err := unix.Open("/", directoryFlags, 0)
-	if err != nil {
-		return fmt.Errorf("open the root directory: %w", err)
-	}
-	defer func() { _ = unix.Close(root) }()
 	rules := readRules{ruleset: ruleset, rights: unix.LANDLOCK_ACCESS_FS_READ_FILE, identities: s.identities}
-	return rules.walk(root, tree)
+	return s.eachDirectory(rules.allowEntries)
 }
 
-// walk grants every entry of directory that leads to no place of the list, and
-// goes on into those that do. It follows no symbolic link.
-func (r readRules) walk(directory int, at *waypoint) error {
+// allowEntries grants every entry of a directory on the way that leads to no
+// place of the list.
+func (r readRules) allowEntries(directory int, at *waypoint) error {
+	if at.excluded {
+		return nil
+	}
 	names, err := listDirectory(directory)
 	if err != nil {
 		return err
@@ -78,28 +124,7 @@ func (r readRules) walk(directory int, at *waypoint) error {
 			return err
 		}
 	}
-	for name, next := range at.next {
-		if next.excluded {
-			continue
-		}
-		if err := r.enter(directory, name, next); err != nil {
-			return err
-		}
-	}
 	return nil
-}
-
-// enter walks into one directory on the way to a place of the list.
-func (r readRules) enter(directory int, name string, at *waypoint) error {
-	child, err := unix.Openat(directory, name, directoryFlags|unix.O_NOFOLLOW, 0)
-	if leftOut(err) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("open a directory on the way to a credential location: %w", err)
-	}
-	defer func() { _ = unix.Close(child) }()
-	return r.walk(child, at)
 }
 
 // leftOut reports an entry that gets no rule because it is not there, is no
@@ -129,8 +154,8 @@ func listDirectory(directory int) ([]string, error) {
 }
 
 // allow adds the rule for one entry. A link gets none, since what it leads to
-// is reached by its own path. Neither does a second name of a listed file or
-// directory: a rule belongs to the file, not to the name.
+// is reached by its own path. Neither does a second name of a listed place or of
+// a directory on the way to one: a rule belongs to the file, not to the name.
 func (r readRules) allow(directory int, name string) error {
 	fd, err := unix.Openat(directory, name, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if leftOut(err) {
@@ -150,28 +175,48 @@ func (r readRules) allow(directory int, name string) error {
 	return grant(r.ruleset, fd, r.rights)
 }
 
-// prepareProof makes, before the restriction, an unnamed file in HOME. It never
-// gets a name, so nothing of the user's changes.
+// maxProofs bounds the files a proof holds open.
+const maxProofs = 256
+
+// prepareProof makes, before the restriction, unnamed files in HOME and, where
+// the user can, in the listed directories and those on the way to them, by each
+// of their paths. They never get a name, so nothing of the user's changes.
 func (s *shield) prepareProof() error {
-	fd, err := unix.Open(s.home, unix.O_TMPFILE|unix.O_WRONLY|unix.O_CLOEXEC, 0o600)
+	const flags = unix.O_TMPFILE | unix.O_WRONLY | unix.O_CLOEXEC
+	fd, err := unix.Open(s.home, flags, 0o600)
 	if err != nil {
 		return fmt.Errorf("the restriction cannot be proven, since no file can be made in HOME: %w", err)
 	}
-	s.proof = os.NewFile(uintptr(fd), "proof")
-	return nil
+	s.addProof(fd)
+	return s.eachDirectory(func(directory int, _ *waypoint) error {
+		if len(s.proofs) == maxProofs {
+			return nil
+		}
+		// Many of them belong to root, are read-only or are no directory.
+		if fd, err := unix.Openat(directory, ".", flags, 0o600); err == nil {
+			s.addProof(fd)
+		}
+		return nil
+	})
 }
 
-// verify proves the restriction by trying it: the file in HOME, which the
-// runner's user owns, cannot be opened for reading, and a file in the granted
-// directory open can.
+func (s *shield) addProof(fd int) {
+	s.proofs = append(s.proofs, os.NewFile(uintptr(fd), "proof"))
+}
+
+// verify proves the restriction by trying it: the files of prepareProof, which
+// the runner's user owns, cannot be opened for reading, and a file in the
+// granted directory open can.
 func (s *shield) verify(open int) error {
-	fd, err := unix.Open(fmt.Sprintf("/proc/self/fd/%d", s.proof.Fd()), unix.O_RDONLY|unix.O_CLOEXEC, 0)
-	switch {
-	case err == nil:
-		_ = unix.Close(fd)
-		return errors.New("reading a file in HOME was not refused")
-	case !errors.Is(err, unix.EACCES):
-		return fmt.Errorf("the restriction could not be confirmed: %w", err)
+	for _, proof := range s.proofs {
+		fd, err := unix.Open(fmt.Sprintf("/proc/self/fd/%d", proof.Fd()), unix.O_RDONLY|unix.O_CLOEXEC, 0)
+		switch {
+		case err == nil:
+			_ = unix.Close(fd)
+			return errors.New("reading a file in HOME, or in a directory on the way to a credential location, was not refused")
+		case !errors.Is(err, unix.EACCES):
+			return fmt.Errorf("the restriction could not be confirmed: %w", err)
+		}
 	}
 	if err := readProbe(open); err != nil {
 		return fmt.Errorf("the scratch directory is not readable: %w", err)

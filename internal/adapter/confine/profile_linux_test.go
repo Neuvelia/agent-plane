@@ -14,6 +14,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// The probe makes the helper prove the limits and never become a command: this
+// binary, started as one, leaves a mark in the granted directory.
+//
 // roadmap: F3.9f-AC4
 func TestProfileProbeStartsNoCommandAndWritesNothing(t *testing.T) {
 	requireLandlock(t)
@@ -21,6 +24,10 @@ func TestProfileProbeStartsNoCommandAndWritesNothing(t *testing.T) {
 	home, root := dirs(t)
 	scratch := t.TempDir()
 	t.Setenv("TMPDIR", scratch)
+	// A helper that became this binary would leave the mark.
+	mark := filepath.Join(root, "mark")
+	t.Setenv(roleVariable, roleMark)
+	t.Setenv(markVariable, mark)
 	noChildLeft(t)
 	for _, directory := range []string{root, ""} {
 		if err := ProfileAvailable(context.Background(), home, directory); err != nil {
@@ -52,6 +59,22 @@ func TestProfileProbeRefusesWhatALaunchRefuses(t *testing.T) {
 				t.Fatalf("err = %v, want %q and no path of HOME", err, c.reason)
 			}
 		})
+	}
+}
+
+// The probe is held to the write limit of a start, so it finds what a start finds:
+// here a temporary directory that lies inside the granted one.
+func TestProfileProbeUsesTheWriteLimitOfAStart(t *testing.T) {
+	requireLandlock(t)
+	requireNetworkNamespaces(t)
+	home, root := dirs(t)
+	t.Setenv("TMPDIR", root)
+	err := ProfileAvailable(context.Background(), home, root)
+	if err == nil || !strings.Contains(err.Error(), "may lie inside one of them") {
+		t.Fatalf("err = %v", err)
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+		t.Errorf("the probe left %v, %v", entries, err)
 	}
 }
 
