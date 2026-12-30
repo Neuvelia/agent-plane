@@ -1010,6 +1010,9 @@ features:
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeRules"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeChecksUseExistingCanonicalAncestors"
       - "internal/worktree/root_windows_test.go::TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers"
+      - "internal/worktree/symlinks_test.go::TestWindowsSymlinkConfigUsesControlledGitAndBaseModes"
+      - "internal/worktree/symlinks_test.go::TestPreflightChecksSymlinkSupportOnlyOnWindows"
+      - "internal/worktree/symlinks_windows_test.go::TestCreateRefusesDisabledSymlinksInLinkedWorktree"
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024

@@ -151,10 +151,13 @@ func (m *Manager) addEmpty(ctx context.Context, src Source, path string) error {
 }
 
 // checkOut writes the files of the new worktree and returns its handle. The
-// filter refusal is repeated from inside it first: a conditional include can
+// filter and Windows link checks run inside it first: a conditional include can
 // give it a configuration that the source root does not have.
 func checkOut(ctx context.Context, src Source, path string) (*Handle, error) {
 	if err := rejectFilterDrivers(ctx, path); err != nil {
+		return nil, err
+	}
+	if err := checkBaseSymlinks(ctx, path, src.BaseSHA); err != nil {
 		return nil, err
 	}
 	if _, err := gitstate.Run(ctx, path, src.mutating(), "reset", "--quiet", "--hard", "--no-recurse-submodules"); err != nil {
