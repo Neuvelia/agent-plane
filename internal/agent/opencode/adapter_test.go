@@ -17,6 +17,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
@@ -477,7 +478,7 @@ func TestEnvironmentRefsAreValidated(t *testing.T) {
 	for _, refs := range [][]string{{"MISSING_TARMIND_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"OPENCODE_PERMISSION"}, {"OPENCODE_CONFIG"}, {"OPENCODE_CONFIG_DIR"}, {"OPENCODE_CONFIG_CONTENT"}, {"XDG_CONFIG_HOME"}, {"XDG_DATA_HOME"}} {
 		t.Setenv("OPENCODE_PERMISSION", "x")
 		t.Setenv("XDG_CONFIG_HOME", "/x")
-		if _, err := environment(refs); err == nil {
+		if _, err := environment(refs, secrets.Env{}); err == nil {
 			t.Fatalf("refs accepted %v", refs)
 		}
 	}

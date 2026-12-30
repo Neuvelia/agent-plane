@@ -110,8 +110,9 @@ Details: [desktop/README.md](desktop/README.md).
 ## Agents
 
 An agent step names one adapter, and you give the path of its program with `--adapter ID --ID-bin
-/absolute/path`. The program gets only the environment variables that the step's `environment_refs` names.
-Repeat `--redact-env NAME` for each of them that is set, otherwise `run` stops with a usage error.
+/absolute/path`. The program gets only the environment variables that the step names in `environment_refs` or
+`secret_env` (login keys only; not for Codex). Repeat `--redact-env NAME` for each `environment_refs` name that is
+set, otherwise `run` stops with a usage error; a `secret_env` value is redacted without it.
 
 Tarmind does not install or bundle any of these programs. You use your own account with the provider, and
 you are responsible for it and for following the provider's terms.

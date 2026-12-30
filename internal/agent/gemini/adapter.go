@@ -51,6 +51,12 @@ type Adapter struct {
 // ID returns the logical adapter identifier used by graphs and the CLI.
 func (Adapter) ID() agent.AdapterID { return adapterID }
 
+// AcceptsSecret names the login variable secret_env may set (ADR-0099): the
+// Gemini API key.
+func (Adapter) AcceptsSecret(variable string) bool {
+	return variable == loginKeyName
+}
+
 // Error retains a cause for programmatic inspection but prints only a safe message.
 type Error struct {
 	Code, Message string
@@ -175,7 +181,7 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
-	env, err := environment(in.EnvironmentRefs)
+	env, err := environment(in.EnvironmentRefs, in.SecretEnv)
 	if err != nil {
 		return inv, err
 	}
@@ -250,3 +256,4 @@ func exitFailure(err error) error {
 
 var _ agent.AgentAdapter = Adapter{}
 var _ agent.NormalizedProgressAdapter = Adapter{}
+var _ agent.SecretAdapter = Adapter{}

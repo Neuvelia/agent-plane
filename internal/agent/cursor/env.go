@@ -2,11 +2,9 @@ package cursor
 
 import (
 	"errors"
-	"os"
-	"regexp"
-	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // arguments is the exact argv of one invocation; the task never appears here.
@@ -14,7 +12,7 @@ import (
 // a flag: --force means "allow unless denied", so its deny list is the whole
 // boundary. Never add --yolo, --approve-mcps, --sandbox disabled,
 // --stream-partial-output or --api-key (the key travels only through
-// environment_refs), and never put task text here.
+// environment_refs or secret_env), and never put task text here.
 // ASSUMED(spike): every flag and its value, that the prompt is read from stdin
 // when no positional prompt is given, that --trust persists only in the private
 // HOME, and that --sandbox enabled is honoured headless on Linux (a forum
@@ -29,32 +27,17 @@ func arguments() []string {
 	}
 }
 
-var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// reservedEnvironment names are owned by the adapter; environment_refs may not
-// override them.
+// reservedEnvironment names are owned by the adapter; neither environment_refs
+// nor secret_env may override them.
 var reservedEnvironment = map[string]bool{"HOME": true, "CURSOR_CONFIG_DIR": true}
 
-// environment resolves environment_refs, the only caller-controlled source of
-// child variables.
-func environment(refs []string) ([]string, error) {
-	env := make([]string, 0, len(refs)+2)
-	seen := map[string]bool{}
-	for _, name := range refs {
-		if !envName.MatchString(name) || reservedEnvironment[name] {
-			return nil, fail("environment", "environment_refs must contain valid, non-reserved variable names", nil)
-		}
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		value, ok := os.LookupEnv(name)
-		if !ok || strings.ContainsRune(value, 0) {
-			return nil, fail("environment", "referenced environment variable is missing or invalid", nil)
-		}
-		env = append(env, name+"="+value)
-	}
-	return env, nil
+// loginKeyName is the variable the CLI's API key travels in (ADR-0053 D5).
+const loginKeyName = "CURSOR_API_KEY"
+
+// environment builds the caller-controlled child variables: environment_refs
+// and the granted secret_env values.
+func environment(refs []string, granted secrets.Env) ([]string, error) {
+	return cliproc.Environment{Refs: refs, Secrets: granted, Reserved: reservedEnvironment}.Build(fail)
 }
 
 // privateVars are the variables the adapter points into its private HOME.

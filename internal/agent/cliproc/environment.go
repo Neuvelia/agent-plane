@@ -3,6 +3,7 @@ package cliproc
 import (
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/domain/secrets"
@@ -21,6 +22,11 @@ type Environment struct {
 	Secrets secrets.Env
 	// Reserved are the names the adapter owns; neither source may set them.
 	Reserved map[string]bool
+	// ReservedPrefixes are owned by the adapter too: no name may start with one.
+	ReservedPrefixes []string
+	// Owned, if set, names the adapter's own variables in the refusal of a
+	// reference, for an adapter that owns more than a user would guess.
+	Owned string
 }
 
 // Build returns the NAME=value entries, Refs first, then Secrets. It fails with
@@ -31,7 +37,7 @@ func (e Environment) Build(fail Fail) ([]string, error) {
 		return nil, err
 	}
 	for _, name := range e.Secrets.Names() {
-		if !e.settable(name) || seen[name] {
+		if !e.Settable(name) || seen[name] {
 			return nil, fail("environment", "secret_env must name valid, non-reserved variables that environment_refs does not name", nil)
 		}
 		seen[name] = true
@@ -45,8 +51,8 @@ func (e Environment) referenced(fail Fail) ([]string, map[string]bool, error) {
 	env := make([]string, 0, len(e.Refs)+4)
 	seen := map[string]bool{}
 	for _, name := range e.Refs {
-		if !e.settable(name) {
-			return nil, nil, fail("environment", "environment_refs must contain valid, non-reserved variable names", nil)
+		if !e.Settable(name) {
+			return nil, nil, fail("environment", "environment_refs must contain valid, non-reserved variable names"+e.Owned, nil)
 		}
 		if seen[name] {
 			continue
@@ -61,8 +67,11 @@ func (e Environment) referenced(fail Fail) ([]string, map[string]bool, error) {
 	return env, seen, nil
 }
 
-func (e Environment) settable(name string) bool {
-	return envName.MatchString(name) && !e.Reserved[name]
+// Settable reports whether either source may set name: a valid variable name
+// that the adapter does not own.
+func (e Environment) Settable(name string) bool {
+	owned := func(prefix string) bool { return strings.HasPrefix(name, prefix) }
+	return envName.MatchString(name) && !e.Reserved[name] && !slices.ContainsFunc(e.ReservedPrefixes, owned)
 }
 
 // Value returns the value env delivers under name, and whether it does.

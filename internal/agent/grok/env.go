@@ -2,13 +2,11 @@ package grok
 
 import (
 	"errors"
-	"os"
-	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // maxTurns bounds the agent's own turn loop inside one invocation. The node's
@@ -45,13 +43,11 @@ func arguments() []string {
 	}
 }
 
-var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// reservedEnvironment names are owned by the adapter; environment_refs may not
-// override them.
+// reservedEnvironment names are owned by the adapter; neither environment_refs
+// nor secret_env may override them, nor a compatibility switch.
 // ASSUMED(spike): GROK_HOME and GROK_CONFIG_DIR relocate the CLI's
 // configuration; a ref setting either would undo the private HOME.
-var reservedEnvironment = map[string]bool{"HOME": true, "GROK_HOME": true, "GROK_CONFIG_DIR": true}
+var reservedEnvironment = reservedNames()
 
 // compatibilitySwitches turn off the CLI's scanners for Claude Code and Cursor
 // files, all on by default. The names are documented by the vendor
@@ -64,26 +60,23 @@ var compatibilitySwitches = []string{
 	"GROK_CURSOR_MCPS_ENABLED", "GROK_CURSOR_HOOKS_ENABLED",
 }
 
-// environment resolves environment_refs, the only caller-controlled source of
-// child variables.
-func environment(refs []string) ([]string, error) {
-	env := make([]string, 0, len(refs)+1)
-	seen := map[string]bool{}
-	for _, name := range refs {
-		if !envName.MatchString(name) || reservedEnvironment[name] || slices.Contains(compatibilitySwitches, name) {
-			return nil, fail("environment", "environment_refs must contain valid, non-reserved variable names", nil)
-		}
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		value, ok := os.LookupEnv(name)
-		if !ok || strings.ContainsRune(value, 0) {
-			return nil, fail("environment", "referenced environment variable is missing or invalid", nil)
-		}
-		env = append(env, name+"="+value)
+// reservedNames are the private directory variables and every compatibility
+// switch.
+func reservedNames() map[string]bool {
+	reserved := map[string]bool{"HOME": true, "GROK_HOME": true, "GROK_CONFIG_DIR": true}
+	for _, name := range compatibilitySwitches {
+		reserved[name] = true
 	}
-	return env, nil
+	return reserved
+}
+
+// loginKeyName is the variable the CLI's API key travels in (ADR-0055 D3).
+const loginKeyName = "XAI_API_KEY"
+
+// environment builds the caller-controlled child variables: environment_refs
+// and the granted secret_env values.
+func environment(refs []string, granted secrets.Env) ([]string, error) {
+	return cliproc.Environment{Refs: refs, Secrets: granted, Reserved: reservedEnvironment}.Build(fail)
 }
 
 // privateVars are the variables the adapter points into its private HOME.

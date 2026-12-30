@@ -24,7 +24,7 @@ for details it confirmed.
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow, exit mapping | `adapter.go` |
 | Detection data (version regex, required `--help` flags incl. `--no-telemetry`, remedy text) for the shared `cliproc.Detector` (#273) | `detect.go` |
-| argv, tool allowlist, `environment_refs`, private HOME | `env.go` |
+| argv, tool allowlist, `environment_refs` and `secret_env`, private HOME | `env.go` |
 | Workspace and ancestor configuration check (`grok_workspace_config`) | `workspaceconfig.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice (#273) | `prompt.go` |
 | Structured output validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
@@ -62,12 +62,14 @@ for details it confirmed.
   unexported `configBoundary`, set to `tempRoot(t)`, and the walk compares
   symlink-resolved paths, so stray host files above the temp root are ignored. `GROK.md` and other context files are untrusted
   context, never configuration.
-- The child environment is only `environment_refs` values plus the private
-  `HOME` and the `compatibilitySwitches` set to `false` (vendor-documented
-  Claude/Cursor scanners). Refs may not name `HOME`, `GROK_HOME`,
-  `GROK_CONFIG_DIR` or a switch. Auth is
-  `XAI_API_KEY` through `environment_refs`; runs pass `--redact-env XAI_API_KEY`
-  (ADR-0058 makes `run` refuse it otherwise).
+- The child environment is only `environment_refs` values, a granted
+  `secret_env` value (ADR-0099), the private `HOME` and the
+  `compatibilitySwitches` set to `false` (vendor-documented Claude/Cursor
+  scanners). Neither source may name `HOME`, `GROK_HOME`, `GROK_CONFIG_DIR` or a
+  switch. `AcceptsSecret` allows only `XAI_API_KEY`; a detection probe never gets
+  it. Auth is `XAI_API_KEY` through `secret_env`, which is redacted
+  automatically, or through `environment_refs`, where runs pass
+  `--redact-env XAI_API_KEY` (ADR-0058 makes `run` refuse it otherwise).
 - The result is the `structured_output` of the single success `result` record,
   exactly `{summary, artifacts}` (`cliproc.UniqueJSON`). Failure subtypes are
   `grok_result`, `error_max_turns` is `grok_turn_limit`; any nonzero exit

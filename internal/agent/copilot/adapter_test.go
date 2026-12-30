@@ -17,6 +17,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"github.com/Neuvelia/tarmind/internal/proctree"
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
@@ -495,7 +496,7 @@ func assertEnvironment(t *testing.T, path string) {
 func TestEnvironmentRefsAreValidated(t *testing.T) {
 	t.Setenv("COPILOT_ALLOW_ALL", "true")
 	for _, refs := range [][]string{{"MISSING_TARMIND_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"XDG_CONFIG_HOME"}, {"XDG_STATE_HOME"}, {"COPILOT_HOME"}, {"COPILOT_ALLOW_ALL"}} {
-		_, err := environment(refs)
+		_, err := environment(refs, secrets.Env{})
 		var typed *agent.ExecutionError
 		if !errors.As(err, &typed) || typed.Kind != "copilot_environment" {
 			t.Fatalf("refs %v: %v", refs, err)

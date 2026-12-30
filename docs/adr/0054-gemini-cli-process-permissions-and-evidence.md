@@ -6,6 +6,8 @@ public description of the headless mode and have **not** been exercised against 
 changed by the spike in `docs/validation/F1.2c-gemini-cli-spike.md` (NOT RUN); every change lands here as an amendment.
 **Date:** 2026-11-30
 
+> Later: [ADR-0099](0099-secret-references-on-agent-nodes.md) (proposed) also lets `secret_env` carry this login key.
+
 ## Context
 
 ADR-0009 and ADR-0034 fix a provider-neutral Agent adapter interface. ADR-0010 fixes the process, permission and

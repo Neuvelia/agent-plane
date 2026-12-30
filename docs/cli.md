@@ -140,10 +140,23 @@ starts, fails the run before any event when it is unset or empty, passes the val
 environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
 changed files of a granted node records whether the value was written into their names or content; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
-every transformation. A Claude Code Agent node can be granted its login key with `secret_env`
-(`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`), without `--redact-env`; no other Agent adapter accepts a secret
-yet, and such a run fails before it starts. An output of that node that holds the key is not accepted
-(`agent_output_holds_secret`); a changed file stops the run only with `--policy-mode enforce`. See `docs/features/F3.8-secrets-references.md`.
+every transformation. An Agent node can be granted the login key of its own CLI with `secret_env`, without
+`--redact-env`: `claude` takes `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, `cursor-agent` `CURSOR_API_KEY`,
+`gemini` `GEMINI_API_KEY`, `grok` `XAI_API_KEY`, `copilot` `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`, and `opencode` only
+the key variable of the provider of `--opencode-model` (the part before the first `/`). `codex` takes none. Any other
+variable fails the run before it starts; the refusal does not list the accepted name.
+
+The `opencode` variable is the provider name in upper case, `-` as `_`, plus `_API_KEY` (`openrouter/...` takes
+`OPENROUTER_API_KEY`). The exceptions: `google` takes `GOOGLE_GENERATIVE_AI_API_KEY`;
+`alibaba` and `alibaba-cn` `DASHSCOPE_API_KEY`; `amazon-bedrock` `AWS_BEARER_TOKEN_BEDROCK`;
+`cloudflare-ai-gateway` `CLOUDFLARE_API_TOKEN`; `cloudflare-workers-ai` `CLOUDFLARE_API_KEY`; `fireworks-ai`
+`FIREWORKS_API_KEY`; `huggingface` `HF_TOKEN`; `minimax-cn` and `minimax-coding-plan` `MINIMAX_API_KEY`;
+`moonshotai` and `moonshotai-cn` `MOONSHOT_API_KEY`; `togetherai` `TOGETHER_API_KEY`; `vercel` `AI_GATEWAY_API_KEY`;
+`zai`, `zai-coding-plan`, `zhipuai` and `zhipuai-coding-plan` `ZHIPU_API_KEY`. `github-copilot`, `google-vertex`,
+`cursor`, `gemini`, `codex`, names the adapter reserves (`OPENCODE_*`, `XDG_*`) and a run without a model take none.
+
+An output of an Agent node that holds its key is not accepted (`agent_output_holds_secret`); a changed file stops
+the run only with `--policy-mode enforce`. See `docs/features/F3.8-secrets-references.md`.
 
 `--record-values` (off by default, on `run` and `serve`) adds one
 `value_recorded` event per supplied graph input and per accepted output port
