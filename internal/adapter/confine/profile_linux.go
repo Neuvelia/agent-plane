@@ -49,5 +49,10 @@ func runProbe(command *exec.Cmd, start *Start) error {
 		return fmt.Errorf("start the confinement helper: %w", err)
 	}
 	_, answer := start.Await()
-	return errors.Join(answer, command.Wait())
+	ended := command.Wait()
+	var exit *exec.ExitError
+	if answer != nil && errors.As(ended, &exit) && exit.ExitCode() == helperFailed {
+		return answer // the refusal says what failed; the status adds nothing
+	}
+	return errors.Join(answer, ended)
 }
