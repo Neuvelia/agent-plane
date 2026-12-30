@@ -99,10 +99,37 @@ func restrict(request launch) error {
 	if request.Grants == 0 {
 		return errors.Join(giveUpNewPrivileges(), verifyNoNewPrivileges())
 	}
+	if request.Credentials != nil {
+		return restrictFilesAndCredentials(grants, string(request.Credentials.Home))
+	}
 	if err := restrictWrites(grants); err != nil {
 		return err
 	}
 	return verifyConfined(grants[0], closedFD)
+}
+
+// restrictFilesAndCredentials applies the write rules together with the read
+// rules that leave out the credential list, and proves both.
+func restrictFilesAndCredentials(grants []int, home string) error {
+	credentials := func(err error) error { return fmt.Errorf("%s%w", statusCredentials, err) }
+	s, err := newShield(home)
+	if err != nil {
+		return credentials(err)
+	}
+	if err := errors.Join(s.refuseDirectories(grants), s.prepareProof()); err != nil {
+		return credentials(err)
+	}
+	defer func() { _ = s.proof.Close() }()
+	if err := restrictReadsAndWrites(grants, s); err != nil {
+		return err
+	}
+	if err := verifyConfined(grants[0], closedFD); err != nil {
+		return err
+	}
+	if err := s.verify(grants[0]); err != nil {
+		return credentials(err)
+	}
+	return nil
 }
 
 func isPipe(fd int) bool {

@@ -158,6 +158,9 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
      still see the names.
    - An entry counts whether or not it exists, and a linked entry covers its target too. A check whose `cwd` contains
      or lies below an entry is refused.
+   - Landlock has no rule that denies, so reading is granted entry by entry in each directory that leads to an entry.
+     What appears directly in such a directory after the start is not readable; a file or directory that lay there at
+     the start keeps its rule when another program renames it, also into a listed place.
 2. **A private localhost.** The helper brings up the loopback of the new network namespace before it gives up its
    capabilities. Test suites commonly start a server and connect to it; without this they fail with "network is
    unreachable". No service of the machine is reachable through it. This applies to checks only: a Shell node's own

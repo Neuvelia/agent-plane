@@ -26,13 +26,20 @@ const selfExecutable = "/proc/self/exe"
 // preflight resolved it: it must still be that directory and hold no symbolic
 // link, or a neighbour could have moved the grant elsewhere. A directory that
 // does not exist is created, since the kernel can only grant what exists; a
-// symbolic link below Root is refused.
+// symbolic link below Root is refused. With a Cwd, the command's directory must
+// still be that one and Root is opened on its own, again following no link.
+//
+// A credential limit makes the listed places of its HOME unreadable; the helper
+// refuses the start when it cannot.
 //
 // Offline starts it in new user and network namespaces, where it has no
 // network interface and no capability.
 func Confine(command *exec.Cmd, limits Limits) (*Start, error) {
 	if limits.Writes == nil && !limits.Offline {
 		return nil, errors.New("nothing to hold the command to")
+	}
+	if limits.Credentials != nil && limits.Writes == nil {
+		return nil, errors.New("a credential limit needs a write limit")
 	}
 	if limits.Writes != nil {
 		if err := Available(); err != nil {
@@ -48,6 +55,7 @@ func Confine(command *exec.Cmd, limits Limits) (*Start, error) {
 
 // Start owns what one confined start needs beside the process.
 type Start struct {
+	probe   bool       // the helper proves the limits and ends
 	base    string     // private temporary directory: scratch and closed
 	request []byte     // what the helper reads
 	launch  *os.File   // runner's end of the launch pipe
@@ -59,10 +67,13 @@ func (s *Start) prepare(command *exec.Cmd, limits Limits) error {
 	if err := s.openPipes(); err != nil {
 		return err
 	}
-	content := launch{Path: []byte(command.Path), Args: toBytes(command.Args), Offline: limits.Offline}
+	content := launch{Path: []byte(command.Path), Args: toBytes(command.Args), Offline: limits.Offline, Probe: s.probe}
+	if credentials := limits.Credentials; credentials != nil {
+		content.Credentials = &launchCredentials{Home: []byte(credentials.Home)}
+	}
 	environment := command.Environ()
 	if writes := limits.Writes; writes != nil {
-		if err := s.openDirectories(command.Dir, writes.Root, writes.Directories); err != nil {
+		if err := s.openDirectories(command.Dir, *writes); err != nil {
 			return err
 		}
 		content.Grants = len(s.child) - (firstGrantFD - launchFD)
@@ -99,7 +110,7 @@ func (s *Start) openPipes() error {
 // openDirectories opens, in the helper's order, the closed directory, the
 // scratch directory and every granted directory. Nothing is created below root
 // until every directory that exists has been accepted.
-func (s *Start) openDirectories(cwd, root string, directories []string) error {
+func (s *Start) openDirectories(cwd string, writes WriteLimit) error {
 	base, err := makeBase()
 	if err != nil {
 		return err
@@ -113,17 +124,17 @@ func (s *Start) openDirectories(cwd, root string, directories []string) error {
 	if err := s.grant(own, []string{"closed", "scratch"}); err != nil {
 		return err
 	}
-	resolved, err := openRoot(cwd, root)
+	resolved, err := openWriteRoot(cwd, writes)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = unix.Close(resolved) }()
-	for _, directory := range directories {
+	for _, directory := range writes.Directories {
 		if err := checkBelow(resolved, directory); err != nil {
 			return err
 		}
 	}
-	return s.grant(resolved, directories)
+	return s.grant(resolved, writes.Directories)
 }
 
 // makeBase makes the private directory. Its path is absolute, because the command
@@ -156,15 +167,36 @@ func (s *Start) grant(root int, directories []string) error {
 
 const directoryFlags = unix.O_PATH | unix.O_DIRECTORY | unix.O_CLOEXEC
 
+// openWriteRoot opens the root of the write limit, after checking that the
+// command starts in the directory the limit names for it.
+func openWriteRoot(cwd string, writes WriteLimit) (int, error) {
+	started, err := openRoot(cwd, cmp.Or(writes.Cwd, writes.Root))
+	if err != nil || writes.Cwd == "" {
+		return started, err
+	}
+	_ = unix.Close(started)
+	return openResolved(writes.Root)
+}
+
+// openResolved opens an absolute directory without following a symbolic link
+// anywhere in it.
+func openResolved(path string) (int, error) {
+	if !filepath.IsAbs(path) {
+		return -1, errors.New("the node's directory was not resolved")
+	}
+	fd, err := unix.Openat2(unix.AT_FDCWD, path, &unix.OpenHow{Flags: directoryFlags, Resolve: unix.RESOLVE_NO_SYMLINKS})
+	if err != nil {
+		return -1, fmt.Errorf("open the node's directory: %w", err)
+	}
+	return fd, nil
+}
+
 // openRoot opens root without following a symbolic link anywhere in it and
 // checks that cwd still leads to the same directory.
 func openRoot(cwd, root string) (int, error) {
-	if !filepath.IsAbs(root) {
-		return -1, errors.New("the node's directory was not resolved")
-	}
-	fd, err := unix.Openat2(unix.AT_FDCWD, root, &unix.OpenHow{Flags: directoryFlags, Resolve: unix.RESOLVE_NO_SYMLINKS})
+	fd, err := openResolved(root)
 	if err != nil {
-		return -1, fmt.Errorf("open the node's directory: %w", err)
+		return -1, err
 	}
 	var opened, current unix.Stat_t
 	err = errors.Join(unix.Fstat(fd, &opened), unix.Stat(cmp.Or(cwd, "."), &current))

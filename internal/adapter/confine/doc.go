@@ -24,6 +24,17 @@
 // a file path stays reachable, and so does what is not part of a network
 // namespace, such as the vsock of a virtual machine.
 //
+// The credential limit adds reading of file contents to the write rules: it is
+// granted everywhere except below the places of the list, which are taken
+// whether or not they exist, together with what a listed link leads to. Names
+// stay visible. A command whose directory, or a granted directory, contains or
+// lies below a listed place is refused. The rules belong to files and
+// directories as they are at the start: what appears later directly in a
+// directory that leads to a listed place (HOME and its parents, for one) cannot
+// be read, and what another program renames out of such a directory keeps its
+// rule, also under a listed name. A hard link or bind mount that exists deeper
+// leads to where it points.
+//
 // The write restriction does not cover reading, the network, file metadata (mode, owner, times,
 // extended attributes, the flags of chattr), signals to the user's other
 // processes, the runner included, or a program outside the node's own processes
@@ -39,6 +50,8 @@ package confine
 type Limits struct {
 	// Writes, when set, holds the command's writes.
 	Writes *WriteLimit
+	// Credentials, when set, holds the command's reading. It needs Writes.
+	Credentials *CredentialLimit
 	// Offline takes the network away.
 	Offline bool
 }
@@ -48,6 +61,16 @@ type Limits struct {
 type WriteLimit struct {
 	Root        string
 	Directories []string
+	// Cwd is the command's directory as the preflight resolved it, when Root is
+	// another directory. Empty means Root.
+	Cwd string
+}
+
+// CredentialLimit makes the files of the fixed credential list below a HOME
+// unreadable (F3.9f, ADR-0068). The list is the package's own.
+type CredentialLimit struct {
+	// Home is the runner's HOME: absolute and leading to a directory.
+	Home string
 }
 
 // MinimumABI is the first Landlock version that also refuses to truncate a file

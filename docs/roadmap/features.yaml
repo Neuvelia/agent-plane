@@ -4286,7 +4286,7 @@ features:
     parent: F3.9
     phase: 3
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: workspace-manager
     spec: docs/features/F3.9f-check-confinement.md
     depends_on: ["F1.4b", "F3.9b"]
@@ -4294,19 +4294,26 @@ features:
       - id: F3.9f-AC1
         text: "With confinement: required the check cannot connect to the test's loopback listener; with none it can."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
       - id: F3.9f-AC2
         text: "A write outside cwd fails and the file does not exist; writes to cwd and TMPDIR work, and TMPDIR is gone after the check."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
       - id: F3.9f-AC3
         text: "Files on the credential list (for example HOME/.ssh, HOME/.netrc), the target of a linked entry and a file replaced during the check are unreadable to the check and stay unchanged outside it."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/credentials_linux_test.go::TestEveryListedEntryIsUnreadableAndItsNeighboursAreNot"
+          - "internal/adapter/confine/credentials_linux_test.go::TestLinkedEntriesCoverTheirTargets"
+          - "internal/adapter/confine/credentials_linux_test.go::TestEntriesThatAppearOrAreReplacedAfterTheStart"
+          - "internal/adapter/confine/credentials_linux_test.go::TestDirectoryThatOverlapsTheListStartsNothing"
       - id: F3.9f-AC4
         text: "A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeStartsNoCommandAndWritesNothing"
       - id: F3.9f-AC5
         text: "The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason."
         status: open

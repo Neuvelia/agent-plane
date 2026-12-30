@@ -32,7 +32,9 @@ const (
 	statusConfined = "confined\n"
 	statusExec     = "exec: "
 	statusNetwork  = "network: " // starts a refusal of the network limit
-	maxStatus      = 4096
+	// statusCredentials starts a refusal of the credential limit.
+	statusCredentials = "credentials: "
+	maxStatus         = 4096
 )
 
 // launch is the command the helper becomes. Env can hold secret values: it goes
@@ -46,8 +48,14 @@ type launch struct {
 	// Offline says that the helper was started in its own namespaces and has to
 	// prove it and give up its capabilities there.
 	Offline bool `json:"offline,omitempty"`
+	// Credentials asks for the credential list of a HOME to be unreadable.
+	Credentials *launchCredentials `json:"credentials,omitempty"`
 	// Probe asks for the proof alone: there is no command.
 	Probe bool `json:"probe,omitempty"`
+}
+
+type launchCredentials struct {
+	Home []byte `json:"home"`
 }
 
 func toBytes(texts []string) [][]byte {
@@ -69,7 +77,7 @@ func toStrings(texts [][]byte) []string {
 func (l launch) validate() error {
 	command := filepath.IsAbs(string(l.Path)) && len(l.Args) > 0
 	limited := l.Grants > 0 || l.Offline
-	if l.Grants < 0 || !limited || !command && !l.Probe || l.Probe && !l.Offline {
+	if l.Grants < 0 || !limited || l.Credentials != nil && l.Grants == 0 || !command && !l.Probe || l.Probe && !l.Offline {
 		return errors.New("incomplete launch request")
 	}
 	return nil
@@ -95,7 +103,9 @@ func parseStatus(status string) (confined bool, err error) {
 	rest, confined := strings.CutPrefix(status, statusConfined)
 	switch {
 	case strings.HasPrefix(status, statusNetwork):
-		return false, networkRefusal{reason: strings.TrimSpace(strings.TrimPrefix(status, statusNetwork))}
+		return false, networkRefusal{refusal{strings.TrimSpace(strings.TrimPrefix(status, statusNetwork))}}
+	case strings.HasPrefix(status, statusCredentials):
+		return false, credentialRefusal{refusal{strings.TrimSpace(strings.TrimPrefix(status, statusCredentials))}}
 	case !confined && status == "":
 		return false, errors.New("the confinement helper ended without an answer")
 	case !confined:
@@ -106,11 +116,21 @@ func parseStatus(status string) (confined bool, err error) {
 	return true, errors.New(strings.TrimSpace(rest))
 }
 
+// refusal is a helper that could not apply or prove one element of the limits.
+type refusal struct{ reason string }
+
+func (r refusal) Error() string { return "the confinement helper refused: " + r.reason }
+
 // networkRefusal is a helper that could not show that the command would have
 // no network. Its Network method tells the runner which permission failed.
-type networkRefusal struct{ reason string }
-
-func (r networkRefusal) Error() string { return "the confinement helper refused: " + r.reason }
+type networkRefusal struct{ refusal }
 
 // Network reports that the network limit is what could not be applied.
 func (networkRefusal) Network() bool { return true }
+
+// credentialRefusal is a helper that could not keep the credential list
+// unreadable.
+type credentialRefusal struct{ refusal }
+
+// Credentials reports that the credential limit is what could not be applied.
+func (credentialRefusal) Credentials() bool { return true }

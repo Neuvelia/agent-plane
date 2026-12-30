@@ -22,6 +22,9 @@ type Start struct{}
 // Confine always fails, so the command is never started unconfined.
 func Confine(*exec.Cmd, Limits) (*Start, error) { return nil, errUnsupported }
 
+// ProfileAvailable reports that this platform cannot hold a check.
+func ProfileAvailable(context.Context, string, string) error { return errUnsupported }
+
 // NetworkAvailable reports that this platform cannot take the network away.
 func NetworkAvailable(context.Context) error { return errUnsupported }
 
