@@ -113,8 +113,19 @@ const ADAPTER_MEANING: Record<string, AdapterMeaning> = {
   opencode: { available: 'cap.meaning.opencode.available', notConfigured: 'cap.meaning.opencode.notConfigured', foundOnPath: 'cap.meaning.opencode.foundOnPath', missing: 'cap.meaning.opencode.missing', version: 'cap.meaning.opencode.version', platform: 'cap.meaning.opencode.platform' },
 }
 
+/** The check_confinement row (F3.9f): what a protected test command gets on this computer. */
+function confinementMeaning(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey } {
+  if (t.status === 'available') return { meaning: t.reason === 'localhost_unavailable' ? 'cap.reason.localhost_unavailable' : 'cap.meaning.check_confinement.available' }
+  const still = 'cap.still.noProtected'
+  if (t.status === 'unsupported_platform') return { meaning: 'cap.meaning.check_confinement.platform', still }
+  if (t.status !== 'error') return { meaning: 'cap.meaning.unknown' }
+  const lacking = ['no_write_limit', 'no_network_limit', 'no_credential_limit'].includes(t.reason)
+  return { meaning: lacking ? (`cap.reason.${t.reason}` as MessageKey) : 'cap.meaning.check_confinement.error', still }
+}
+
 function meaningOf(t: CapabilityTool): { meaning: MessageKey; still?: MessageKey } {
   const s = t.status
+  if (t.id === 'check_confinement' && t.kind === 'tool') return confinementMeaning(t)
   if (s === 'error') return { meaning: 'cap.meaning.error', still: t.id === 'git' ? 'cap.still.shell' : t.id === 'shell' ? 'cap.still.noShell' : t.id === 'docker' ? undefined : t.kind === 'agent_cli' ? 'cap.still.cli' : 'cap.still.noDesktopAgents' }
   if (t.id === 'git' && t.kind === 'tool') {
     if (s === 'available') return { meaning: 'cap.meaning.git.available' }

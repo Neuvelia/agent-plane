@@ -194,8 +194,8 @@ do not do that. More in [docs/release.md](docs/release.md).
 tarmind graph validate PATH [--json]
 tarmind graph permissions PATH [--json]
 tarmind graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]
-tarmind run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--watch | --json]
-tarmind serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
+tarmind run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--keep-check-output] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--watch | --json]
+tarmind serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--keep-check-output] [--resumable] [--policy-mode audit|enforce] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 tarmind adapters [--json]
 tarmind runs list [--store-dir DIR] [--json]
 tarmind runs show RUN_ID [--store-dir DIR] [--json]
@@ -216,8 +216,8 @@ secrets and resume are described in [docs/cli.md](docs/cli.md).
 ## Security
 
 Tarmind runs commands and agents with your user rights. **It is not a sandbox.** `isolation: worktree`
-gives a step its own directory, not a permission boundary. The execution policy only records by default,
-and it never confines a process. Redaction covers only the values you configure. Agents send what they
+gives a step its own directory, not a permission boundary. The execution policy only records by default.
+On Linux, limits for Shell commands and test checks are opt-in and narrow. Redaction covers only the values you configure. Agents send what they
 work on to their providers. See [docs/security-model.md](docs/security-model.md) for the limits, and
 [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 

@@ -14,6 +14,15 @@ export function logArtifactsOf(list: readonly RunArtifact[], nodeId: string, att
   return list.filter((a) => a.type === 'log' && a.node_id === nodeId && (attemptId === undefined || a.attempt_id === attemptId))
 }
 
+/**
+ * The `test_output` artifacts of one step in event order (F3.5a, ADR-0099): the
+ * complete output of its test command checks. One without an attempt is of the
+ * check that ran before attempt 1.
+ */
+export function checkOutputArtifactsOf(list: readonly RunArtifact[], nodeId: string, attemptId?: string): RunArtifact[] {
+  return list.filter((a) => a.type === 'test_output' && a.node_id === nodeId && (attemptId === undefined || a.attempt_id === attemptId))
+}
+
 /** A state this build does not know (a later `expired`) reads as missing: there is nothing it can open. */
 export function stateOf(a: RunArtifact): ArtifactState {
   return a.state === 'available' || a.state === 'corrupt' ? a.state : 'missing'

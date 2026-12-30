@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
-	"path/filepath"
+	"io/fs"
+	"os"
 	"regexp"
+	"strings"
 )
 
 // Registry values the checker branches on (ADR-0038).
@@ -132,10 +135,33 @@ func (c *checker) checkADR(location, adr string) {
 		c.out.errorf(location, "decision %q must look like ADR-0001", adr)
 		return
 	}
-	found, _ := filepath.Glob(filepath.Join(c.root, "docs", "adr", match[1]+"-*.md"))
-	if len(found) == 0 {
-		c.out.errorf(location, "decision %s has no file in docs/adr", adr)
+	root, err := os.OpenRoot(c.root)
+	if err != nil {
+		c.out.errorf(location, "cannot inspect decision %s: %v", adr, err)
+		return
 	}
+	err = errors.Join(readDecision(root, match[1]), root.Close())
+	if errors.Is(err, fs.ErrNotExist) {
+		c.out.errorf(location, "decision %s has no file in docs/adr", adr)
+	} else if err != nil {
+		c.out.errorf(location, "cannot read decision %s in docs/adr: %v", adr, err)
+	}
+}
+
+func readDecision(root *os.Root, number string) error {
+	entries, err := fs.ReadDir(root.FS(), "docs/adr")
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		slug, ok := strings.CutPrefix(entry.Name(), number+"-")
+		if !ok || !entry.Type().IsRegular() || !strings.HasSuffix(slug, ".md") || slug == ".md" {
+			continue
+		}
+		_, err := readRegularFile(root, "docs/adr/"+entry.Name())
+		return err
+	}
+	return fs.ErrNotExist
 }
 
 // checkDivergence enforces ADR-0038 decision 3: a divergence is justified by
@@ -248,7 +274,8 @@ func (c *checker) checkPhases(file phasesFile) {
 	}
 	seen := map[int]bool{}
 	for _, item := range file.Phases {
-		location := fmt.Sprintf("phase %d", item.ID)
+		location := fmt.Sprintf("%s phase %d", phasesPath, item.ID)
+		checkPhaseMetadata(&c.out, location, item)
 		if seen[item.ID] {
 			c.out.errorf(location, "duplicate phase")
 		}

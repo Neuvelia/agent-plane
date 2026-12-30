@@ -2298,7 +2298,7 @@ async function secondStart(previous) {
     await page.click('[data-testid="permissions-retry"]')
     await page.waitForSelector('[data-testid="run-panel-status"][data-state="ready"]', { timeout: 15000 })
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'run-panel-title', 'Retry keeps the focus in the panel')
-    assert.match(await page.textContent('[data-testid="permissions-summary"]'), /Audit mode: nothing is blocked/)
+    assert.match(await page.textContent('[data-testid="permissions-summary"]'), /Audit mode: the step permissions block nothing/)
     await page.dblclick('[data-testid="run-panel-start"]')
     await waitRunStatus(page, 'succeeded', 20000)
     assert.equal(await runCount(), countBefore + 1, 'a double click starts one run')

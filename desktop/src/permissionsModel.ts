@@ -12,12 +12,26 @@ export interface Permission {
   applied: boolean
 }
 
+/** What the step's test command is held to (F3.9f requirement 12). */
+export interface CheckConfinement {
+  required: boolean
+  held: boolean
+  network: boolean
+  writes: boolean
+  credentials: boolean
+  localhost?: string
+  code?: string
+  message?: string
+  not_checked?: boolean
+}
+
 export interface NodePermissions {
   id: string
   type: string
   permissions: Permission[]
   secrets: string[]
   warnings?: { code: string; message: string }[]
+  check?: CheckConfinement
 }
 
 export interface PermissionsReport {
@@ -71,7 +85,7 @@ export function permissionsOutcome(status: number, body: unknown): PermissionsOu
 // The F3.9 report's word for a permission the graph says nothing about.
 export const NOT_DECLARED = 'unrestricted (not declared)'
 
-/** How many steps say something about their permissions or hold a secret or a warning. */
+/** How many steps say something about their permissions, hold a secret or a warning, or protect their test command. */
 export function declaringSteps(report: PermissionsReport): number {
-  return report.nodes.filter((n) => n.secrets.length > 0 || (n.warnings?.length ?? 0) > 0 || n.permissions.some((p) => p.request !== NOT_DECLARED)).length
+  return report.nodes.filter((n) => n.check !== undefined || n.secrets.length > 0 || (n.warnings?.length ?? 0) > 0 || n.permissions.some((p) => p.request !== NOT_DECLARED)).length
 }

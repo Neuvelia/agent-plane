@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { approvalContext } from '../approvalContext'
 import { AttemptCompare } from '../AttemptCompare'
 import { canCompare, defaultPair } from '../compare'
+import { endingRedCheck, failureSentence } from '../failureReason'
 import { useI18n } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { ActivityView, AttemptInputSummary, ChangedFiles, NodeFacts } from '../nodeDetailView'
@@ -15,7 +16,7 @@ import { SafeText } from '../safeText'
 import { clock, TYPE_KEYS, type Step } from './model'
 import { ChangedCard, CheckCard, Section, Skeleton, Tabs, type TabSpec } from './parts'
 import { Spinner } from './glyphs'
-import { FullLog } from './FullLog'
+import { CheckOutput, FullLog } from './FullLog'
 import { BaselineSection } from './BaselineSection'
 import { TierLine } from './TierLine'
 
@@ -58,6 +59,7 @@ function LogView({ runId, node, attempt, kind }: { runId?: string; node: NodeVie
         <SafeText text={text || t('node.noLog')} />
       </pre>
       {kind === 'shell' && runId !== undefined && <FullLog runId={runId} nodeId={node.id} attemptId={attempt?.id} revision={`${node.status}:${node.attempts.length}`} />}
+      {node.startedAt !== undefined && runId !== undefined && <CheckOutput runId={runId} nodeId={node.id} attemptId={attempt?.id} revision={`${node.status}:${node.attempts.length}`} />}
     </>
   )
 }
@@ -226,8 +228,12 @@ function stepText(run: RunView, step: Step, graph: GraphSummary | null): { key: 
   switch (step.status) {
     case 'succeeded':
       return { key: 'ri.node.succeeded', params: {} }
-    case 'failed':
-      return node.approval?.decision === 'rejected' ? { key: 'ri.node.rejected', params: { comment: node.approval.comment ?? '' } } : { key: 'ri.node.failed', params: { reason: node.check?.reason ?? node.failureKind ?? '' } }
+    case 'failed': {
+      if (node.approval?.decision === 'rejected') return { key: 'ri.node.rejected', params: { comment: node.approval.comment ?? '' } }
+      const sentence = failureSentence(node)
+      if (sentence) return { key: sentence, params: {} }
+      return { key: 'ri.node.failed', params: { reason: endingRedCheck(node)?.reason || (node.diagnosticCodes[0] ?? node.failureKind ?? '') } }
+    }
     case 'running':
     case 'retrying':
       return { key: 'ri.node.running', params: {} }

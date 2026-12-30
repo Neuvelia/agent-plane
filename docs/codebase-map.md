@@ -17,7 +17,7 @@ durable contract.
 | `internal/domain/secrets` | Secret reference grammar, ambient-bypass rule, redaction forms, and the `Value` type that never formats or marshals its plaintext (F3.8, ADR-0029) | `ref.go`, `value.go`, `scan.go`, `errors.go` |
 | `internal/adapter/agentctl` | F0.1a translation of agentctl YAML v1 into domain graph types: strict source parser, placeholder quote scanner, static `foreach` expansion, human nodes and import report; reads and writes text only (ADR-0069) | `mapping.go`, `scan.go`, `source.go`, `expand.go`, `splice.go` |
 | `internal/adapter/envsecrets` | The `env` secret provider: reads the runner environment behind `runtime.SecretResolver`; imported only by `cmd/tarmind` (F3.8) | `provider.go` |
-| `internal/adapter/confine` | Kernel confinement of a Shell command (F3.9b T8 and T9, ADR-0094, ADR-0096): the runner starts its own binary as a helper that applies Landlock, in new user and network namespaces for `network: off`, and becomes the command; Linux only; imported only by `cmd/tarmind` | `doc.go`, `confine_linux.go`, `helper_linux.go`, `landlock_linux.go`, `namespaces_linux.go`, `probe_linux.go`, `terminal_linux.go` |
+| `internal/adapter/confine` | Kernel confinement of a Shell command and of a `test_command` check (F3.9b T8 and T9, F3.9f, ADR-0094, ADR-0096, ADR-0068): the runner starts its own binary as a helper that applies Landlock, in new user and network namespaces for `network: off`, and becomes the command; Linux only; imported only by `cmd/tarmind` | `doc.go`, `confine_linux.go`, `helper_linux.go`, `landlock_linux.go`, `namespaces_linux.go`, `probe_linux.go`, `terminal_linux.go` |
 | `internal/adapter/secretscan` | File-only scan of named workspace files for granted secret values (F3.8 requirement 13): never follows symlinks, bounded, reports paths and secret names only; unix only; imported only by `cmd/tarmind`, which joins it with `internal/gitstate` in `secretscan.go` (C4.7b) | `scan_unix.go`, `confine_unix.go` |
 | `internal/adapter/yamlgraph` | YAML parsing of graph definitions into the domain types | `yamlgraph.go`, `dto.go` |
 | `internal/adapter/yamlgraph/edit` | The graph editor engine: in-memory, fidelity-preserving YAML operations (ADR-0020), served by the API | `apply.go`, `ops.go`, `doc.go` |
@@ -87,13 +87,13 @@ packages only):
 | `runtime` | `app/trace`, `domain/events`, `domain/graph`, `domain/run`, `domain/secrets`, `gitlocate`, `gitstate` |
 | `agent` | `domain/events`, `domain/graph`, `domain/run`, `domain/secrets`, `fields`, `runtime` |
 | `agent/codex` | `agent`, `domain/events`, `gitstate` |
-| `agent/claudecode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
+| `agent/claudecode` | `agent`, `agent/cliproc`, `domain/events`, `domain/secrets`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
 | `agent/cursor` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
 | `agent/gemini` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
 | `agent/grok` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
 | `agent/copilot` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
 | `agent/opencode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
-| `agent/cliproc` | `agent`, `proctree` (tests also import `domain/run`) |
+| `agent/cliproc` | `agent`, `domain/secrets`, `proctree` (tests also import `domain/run`) |
 | `shell` | `domain/graph`, `domain/secrets`, `fields` |
 | `gate` | `domain/events`, `domain/graph`, `domain/scope`, `fields`, `gitstate`, `runtime` |
 | `api` | `adapter/yamlgraph`, `adapter/yamlgraph/edit`, `canonpath`, `capability`, `domain/events`, `domain/graph`, `domain/run`, `fields`, `runtime`, `store` |

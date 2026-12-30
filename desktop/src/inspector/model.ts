@@ -1,3 +1,4 @@
+import { codeText, endingRedCheck, redCheck } from '../failureReason'
 import type { MessageKey } from '../i18n'
 import { attemptInRun, displayStatus, nodeView, type Attempt, type NodeStatus, type NodeView, type RunView } from '../reducer'
 import type { GraphSummary } from '../types'
@@ -134,13 +135,8 @@ export interface Verdict {
   title: { key: MessageKey; params: Record<string, string | number> }
   /** The line under the title; absent when there is nothing to add. */
   why?: { key: MessageKey; params: Record<string, string | number> }
-  /** Code shown after the why line: the last check's reason, as recorded. */
+  /** Code shown after the why line: a check's reason, a diagnostic code or the failure kind, as recorded. */
   code?: string
-}
-
-function checkOf(run: RunView, s: Step): string {
-  const n = nodeView(run, s.id)
-  return n.attempts[n.attempts.length - 1]?.check?.checkId ?? n.check?.checkId ?? ''
 }
 
 function failedVerdict(run: RunView, list: readonly Step[]): Verdict {
@@ -151,14 +147,17 @@ function failedVerdict(run: RunView, list: readonly Step[]): Verdict {
   // any attempt (its baseline is checked again) while an older run's attempts are still listed.
   const last = failed.attempts.filter((a) => a.nodeRunId === n.nodeRunId).pop()
   if (n.approval?.decision === 'rejected') return { tone: 'bad', title: { key: 'ri.verdict.rejected', params: { node: failed.id } }, why: n.approval.comment ? { key: 'ri.verdict.rejectedWhy', params: { comment: n.approval.comment } } : undefined }
-  const check = checkOf(run, failed)
+  // A loop is out of attempts for its check only when that check rejected the last one.
+  const check = redCheck(n.attempts.find((a) => a.id === last?.id)?.check)?.checkId
   if (failed.exhausted && last && check) {
     return { tone: 'bad', title: { key: 'ri.verdict.exhausted', params: { node: failed.id, check, count: last.number, max: failed.max } }, why: last.reason ? { key: 'ri.verdict.lastAttempt', params: {} } : undefined, code: last.reason }
   }
   // ADR-0042: an attempt's check that exited 126 or 127. A baseline's check_broken has no attempt.
   if (n.failureKind === 'check_broken' && last) return { tone: 'bad', title: { key: 'ri.verdict.nodeFailed', params: { node: failed.id } }, why: { key: 'ri.verdict.checkBroken', params: {} }, code: last.reason }
-  const reason = last?.reason ?? n.check?.reason ?? n.failureKind
-  return { tone: 'bad', title: { key: 'ri.verdict.nodeFailed', params: { node: failed.id } }, why: reason ? { key: 'ri.verdict.reason', params: {} } : undefined, code: reason }
+  const red = endingRedCheck(n)?.reason || undefined
+  const reason = red ?? n.diagnosticCodes[0] ?? n.failureKind
+  const sentence = red ? undefined : codeText(reason)
+  return { tone: 'bad', title: { key: 'ri.verdict.nodeFailed', params: { node: failed.id } }, why: reason ? { key: sentence ?? 'ri.verdict.reason', params: {} } : undefined, code: reason }
 }
 
 function runningVerdict(list: readonly Step[]): Verdict {

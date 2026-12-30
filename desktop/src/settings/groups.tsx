@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { CapabilityView } from '../capabilities'
+import { rowText, rowTone, statusOf, type CapabilityTool, type CapabilityView } from '../capabilities'
 import { useI18n } from '../i18n'
 import { useProfileNameField } from '../profileName'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
@@ -94,6 +94,23 @@ export function ExecutionGroup({ view, execution, ring, onRingEnd }: Ring & { vi
   )
 }
 
+const PILL: Record<string, string> = { ok: 'ok', bad: 'bad' }
+
+/** The report's answer about protected test commands; an engine that does not report it shows no row. */
+function ProtectedChecksRow({ tool }: { tool: CapabilityTool | undefined }) {
+  const { t } = useI18n()
+  if (!tool) return null
+  const r = rowText(tool)
+  const hint = r.still ? `${t(r.meaning)} ${t(r.still)}` : t(r.meaning)
+  return (
+    <Row title={'key' in r.name ? t(r.name.key) : r.name.raw} hint={hint} testId="settings-protected-checks">
+      <span className={`st-pill ${PILL[rowTone(tool)] ?? ''}`} data-testid="protected-checks-status" data-status={tool.status}>
+        {'key' in r.status ? t(r.status.key) : r.status.raw}
+      </span>
+    </Row>
+  )
+}
+
 export function EngineGroup({ view, lost, ring, onRingEnd }: Ring & { view: CapabilityView; lost: boolean }) {
   const { t } = useI18n()
   // Any HTTP answer means the engine is reachable; an unreachable engine, or the
@@ -108,6 +125,7 @@ export function EngineGroup({ view, lost, ring, onRingEnd }: Ring & { view: Capa
           {label}
         </span>
       </Row>
+      {!lost && view.state === 'loaded' && <ProtectedChecksRow tool={statusOf(view.report, 'check_confinement')} />}
       <Row title={t('settings.engine.store')} hint={t('settings.engine.storeHint')} soon testId="settings-store">
         <Button size="sm" disabled aria-label={`${t('settings.engine.showFolder')}: ${t('settings.engine.store')}`}>
           {t('settings.engine.showFolder')}

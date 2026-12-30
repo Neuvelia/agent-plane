@@ -26,7 +26,7 @@ var (
 	// toolVersionPattern keeps only the leading numbers of a version a tool
 	// printed: a suffix can be any text, such as a host name.
 	toolVersionPattern = regexp.MustCompile(`^[0-9]{1,6}(\.[0-9]{1,6}){0,2}`)
-	toolIDPattern      = regexp.MustCompile(`^[a-z][a-z-]{0,31}$`)
+	toolIDPattern      = regexp.MustCompile(`^[a-z][a-z_-]{0,31}$`)
 )
 
 // The closed sets of the capability report (ADR-0025). A test of the
@@ -38,6 +38,7 @@ var (
 	toolReasons  = []string{
 		"", "no_binary_configured", "not_executable", "probe_failed", "probe_timeout", "output_too_large",
 		"unrecognized_version", "missing_required_flags", "platform_not_supported", "developer_tools_missing", "found_on_path",
+		"no_write_limit", "no_network_limit", "no_credential_limit", "localhost_unavailable",
 	}
 	selfCheckReasons = []string{SelfCheckRunNotSucceeded, SelfCheckRetryMissing, SelfCheckInternal}
 )

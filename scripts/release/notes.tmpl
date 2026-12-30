@@ -2,33 +2,51 @@
 
 {{end}}## Download
 
-| Platform | File |
+| Platform | Command line tool |
 | --- | --- |
 | Linux, x86-64 | `tarmind-{{.Version}}-linux-amd64.tar.gz` |
 | Linux, ARM64 | `tarmind-{{.Version}}-linux-arm64.tar.gz` |
 | macOS, Apple silicon | `tarmind-{{.Version}}-darwin-arm64.tar.gz` |
 | macOS, Intel | `tarmind-{{.Version}}-darwin-amd64.tar.gz` |
 
-Check the file before you use it. In the directory with the download and `SHA256SUMS`:
+{{if .Installers}}| Platform | Desktop app |
+| --- | --- |
+{{range .Installers}}| {{.Platform}} | `{{.Name}}` |
+{{end}}
+{{end}}Check the file before you use it. In the directory with the download and `SHA256SUMS`:
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS        # Linux
 shasum -a 256 --ignore-missing -c SHA256SUMS    # macOS
 ```
 
-With the GitHub CLI you can also check that this repository's release workflow built it:
+Continue only if your exact filename shows `OK`. Replace `FILE` below with that filename
+to verify provenance with the GitHub CLI. Stop if verification fails.
 
 ```bash
 gh attestation verify FILE --repo Neuvelia/agent-plane --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml
 ```
 
-Unpack it and run `./tarmind version`. The `README` in the archive has the first steps.
+## First start
+
+For the [command line tool](https://github.com/Neuvelia/agent-plane/blob/v{{.Version}}/docs/install.md#command-line-tool),
+unpack the archive and run `./tarmind version` inside its directory. See the included `README` for macOS approval.
+{{if .Installers}}
+The [desktop app](https://github.com/Neuvelia/agent-plane/blob/v{{.Version}}/docs/install.md#desktop-app)
+includes its own engine. The installers are unsigned.
+
+- On Debian or Ubuntu, install the verified `.deb` with `sudo apt install ./FILE` and start **Tarmind**
+  from the applications menu. The package runs installation scripts as root. Keep the Chromium sandbox enabled.
+- On macOS, open the verified `.dmg`, drag **Tarmind** to Applications and open it once.
+  On macOS 15 or later, choose **Open Anyway** for Tarmind in **System Settings → Privacy & Security**
+  if blocked. On earlier versions, Control-click the app in Finder and choose **Open**.
+{{end}}
 
 ## Limits
 
 - Tarmind is not a sandbox. Commands and agents run with your user rights.
 - The files are not signed with a Developer ID and not notarized. macOS blocks a copy downloaded with a
-  browser until you approve it; the `README` in the archive says how, for this one file.
+  browser until you approve it. Approve only the verified download.
 - Steps share one workspace unless a step with a correction loop opts in to `isolation: worktree`
   (Linux and macOS; not a sandbox).
 - An interrupted run can be resumed only if it was stored for that: start it with `--resumable`, or turn on

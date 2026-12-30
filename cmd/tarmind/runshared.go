@@ -93,7 +93,7 @@ type runComposition struct {
 	policyMode  graph.PolicyMode
 	isolation   isolationFlags
 
-	recordValues, recordDiffs, keepShellLogs, resumable bool
+	recordValues, recordDiffs, keepShellLogs, keepCheckOutput, resumable bool
 }
 
 // shownReport holds the permissions report that --json carries in the document.
@@ -124,6 +124,7 @@ func (c runComposition) options(o runOutput) (runtime.Options, *shownReport, err
 	configureAttemptDiffs(c.recordDiffs, c.def, &opts)
 	announceRecordDiffs(c.recordDiffs, o.stderr)
 	announceKeepShellLogs(c.keepShellLogs, o.stderr)
+	announceKeepCheckOutput(c.keepCheckOutput, o.stderr)
 	announceResumable(c.resumable, o.stderr)
 	return opts, shown, nil
 }

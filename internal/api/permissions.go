@@ -17,7 +17,9 @@ import (
 type PermissionsPreview struct {
 	// Report is the F3.9 report, the one `graph permissions --json` prints.
 	Report permissions.Report
-	// Blockers are the policy faults the run preflight would refuse with.
+	// Blockers are the faults the run preflight would refuse with: the policy's,
+	// in enforce mode, and in any mode those of a check that cannot be held to
+	// confinement: required (F3.9f).
 	Blockers []permissions.Fault
 	// Sources names, per node and permission, where the request comes from.
 	Sources map[string]map[string]string
