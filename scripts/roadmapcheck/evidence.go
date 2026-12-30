@@ -40,7 +40,11 @@ func (c *checker) read(rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer root.Close()
+	content, err := readRegularFile(root, rel)
+	return content, errors.Join(err, root.Close())
+}
+
+func readRegularFile(root *os.Root, rel string) (string, error) {
 	info, err := root.Stat(rel)
 	if err != nil {
 		return "", err
