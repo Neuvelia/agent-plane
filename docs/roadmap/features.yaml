@@ -5444,6 +5444,7 @@ features:
         issue: 503
         evidence:
           - "desktop/e2e/netcapture.py"
+          - "desktop/e2e/test_netcapture.py::REL1-AC20"
         note: "netcapture.py around the smoke test of the linux/amd64 .deb recorded no packet outside loopback on 2026-12-29 (305 packets on loopback). Open: not in CI, not run on arm64 or macOS."
       - id: REL1-AC21
         text: "release.yml builds the desktop packages with npm ci --ignore-scripts and an unchanged lock file, and the same draft, SHA256SUMS and attestation cover them."
