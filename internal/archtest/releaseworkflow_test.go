@@ -26,12 +26,12 @@ type workflow struct {
 
 type workflowJob struct {
 	Outputs         map[string]string `yaml:"outputs"`
-	If              string         `yaml:"if"`
-	Needs           yaml.Node      `yaml:"needs"`
-	Uses            string         `yaml:"uses"`
-	Permissions     yaml.Node      `yaml:"permissions"`
-	ContinueOnError yaml.Node      `yaml:"continue-on-error"`
-	Steps           []workflowStep `yaml:"steps"`
+	If              string            `yaml:"if"`
+	Needs           yaml.Node         `yaml:"needs"`
+	Uses            string            `yaml:"uses"`
+	Permissions     yaml.Node         `yaml:"permissions"`
+	ContinueOnError yaml.Node         `yaml:"continue-on-error"`
+	Steps           []workflowStep    `yaml:"steps"`
 }
 
 type workflowStep struct {
