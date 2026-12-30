@@ -33,7 +33,7 @@ kernel and the OS.
    hex and percent-encoded forms (Base64 for all three byte alignments) as defense in depth. Empty or unredactable values fail preflight instead of being
    skipped. Redaction is described as best effort, never a guarantee.
    Amendment of 2026-12-30: a value with surrounding white space also has the forms of the value without it, when
-   that is at least 8 bytes.
+   that is at least 8 bytes. The workspace scan searches such a value without it too.
 5. **Ambient-bypass closure.** A variable backing a secret reference named through `env_allowlist`,
    `environment_refs`, `env` or `input_env` of a node not assigned it is a preflight error in every mode, including the default audit mode: a
    correctness rule, not an enforcement level.
