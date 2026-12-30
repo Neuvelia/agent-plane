@@ -4398,8 +4398,9 @@ features:
         text: "A remote endpoint without data_egress: remote ends preflight with an error; the fake server receives no request."
         status: open
         evidence:
-          - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
           - "internal/agent/model/preflight_test.go::TestPreflightChecksConsentWithoutDialing"
+          - "internal/agent/model/preflight_test.go::TestPreflightDoesNotAuthorizeChangedAddresses"
+          - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
       - id: F1.6b-AC5
         text: "A secret in the scope files with a remote endpoint stops the node before the request; the value does not reach events."
         status: open
