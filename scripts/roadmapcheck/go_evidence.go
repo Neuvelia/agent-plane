@@ -11,9 +11,7 @@ import (
 
 // Match Go's syntactic test discovery without loading or running the package.
 func hasGoTest(path, content, name string) bool {
-	suffix, ok := strings.CutPrefix(name, "Test")
-	first, _ := utf8.DecodeRuneInString(suffix)
-	if !ok || unicode.IsLower(first) || !strings.HasSuffix(path, "_test.go") {
+	if !goTestName(name) || !strings.HasSuffix(path, "_test.go") {
 		return false
 	}
 	file, err := parser.ParseFile(token.NewFileSet(), path, content, parser.SkipObjectResolution)
@@ -27,6 +25,12 @@ func hasGoTest(path, content, name string) bool {
 		}
 	}
 	return false
+}
+
+func goTestName(name string) bool {
+	suffix, ok := strings.CutPrefix(name, "Test")
+	first, _ := utf8.DecodeRuneInString(suffix)
+	return ok && !unicode.IsLower(first)
 }
 
 func testSignature(signature *ast.FuncType) bool {
