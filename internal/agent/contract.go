@@ -33,7 +33,7 @@ type CapabilityReport struct {
 }
 
 // SecretAdapter is an optional capability of an adapter that accepts a login
-// secret from secret_env (ADR-0099): it names the variables it accepts, and
+// secret from secret_env (ADR-0101): it names the variables it accepts, and
 // reads them from AgentExecutionInput.SecretEnv into the environment of its CLI
 // process and nowhere else. The answer must not depend on any value.
 type SecretAdapter interface {

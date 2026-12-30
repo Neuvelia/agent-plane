@@ -42,7 +42,8 @@ export function AdvancedSection({ entries, readOnly, edits, prefix, onSet }: Pro
               <pre className="ins-yaml mono" aria-label={t('inspector.advanced.value', { key: a.key })}>
                 {a.yaml}
               </pre>
-              {!readOnly && (
+              {/* Secret bindings are changed in the file only (F3.8 requirement 27). */}
+              {!readOnly && a.key !== 'secret_env' && (
                 <div className="row ins-row">
                   <TextCommit value="" keepDraft className="mono" placeholder={t('inspector.advanced.replace')} label={t('inspector.advanced.replaceLabel', { key: a.key })} onCommit={(s) => s !== '' && edits.apply(onSet(a.key, parseLoose(s)), where)} />
                   <Button size="sm" variant="danger" onClick={() => void edits.apply(onSet(a.key, undefined), where)} aria-label={t('inspector.advanced.removeLabel', { key: a.key })} data-testid={`advanced-remove-${a.key}`}>

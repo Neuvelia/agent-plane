@@ -372,7 +372,7 @@ success evidence. See ADR-0010 for process ownership and protocol limits.
 `adapter: claude` is an existing `adapter` value; the schema is unchanged. CLI selection requires
 `--adapter claude --claude-bin /absolute/path/to/claude`. Authentication is `ANTHROPIC_API_KEY` (ADR-0051 D6) or a
 Claude account token `CLAUDE_CODE_OAUTH_TOKEN` created with `claude setup-token` (ADR-0081), which
-must be named in `environment_refs` (and then in `--redact-env`, ADR-0058) or in `secret_env` (ADR-0099); naming both is refused, and naming the token
+must be named in `environment_refs` (and then in `--redact-env`, ADR-0058) or in `secret_env` (ADR-0101); naming both is refused, and naming the token
 replaces `--bare` with `--setting-sources ""`. Until the spike verifies that flag, a node naming the token fails
 with `claude_environment` when its workspace has `.claude/settings.json` or `.claude/settings.local.json`, or when
 the token is set but empty (ADR-0081 D6). No ambient environment is forwarded. Bash is disabled
@@ -393,7 +393,7 @@ NOT RUN. See [examples/claude-agent.yaml](examples/claude-agent.yaml), the bundl
 
 `adapter: cursor-agent` is an existing `adapter` value; the schema is unchanged. CLI selection requires
 `--adapter cursor-agent --cursor-agent-bin /absolute/path/to/cursor-agent` (the binary may be `agent`).
-Authentication is `CURSOR_API_KEY`, which must be named in `environment_refs` (ADR-0053 D5) or `secret_env` (ADR-0099); no ambient
+Authentication is `CURSOR_API_KEY`, which must be named in `environment_refs` (ADR-0053 D5) or `secret_env` (ADR-0101); no ambient
 environment is forwarded. Shell and MCP are denied in v1: the adapter writes a private permission file that
 allows only Read and Write. A workspace holding `.cursor/cli.json`, `.cursor/mcp.json`,
 `.cursor/hooks.json`, `.cursor/sandbox.json`, `.claude/settings.json` or `.claude/settings.local.json` fails with
@@ -413,7 +413,7 @@ is an unconfirmed assumption until the spike (`validation/F1.2d-cursor-cli-spike
 
 `adapter: gemini` is an existing `adapter` value; the schema is unchanged. CLI selection requires
 `--adapter gemini --gemini-bin /absolute/path/to/gemini`. Authentication is `GEMINI_API_KEY`, which must be named in
-`environment_refs` (ADR-0054 D3) or `secret_env` (ADR-0099); no ambient environment is forwarded. Shell and MCP are off in v1: the adapter writes a
+`environment_refs` (ADR-0054 D3) or `secret_env` (ADR-0101); no ambient environment is forwarded. Shell and MCP are off in v1: the adapter writes a
 private system settings file that allows only file tools. A workspace holding `.gemini/settings.json`, `.gemini/extensions`,
 `.gemini/commands`, `.gemini/policies`, `.gemini/.env` or `.env` fails with `gemini_workspace_config`. The final assistant
 message must be exactly one JSON object `{summary, artifacts}`. Changed files come from Git with `observed` provenance, as
@@ -432,7 +432,7 @@ for Codex. The protocol is an unconfirmed assumption until the spike (`validatio
 
 `adapter: grok` is an existing `adapter` value; the schema is unchanged. CLI selection requires
 `--adapter grok --grok-bin /absolute/path/to/grok`. Authentication is `XAI_API_KEY`, which must be named in
-`environment_refs` (ADR-0055 D3; when set, also in `--redact-env`, ADR-0058) or `secret_env` (ADR-0099); no ambient environment is forwarded, and `HOME`,
+`environment_refs` (ADR-0055 D3; when set, also in `--redact-env`, ADR-0058) or `secret_env` (ADR-0101); no ambient environment is forwarded, and `HOME`,
 `GROK_HOME`, `GROK_CONFIG_DIR` and the `GROK_CLAUDE_*_ENABLED` / `GROK_CURSOR_*_ENABLED` switches the adapter sets to
 `false` are reserved. Only file tools are allowed (`Read`, `Edit`, `Write`, `Glob`, `Grep`);
 any other tool fails the run with `grok_permissions`. A `.grok`, `.env`, `.mcp.json`, `.claude/settings.json`,
@@ -454,7 +454,7 @@ Changed files come from Git with `observed` provenance. The protocol is an uncon
 `adapter: copilot` is a value of the existing `adapter` field; the schema is unchanged. CLI selection requires
 `--adapter copilot --copilot-bin /absolute/path/to/copilot`. Authentication is a fine-grained personal access token with
 only the "Copilot Requests" permission in `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`), which must be named in `environment_refs`
-(ADR-0056 D2; when set, also in `--redact-env`, ADR-0058) or `secret_env` (ADR-0099); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
+(ADR-0056 D2; when set, also in `--redact-env`, ADR-0058) or `secret_env` (ADR-0101); no ambient environment is forwarded, and `COPILOT_ALLOW_ALL` may not be named. The shell tool, the built-in
 GitHub MCP server and every other tool outside the file-tool allowlist are denied in v1. A workspace holding `.github/agents`,
 `.claude/agents`, `.github/hooks`, `.copilot`, `.mcp.json`, `.vscode/mcp.json`, `.github/mcp.json`,
 `.github/copilot/settings.json`, `.github/copilot/settings.local.json`, `.claude/settings.json` or
@@ -478,7 +478,7 @@ run; both are NOT RUN. See [examples/copilot-cli-agent.yaml](examples/copilot-cl
 `--adapter opencode --opencode-bin /absolute/path/to/opencode --opencode-model PROVIDER/MODEL`
 (ADR-0058 refuses a set `environment_refs` variable `--redact-env` does not name): one model per run, from the
 command line (ADR-0057 D2); the graph has no model field. Authentication is the provider key (for example
-`ANTHROPIC_API_KEY`) named in `environment_refs` (D4) or `secret_env` (ADR-0099); no ambient environment is forwarded, and `HOME`, `OPENCODE_*` and
+`ANTHROPIC_API_KEY`) named in `environment_refs` (D4) or `secret_env` (ADR-0101); no ambient environment is forwarded, and `HOME`, `OPENCODE_*` and
 `XDG_*` may not be named. Shell, web fetch, subagents, MCP and plugins are off in v1: the adapter writes a private
 `OPENCODE_CONFIG` that allows only edits. A workspace holding `opencode.json`, `opencode.jsonc`, `.opencode` or `.env`, or
 a parent directory holding `opencode.json`, `opencode.jsonc` or `.opencode`, fails with `opencode_config`. The last step's
@@ -750,12 +750,12 @@ secrets:
   node's `env`, `env_allowlist`, `input_env` or `environment_refs`, compared
   case-insensitively) and `E_SECRET_ENV_NODE_TYPE` (Gate, Human or a loop's embedded
   Gate).
-- Shell and Agent nodes may have `secret_env` (ADR-0099). An Agent node's secret
+- Shell and Agent nodes may have `secret_env` (ADR-0101). An Agent node's secret
   can only be the login key of its own program, under a variable its adapter
   accepts: `claude` accepts `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`,
   `cursor-agent` `CURSOR_API_KEY`, `gemini` `GEMINI_API_KEY`, `grok`
   `XAI_API_KEY`, `copilot` `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`, `opencode` only the
-  key variable of the provider of `--opencode-model` (ADR-0099 decision 1; none
+  key variable of the provider of `--opencode-model` (ADR-0101 decision 1; none
   without a model), and `codex` none. Which variables are accepted is not part of
   graph validation: the run refuses any other before a secret is read
   (`secret_delivery_unsupported`). In a loop with tiers each variable must be
@@ -795,11 +795,11 @@ secrets:
   applies to it as said above) and the approval context of a human node. Graph input
   bindings, graph outputs, Gate bindings and loop feedback do not carry one
   node's output into another node's Agent input.
-- The Shell executor accepts `secret_env` and publishes its field descriptor
-  (`shell.config.secret_env`) to the editor, so a valid graph passes
+- The Shell and Agent executors accept `secret_env` and publish its field descriptor
+  (`shell.config.secret_env`, `agent.config.secret_env`) to the editor, so a valid graph passes
   `graph validate`. At run time the runner resolves each assigned secret once,
-  before `run_started`, and adds it to the child environment of the node that is
-  assigned it and no other node, never to a loop's embedded Gate. Resolution
+  before `run_started` (a resume resolves it again), and adds it to the environment of the process of the node
+  that is assigned it and no other node, never to a loop's embedded Gate. Resolution
   failures stop the run before any event as preflight errors that name the
   secret and the node, never the variable behind the reference or a value:
   `secret_unresolved`, `secret_empty`, `secret_provider_unavailable`,
@@ -807,14 +807,14 @@ secrets:
   `secret_delivery_unsupported`, `secret_value_in_graph` and `secret_value_in_input`. Every resolved value, with its hex,
   percent-encoded and Base64 forms, is redacted in events, results and CLI/API
   output. Redaction is best effort: a child that transforms its own secret
-  defeats it, and a granted process can read, store or send the value. After a
+  is not covered, and a granted process can read, store or send the value. After a
   granted node ends, a scan of its changed files records a `secret_in_workspace`
-  Check Result; it detects after the fact, does not prevent, and does not fail
-  the node. A graph or `--input` that contains the resolved value of an assigned
-  secret fails preflight (`secret_value_in_graph`, `secret_value_in_input`)
+  Check Result; it detects after the fact and does not prevent. In audit mode it changes no outcome; in enforce
+  mode a finding blocks the node (`policy_blocked`). A graph or `--input` that contains the resolved value of an
+  assigned secret fails preflight (`secret_value_in_graph`, `secret_value_in_input`)
   before the graph is stored; a secret that is declared but assigned to no node
-  is not resolved and so is not checked. Agent
-  nodes cannot be granted secrets, and policy denial is F3.9.
+  is not resolved and so is not checked. How to give an agent its key, and what is and is not protected:
+  [CLI, "Give an agent its key"](cli.md#give-an-agent-its-key).
 
 ## Execution policy (F3.9a T1, ADR-0029)
 

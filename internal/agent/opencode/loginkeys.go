@@ -6,7 +6,7 @@ import "strings"
 const zhipuKey = "ZHIPU_API_KEY"
 
 // documentedKeys lists the providers whose documented key variable differs from
-// the derived PROVIDER_API_KEY, or that get none from secret_env (ADR-0099).
+// the derived PROVIDER_API_KEY, or that get none from secret_env (ADR-0101).
 //
 // Source, read on 2026-12-30: the env lists of the Models.dev provider catalogue
 // that OpenCode takes its providers from, one

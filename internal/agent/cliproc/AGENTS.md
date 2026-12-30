@@ -16,7 +16,7 @@ without importing another adapter (R2).
 | Fail-closed behavior on platforms other than Darwin, Linux and Windows | `process_other.go` |
 | `Spec`, `Stage`, classified `Error` | `run.go` |
 | `RunDiagnosed`: run and map a classified failure through the adapter's `fail` with its termination record (#273) | `diagnose.go` |
-| The graph-decided child variables: `environment_refs` read from the runner, then the granted `secret_env` values; reserved names, reserved prefixes and repeated names are refused (`Environment`, `Value`, ADR-0099; used by every CLI adapter except `codex`) | `environment.go` |
+| The graph-decided child variables: `environment_refs` read from the runner, then the granted `secret_env` values; reserved names, reserved prefixes and repeated names are refused (`Environment`, `Value`, ADR-0101; used by every CLI adapter except `codex`) | `environment.go` |
 | Private HOME/config directory (create 0700 outside the workspace, remove, `DirVars`) | `privatedir.go` |
 | Bounded capture buffer | `buffer.go` |
 | Real user home and the CLI's user-level entries skipped there by a workspace-configuration ancestor walk (owner decision A) | `userhome.go` |
