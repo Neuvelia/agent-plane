@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -110,7 +111,15 @@ func decodeStrict(root, rel string, target any) error {
 	if err := decoder.Decode(target); err != nil {
 		return fmt.Errorf("parse %s: %w", rel, err)
 	}
-	return nil
+	var extra yaml.Node
+	switch err := decoder.Decode(&extra); err {
+	case io.EOF:
+		return nil
+	case nil:
+		return fmt.Errorf("parse %s: expected exactly one YAML document", rel)
+	default:
+		return fmt.Errorf("parse %s: %w", rel, err)
+	}
 }
 
 func loadRegistry(root string) (registry, phasesFile, error) {
