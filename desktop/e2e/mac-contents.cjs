@@ -31,6 +31,7 @@ async function withMacApp(dmgPath, callback) {
     } finally {
       execFileSync('hdiutil', ['detach', mount])
     }
+    checkBundlePaths(app)
     return await callback(app)
   } finally {
     fs.rmSync(app, { recursive: true, force: true })
@@ -42,8 +43,30 @@ async function withMacApp(dmgPath, callback) {
 // Compare both distributions again when upgrading Electron.
 const chromiumDigest = 'c53638bf45845d195cc3db2c21163eb4b515e7c8e4dd2d3637881d4be235f1b8'
 
+const licenses = ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'LICENSE.electron.txt']
+
+// Validate parents first. lstat on a leaf alone still follows directory
+// links. Electron frameworks elsewhere in the bundle legitimately use links.
+function checkBundlePaths(app) {
+  assert.equal(fs.realpathSync(path.dirname(app)), path.dirname(app), 'expected a canonical parent for the app')
+  const contents = path.join(app, 'Contents')
+  const resources = path.join(contents, 'Resources')
+  const mac = path.join(contents, 'MacOS')
+  const bin = path.join(resources, 'bin')
+  for (const directory of [app, contents, mac, resources, bin]) {
+    assert.ok(fs.lstatSync(directory).isDirectory(), `expected a directory inside the app: ${directory}`)
+  }
+  const files = [
+    path.join(contents, 'Info.plist'), path.join(mac, 'Tarmind'), path.join(bin, 'tarmind'),
+    ...[...licenses, 'LICENSES.chromium.html', 'app.asar'].map((name) => path.join(resources, name)),
+  ]
+  for (const file of files) {
+    assert.ok(fs.lstatSync(file).isFile(), `expected a regular file inside the app: ${file}`)
+  }
+}
+
 function checkLicenses(resources, expectedDigest = chromiumDigest) {
-  for (const name of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'LICENSE.electron.txt']) {
+  for (const name of licenses) {
     const source = name === 'LICENSE.electron.txt' ? path.join(repo, 'desktop/node_modules/electron/LICENSE') : path.join(repo, name)
     const bundled = fs.readFileSync(path.join(resources, name))
     assert.ok(bundled.equals(fs.readFileSync(source)), `${name} differs from ${source}`)
@@ -74,9 +97,9 @@ async function checkMacApp(app, dmgPath, tools = { run, checkSidecarVersion }) {
   const contents = path.join(app, 'Contents')
   const resources = path.join(contents, 'Resources')
   const sidecar = path.join(resources, 'bin', 'tarmind')
+  checkBundlePaths(app)
   tools.run('codesign', ['--verify', '--deep', '--strict', app])
   for (const binary of [path.join(contents, 'MacOS', 'Tarmind'), sidecar]) {
-    assert.ok(fs.lstatSync(binary).isFile() && fs.realpathSync(binary) === binary, `expected a regular file inside the app: ${binary}`)
     fs.accessSync(binary, fs.constants.X_OK)
     const actual = tools.run('lipo', ['-archs', binary])
     assert.equal(actual, arch === 'x64' ? 'x86_64' : 'arm64', `${binary} is ${actual}, the DMG is for ${arch}`)

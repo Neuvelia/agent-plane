@@ -1010,6 +1010,9 @@ features:
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeRules"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeChecksUseExistingCanonicalAncestors"
       - "internal/worktree/root_windows_test.go::TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers"
+      - "internal/worktree/symlinks_test.go::TestWindowsSymlinkConfigUsesControlledGitAndBaseModes"
+      - "internal/worktree/symlinks_test.go::TestPreflightChecksSymlinkSupportOnlyOnWindows"
+      - "internal/worktree/symlinks_windows_test.go::TestCreateRefusesDisabledSymlinksInLinkedWorktree"
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024
@@ -4424,7 +4427,10 @@ features:
         text: "A remote endpoint without data_egress: remote ends preflight with an error; the fake server receives no request."
         status: open
         evidence:
+          - "internal/agent/model/preflight_test.go::TestPreflightChecksConsentWithoutDialing"
+          - "internal/agent/model/preflight_test.go::TestPreflightDoesNotAuthorizeChangedAddresses"
           - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
+          - "internal/agent/model/adapter_test.go::TestAdapterRefusesRemoteWithoutConsent"
       - id: F1.6b-AC5
         text: "A secret in the scope files with a remote endpoint stops the node before the request; the value does not reach events."
         status: open
@@ -4440,6 +4446,8 @@ features:
         status: open
         evidence:
           - "internal/agent/model/endpoint_test.go::TestFormattingShowsNeitherURLNorKey"
+          - "internal/agent/model/registry_test.go::TestEndpointAssignmentErrorsHideArguments"
+          - "internal/agent/model/endpoint_keys_test.go::TestEndpointKeyDiagnosticsHideReferences"
       - id: F1.6b-AC8
         text: "Graphs without loop.tiers keep their semantic hash and F1.6 behaviour."
         status: met
@@ -4451,7 +4459,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0066 accepted by the owner on 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers over the existing adapters and tier fields in attempt_started (event schema 22); AC1 stays open because its text requires a tier `model`, and the evidence shows only a ladder over fake adapters. No `model` adapter, endpoints, egress, usage or new Check Result kinds; egress consent is per node (F1.6b-Q1 = A, 2026-12-22), so parts B/C are unblocked as far as decisions go. The desktop run inspector shows the tier, adapter and escalation reason of the selected attempt (desktop/test/attempt-tier.test.tsx). summary.json names the accepted tier of each succeeded tiered node (accepted_tiers, 2026-12-30, derived from the log; not in the API or runs show); no criterion covers it, and AC7 stays open. Slice 2 (2026-12-23): a parser and applier of SEARCH/REPLACE responses in internal/agent/model, not yet wired anywhere; AC3 stays open because it also requires a red Check Result and feedback. Slice 3 (2026-12-23): the prompt, the egress control (consent and secret scan) and the HTTP client in internal/agent/model, still not wired (no graph, flag or command makes a request); the evidence for AC4-AC7 is only the library part, so the criteria stay open until wiring."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0066 accepted by the owner on 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers over the existing adapters and tier fields in attempt_started (event schema 22); AC1 stays open because its text requires a tier `model`, and the evidence shows only a ladder over fake adapters. No `model` adapter, endpoints, egress, usage or new Check Result kinds; egress consent is per node (F1.6b-Q1 = A, 2026-12-22), so parts B/C are unblocked as far as decisions go. The desktop run inspector shows the tier, adapter and escalation reason of the selected attempt (desktop/test/attempt-tier.test.tsx). summary.json names the accepted tier of each succeeded tiered node (accepted_tiers, 2026-12-30, derived from the log; not in the API or runs show); no criterion covers it, and AC7 stays open. Slice 2 (2026-12-23): a parser and applier of SEARCH/REPLACE responses in internal/agent/model, not yet wired anywhere; AC3 stays open because it also requires a red Check Result and feedback. Slice 3 (2026-12-23): the prompt, the egress control (consent and secret scan) and the HTTP client in internal/agent/model, still not wired (no graph, flag or command makes a request); the evidence for AC4-AC7 is only the library part, so the criteria stay open until wiring. Slice 5 joins the client and applier in a private adapter. No registration or product caller."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived
@@ -5383,7 +5391,7 @@ features:
           - "scripts/versionstamp/main_test.go::TestSourceDateEpochReplacesTheCommitDate"
           - "scripts/versionstamp/main_test.go::TestChangedWorkTreeIsMarkedDirty"
           - "desktop/test/sidecar.test.ts::REL1-AC10"
-        note: "One item of #503 (requirement 2). make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
+        note: "One item of #503 (requirement 2). The CLI archive smoke test also compares the full stamp including the UTC committer date. make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
       - id: REL1-AC11
         text: "A release tag that is not v plus a semantic version without build metadata is refused before anything is built; a pre-release version is recognised as one."
         status: met
@@ -5395,9 +5403,11 @@ features:
         text: "make release-archives builds one .tar.gz each for linux and darwin on amd64 and arm64, holding exactly tarmind, LICENSE, NOTICE, THIRD_PARTY_NOTICES and README; the binary is static on Linux, built for its target, and prints the tag's version, the commit and its date; SHA256SUMS covers every archive and sha256sum -c accepts it."
         status: met
         evidence:
+          - "scripts/release/smoke_legal_test.go::TestSmokeRejectsChangedLegalText"
           - "scripts/release/smoke_archive_test.go::TestSmokeRejectsUnexpectedArchiveMembers"
           - "scripts/release/build_test.go::TestReleaseBuild"
           - "scripts/release/smoke_checksum_test.go::TestSmokeRequiresHostChecksum"
+          - "scripts/release/smoke_checksum_test.go::TestSmokeRejectsMissingPlatformChecksum"
         note: "The test builds all four archives and runs scripts/release/smoke.sh on the one of its own platform. The others are inspected, not run; release.yml runs them on four runners, which needs a tag (REL1-AC15)."
       - id: REL1-AC13
         text: "Building one commit in two different directories gives byte-identical archives and SHA256SUMS; a changed work tree is refused, and files that Git does not show as changed do not reach the archives."
@@ -5426,6 +5436,9 @@ features:
         text: "A pushed tag has produced a draft release with the archives, SHA256SUMS and a provenance attestation that gh attestation verify accepts, with the smoke test green on linux and macOS, amd64 and arm64."
         status: open
         issue: 503
+        evidence:
+          - "internal/archtest/release_attestation_test.go::TestReleaseChecksEveryAttestedFile"
+        note: "The verification script runs against a stand-in for gh in tests. A real tag, draft and downloaded files are still needed."
       - id: REL1-AC16
         text: "A shipped npm package, Go module or font without an accepted license fails a test, shown with a fixture, and THIRD_PARTY_NOTICES holds the full text of the Apache License 2.0."
         status: met
@@ -5439,6 +5452,7 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC17"
           - "desktop/test/package-linux.test.ts::REL1-AC17"
+          - "desktop/e2e/package-rules.cjs::debViolations"
           - "desktop/test/package-mac.test.ts::REL1-AC17"
           - "desktop/e2e/mac-contents.cjs"
         note: "Linux half built locally on 2026-12-29 (amd64 native, arm64 cross-built, not run): make desktop-package-linux, version from TAG when set. macOS builds target Intel and Apple silicon. Both DMGs passed local checks with TAG=v0.1.0-alpha.1 on Apple silicon (Intel via Rosetta). No release run has built any package."
@@ -5450,6 +5464,7 @@ features:
           - "desktop/test/package-config.test.ts::REL1-AC18"
           - "desktop/test/package-linux.test.ts::REL1-AC18"
           - "desktop/test/package-mac.test.ts::REL1-AC18"
+          - "desktop/e2e/mac-contents.cjs::checkBundlePaths"
           - "desktop/e2e/mac-contents.cjs"
         note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb (license files, modes, owners, listed paths, reviewed scripts and AppArmor profile); it passed on the four Linux packages built locally. mac-contents.cjs passed on both DMGs and runs in advisory macOS CI. The AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098). Owner, 2026-12-30: the first alpha publishes only the .deb, so no AppImage is published."
       - id: REL1-AC19
@@ -5492,12 +5507,18 @@ features:
         status: open
         issue: 503
         evidence:
+          - "scripts/release/manifest_lf_test.go::TestDesktopNotesRequireFinalLF"
           - "scripts/release/inventory_test.go::TestDesktopNotesRefuseUnexpectedEntries"
           - "docs/install.md::Install Tarmind"
+          - "scripts/release/notes_platform_test.go::TestReleaseNotesWindows"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
+          - "scripts/release/notes_unsigned_test.go::TestReleaseNotesUnsigned"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
+          - "scripts/release/notes_architecture_test.go::TestReleaseNotesArchitecture"
           - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
+          - "scripts/release/notes_versions_test.go::TestReleaseNotesVersions"
           - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
+          - "scripts/release/notes_availability_test.go::TestReleaseNotesAvailability"
           - "scripts/release/notes_test.go::TestDesktopNotesRequireVerifiedFiles"
           - "scripts/release/notes_test.go::TestDesktopNotesRefusePartialInventory"
           - "scripts/release/notes_verify_test.go::TestReleaseNotesVerificationLink"

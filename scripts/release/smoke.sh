@@ -2,13 +2,13 @@
 # Checks the release archive of this machine's platform as a user would: the
 # checksums, the contents, the version, and three commands (REL1, "Fifth step").
 #
-#   scripts/release/smoke.sh DIRECTORY TAG COMMIT
+#   scripts/release/smoke.sh DIRECTORY TAG COMMIT [UTC_DATE]
 #
 # DIRECTORY holds the archives and SHA256SUMS. It needs no Go.
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-  echo "usage: smoke.sh DIRECTORY TAG COMMIT" >&2
+if [[ $# -lt 3 || $# -gt 4 ]]; then
+  echo "usage: smoke.sh DIRECTORY TAG COMMIT [UTC_DATE]" >&2
   exit 2
 fi
 directory="$1"
@@ -37,7 +37,7 @@ name="tarmind-$version-$os-$arch"
 # Check only canonical release basenames before opening any listed file.
 # Recreate the manifest byte for byte: both checksum tools tolerate junk in -c mode.
 rebuild_manifest() {
-  local line file seen=" "
+  local line file seen=" " count=0
   [[ "$version" =~ ^[0-9A-Za-z.-]+$ ]] || return 1
   while IFS= read -r line; do
     file="${line:66}"
@@ -48,12 +48,14 @@ rebuild_manifest() {
     esac
     [[ "$seen" != *" $file "* && -f "$file" && ! -L "$file" ]] || return 1
     seen+="$file "
+    count=$((count + 1))
     "${verify[@]}" "$file" || return 1
   done < SHA256SUMS
-  [[ "$seen" == *" $name.tar.gz "* ]]
+  # The allowlist has four names and duplicates have already been refused.
+  [[ "$count" == 4 ]]
 }
 if ! (cd "$directory" && [[ -f SHA256SUMS && ! -L SHA256SUMS ]] && rebuild_manifest | cmp -s - SHA256SUMS); then
-  echo "smoke: invalid SHA256SUMS or checksum mismatch (expected $name.tar.gz)" >&2
+  echo "smoke: invalid SHA256SUMS or checksum mismatch (expected all four CLI archives)" >&2
   exit 1
 fi
 work="$(mktemp -d)"
@@ -73,6 +75,16 @@ fi
 rm "$work/paths" "$work/types"
 tar -xzf "$archive" -C "$work"
 
+# CI checks out the tag. A correct filename and checksum alone cannot show
+# whether the build included that tag's legal text.
+source_root="$(cd "$graphs/../../.." && pwd)"
+for file in LICENSE NOTICE THIRD_PARTY_NOTICES; do
+  if ! cmp -s "$source_root/$file" "$work/$name/$file"; then
+    echo "smoke: $file differs from the release checkout" >&2
+    exit 1
+  fi
+done
+
 expect() {
   if [[ "$2" != "$3" ]]; then
     printf 'smoke: %s:\n%s\nwant:\n%s\n' "$1" "$2" "$3" >&2
@@ -82,11 +94,18 @@ expect() {
 expect "files in the archive" "$(cd "$work" && find . -type f | LC_ALL=C sort)" \
   "$(printf './%s\n' "$name/LICENSE" "$name/NOTICE" "$name/README" "$name/THIRD_PARTY_NOTICES" "$name/tarmind")"
 
+# Use the commit timestamp in UTC even for a tag pointing at a commit made
+# in another zone. Local verification of an exported build may supply the date.
+expected_date="${4-}"
+if [[ -z "$expected_date" ]]; then
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "smoke: expected a full commit ID" >&2; exit 1; }
+  expected_date="$(TZ=UTC git --no-replace-objects -C "$graphs" show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$commit")"
+fi
 tarmind="$work/$name/tarmind"
 cd "$work" # nothing below may depend on the repository
 reported="$("$tarmind" version)"
 printf '%s\n' "$reported"
-expect "version and commit" "$(sed -n 1,2p <<<"$reported")" "$version"$'\n'"commit: $commit"
+expect "version, commit and date" "$reported" "$version"$'\n'"commit: $commit"$'\n'"date: $expected_date"
 
 "$tarmind" graph validate "$graphs/smoke.yaml"
 output="$("$tarmind" run "$graphs/smoke.yaml")"
