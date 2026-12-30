@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/Neuvelia/tarmind/internal/yamlguard"
 )
 
 // MaxSourceBytes bounds an agentctl v1 source.
@@ -28,6 +30,10 @@ type entry struct {
 func readDocument(data []byte, report *Report) *yaml.Node {
 	if len(data) > MaxSourceBytes {
 		report.refuse("source", "the source is larger than "+strconv.Itoa(MaxSourceBytes)+" bytes", "")
+		return nil
+	}
+	if err := yamlguard.CheckDirectives(data); err != nil {
+		report.refuse("source", err.Error(), "")
 		return nil
 	}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
