@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -112,10 +113,10 @@ func decodeStrict(root, rel string, target any) error {
 		return fmt.Errorf("parse %s: %w", rel, err)
 	}
 	var extra yaml.Node
-	switch err := decoder.Decode(&extra); err {
-	case io.EOF:
+	switch err := decoder.Decode(&extra); {
+	case errors.Is(err, io.EOF):
 		return nil
-	case nil:
+	case err == nil:
 		return fmt.Errorf("parse %s: expected exactly one YAML document", rel)
 	default:
 		return fmt.Errorf("parse %s: %w", rel, err)
