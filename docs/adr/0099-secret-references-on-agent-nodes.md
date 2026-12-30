@@ -66,9 +66,10 @@ In the desktop app the first point is already covered by F2.14. The gain is real
    `cursor`, `gemini`, `codex`, a name the adapter reserves and a run without a model take none.
 
    In a loop with tiers, OpenCode gets a variable that is also another program's login name only when it is the
-   documented key of its own model's provider: `ANTHROPIC_API_KEY` for `anthropic`, `XAI_API_KEY` for `xai`,
-   `GEMINI_API_KEY` for `google`. That attempt signs in to that provider with it, so it is the login of the OpenCode
+   documented key of its own model's provider: `ANTHROPIC_API_KEY` for `anthropic`, `XAI_API_KEY` for `xai`. That attempt signs in to that provider with it, so it is the login of the OpenCode
    run itself, and owner decision 2 holds. With any other provider, the OpenCode attempt gets none of those names.
+   Each provider has one variable, so an attempt never holds two keys: `google` takes `GOOGLE_GENERATIVE_AI_API_KEY`,
+   not the `GEMINI_API_KEY` of the Gemini CLI.
 
 2. **Refused before anything is read.** A name the adapter does not accept, and an adapter that declares none, fail
    preflight with the existing `secret_delivery_unsupported`. `graph validate` knows no adapter and does not report

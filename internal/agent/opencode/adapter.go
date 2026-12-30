@@ -10,7 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/agent"
@@ -59,7 +58,7 @@ func (Adapter) ID() agent.AdapterID { return adapterID }
 // AcceptsSecret reports whether secret_env may set variable (ADR-0099): the key
 // variable of the provider of Model, unless the adapter owns the name.
 func (a Adapter) AcceptsSecret(variable string) bool {
-	return slices.Contains(loginVariables(a.Model), variable) && environmentRules().Settable(variable)
+	return variable != "" && variable == loginVariable(a.Model) && environmentRules().Settable(variable)
 }
 
 // Error retains a cause for programmatic inspection but prints only a safe message.

@@ -147,8 +147,8 @@ the key variable of the provider of `--opencode-model` (the part before the firs
 variable fails the run before it starts; the refusal does not list the accepted name.
 
 The `opencode` variable is the provider name in upper case, `-` as `_`, plus `_API_KEY` (`openrouter/...` takes
-`OPENROUTER_API_KEY`). The exceptions: `google` takes `GOOGLE_GENERATIVE_AI_API_KEY`, `GOOGLE_API_KEY` or
-`GEMINI_API_KEY`; `alibaba` and `alibaba-cn` `DASHSCOPE_API_KEY`; `amazon-bedrock` `AWS_BEARER_TOKEN_BEDROCK`;
+`OPENROUTER_API_KEY`). The exceptions: `google` takes `GOOGLE_GENERATIVE_AI_API_KEY`;
+`alibaba` and `alibaba-cn` `DASHSCOPE_API_KEY`; `amazon-bedrock` `AWS_BEARER_TOKEN_BEDROCK`;
 `cloudflare-ai-gateway` `CLOUDFLARE_API_TOKEN`; `cloudflare-workers-ai` `CLOUDFLARE_API_KEY`; `fireworks-ai`
 `FIREWORKS_API_KEY`; `huggingface` `HF_TOKEN`; `minimax-cn` and `minimax-coding-plan` `MINIMAX_API_KEY`;
 `moonshotai` and `moonshotai-cn` `MOONSHOT_API_KEY`; `togetherai` `TOGETHER_API_KEY`; `vercel` `AI_GATEWAY_API_KEY`;
