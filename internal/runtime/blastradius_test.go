@@ -104,6 +104,7 @@ func TestBlastNodeReadsNamesNeverValues(t *testing.T) {
 		"deploy": {Type: "shell", Config: graph.NodeConfig{"secret_env": map[string]any{"GH_TOKEN": "gh_token"}}},
 		"edit":   {Type: "agent", Config: graph.NodeConfig{"allowed_paths": []any{"src/**"}, "environment_refs": []any{"OPENAI_API_KEY"}}},
 		"tests":  {Type: "gate", Config: graph.NodeConfig{"kind": "test_command"}},
+		"login":  {Type: "agent", Config: graph.NodeConfig{"secret_env": map[string]any{"LOGIN_KEY": "login"}}},
 		"diff":   {Type: "gate", Config: graph.NodeConfig{"kind": "command"}},
 	})
 	machine := &runMachine{definition: d}
@@ -113,6 +114,9 @@ func TestBlastNodeReadsNamesNeverValues(t *testing.T) {
 	}
 	if !reflect.DeepEqual(agent.AllowedPaths, []string{"src/**"}) || !reflect.DeepEqual(agent.EnvironmentRefs, []string{"OPENAI_API_KEY"}) || agent.Isolation != blastradius.IsolationShared {
 		t.Fatalf("agent facts = %+v", agent)
+	}
+	if got := machine.blastNode("login").SecretEnv; !reflect.DeepEqual(got, []string{"LOGIN_KEY"}) {
+		t.Fatalf("agent secret_env = %v", got)
 	}
 	if machine.blastNode("tests").Kind != blastradius.KindCommandGate || machine.blastNode("diff").Kind != blastradius.KindReadOnlyGate {
 		t.Fatal("a test_command Gate runs a command; other Gate kinds are read-only")

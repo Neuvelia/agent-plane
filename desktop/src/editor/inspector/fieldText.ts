@@ -31,6 +31,7 @@ const en: Record<string, FieldText> = {
   'agent.config.context_refs': { label: 'Context references', help: 'References the agent receives as context.' },
   'agent.config.context_refs.item': { label: 'Reference', help: 'One context reference.' },
   'agent.config.environment_refs': { label: 'Environment references', help: `Names of environment entries the agent may use. ${ENV_WARNING}` },
+  'agent.config.secret_env': { label: 'Secrets as environment', help: "Maps the login variable of the agent program to the NAME of a secret declared in the graph's secrets section. Never type a secret value here; the runner provides the value." },
   'agent.config.environment_refs.item': { label: 'Reference', help: 'One environment reference, by name.' },
   'agent.config.isolation': { label: 'Isolation', help: 'none runs in the workspace itself. worktree runs a loop unit in its own Git worktree; this is a separate directory, not a sandbox.' },
   'agent.config.workspace_view': { label: 'Files it starts from', help: 'source starts from the base commit. integrated, for an isolated loop unit, starts from the base commit plus the isolated units it depends on.' },

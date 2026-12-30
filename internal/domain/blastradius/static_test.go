@@ -10,6 +10,7 @@ func TestStaticLevelFollowsTheGraphFacts(t *testing.T) {
 		want Level
 	}{
 		{"shell with secret_env", StaticNode{Kind: KindShell, SecretEnv: true}, L3},
+		{"agent with secret_env", StaticNode{Kind: KindAgent, SecretEnv: true}, L3},
 		{"agent with environment_refs", StaticNode{Kind: KindAgent, EnvironmentRefs: true}, L3},
 		{"agent producer", StaticNode{Kind: KindAgent}, L2},
 		{"shell producer", StaticNode{Kind: KindShell}, L2},

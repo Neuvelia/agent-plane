@@ -32,17 +32,18 @@ func (e Executor) ExecuteNode(ctx context.Context, nodeID string, node graph.Nod
 
 // ExecuteNodeWithCorrelation runs the node with the scheduler-provided ids.
 func (e Executor) ExecuteNodeWithCorrelation(ctx context.Context, nodeID string, node graph.NodeDefinition, inputs map[string]graph.Value, ids run.ExecutionCorrelation) (map[string]graph.Value, error) {
-	return e.execute(ctx, nodeID, node, inputs, ids, nil, nil, nil, nil)
+	return e.execute(ctx, nodeID, node, inputs, runtime.ExecutionObservation{Correlation: ids}, nil)
 }
 
 func (e Executor) ExecuteNodeObserved(ctx context.Context, nodeID string, node graph.NodeDefinition, inputs map[string]graph.Value, obs runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
 	var evidence *events.NodeEvidencePayload
-	values, err := e.execute(ctx, nodeID, node, inputs, obs.Correlation, obs.Log, obs.Progress, &evidence, obs.Feedback)
+	values, err := e.execute(ctx, nodeID, node, inputs, obs, &evidence)
 	return values, evidence, err
 }
 
 //nolint:gocognit,gocyclo,funlen // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
-func (e Executor) execute(ctx context.Context, nodeID string, node graph.NodeDefinition, inputs map[string]graph.Value, ids run.ExecutionCorrelation, log func(string, []byte), normalized func(events.Type, events.Payload), evidence **events.NodeEvidencePayload, feedback *run.CorrectionFeedback) (map[string]graph.Value, error) {
+func (e Executor) execute(ctx context.Context, nodeID string, node graph.NodeDefinition, inputs map[string]graph.Value, obs runtime.ExecutionObservation, evidence **events.NodeEvidencePayload) (map[string]graph.Value, error) {
+	ids, log, normalized, feedback := obs.Correlation, obs.Log, obs.Progress, obs.Feedback
 	if ctx == nil {
 		return nil, &ExecutionError{NodeID: nodeID, Kind: ErrorInvalidInput, Cause: errors.New("execution context is nil")}
 	}
@@ -75,7 +76,11 @@ func (e Executor) execute(ctx context.Context, nodeID string, node graph.NodeDef
 	if node.Loop != nil && (report.CorrectionFeedback == nil || !*report.CorrectionFeedback) {
 		return nil, &ExecutionError{NodeID: nodeID, Kind: ErrorUnsupported, Cause: errors.New("adapter does not affirm correction feedback transport")}
 	}
-	request := AgentExecutionInput{Feedback: run.CloneFeedback(feedback), Task: cfg.task, Workspace: cfg.workspace, AllowedPaths: cfg.allowedPaths, ContextRefs: cfg.contextRefs, EnvironmentRefs: cfg.environmentRefs, RunID: ids.RunID, NodeRunID: ids.NodeRunID, AttemptID: ids.AttemptID}
+	granted, err := deliveredSecrets(cfg.secretVariables, obs.SecretEnv, adapter)
+	if err != nil {
+		return nil, &ExecutionError{NodeID: nodeID, AdapterID: cfg.adapter, Kind: ErrorInvalidInput, Cause: err}
+	}
+	request := AgentExecutionInput{SecretEnv: granted, Feedback: run.CloneFeedback(feedback), Task: cfg.task, Workspace: cfg.workspace, AllowedPaths: cfg.allowedPaths, ContextRefs: cfg.contextRefs, EnvironmentRefs: cfg.environmentRefs, RunID: ids.RunID, NodeRunID: ids.NodeRunID, AttemptID: ids.AttemptID}
 	var output AgentExecutionOutput
 	if progress, ok := adapter.(NormalizedProgressAdapter); ok && normalized != nil {
 		output, err = progress.ExecuteWithNormalizedProgress(ctx, request, normalized)

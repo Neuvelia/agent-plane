@@ -45,10 +45,9 @@ func scopeUndeclared(facts producer) []finding {
 	return single(L3, CodeScopeUndeclared, facts.node.ID)
 }
 
-// secretAssigned: a Shell node has secret_env (L3). Agent secret_env is
-// rejected by graph validation, so only Shell is read.
+// secretAssigned: a Shell or Agent node has secret_env (L3).
 func secretAssigned(facts producer) []finding {
-	if facts.node.Kind != KindShell || len(facts.node.SecretEnv) == 0 {
+	if facts.node.Kind != KindShell && facts.node.Kind != KindAgent || len(facts.node.SecretEnv) == 0 {
 		return nil
 	}
 	return single(L3, CodeSecretAssigned, facts.node.ID)
