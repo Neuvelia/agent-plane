@@ -73,6 +73,11 @@ jobs:
             TestWindowsSymlinkConfigUsesControlledGitAndBaseModes \
             TestCreateRefusesDisabledSymlinksInLinkedWorktree \
             TestPreflightChecksSymlinkSupportOnlyOnWindows \
+            TestLinkProbeRefusalCleansOnlyCreatedDirectories \
+            TestLinkProbeCannotRemoveANonemptyDirectory \
+            TestLinkProbeLeavesNoLink \
+            TestLinkProbeRefusesMissingCachedRoot \
+            TestLinkProbeRefusesRedirectedCachedRoot \
             TestJunctionInAWorktreeCannotStageOutsideFiles \
             TestStagedFilesBehindALinkedDirectoryAreRefused \
             TestSnapshotConvertsLineEndingsAsTheUsersGitDoes \

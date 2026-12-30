@@ -66,3 +66,26 @@ func TestJunctionInAWorktreeCannotStageOutsideFiles(t *testing.T) {
 	}
 	wantCode(t, rejectFilesBehindLinks(src, []byte(stagedEntry+"j/secret.txt\x00")), CodeSnapshot)
 }
+
+// roadmap: F3.1-AC8
+func TestLinkProbeRefusesRedirectedCachedRoot(t *testing.T) {
+	for _, component := range []string{"root", "parent"} {
+		t.Run(component, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "cache", "wt")
+			manager, err := NewManager(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := root
+			if component == "parent" {
+				path = filepath.Dir(root)
+			}
+			if err := os.Rename(path, path+".moved"); err != nil {
+				t.Fatal(err)
+			}
+			makeJunction(t, path, path+".moved")
+			_, err = (Source{needsLinkProbe: true}).OpenManager(root, manager)
+			wantCode(t, err, CodeWorktreeRoot)
+		})
+	}
+}

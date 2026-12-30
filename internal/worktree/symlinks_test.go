@@ -25,18 +25,19 @@ func TestWindowsSymlinkConfigUsesControlledGitAndBaseModes(t *testing.T) {
 	writeFile(t, config, "[core]\n\tsymlinks = false\n")
 	t.Setenv("GIT_CONFIG_GLOBAL", config)
 	gitIn(t, source, "config", "core.symlinks", "false")
-	if err := checkWindowsSymlinks(t.Context(), source, gitIn(t, source, "rev-parse", "HEAD")); err != nil {
+	if _, err := checkWindowsSymlinks(t.Context(), source, gitIn(t, source, "rev-parse", "HEAD")); err != nil {
 		t.Fatal(err)
 	}
-	wantCode(t, checkWindowsSymlinks(t.Context(), source, base), CodeSymlinksUnsupported)
+	_, err := checkWindowsSymlinks(t.Context(), source, base)
+	wantCode(t, err, CodeSymlinksUnsupported)
 	gitIn(t, source, "config", "--unset-all", "core.symlinks")
-	if err := checkWindowsSymlinks(t.Context(), source, base); err != nil {
+	if _, err := checkWindowsSymlinks(t.Context(), source, base); err != nil {
 		t.Fatalf("unset core.symlinks should use Git's default: %v", err)
 	}
 	gitIn(t, source, "config", "core.symlinks", "invalid")
 	wantCode(t, requireSymlinkConfig(t.Context(), source), CodeWorkspace)
 	gitIn(t, source, "config", "core.symlinks", "yes")
-	if err := checkWindowsSymlinks(t.Context(), source, base); err != nil {
+	if _, err := checkWindowsSymlinks(t.Context(), source, base); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -46,7 +47,11 @@ func TestPreflightChecksSymlinkSupportOnlyOnWindows(t *testing.T) {
 	base := linkedBase(t, source)
 	root := filepath.Join(filepath.Dir(source), "wt")
 	gitIn(t, source, "config", "core.symlinks", "false")
-	_, err := PreflightAt(t.Context(), source, root, base)
+	plain, err := Preflight(t.Context(), source, root)
+	if err != nil || plain.needsLinkProbe {
+		t.Fatalf("unexpected probe for ordinary files: %v", err)
+	}
+	_, err = PreflightAt(t.Context(), source, root, base)
 	if runtime.GOOS == "windows" {
 		wantCode(t, err, CodeSymlinksUnsupported)
 	} else if err != nil {
@@ -56,8 +61,9 @@ func TestPreflightChecksSymlinkSupportOnlyOnWindows(t *testing.T) {
 		t.Fatalf("preflight changed core.symlinks to %q", got)
 	}
 	gitIn(t, source, "config", "core.symlinks", "true")
-	if _, err := PreflightAt(t.Context(), source, root, base); err != nil {
-		t.Fatal(err)
+	recorded, err := PreflightAt(t.Context(), source, root, base)
+	if err != nil || recorded.needsLinkProbe != (runtime.GOOS == "windows") {
+		t.Fatalf("wrong probe decision for recorded base: %v", err)
 	}
 	if _, err := os.Stat(root); !os.IsNotExist(err) {
 		t.Fatalf("preflight created a root or cannot inspect it: %v", err)

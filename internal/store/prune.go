@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // Retention is applied only by an explicit prune (F3.2 requirement 7, ADR-0027).
@@ -246,7 +248,7 @@ func (s Store) Prune(ctx context.Context, plan PrunePlan) (PruneResult, error) {
 			failures = append(failures, err)
 			break
 		}
-		err := s.removeRun(runID)
+		err := s.removeRun(ctx, runID)
 		switch {
 		case err == nil:
 			result.Removed = append(result.Removed, runID)
@@ -260,10 +262,12 @@ func (s Store) Prune(ctx context.Context, plan PrunePlan) (PruneResult, error) {
 	return result, errors.Join(failures...)
 }
 
-// removeRun deletes one run directory under its exclusive lock. The lock handle
-// is released before the delete because Windows cannot delete an open file; a
-// finished run's ID cannot be reused by a writer (creation is exclusive).
-func (s Store) removeRun(runID string) error {
+// removeRun releases the lock before deletion for Windows. Creation is
+// exclusive, so a writer cannot reuse a finished run's directory.
+func (s Store) removeRun(ctx context.Context, runID string) error {
+	if !ValidRunID(runID) {
+		return errors.New("invalid run ID in prune plan")
+	}
 	dir := filepath.Join(s.Dir, runID)
 	info, err := os.Lstat(dir)
 	if err != nil {
@@ -276,8 +280,22 @@ func (s Store) removeRun(runID string) error {
 	if err != nil {
 		return err
 	}
-	if err := lock.release(); err != nil {
+	// A plan can be stale and a snapshot only checks log length.
+	scan, err := s.scanPlain(ctx, runID)
+	if err != nil {
+		err = pruneLogError{err}
+	}
+	if err := errors.Join(err, lock.release()); err != nil {
 		return err
+	}
+	if scan.finished == nil || !run.ValidRunTransition(run.RunRunning, run.State(scan.summary.Status)) {
+		return errors.New("refusing to prune a run without a valid terminal run_finished event")
 	}
 	return s.ops().RemoveAll(dir)
 }
+
+// A decoder error can quote untrusted log content in CLI and server output.
+type pruneLogError struct{ cause error }
+
+func (pruneLogError) Error() string   { return "cannot verify the event log for pruning" }
+func (e pruneLogError) Unwrap() error { return e.cause }

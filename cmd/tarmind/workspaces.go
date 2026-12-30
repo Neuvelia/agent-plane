@@ -153,23 +153,21 @@ func (g *gitWorkspaces) preflight(check func(root string) (worktree.Source, erro
 	if err != nil {
 		return runtime.WorkspaceSource{}, err
 	}
-	if _, err := g.open(root); err != nil {
+	if _, err := g.open(root, src); err != nil {
 		return runtime.WorkspaceSource{}, err
 	}
 	return runtime.WorkspaceSource{Root: src.Root, BaseSHA: src.BaseSHA, LineEndings: src.LineEndings}, nil
 }
 
 // open returns the manager of the worktree root, building it on first use.
-func (g *gitWorkspaces) open(root string) (*worktree.Manager, error) {
+func (g *gitWorkspaces) open(root string, src worktree.Source) (*worktree.Manager, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.mgr == nil {
-		mgr, err := worktree.NewManager(root)
-		if err != nil {
-			return nil, err
-		}
-		g.mgr = mgr
+	mgr, err := src.OpenManager(root, g.mgr)
+	if err != nil {
+		return nil, err
 	}
+	g.mgr = mgr
 	return g.mgr, nil
 }
 
@@ -299,7 +297,7 @@ func (n nodeWorkspaces) Adopt(ctx context.Context, s runtime.WorkspaceSource, ab
 	if absent(root) && absent(abandoned.RecordedPath) {
 		return nil, nil // nothing to find, so no worktree root is created
 	}
-	m, err := n.open(root)
+	m, err := n.open(root, n.source(s))
 	if err != nil {
 		if path := worktree.Present(root, abandoned.RunID, abandoned.NodeRunID); path != "" {
 			return gitWorkspace{worktree.Named(path)}, err

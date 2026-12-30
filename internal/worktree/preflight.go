@@ -36,7 +36,8 @@ type Source struct {
 	// unit this value is passed for (ADR-0083). The caller sets it per unit;
 	// Preflight leaves it nil, which records nothing. A Handle keeps the one of
 	// its Create for Snapshot and Remove.
-	Recorder proctree.Recorder
+	Recorder       proctree.Recorder
+	needsLinkProbe bool // consumed by OpenManager before the run starts
 }
 
 // context makes every Git call under ctx use the source's line endings.
@@ -113,14 +114,15 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err := checkBasePaths(ctx, root, sha, resolvedRoot); err != nil {
 		return Source{}, err
 	}
-	if err := checkBaseSymlinks(ctx, root, sha); err != nil {
+	links, err := checkBaseSymlinks(ctx, root, sha)
+	if err != nil {
 		return Source{}, err
 	}
 	// A path that cannot be checked out can itself make status look dirty.
 	if err := unusable(ctx, root); err != nil {
 		return Source{}, err
 	}
-	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings}, nil
+	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings, needsLinkProbe: links}, nil
 }
 
 // rejectUnusableSource refuses a source that worktrees of HEAD would not

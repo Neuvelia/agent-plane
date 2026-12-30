@@ -1003,6 +1003,11 @@ features:
         evidence:
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesIsNotOfferedOnWindows"
           - "internal/worktree/preflight_test.go::TestPreflightRejectsSubmodulesInRecordedBase"
+          - "internal/worktree/linkprobe_test.go::TestLinkProbeRefusalCleansOnlyCreatedDirectories"
+          - "internal/worktree/linkprobe_test.go::TestLinkProbeCannotRemoveANonemptyDirectory"
+          - "internal/worktree/linkprobe_test.go::TestLinkProbeLeavesNoLink"
+          - "internal/worktree/linkprobe_test.go::TestLinkProbeRefusesMissingCachedRoot"
+          - "internal/worktree/links_windows_test.go::TestLinkProbeRefusesRedirectedCachedRoot"
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
@@ -1048,6 +1053,9 @@ features:
         text: "Killing the process in the middle of a run does not remove the history of earlier steps."
         status: met
         evidence:
+          - "internal/store/prune_recovery_test.go::TestPruneRechecksTheLogBeforeDeletingRecoveryHistory"
+          - "internal/store/prune_recovery_test.go::TestPruneRefusesForeignNamesInAPlan"
+          - "cmd/tarmind/prune_test.go::TestRunsPrunePreservesDamagedHistoryDespiteAMatchingSnapshot"
           - "cmd/tarmind/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
           - ".github/workflows/windows-store.yml"
       - id: F3.2-AC2
@@ -1077,6 +1085,7 @@ features:
         text: "After a restart a run with three finished nodes does not execute them a second time."
         status: met
         evidence:
+          - "cmd/tarmind/resume_agent_isolation_unix_test.go::TestResumeRetriesOnlyTheUncertainIsolatedAgent"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
           - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
           - "internal/runtime/suspend_test.go::TestHangupAfterTheLastSuccessLeavesTheEndToTheResume"
@@ -1088,6 +1097,7 @@ features:
         text: "An uncertain command with a side effect is not replayed automatically."
         status: met
         evidence:
+          - "cmd/tarmind/resume_agent_isolation_unix_test.go::TestResumeRetriesOnlyTheUncertainIsolatedAgent"
           - "cmd/tarmind/resume_cli_test.go::TestResumeRefusalsLeaveLogByteIdentical"
           - "cmd/tarmind/resume_api_test.go::TestResumeAPIMatchesCLIRefusals"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
@@ -1136,7 +1146,7 @@ features:
       - text: "F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097, proposed)."
         adr: ADR-0097
         deferred_to: F3.3a
-      - text: "Resume is not checked with a real agent CLI: the evidence uses Shell nodes and stand-in CLIs, and resume with isolation through the command covers Shell units only."
+      - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
         adr: ADR-0070
     tasks: [207, 533]
     note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner questions F3.3-Q16 (recording per node), F3.3-Q13 and points 1 and 4 of Open points for T4b. Missing: Windows (F3.4a), control in the desktop, a trial with a real agent CLI."
@@ -1494,11 +1504,13 @@ features:
         text: "A check ended by its timeout or a cancel keeps the output received before it, without a verdict."
         status: met
         evidence:
+          - "cmd/tarmind/checkoutput_resume_unix_test.go::TestCheckOutputSurvivesHangupAndRetry"
           - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputKeepsTheOutputBeforeATimeout"
       - id: F3.5a-AC8
         text: "A resumed run restores the flag from the launch manifest."
         status: met
         evidence:
+          - "cmd/tarmind/checkoutput_resume_unix_test.go::TestCheckOutputSurvivesHangupAndRetry"
           - "cmd/tarmind/resume_settings_unix_test.go::TestRunsResumeRestoresKeepCheckOutput"
           - "internal/store/manifest_test.go::TestManifestFormatFollowsKeepCheckOutput"
       - id: F3.5a-AC9
@@ -1656,6 +1668,8 @@ features:
         text: "No form of an Agent's secret is in events, the store, the export, CLI output or API responses when the agent repeats it in progress, outputs, errors or files."
         status: met
         evidence:
+          - "cmd/tarmind/agent_secret_resume_unix_test.go::TestRunsResumeResolvesTheAgentKeyAgain"
+          - "cmd/tarmind/agent_secret_resume_unix_test.go::TestServeResumeResolvesTheAgentKeyAgain"
           - "cmd/tarmind/agent_secret_delivery_unix_test.go::TestAnAgentThatRepeatsItsKeyIsMasked"
           - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestNoFormOfAnAgentKeyIsRecordedOrShown"
           - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestWatchShowsNoFormOfAnAgentKey"
@@ -1720,6 +1734,7 @@ features:
         text: "A node cannot write outside allowed paths in enforce mode."
         status: open
         evidence:
+          - "cmd/tarmind/policy_windows_test.go::TestWindowsEnforceRejectsPathsAndNetwork"
           - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfAContainedAgentDuringTheHangup"
           - "internal/runtime/policy_preflight_test.go::TestEnforceShellPathsWriteWithoutMechanismFailsPreflight"
           - "cmd/tarmind/policy_run_test.go::TestRunEnforceShellPathsWriteNeverStartsProcess"
@@ -1749,9 +1764,10 @@ features:
         text: "A PATH entry in the node's env does not change the checked and launched path."
         status: met
         evidence:
+          - "internal/shell/launch_windows_test.go::TestWindowsLauncherUsesOnlyRunnerPath"
           - "internal/shell/launch_unix_test.go::TestNodeEnvPathDoesNotChangeCheckedAndLaunchedPath"
         issue: 407
-        note: "Spec criterion 9b (F3.9a T5), owner decision 2026-12-22 on #407 (D1 = A): the one-time lookup keeps the runner's PATH, so existing graphs run the same binary. The test puts a different binary of the same name on the node's env PATH: the runner's binary is launched by its absolute path, an allowlist naming it (bare or absolute) admits it, an allowlist naming only the node's binary refuses the launch, and the node's binary never runs. Supersedes spec criterion 9 (see divergences). POSIX test; the Windows run is criterion 17 (T11)."
+        note: "Spec criterion 9b (F3.9a T5), owner decision 2026-12-22 on #407 (D1 = A): the one-time lookup keeps the runner's PATH, so existing graphs run the same binary. The test puts a different binary of the same name on the node's env PATH: the runner's binary is launched by its absolute path, an allowlist naming it (bare or absolute) admits it, an allowlist naming only the node's binary refuses the launch, and the node's binary never runs. Supersedes spec criterion 9 (see divergences). Windows PATH proof passed in job 163564881192 (T11 criterion 17)."
       - id: F3.9-AC4
         text: "Enforce mode, Shell node, shell: off or a non-matching commands entry: the process is never started (asserted by a marker file the command would create) and the node ends policy_blocked with a red execution_policy Check Result."
         status: met
@@ -1763,7 +1779,7 @@ features:
           - "cmd/tarmind/policy_gate_launch_test.go::TestRunEnforceRefusedGateCommandEndsPolicyBlocked"
           - "internal/runtime/policy_gate_launch_test.go::TestEnforceRunnerWithoutGateCheckFailsPreflightNamingTheGate"
         issue: 414
-        note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). POSIX tests; the Windows run is criterion 17 (T11)."
+        note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). Windows launcher proof passed in job 163564881192 (T11 criterion 17)."
       - id: F3.9-AC5
         text: "A blocked node is not retried by a correction loop and accepted siblings are not rerun."
         status: met
@@ -1893,6 +1909,7 @@ features:
         text: "Enforce mode on Linux with user namespaces: a Shell node with network: off cannot connect to a loopback listener; with network: on it can."
         status: met
         evidence:
+          - "cmd/tarmind/policy_windows_test.go::TestWindowsEnforceRejectsPathsAndNetwork"
           - "cmd/tarmind/policy_netns_linux_test.go::TestNetworkNamespaceBlocksLoopbackConnect"
           - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceWithoutNamespacesFailsPreflight"
           - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkReachesNoListener"
@@ -1926,7 +1943,7 @@ features:
         evidence:
           - "internal/agent/contract_test.go::TestMockAdapterContract"
           - "desktop/test/insight.test.ts::F3.10-AC1"
-        note: "Stays met although no adapter reports usage yet, so the UI shows it as unknown (2026-12-29, #495 D7 = A). Showing real usage belongs to F3.10-AC2 and F3.7-Q1."
+        note: "Stays met although no registered adapter reports usage yet, so the UI shows it as unknown (2026-12-29, #495 D7 = A). Showing real usage belongs to F3.10-AC2 and F3.7-Q1."
       - id: F3.10-AC2
         text: "The export contains usage metadata."
         status: open
@@ -1938,7 +1955,8 @@ features:
           - "cmd/tarmind/export_usage_test.go::TestRunsExportRejectedAttemptUsageNeverReachesTheExport"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportOfAFailedAgentNodeHasUnknownUsage"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportWithoutValueRecordingHasUnknownUsage"
-        note: "Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. No production adapter reports usage, so the evidence uses a test adapter; if any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first adapter that reports usage; docs/features/F3.7-export.md, ADR-0075."
+          - "internal/agent/model/export_test.go::TestModelUsageSurvivesStoredRunExport"
+        note: "Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. The private F1.6b model adapter reports usage in a stored run against a loopback test provider. No registered adapter reports usage. If any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first registered adapter that reports usage; docs/features/F3.7-export.md, ADR-0075."
     out_of_scope:
       - "Do not promise an identical cost model across providers."
     decisions: ["ADR-0009"]
@@ -4011,7 +4029,7 @@ features:
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsStartRaceKillsDescendants"
           - ".github/workflows/windows-timeouts.yml"
-        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). The Windows process timeouts workflow requires this on relevant pull requests."
+        note: "Windows process-race passed for all four packages in run 52838819290 at a4d16cf6. The job also requires the 200-iteration test under go test -race on Windows (Q2). Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). The Windows process timeouts workflow requires this on relevant pull requests."
       - id: F3.4a-AC3
         text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
         status: met
@@ -4373,7 +4391,7 @@ features:
     decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI job requires it (TARMIND_REQUIRE_NETNS=1). T10-T11 not started."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI job requires it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -4588,6 +4606,7 @@ features:
         text: "A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts."
         status: met
         evidence:
+          - "cmd/tarmind/check_host_linux_test.go::TestRequiredCheckOnThisLinuxHost"
           - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeStartsNoCommandAndWritesNothing"
           - "internal/runtime/check_confinement_test.go::TestCheckThatCannotBeHeldStopsTheRunBeforeItStarts"
           - "internal/runtime/check_confinement_test.go::TestRunnerThatDoesNotConfineChecksStopsTheRun"
@@ -4648,6 +4667,7 @@ features:
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
         status: met
         evidence:
+          - "cmd/tarmind/check_host_linux_test.go::TestRequiredCheckOnThisLinuxHost"
           - "internal/runtime/check_policy_test.go::TestMissingLocalhostOfAPolicyWarnsForTheNetworkOnly"
           - "internal/adapter/confine/loopback_linux_test.go::TestLocalhostOfACommandIsItsOwn"
           - "internal/adapter/confine/loopback_linux_test.go::TestWithheldCapabilityStartsTheCommandWithoutLocalhost"

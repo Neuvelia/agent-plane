@@ -36,6 +36,12 @@ func keyedClaude(t *testing.T, records string, h hold) string {
 	script := "#!/bin/sh\ncase \"$*\" in\n *--version*) echo '2.1.332 (Claude Code)'; exit;;\n *--help*) echo '" + fakeClaudeHelp + "'; exit;;\nesac\n" +
 		"rec='" + records + "'\nprompt=$(/bin/cat)\nname=${prompt%%[!A-Z]*}\nprintf '%s\\n' \"$ANTHROPIC_API_KEY\" >>\"$rec/$name\"\n" +
 		"if [ \"$name\" = HOLD ] && [ ! -e \"$rec/held\" ]; then : >\"$rec/held\"; " + h.script() + "; fi\n" +
+		claudeRecords + `
+K="$ANTHROPIC_API_KEY"
+encoded=$(printf '%s' "$K" | /usr/bin/base64) || exit 1
+start
+text "login-$name: $K $encoded"
+` +
 		"printf '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"structured_output\":{\"summary\":\"HOLD on\",\"artifacts\":[]}}\\n'\n"
 	binary := filepath.Join(t.TempDir(), "claude")
 	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
@@ -91,7 +97,7 @@ func (r cutAgentRun) requireKeys(t *testing.T, task string, want ...string) {
 	t.Helper()
 	got := strings.Fields(readRecorded(t, filepath.Join(r.keys, task)))
 	if !slices.Equal(got, want) {
-		t.Fatalf("the processes of %s got %v, want %v", task, got, want)
+		t.Fatalf("incorrect login sequence for %s (%d calls, expected %d)", task, len(got), len(want))
 	}
 }
 
@@ -99,6 +105,10 @@ func (r cutAgentRun) requireKeys(t *testing.T, task string, want ...string) {
 // form and as their SHA-256.
 func (r cutAgentRun) requireNothingStored(t *testing.T, texts ...string) {
 	t.Helper()
+	before, after, resumed := strings.Cut(logBytes(t, r.store, r.id), `"type":"run_resumed"`)
+	if !resumed || !strings.Contains(before, "login-PLAN:") || !strings.Contains(after, "login-HOLD:") {
+		t.Fatal("expected progress echoing the key on both sides of the restart")
+	}
 	surfaces := storeSurfaces(t, r.store.Dir)
 	for i, text := range texts {
 		surfaces[fmt.Sprintf("output %d", i)] = text
@@ -123,7 +133,7 @@ func missingKeys(t *testing.T, each func(code string)) {
 	each("secret_empty")
 }
 
-// roadmap: F3.8-AC10
+// roadmap: F3.8-AC7, F3.8-AC10
 func TestRunsResumeResolvesTheAgentKeyAgain(t *testing.T) {
 	run := newCutAgentRun(t)
 	before := logBytes(t, run.store, run.id)
@@ -141,10 +151,18 @@ func TestRunsResumeResolvesTheAgentKeyAgain(t *testing.T) {
 	}
 	run.requireKeys(t, "HOLD", firstKey, rotatedKey)
 	run.requireKeys(t, "PLAN", firstKey, firstKey) // the accepted node did not run again
-	run.requireNothingStored(t, out, errOut)
+	surfaces := []string{out, errOut}
+	for _, format := range []string{"json", "csv"} {
+		code, shown, complaint := cli(t, "runs", "export", run.id, "--format", format, "--store-dir", run.store.Dir)
+		if code != exitOK || !strings.Contains(shown, run.id) {
+			t.Fatalf("no %s export for resumed run, exit %d", format, code)
+		}
+		surfaces = append(surfaces, shown, complaint)
+	}
+	run.requireNothingStored(t, surfaces...)
 }
 
-// roadmap: F3.8-AC10
+// roadmap: F3.8-AC7, F3.8-AC10
 func TestServeResumeResolvesTheAgentKeyAgain(t *testing.T) {
 	run := newCutAgentRun(t)
 	served := serveStore(t, run.store, "--claude-bin", run.binary)
@@ -170,7 +188,18 @@ func TestServeResumeResolvesTheAgentKeyAgain(t *testing.T) {
 	if !strings.Contains(detail, `"succeeded"`) {
 		t.Fatalf("the resumed run did not succeed: %s", detail)
 	}
+	if !strings.Contains(events, "login-PLAN:") || !strings.Contains(events, "login-HOLD:") {
+		t.Fatal("both processes must have progress in the events response")
+	}
+	surfaces := []string{answer.body, events, detail}
+	for _, format := range []string{"json", "csv"} {
+		status, body := served.call(t, "GET", "/runs/"+run.id+"/export?format="+format, "")
+		if status != http.StatusOK || !strings.Contains(body, run.id) {
+			t.Fatalf("no %s export for resumed run, status %d", format, status)
+		}
+		surfaces = append(surfaces, body)
+	}
 	served.closeStdin()
 	<-served.exit
-	run.requireNothingStored(t, answer.body, events, detail)
+	run.requireNothingStored(t, append(surfaces, <-served.rest, served.stderr.String())...)
 }
