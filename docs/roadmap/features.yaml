@@ -1708,7 +1708,6 @@ features:
         status: open
         evidence:
           - "cmd/tarmind/policy_netns_linux_test.go::TestNetworkNamespaceBlocksLoopbackConnect"
-          - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceRefusesNetworkOffBesideATestCommandCheck"
           - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceWithoutNamespacesFailsPreflight"
           - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkReachesNoListener"
           - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkKeepsItsIdentityAndHasNoPower"
@@ -4383,12 +4382,26 @@ features:
           - "internal/gate/confinement_test.go::TestCheckWithoutConfinementAsksForNone"
       - id: F3.9f-AC7
         text: "In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/check_policy_linux_test.go::TestShellLoopCheckIsHeldToItsPolicy"
+          - "cmd/tarmind/check_policy_linux_test.go::TestCheckOfAStepInAWorktreeRunsWithoutNetwork"
+          - "cmd/tarmind/check_confinement_other_test.go::TestShellLoopUnderAPolicyIsRefusedOnThisPlatform"
+          - "internal/runtime/check_policy_test.go::TestEnforcedPolicyHoldsTheCheckAndAuditHoldsNothing"
+          - "internal/runtime/check_policy_test.go::TestPolicyThatTheCheckCannotBeHeldToStartsNothing"
+          - "internal/runtime/check_policy_test.go::TestBuildThatDoesNotHoldTheCheckRefusesEachPermission"
+          - "internal/gate/confinement_policy_test.go::TestLimitsOfARequiredCheckUnderAPolicyAreTheNarrowerOnes"
+          - "internal/app/permissions/permissions_test.go::TestCoveredByTheNodesOwnLimits"
       - id: F3.9f-AC8
         text: "A start that cannot be confined never runs the command: E_CONFINEMENT_FAILED without a verdict or retry for required, policy_blocked for the policy."
-        status: open
+        status: met
         evidence:
+          - "internal/gate/confinement_policy_test.go::TestCheckThePolicyCannotHoldIsRefused"
+          - "internal/gate/confinement_directory_test.go::TestCheckInADirectoryTheUserCannotEnterDoesNotStart"
+          - "internal/runtime/check_policy_test.go::TestCheckThatCannotBeHeldToThePolicyBlocksTheNode"
+          - "internal/runtime/check_policy_test.go::TestBaselineThatCannotBeHeldToThePolicyBlocksBeforeTheProducer"
+          - "internal/runtime/check_policy_test.go::TestGoldenProofThatCannotBeHeldBlocksTheNode"
+          - "cmd/tarmind/check_policy_linux_test.go::TestCheckThatCannotBeHeldBlocksTheShellLoop"
           - "internal/gate/confinement_test.go::TestCheckThatCannotBeConfinedGivesNoVerdict"
           - "internal/gate/confinement_test.go::TestCommandThatIsNotThereStaysAStartFailure"
           - "internal/runtime/check_confinement_test.go::TestUnconfinedStartEndsTheNodeWithoutASecondAttempt"
@@ -4397,6 +4410,7 @@ features:
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
         status: met
         evidence:
+          - "internal/runtime/check_policy_test.go::TestMissingLocalhostOfAPolicyWarnsForTheNetworkOnly"
           - "internal/adapter/confine/loopback_linux_test.go::TestLocalhostOfACommandIsItsOwn"
           - "internal/adapter/confine/loopback_linux_test.go::TestWithheldCapabilityStartsTheCommandWithoutLocalhost"
           - "internal/adapter/confine/loopback_linux_test.go::TestCheckProfileWithLocalhost"
@@ -4410,6 +4424,10 @@ features:
         text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
         status: met
         evidence:
+          - "internal/runtime/check_policy_test.go::TestGoldenProofHoldsTheCheckToItsOwnWorktree"
+          - "internal/runtime/check_policy_internal_test.go::TestMovedCheckWithoutAProofHasNoWriteRoot"
+          - "cmd/tarmind/check_policy_linux_test.go::TestGoldenProofOfAShellLoopWritesInItsOwnWorktree"
+          - "cmd/tarmind/check_policy_linux_test.go::TestResumedRunHoldsItsCheckToThePolicy"
           - "internal/runtime/check_confinement_test.go::TestBaselineAndGoldenProofAreConfinedEachInItsDirectory"
           - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"

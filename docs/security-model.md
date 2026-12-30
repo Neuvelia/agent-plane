@@ -46,7 +46,8 @@ Agent grants are not implemented. The execution policy (F3.9a) refuses some laun
 A node's `shell` and `commands` policy governs the command the runner starts for it, including its loop's
 `test_command` Gate; it does not confine what that process does or starts. In enforce mode on Linux, `paths.write` of a
 Shell node does confine where that command and its descendants write (F3.9b T8, ADR-0094), and `network: off` gives
-them no network interface (F3.9b T9, ADR-0096); either gives them no terminal. Unix sockets with a file path and
+them no network interface (F3.9b T9, ADR-0096); either gives them no terminal. Both also hold the node's loop's
+`test_command` Gate, which may get a localhost of its own (F3.9f, ADR-0068). Unix sockets with a file path and
 sockets outside network namespaces (vsock) stay reachable. Nothing else is confined: they still read everything the
 user can read, reach the network unless `network: off` is enforced, signal the user's
 other processes (the runner included), change flags of the user's files as `chattr` does, and ask a service to act for
