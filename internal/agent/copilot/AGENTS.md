@@ -25,7 +25,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
 | Detection data (first-line version regex, required `--help` flags with the MCP switch checked first under its own message, D3, remedy text) for the shared `cliproc.Detector` (#273) | `detect.go` |
-| argv, `environment_refs`, reserved names, private HOME and XDG variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
+| argv, `environment_refs` and `secret_env`, reserved names, private HOME and XDG variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Workspace and ancestor configuration check (`copilot_workspace_config`) | `workspaceconfig.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |
 | Final message validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
@@ -52,13 +52,16 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   rule, `--allow-all-urls`, `--allow-url`, `--add-dir`, an MCP enable flag,
   `--agent`, `--model`, `--resume` or `--continue`, and never put task text in
   argv. `TestArgvAndEnvironment` pins the whole argv.
-- The child environment is only `environment_refs` values plus the private
-  `HOME`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME`. Refs may not name those,
-  `COPILOT_HOME` or `COPILOT_ALLOW_ALL` (the environment form of
-  `--allow-all-tools`). Auth is `COPILOT_GITHUB_TOKEN` (or `GH_TOKEN`) through
-  `environment_refs` (D2); it is not redacted automatically, so runs pass
-  `--redact-env COPILOT_GITHUB_TOKEN`; `run` refuses to start without it while
-  the variable is set (ADR-0058).
+- The child environment is only `environment_refs` values, a granted
+  `secret_env` value (ADR-0099) and the private `HOME`, `XDG_CONFIG_HOME` and
+  `XDG_STATE_HOME`. Neither source may name those, `COPILOT_HOME` or
+  `COPILOT_ALLOW_ALL` (the environment form of `--allow-all-tools`).
+  `AcceptsSecret` allows only `COPILOT_GITHUB_TOKEN` and `GH_TOKEN`; with a token
+  from `secret_env`, naming both in any field is `copilot_environment`. A
+  detection probe never gets a token. Auth is one of them through `secret_env`,
+  which is redacted automatically, or through `environment_refs` (D2), which is
+  not, so those runs pass `--redact-env COPILOT_GITHUB_TOKEN`; `run` refuses to
+  start without it while the variable is set (ADR-0058).
 - Tool kinds are an allowlist (`allowedTools`): file tools and bookkeeping tools.
   Every other kind (shell, web fetch, MCP, an unknown tool) is denied and counts
   as not run only for an explicit rejection (`success: false` with a rejection

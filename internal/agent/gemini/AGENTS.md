@@ -24,7 +24,7 @@ is a different product and out of scope (ADR-0054 D2).
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow, exit-code mapping | `adapter.go` |
 | Detection data (version regex, required `--help` flags, remedy text) for the shared `cliproc.Detector` (absolute binary, platform gate, bounded probes in a private HOME, #273) | `detect.go` |
-| argv, `environment_refs`, private HOME and settings-path variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
+| argv, `environment_refs` and `secret_env`, private HOME and settings-path variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Private system settings file (tool allowlist/exclusion, MCP, telemetry), its post-run check, and the workspace configuration check (`gemini_workspace_config`) | `settings.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |
 | Final message validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
@@ -75,12 +75,16 @@ is a different product and out of scope (ADR-0054 D2).
   the run on every exit path (the Git guard keeps precedence, then this check, then
   the settings check). `GEMINI.md` and other context files are untrusted context,
   never configuration. The path list is provisional until the spike.
-- The child environment is only `environment_refs` values plus the private `HOME`
-  and `GEMINI_CLI_SYSTEM_SETTINGS_PATH`. Refs may not name those or
-  `GEMINI_CLI_HOME` and `GEMINI_CLI_SYSTEM_DEFAULTS_PATH`. Auth is `GEMINI_API_KEY`
-  through `environment_refs`; it is not redacted automatically, so runs pass
-  `--redact-env GEMINI_API_KEY`. The private HOME is a fresh temp directory outside
-  the workspace, removed after the run (a failed removal is always reported).
+- The child environment is only `environment_refs` values, a granted
+  `secret_env` value (ADR-0099) and the private `HOME` and
+  `GEMINI_CLI_SYSTEM_SETTINGS_PATH`. Neither source may name those or
+  `GEMINI_CLI_HOME` and `GEMINI_CLI_SYSTEM_DEFAULTS_PATH`. `AcceptsSecret` allows
+  only `GEMINI_API_KEY`; a detection probe never gets it. Auth is
+  `GEMINI_API_KEY` through `secret_env`, which is redacted automatically, or
+  through `environment_refs`, which is not, so those runs pass
+  `--redact-env GEMINI_API_KEY`. The private HOME is a fresh temp directory
+  outside the workspace, removed after the run (a failed removal is always
+  reported).
 - Process tree, cancellation and cleanup are owned by `cliproc.Run` over
   `internal/proctree`. Stderr is discarded by `cliproc` and never surfaces.
 - Diagnostic codes: `gemini_detection`, `gemini_unsupported_platform`,

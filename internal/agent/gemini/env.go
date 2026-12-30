@@ -2,19 +2,18 @@ package gemini
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
-	"regexp"
-	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // arguments is the exact argv of one invocation; the task never appears here.
 // The permission boundary is the private system settings file (settings.go),
 // not a flag. Never add --yolo, -y, --approval-mode yolo, a --sandbox override,
 // --allowed-mcp-server-names, --stream-partial-output or an API key flag (the
-// key travels only through environment_refs), and never put task text here.
+// key travels only through environment_refs or secret_env), and never put task
+// text here.
 // ASSUMED(spike): every flag and its value; that `-p` without a value reads the
 // prompt from stdin (the real CLI may need `-p ""` or may append stdin to the
 // prompt); that `auto_edit` auto-approves file edits headless and nothing
@@ -29,14 +28,12 @@ func arguments() []string {
 	}
 }
 
-var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
 // settingsPathVar names the variable that points the CLI at the system
 // settings file the adapter writes.
 const settingsPathVar = "GEMINI_CLI_SYSTEM_SETTINGS_PATH"
 
-// reservedEnvironment names are owned by the adapter; environment_refs may not
-// override them.
+// reservedEnvironment names are owned by the adapter; neither environment_refs
+// nor secret_env may override them.
 // ASSUMED(spike): GEMINI_CLI_HOME relocates the CLI's home and
 // GEMINI_CLI_SYSTEM_DEFAULTS_PATH names a lower-precedence settings file; both
 // would undo the private directory or the settings if a ref could set them.
@@ -47,26 +44,13 @@ var reservedEnvironment = map[string]bool{
 	"GEMINI_CLI_SYSTEM_DEFAULTS_PATH": true,
 }
 
-// environment resolves environment_refs, the only caller-controlled source of
-// child variables.
-func environment(refs []string) ([]string, error) {
-	env := make([]string, 0, len(refs)+2)
-	seen := map[string]bool{}
-	for _, name := range refs {
-		if !envName.MatchString(name) || reservedEnvironment[name] {
-			return nil, fail("environment", "environment_refs must contain valid, non-reserved variable names", nil)
-		}
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		value, ok := os.LookupEnv(name)
-		if !ok || strings.ContainsRune(value, 0) {
-			return nil, fail("environment", "referenced environment variable is missing or invalid", nil)
-		}
-		env = append(env, name+"="+value)
-	}
-	return env, nil
+// loginKeyName is the variable the CLI's API key travels in (ADR-0054 D3).
+const loginKeyName = "GEMINI_API_KEY"
+
+// environment builds the caller-controlled child variables: environment_refs
+// and the granted secret_env values.
+func environment(refs []string, granted secrets.Env) ([]string, error) {
+	return cliproc.Environment{Refs: refs, Secrets: granted, Reserved: reservedEnvironment}.Build(fail)
 }
 
 // privateVars are the variables the adapter points into its private HOME.

@@ -25,7 +25,7 @@ details it confirmed. The owner accepted decisions D1-D4 = A of issue #266 on
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow, failure precedence | `adapter.go` |
 | Detection data (version regex, `run --help` probe and its required flags, remedy text) for the shared `cliproc.Detector` (#273) | `detect.go` |
-| argv, `ValidateModel`, `environment_refs`, reserved names, private HOME and fixed switches (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
+| argv, `ValidateModel`, `environment_refs` and `secret_env`, reserved names, private HOME and fixed switches (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Private config file (permissions, disabled tools, MCP, plugins, sharing), its post-run check, and the workspace and ancestor configuration check (`opencode_config`) | `config.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt` plus the untrusted-context notice and `cliproc.FinalMessageInstruction` (#273) | `prompt.go` |
 | Final message validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
@@ -76,14 +76,19 @@ notice and the result messages.
   symlink-resolved temp root (`configBoundary`, `tempRoot(t)`) (the Git guard keeps precedence, then this check, then the
   config file check). `AGENTS.md` and other instruction files are untrusted
   context. The path list is provisional until the spike.
-- The child environment is only `environment_refs` values plus the private
-  `HOME`, `OPENCODE_CONFIG` and the fixed `OPENCODE_DISABLE_*` switches. Refs may
-  not name `HOME` or any `OPENCODE_*` or `XDG_*` variable (so
-  `OPENCODE_PERMISSION` and `OPENCODE_CONFIG_CONTENT` never reach the child). The
-  provider key is named in `environment_refs` (ADR-0057 D4); it is not redacted
-  automatically, so runs pass `--redact-env PROVIDER_KEY`, and `run` refuses to
-  start without it when the key is set (ADR-0058). The private HOME is removed after
-  the run (a failed removal is always reported).
+- The child environment is only `environment_refs` values, granted `secret_env`
+  values (ADR-0099), the private `HOME`, `OPENCODE_CONFIG` and the fixed
+  `OPENCODE_DISABLE_*` switches. Neither source may name `HOME` or any
+  `OPENCODE_*` or `XDG_*` variable (so `OPENCODE_PERMISSION` and
+  `OPENCODE_CONFIG_CONTENT` never reach the child). `AcceptsSecret` allows only
+  the key variable of the provider of `Model` (`loginkeys.go`: the derived
+  `PROVIDER_API_KEY`, or the documented exception; none without a model,
+  ADR-0099); a detection probe never gets it.
+  The provider key comes through `secret_env`, which is redacted automatically,
+  or through `environment_refs` (ADR-0057 D4), which is not, so those runs pass
+  `--redact-env PROVIDER_KEY`, and `run` refuses to start without it when the key
+  is set (ADR-0058). The private HOME is removed after the run (a failed removal
+  is always reported).
 - Process tree, cancellation and cleanup are owned by `cliproc.Run` over
   `internal/proctree`. Stderr is discarded by `cliproc` and never surfaces.
 - Diagnostic codes: `opencode_detection`, `opencode_unsupported_platform`,

@@ -8,6 +8,8 @@ assumptions below and the JSON event record shapes are **assumed** from the issu
 
 > Since ADR-0090 the app is English only: read "PL/EN" below as historical.
 
+> Later: [ADR-0099](0099-secret-references-on-agent-nodes.md) (proposed) also lets `secret_env` carry this login key.
+
 ## Context
 
 ADR-0009 and ADR-0034 fix a provider-neutral Agent adapter interface. ADR-0010 fixes the process, permission and

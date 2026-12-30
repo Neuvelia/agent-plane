@@ -119,8 +119,8 @@ with Go 1.26 or newer, such as 2.16.0, here and in
 `.github/workflows/ci.yml`: an older build refuses the module.
 
 `make vuln` looks for known vulnerabilities in the Go code and the desktop lock file (REL1-AC22,
-[release.md](release.md)). Run it after a change of `go.mod` or `desktop/package-lock.json`. It needs the
-network, so it is not part of `make check`.
+[release.md](release.md)). It needs the network, so it is not part of `make check`; CI runs it (see "CI
+matrix").
 
 A green check is necessary, not sufficient. Acceptance criteria still need human and reviewer inspection.
 
@@ -145,6 +145,10 @@ which Go tests read. `desktop` runs for
 `Makefile`), `scripts/versionstamp/` (it stamps the packaged sidecar), `.agents/` and `.github/`. Pushes to `main`, manual runs and a
 failed `detect` run every job. A skipped job counts as passed for a required
 check.
+
+`known vulnerabilities` runs `make vuln` for `.go` files, `go.mod`, `go.sum`, `desktop/package.json`,
+`desktop/package-lock.json`, `Makefile` and `.github/`. There is no scheduled run, so an advisory published
+later shows on the next such change, and can turn a pull request red that did not cause it.
 
 `check (linux-x64)` holds all Linux Go evidence in one job: `golangci-lint`
 (findings new since the merge base, so it checks out the full history), then

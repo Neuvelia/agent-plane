@@ -56,9 +56,20 @@ In the desktop app the first point is already covered by F2.14. The gain is real
    | `cursor-agent` | `CURSOR_API_KEY` |
    | `gemini` | `GEMINI_API_KEY` |
    | `grok` | `XAI_API_KEY` |
-   | `copilot` | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` |
-   | `opencode` | a name ending in `_API_KEY` that the adapter does not reserve; the provider depends on the model |
+   | `copilot` | `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`; not both when one comes from `secret_env` |
+   | `opencode` | only the key variable of the provider of `--opencode-model`, see below |
    | `codex` | none (decision 7) |
+
+   OpenCode's provider is the part of the model before the first `/`. Its variable is that name in upper case, `-` as
+   `_`, plus `_API_KEY`, unless the provider catalogue that OpenCode uses (Models.dev, read on 2026-12-30) documents
+   another one: the adapter keeps a short table of those, listed in `docs/cli.md`. `github-copilot`, `google-vertex`,
+   `cursor`, `gemini`, `codex`, a name the adapter reserves and a run without a model take none.
+
+   In a loop with tiers, OpenCode gets a variable that is also another program's login name only when it is the
+   documented key of its own model's provider: `ANTHROPIC_API_KEY` for `anthropic`, `XAI_API_KEY` for `xai`. That attempt signs in to that provider with it, so it is the login of the OpenCode
+   run itself, and owner decision 2 holds. With any other provider, the OpenCode attempt gets none of those names.
+   Each provider has one variable, so an attempt never holds two keys: `google` takes `GOOGLE_GENERATIVE_AI_API_KEY`,
+   not the `GEMINI_API_KEY` of the Gemini CLI.
 
 2. **Refused before anything is read.** A name the adapter does not accept, and an adapter that declares none, fail
    preflight with the existing `secret_delivery_unsupported`. `graph validate` knows no adapter and does not report
