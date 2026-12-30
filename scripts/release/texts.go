@@ -88,6 +88,10 @@ func verifyInventory(directory string, names []string) error {
 	if err != nil {
 		return err
 	}
+	content, terminated := strings.CutSuffix(string(manifest), "\n")
+	if !terminated {
+		return fmt.Errorf("SHA256SUMS must end with LF")
+	}
 	var expected []string
 	for _, name := range names {
 		path := filepath.Join(directory, name)
@@ -104,7 +108,7 @@ func verifyInventory(directory string, names []string) error {
 		}
 		expected = append(expected, sum+"  "+name)
 	}
-	lines := strings.Split(strings.TrimSuffix(string(manifest), "\n"), "\n")
+	lines := strings.Split(content, "\n")
 	slices.Sort(lines)
 	slices.Sort(expected)
 	if !slices.Equal(lines, expected) {
