@@ -64,9 +64,13 @@ func requireAbsentGitRef(t *testing.T, dir string, args ...string) {
 	}
 }
 
+// Supplementary to TestIsolationParallelSameFileHasNoRace, which exercises concurrent writes.
 // roadmap: F3.1-AC1
 func TestCreateMakesDetachedLinkedWorktreeAtBase(t *testing.T) {
-	f := newFixture(t)
+	source := newSource(t)
+	// Preflight captures the line ending settings for the exact LF check below.
+	gitIn(t, source, "config", "--local", "core.autocrlf", "false")
+	f := fixtureForSource(t, source)
 	h, err := f.mgr.Create(context.Background(), f.pre, runID, nodeA)
 	if err != nil {
 		t.Fatal(err)
