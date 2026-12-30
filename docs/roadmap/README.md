@@ -51,7 +51,8 @@ Errors:
   the checkout (see [the path tests](../../scripts/roadmapcheck/evidence_paths_test.go));
 - a `met` criterion whose evidence test files carry no tag for it;
 - a divergence without `adr`, `issue` or `deferred_to`;
-- a missing ADR or spec file;
+- a missing spec or an ADR reference without a readable regular file named
+  `docs/adr/NNNN-<slug>.md` in the checkout;
 - a spec that is not `docs/features/<id>-*.md` (a derived entry may use its
   parent's), or a spec file there whose ID is not registered;
 - a stale `STATUS.md` or `docs/roadmap.json` (the feed is written and compared
