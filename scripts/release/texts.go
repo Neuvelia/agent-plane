@@ -75,14 +75,8 @@ func writeDesktopNotes(out io.Writer, release version, directory string) error {
 // verifyInventory uses only the expected names when opening files. The combined
 // manifest may list platforms in any order, but each must occur exactly once.
 func verifyInventory(directory string, names []string) error {
-	entries, err := os.ReadDir(directory)
-	if err != nil {
+	if err := checkReleaseDirectory(directory, names); err != nil {
 		return err
-	}
-	for _, entry := range entries {
-		if entry.Name() != "SHA256SUMS" && !slices.Contains(names, entry.Name()) {
-			return fmt.Errorf("unexpected release directory entry %q", entry.Name())
-		}
 	}
 	manifest, err := readReleaseManifest(directory)
 	if err != nil {
@@ -109,6 +103,36 @@ func verifyInventory(directory string, names []string) error {
 	slices.Sort(expected)
 	if !slices.Equal(lines, expected) {
 		return fmt.Errorf("SHA256SUMS must match all CLI archives and desktop installers for this tag")
+	}
+	return nil
+}
+
+func checkReleaseDirectory(directory string, names []string) error {
+	// A trailing slash would make Lstat follow a directory symlink.
+	info, err := os.Lstat(filepath.Clean(directory))
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("expected a release directory, not a file or symbolic link")
+	}
+	// Join cleans paths below. With a symlink followed by ".." that can
+	// point at a different directory from the one supplied by the caller.
+	original, err := os.Stat(directory)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(info, original) {
+		return fmt.Errorf("use an unambiguous release directory path without ..")
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.Name() != "SHA256SUMS" && !slices.Contains(names, entry.Name()) {
+			return fmt.Errorf("unexpected release directory entry %q", entry.Name())
+		}
 	}
 	return nil
 }

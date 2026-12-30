@@ -5469,6 +5469,8 @@ features:
         issue: 503
         evidence:
           - "scripts/release/inventory_test.go::TestDesktopNotesRefuseUnexpectedEntries"
+          - "scripts/release/preview_directory_test.go::TestDesktopNotesRefuseDirectoryLink"
+          - "scripts/release/preview_directory_test.go::TestDesktopNotesRefuseAmbiguousDirectory"
           - "docs/install.md::Install Tarmind"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
