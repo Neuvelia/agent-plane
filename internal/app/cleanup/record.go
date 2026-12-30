@@ -19,6 +19,8 @@ type Record struct {
 	// IntegratedCommits holds every recorded integration tip. A resume can move
 	// the ref back to an earlier one.
 	IntegratedCommits map[string]bool
+	// ViewCommits holds, by node ID, every view commit recorded (F3.1b).
+	ViewCommits map[string]map[string]bool
 	// Paths lists the recorded worktree directories.
 	Paths []string
 }
@@ -30,11 +32,14 @@ type NodeRun struct {
 	Path string
 	// Integrated is the unit commit that was merged for this node run.
 	Integrated string
+	// View is the view commit its worktree was checked out at; empty when it
+	// started from the base commit.
+	View string
 }
 
 // RecordOf reads the record of a log.
 func RecordOf(log []events.Event) Record {
-	r := Record{NodeRuns: map[string]NodeRun{}, NodeIDs: map[string]bool{}, UnitCommits: map[string]map[string]bool{}, IntegratedCommits: map[string]bool{}}
+	r := Record{NodeRuns: map[string]NodeRun{}, NodeIDs: map[string]bool{}, UnitCommits: map[string]map[string]bool{}, IntegratedCommits: map[string]bool{}, ViewCommits: map[string]map[string]bool{}}
 	for _, e := range log {
 		if e.NodeID != "" {
 			r.NodeIDs[e.NodeID] = true
@@ -55,22 +60,28 @@ func (r *Record) observe(e events.Event) {
 		r.SourceRoot, r.BaseSHA = p.SourceRoot, p.BaseSHA
 		r.Paths = append(r.Paths, p.Path)
 		n := r.NodeRuns[string(e.NodeRunID)]
-		n.Path = p.Path
+		n.Path, n.View = p.Path, p.ViewCommit
+		if p.ViewCommit != "" {
+			record(r.ViewCommits, e.NodeID, p.ViewCommit)
+		}
 		r.NodeRuns[string(e.NodeRunID)] = n
 	case events.WorkspaceIntegratedPayload:
-		r.unit(e.NodeID, p.UnitCommit)
+		record(r.UnitCommits, e.NodeID, p.UnitCommit)
 		r.IntegratedCommits[p.IntegratedCommit] = true
 		n := r.NodeRuns[string(e.NodeRunID)]
 		n.Integrated = p.UnitCommit
 		r.NodeRuns[string(e.NodeRunID)] = n
 	case events.WorkspaceConflictPayload:
-		r.unit(e.NodeID, p.UnitCommit)
+		// The conflict of a view names the unit of another node.
+		if p.Stage == "" {
+			record(r.UnitCommits, e.NodeID, p.UnitCommit)
+		}
 	}
 }
 
-func (r *Record) unit(nodeID, commit string) {
-	if r.UnitCommits[nodeID] == nil {
-		r.UnitCommits[nodeID] = map[string]bool{}
+func record(commits map[string]map[string]bool, nodeID, commit string) {
+	if commits[nodeID] == nil {
+		commits[nodeID] = map[string]bool{}
 	}
-	r.UnitCommits[nodeID][commit] = true
+	commits[nodeID][commit] = true
 }

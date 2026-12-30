@@ -24,6 +24,7 @@ resumable" setting.
   `--retry NODE`; without it the command refuses and lists the flags to repeat. A retry is also refused while files
   that the interrupted node changed outside its allowed paths still differ. A node that the execution policy had
   blocked in enforce mode is never run again (`E_RESUME_POLICY_BLOCKED`): start a new run.
+- **Views.** A run of a graph with `workspace_view: integrated` cannot be resumed (`E_RESUME_WORKSPACE_VIEW`).
 - **Adapters.** A resume starts only the adapter binaries its own flags name: give `--<id>-bin ABSOLUTE_PATH` (and
   `--opencode-model`) again for each adapter that a remaining Agent node uses; another path than the first one is
   announced.
@@ -118,7 +119,7 @@ text unchanged; `--json` is never changed.
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,
 `diagnostics`, `failure`, and `error`. A started run also has `graph_id`,
 `graph_version`, `run_id`, `nodes`, `outputs`, and `events`. Graph output values
-carry `name`, `type`, and a JSON value of that type. Events use event schema 26 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
+carry `name`, `type`, and a JSON value of that type. Events use event schema 27 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
 numbers. An `attempt_finished` event carries `duration_ms`, the attempt's own time without the wait for its batch
 (ADR-0093). A preflight failure has no run ID or events. A started run includes
 `nodes` and `outputs` arrays even when empty. The CLI does not automatically
@@ -285,7 +286,8 @@ not a SIGTERM.
   Tarmind's, stay. Exit codes: 0, 1 when something could not be removed, 2 usage, 4 `--repo` is not a Git
   repository, 130 interrupted. Run it before `runs prune`: what a pruned run left is no longer proven and stays.
   States, reasons and the JSON form:
-  [F3.1 worktree cleanup](features/F3.1-worktree-cleanup.md).
+  [F3.1 worktree cleanup](features/F3.1-worktree-cleanup.md). A run of a graph with `workspace_view` cannot be
+  resumed; if it stopped without an end, [remove what it left with Git](features/F3.1b-downstream-file-visibility.md#known-limitations).
 - `runs prune [--dry-run]` removes finished runs beyond the store's retention. Retention is off until you add, by
   hand, `"retention": {"max_runs": 0, "max_age_days": 0, "max_total_bytes": 0}` to `store.json` in the store
   directory (0 means no limit). Unfinished runs are never removed, and Git worktrees and refs are not touched.
@@ -329,7 +331,7 @@ outputs only, with usage and raw provider metadata absent. See
 
 Event schema 3 added `text_delta`, `tool_call_started/finished`,
 `command_started/finished`, `file_changed`, `status` and `progress_omitted`; events are now written at
-schema 26. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
+schema 27. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
 `attempt_id`. The
 optional normalized adapter interface preserves legacy adapters and callbacks.
 Codex projects supported JSONL public item fields: completed assistant text,

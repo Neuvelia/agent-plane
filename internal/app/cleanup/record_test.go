@@ -26,3 +26,16 @@ func TestRecordHoldsEveryCommitAndPathTheLogRecords(t *testing.T) {
 		t.Errorf("commits %+v %+v", record.UnitCommits, record.IntegratedCommits)
 	}
 }
+
+// The conflict of a view names the unit of another node, which is not a commit
+// of the unit ref of the node that reads the view.
+//
+// roadmap: F3.1b-AC9
+func TestRecordDoesNotCountTheUnitOfAViewConflict(t *testing.T) {
+	record := RecordOf([]events.Event{
+		{NodeID: "n", NodeRunID: "nr", Payload: events.WorkspaceConflictPayload{UnitCommit: "upstream", Stage: events.WorkspaceStageView}},
+	})
+	if len(record.UnitCommits["n"]) != 0 {
+		t.Errorf("unit commits %+v", record.UnitCommits)
+	}
+}

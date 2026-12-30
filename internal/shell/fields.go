@@ -20,6 +20,7 @@ func ConfigFields() []fields.Field {
 		{ID: "shell.config.input_env", Key: "input_env", Kind: fields.Map, InputTypes: []string{"string"}, Item: envName},
 		{ID: "shell.config.secret_env", Key: "secret_env", Kind: fields.Map, Item: secretName},
 		{ID: "shell.config.stdout_json", Key: "stdout_json", Kind: fields.Bool, Default: false},
+		graph.WorkspaceViewField("shell.config.workspace_view"),
 		graph.NodePolicyField(),
 	}
 }

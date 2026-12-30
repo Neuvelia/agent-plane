@@ -479,6 +479,7 @@ export const en = {
   'resume.code.E_RESUME_SCOPE_VIOLATION': 'A step that would run again had changed files outside its allowed paths, and they still differ. Restore the files below, then try again.',
   'resume.code.E_RESUME_STORE_IN_WORKSPACE': 'The run history lies inside a workspace that an agent of this run can write, so it cannot be trusted for a resume. Start a new run.',
   'resume.code.E_RESUME_POLICY_BLOCKED': 'The execution policy blocked a step of this run, and a blocked step does not run again. Remove the cause and start a new run.',
+  'resume.code.E_RESUME_WORKSPACE_VIEW': 'A graph whose steps read a view of earlier steps cannot be resumed. Start a new run.',
   'resume.code.resume_other_workspace': 'The run was started from another folder than the one the engine of this app works in. Resume it with the command in the engine message.',
   'resume.code.resume_refused': 'The engine refused to resume the run. Its message says why and what to change.',
   'resume.code.adapter_not_registered': 'An agent that the remaining steps need is not connected. Connect it in Settings, Agents, then try again.',

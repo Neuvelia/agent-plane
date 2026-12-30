@@ -110,11 +110,14 @@ func TestUnsupportedSchemaIsTypedAndListedUnsupported(t *testing.T) {
 // (ADR-0086, F3.9a, #448); v25 records a resumable run that a hangup
 // interrupted and a resume finished: run_interrupted, the one fact schema 25
 // adds (ADR-0091, F3.4, #533); v26 records a loop whose attempt_finished carries
-// duration_ms, zero included, the one fact schema 26 adds (ADR-0093, #534).
+// duration_ms, zero included, the one fact schema 26 adds (ADR-0093, #534);
+// v27 records a node that read a view of its upstream units: the view fields of
+// workspace_prepared and workspace_released, the facts schema 27 adds
+// (ADR-0077, F3.1b).
 // Tests never rewrite them; a schema bump
 // must add the next fixture or TestSchemaFixturesRoundTrip fails.
 //
-// roadmap: F3.9d-AC3
+// roadmap: F3.9d-AC3, F3.1b-AC11
 func TestSchemaFixturesRoundTrip(t *testing.T) {
 	for n := 1; n <= events.SchemaVersion; n++ {
 		data, err := os.ReadFile(filepath.Join("testdata", "schemas", fmt.Sprintf("v%d.jsonl", n)))

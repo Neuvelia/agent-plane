@@ -33,6 +33,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Directories of isolated nodes (ADR-0024 amendment, #404): the Agent root or Shell `cwd` and every embedded Gate directory, resolved in preflight and moved into the worktree | `isolation_node.go` |
 | Check that the mapped directories of an isolated node were not replaced (#425), before each attempt, the Gate, the snapshot and the secret scan, through `Workspace.CheckDirectory` | `isolation_replaced.go`, called from `loop.go`, `isolation.go`, `secret_scan.go` |
 | Isolated Shell units (F3.1c, ADR-0041): the optional `WorkspaceDirectories` capability of the manager (also needed by an Agent whose Gate names a directory), source repository from `cwd` | `isolation_shell.go` |
+| Views of upstream units (F3.1b, ADR-0077): the `WorkspaceViews` port, who may ask, the upstream set, the view commit built before the worktree, the ephemeral worktree of a Gate or Shell and its release | `view.go`, `view_node.go`, `isolation_release.go` |
 | Source checkout guard for isolated runs (`source_workspace_changed`) | `source_guard.go` |
 
 ## Preserve these contracts
@@ -174,6 +175,7 @@ Before changing a contract, read its feature spec and ADR:
 - Resumable runs: `resumable_test.go` fails the log at every event in turn;
   `resumable_scan_test.go` does so for a loop with an open scan window.
 - Recorded values: `values_test.go`, `values_loop_test.go`.
+- Views: `view_integration_test.go`, `view_preflight_test.go`, `view_secret_test.go` (real repositories and Shell).
 - Worktree isolation: `isolation_test.go` (fake `WorkspaceManager` in
   `isolation_fake_test.go`) for preflight, scheduling, lifecycle, events,
   retention and result; `isolation_git_test.go` composes `internal/worktree`

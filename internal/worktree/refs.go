@@ -20,7 +20,7 @@ const refRoot = "refs/tarmind/"
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 // refPattern is the complete set of refs this package will write.
-var refPattern = regexp.MustCompile(`^refs/tarmind/[A-Za-z0-9-]{1,64}/(integrated|units/[A-Za-z0-9_-]{1,57})$`)
+var refPattern = regexp.MustCompile(`^refs/tarmind/[A-Za-z0-9-]{1,64}/(integrated|(units|views)/[A-Za-z0-9_-]{1,57})$`)
 
 const (
 	maxNodeIDBytes = 4096
@@ -39,7 +39,10 @@ func validateID(kind, id string) error {
 // component is limited by the filesystem to 255 bytes. The name is therefore a
 // readable sanitized prefix plus a hash of the raw ID: always valid for Git and
 // injective in practice (distinct IDs that sanitize alike still differ).
-func UnitRef(runID, nodeID string) (string, error) {
+func UnitRef(runID, nodeID string) (string, error) { return nodeRef("units", runID, nodeID) }
+
+// nodeRef is the ref of one node in the given namespace of a run.
+func nodeRef(namespace, runID, nodeID string) (string, error) {
 	if err := validateID("run id", runID); err != nil {
 		return "", err
 	}
@@ -47,7 +50,7 @@ func UnitRef(runID, nodeID string) (string, error) {
 		return "", errors.New("node id must be 1-4096 bytes of valid UTF-8 without NUL")
 	}
 	sum := sha256.Sum256([]byte(nodeID))
-	return refRoot + runID + "/units/" + refPrefix(nodeID) + "-" + hex.EncodeToString(sum[:8]), nil
+	return refRoot + runID + "/" + namespace + "/" + refPrefix(nodeID) + "-" + hex.EncodeToString(sum[:8]), nil
 }
 
 func validNodeID(id string) bool {

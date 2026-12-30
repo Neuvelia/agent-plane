@@ -23,6 +23,7 @@ sandbox.
 | Mounts inside a worktree or its Git directory, checked by `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths, refusal of a unit outside its rules | `integrate.go` |
 | What integration would deliver, staged privately (F3.9a T7) | `delivered.go` |
+| Downstream views: the run base plus upstream units, each merged against its own base, on a view ref (F3.1b, ADR-0077) | `view.go` |
 | Source repository of a Shell `cwd` (F3.1c); base-commit directory of a Shell `cwd` and of any embedded Gate directory (#404) | `directory.go` |
 | Refusal of configured filter and merge drivers | `drivers.go` |
 | Safe ref names under `refs/tarmind/` | `refs.go` |
@@ -56,7 +57,7 @@ sandbox.
   unknown driver cannot be overridden safely. Repeat the refusal (`drivers.go`)
   directly before every Git command that would run one: the two steps of
   `Create` (in the source, then in the new worktree), `add` in `Snapshot`,
-  `merge-tree` in `Integrate`,
+  `merge-tree` in `Integrate` and `BuildView`,
   `apply` in `ApplyPatch`. Report driver names only, never commands. Hooks
   stay disabled by the runner.
 - A `Create` that fails after `worktree add` removes the worktree (`discard`),

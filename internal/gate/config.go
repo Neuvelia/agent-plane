@@ -34,6 +34,8 @@ type config struct {
 	EnvAllowlist []string          `json:"env_allowlist"`
 	Env          map[string]string `json:"env"`
 	SideEffects  string            `json:"side_effects"`
+	// View is F3.1b's key; the runtime acts on it, the Gate only checks it.
+	View string `json:"workspace_view"`
 }
 
 func parse(n graph.NodeDefinition) (config, error) {
@@ -64,6 +66,9 @@ func parse(n graph.NodeDefinition) (config, error) {
 	case "command":
 		if c.Command != diffCommand || !filepath.IsAbs(c.Cwd) || filepath.Clean(c.Cwd) != c.Cwd {
 			return c, fmt.Errorf("command requires /usr/bin/diff and canonical absolute cwd")
+		}
+		if err = graph.ValidateWorkspaceView(n.Config); err != nil {
+			return c, err
 		}
 		if err = port(c.Left, graph.ValueTypeString); err == nil {
 			err = port(c.Right, graph.ValueTypeString)

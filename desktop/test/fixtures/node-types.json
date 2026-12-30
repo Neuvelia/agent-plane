@@ -68,6 +68,16 @@
     ]
    },
    {
+    "id": "agent.config.workspace_view",
+    "key": "workspace_view",
+    "kind": "enum",
+    "default": "source",
+    "enum": [
+     "source",
+     "integrated"
+    ]
+   },
+   {
     "id": "node.config.policy",
     "key": "policy",
     "kind": "group",
@@ -540,6 +550,16 @@
        "string"
       ],
       "input_required": true
+     },
+     {
+      "id": "gate.config.command.workspace_view",
+      "key": "workspace_view",
+      "kind": "enum",
+      "default": "source",
+      "enum": [
+       "source",
+       "integrated"
+      ]
      }
     ],
     "requires": [
@@ -774,6 +794,16 @@
     "key": "stdout_json",
     "kind": "bool",
     "default": false
+   },
+   {
+    "id": "shell.config.workspace_view",
+    "key": "workspace_view",
+    "kind": "enum",
+    "default": "source",
+    "enum": [
+     "source",
+     "integrated"
+    ]
    },
    {
     "id": "node.config.policy",
