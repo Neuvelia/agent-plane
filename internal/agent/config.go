@@ -18,6 +18,8 @@ type nodeConfig struct {
 	allowedPaths    []string
 	contextRefs     []string
 	environmentRefs []string
+	// secretVariables are the variables config.secret_env assigns, sorted.
+	secretVariables []string
 }
 
 // Values of the Agent config.isolation key (ADR-0024).
@@ -108,6 +110,9 @@ func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeCo
 		return cfg, err
 	}
 	if cfg.environmentRefs, err = configStrings(node.Config, "environment_refs"); err != nil {
+		return cfg, err
+	}
+	if cfg.secretVariables, err = secretVariables(node.Config, cfg.environmentRefs); err != nil {
 		return cfg, err
 	}
 	portTypes := map[string]graph.ValueType{"summary": graph.ValueTypeString, "changed_files": graph.ValueTypeJSON, "artifacts": graph.ValueTypeJSON, "raw_metadata": graph.ValueTypeJSON, "usage": graph.ValueTypeJSON}

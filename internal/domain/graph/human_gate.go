@@ -157,6 +157,7 @@ func staticLevel(node NodeDefinition) blastradius.Level {
 	case "agent":
 		facts.Kind = blastradius.KindAgent
 		facts.EnvironmentRefs = declaredNonEmpty(node.Config["environment_refs"])
+		facts.SecretEnv = declaredNonEmpty(node.Config[secretEnvKey])
 	case "shell":
 		facts.Kind = blastradius.KindShell
 		facts.SecretEnv = declaredNonEmpty(node.Config[secretEnvKey])

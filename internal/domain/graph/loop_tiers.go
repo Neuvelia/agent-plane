@@ -17,7 +17,7 @@ const tierAdapterMaxBytes = 64
 const adapterConfigKey = "adapter"
 
 // tierProducerType is the only node type whose loop may declare tiers.
-const tierProducerType = "agent"
+const tierProducerType = nodeTypeAgent
 
 // LoopTier is one step of an Agent loop's ladder (F1.6b, ADR-0066): the adapter
 // that runs up to Attempts attempts before the loop moves to the next tier.

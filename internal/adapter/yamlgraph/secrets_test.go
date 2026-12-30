@@ -114,7 +114,6 @@ func TestValidateSecretEnvUndeclaredInvalidNameAndNodeTypes(t *testing.T) {
 		{"invalid env name", shellNode("a", "      secret_env: {\"A=B\": gh_token}\n"), "E_SECRET_ENV_NAME_INVALID"},
 		{"reserved env name", shellNode("a", "      secret_env: {tarmind_attempt: gh_token}\n"), "E_SECRET_ENV_NAME_INVALID"},
 		{"duplicate env name", shellNode("a", "      secret_env: {GH_TOKEN: gh_token, gh_token: gh_token}\n"), "E_SECRET_ENV_DUPLICATE"},
-		{"agent node", "  a:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /w\n      task: t\n      secret_env: {GH_TOKEN: gh_token}\n", "E_SECRET_ENV_AGENT_UNSUPPORTED"},
 		{"gate node", "  a:\n    type: gate\n    config:\n      secret_env: {GH_TOKEN: gh_token}\n", "E_SECRET_ENV_NODE_TYPE"},
 		{"human node", "  a:\n    type: human\n    config:\n      prompt: ok\n      secret_env: {GH_TOKEN: gh_token}\n", "E_SECRET_ENV_NODE_TYPE"},
 		{"loop gate", "  a:\n    type: shell\n    loop:\n      gate:\n        config:\n          kind: command\n          secret_env: {GH_TOKEN: gh_token}\n      bindings: []\n    config:\n      command: /bin/true\n", "E_SECRET_ENV_NODE_TYPE"},
@@ -141,8 +140,8 @@ func TestValidateSecretEnvCollisionsCaseInsensitive(t *testing.T) {
 		}
 	}
 	agent := "  a:\n    type: agent\n    config:\n      adapter: codex\n      workspace: /w\n      task: t\n      environment_refs: [gh_token]\n      secret_env: {GH_TOKEN: gh_token}\n"
-	if !hasDiagnosticCode(validateText(t, secretsGraph(oneSecret, agent)), "E_SECRET_ENV_AGENT_UNSUPPORTED") {
-		t.Error("an agent node cannot take secret_env yet")
+	if d := diagnosticFor(t, validateText(t, secretsGraph(oneSecret, agent)), "E_SECRET_ENV_COLLISION"); !strings.Contains(d.Message, "environment_refs") {
+		t.Errorf("agent collision: %+v", d)
 	}
 }
 

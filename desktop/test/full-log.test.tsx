@@ -159,6 +159,47 @@ describe('full Shell log in the run inspector', () => {
   })
 })
 
+describe('check output in the run inspector', () => {
+  const output = (over: Partial<RunArtifact>) => artifact({ type: 'test_output', node_id: 'implement', ...over })
+
+  it('[F3.5a-AC9] lists the stored output of a loop step and opens it as text, marking the check before attempt 1', async () => {
+    const read: ArtifactRead = { state: 'available', status: 200, text: HOSTILE, shownBytes: 9000, sizeBytes: 9000, truncated: false }
+    await openStoredRun({ artifacts: [output({})], artifactReads: { [STDOUT]: read } })
+    await click('[data-testid="ri-step-implement"] > button')
+    await click('[data-testid="tab-log"]')
+    const section = q('[data-testid="check-output"]')!
+    expect(section.textContent).toContain('Check output')
+    expect(section.textContent).toContain('Before attempt 1')
+    await click('[data-testid="full-log-open"]')
+    const pre = q('[data-testid="full-log-text"]')!
+    expect(pre.textContent).toBe(HOSTILE)
+    expect(pre.querySelector('img, script')).toBeNull()
+    expect(q('[data-testid="full-log"]')).toBeNull()
+  })
+
+  // A baseline that times out, is signalled or is cancelled records no baseline_check and no attempt.
+  it('[F3.5a-AC9] lists the output of a loop step whose check before attempt 1 gave no result', async () => {
+    const finished = events.find((e) => e.type === 'node_finished' && e.node_id === 'implement')!
+    const stopped = [
+      ...events.slice(0, events.findIndex((e) => e.type === 'attempt_started')),
+      { ...finished, sequence: 8, payload: { status: 'failed', diagnostic_codes: ['baseline_timeout'] } },
+      { ...events[events.length - 1]!, sequence: 9 },
+    ]
+    await openStoredRun({ events: stopped, artifacts: [output({})] })
+    await click('[data-testid="ri-step-implement"] > button')
+    await click('[data-testid="tab-log"]')
+    expect(q('[data-testid="ri-baseline"]')).toBeNull()
+    expect(q('[data-testid="check-output"]')!.textContent).toContain('Before attempt 1')
+  })
+
+  it('[F3.5a-AC9] shows nothing for a loop step without stored check output', async () => {
+    await openStoredRun({ artifacts: [artifact({ node_id: 'implement' })] })
+    await click('[data-testid="ri-step-implement"] > button')
+    await click('[data-testid="tab-log"]')
+    expect(q('[data-testid="check-output"]')).toBeNull()
+  })
+})
+
 describe('artifact model', () => {
   it('[F3.5-AC2] keeps the logs of one step or attempt and treats an unknown or write-failed record as missing', () => {
     const list = [artifact({}), artifact({ node_id: 'other' }), artifact({ attempt_id: 'a2', sequence: 9 }), artifact({ type: 'diff', sequence: 10 })]

@@ -17,7 +17,7 @@ flag, record shape and variable name taken from the plan is marked
 | --- | --- |
 | Adapter, safe `Error`/diagnostic codes, execute flow | `adapter.go` |
 | Detection data (version regex, required `--help` flags, remedy text) for the shared `cliproc.Detector` (absolute binary, platform gate, bounded probes in a private HOME, #273) | `detect.go` |
-| argv, `environment_refs`, fixed adapter env, private HOME/config dir variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
+| argv, `environment_refs` and `secret_env`, fixed adapter env, private HOME/config dir variables (the directory itself is `cliproc.NewPrivateDir`) | `env.go` |
 | Stdin prompt: shared layout in `cliproc.BuildPrompt`, no trailer (#273) | `prompt.go` |
 | Final `structured_output` validation through `cliproc.ResultContract` with this adapter's messages (#273) | `result.go` |
 | Bounded stream-json reader and projection to normalized events | `progress.go` |
@@ -44,11 +44,14 @@ flag, record shape and variable name taken from the plan is marked
   `--allow-dangerously-skip-permissions` or `--bg`, and never widen `--tools`
   as a fallback. `TestArgvAndEnvironment` pins this. The task, advisory paths,
   context references and untrusted feedback go on stdin, never argv.
-- The child environment is only `environment_refs` values plus fixed adapter
-  constants (telemetry/updater switches, private `HOME`, `CLAUDE_CONFIG_DIR`).
-  Refs may not name an adapter-owned variable. Auth is `ANTHROPIC_API_KEY`
+- The child environment is only `environment_refs` values, granted `secret_env`
+  values (ADR-0099) and fixed adapter constants (telemetry/updater switches,
+  private `HOME`, `CLAUDE_CONFIG_DIR`); `cliproc.Environment` builds the first
+  two. Neither may name an adapter-owned variable. `AcceptsSecret` allows only
+  the two login names, and the rules below read the delivered value whichever
+  field named it. A detection probe never gets a secret. Auth is `ANTHROPIC_API_KEY`
   (plan D6) or a Claude account token `CLAUDE_CODE_OAUTH_TOKEN` from
-  `claude setup-token` (ADR-0081) through `environment_refs`; naming the token
+  `claude setup-token` (ADR-0081) through `environment_refs` or `secret_env`; naming the token
   selects account-token mode (`authModeFor`), which drops `--bare` (it never
   reads OAuth) for `--setting-sources ""` and adds
   `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`; naming both is `claude_environment`.

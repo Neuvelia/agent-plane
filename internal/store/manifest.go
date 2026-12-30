@@ -20,8 +20,13 @@ import (
 
 const (
 	manifestFile = "resume.json"
-	// ManifestVersion is the format this build writes and the only one it reads.
+	// ManifestVersion is the format this build writes unless a launch setting
+	// needs a later one.
 	ManifestVersion = 1
+	// manifestVersionCheckOutput is the format of a manifest that sets
+	// keep_check_output, so an older build refuses it instead of dropping the
+	// setting (ADR-0099). This build reads both formats.
+	manifestVersionCheckOutput = 2
 	// maxManifestBytes bounds what ReadManifest accepts.
 	maxManifestBytes = 1 << 20
 )
@@ -53,6 +58,8 @@ type Manifest struct {
 	RecordValues    bool   `json:"record_values"`
 	RecordDiffs     bool   `json:"record_diffs"`
 	KeepShellLogs   bool   `json:"keep_shell_logs"`
+	// KeepCheckOutput is --keep-check-output; only format 2 holds it.
+	KeepCheckOutput bool `json:"keep_check_output,omitempty"`
 	// PolicyMode is --policy-mode, so that a resume cannot weaken it unnoticed.
 	PolicyMode string `json:"policy_mode"`
 }
@@ -72,7 +79,7 @@ var ErrNoManifest = errors.New("run has no resume manifest")
 type UnsupportedManifestError struct{ Version int }
 
 func (e *UnsupportedManifestError) Error() string {
-	return fmt.Sprintf("unsupported resume manifest version %d (this build reads %d)", e.Version, ManifestVersion)
+	return fmt.Sprintf("unsupported resume manifest version %d (this build reads %d and %d)", e.Version, ManifestVersion, manifestVersionCheckOutput)
 }
 
 // launchRecord is what a resumable writer stores besides the log.
@@ -106,7 +113,7 @@ func (l *launchRecord) write(ops fsOps, dir, runID string) error {
 		return fmt.Errorf("create values directory: %w", err)
 	}
 	manifest := l.manifest
-	manifest.FormatVersion, manifest.RunID = ManifestVersion, runID
+	manifest.FormatVersion, manifest.RunID = manifest.formatVersion(), runID
 	manifest.GraphInputs = make(map[string]string, len(l.inputs))
 	for _, name := range slices.Sorted(maps.Keys(l.inputs)) {
 		hash, err := l.keep(ops, dir, l.inputs[name])
@@ -141,6 +148,13 @@ func (l *launchRecord) discard(dir string) error {
 	return errors.Join(err, os.RemoveAll(filepath.Join(dir, valuesDir)))
 }
 
+func (m Manifest) formatVersion() int {
+	if m.KeepCheckOutput {
+		return manifestVersionCheckOutput
+	}
+	return ManifestVersion
+}
+
 // validText reports whether JSON can carry every text of m unchanged: it
 // replaces bytes that are not valid UTF-8, which a Unix path may hold.
 func (m Manifest) validText() bool {
@@ -173,7 +187,7 @@ func (s Store) ReadManifest(runID string) (Manifest, error) {
 	if err := json.Unmarshal(data, &format); err != nil {
 		return Manifest{}, fmt.Errorf("decode resume manifest: %w", err)
 	}
-	if format.Version != ManifestVersion {
+	if format.Version != ManifestVersion && format.Version != manifestVersionCheckOutput {
 		return Manifest{}, &UnsupportedManifestError{Version: format.Version}
 	}
 	var manifest Manifest
@@ -187,6 +201,9 @@ func (s Store) ReadManifest(runID string) (Manifest, error) {
 }
 
 func (m Manifest) check(runID string) error {
+	if m.FormatVersion != m.formatVersion() {
+		return errors.New("keep_check_output does not match format_version")
+	}
 	if m.RunID != runID {
 		return errors.New("it belongs to another run")
 	}

@@ -15,7 +15,7 @@ import { SafeText } from '../safeText'
 import { clock, TYPE_KEYS, type Step } from './model'
 import { ChangedCard, CheckCard, Section, Skeleton, Tabs, type TabSpec } from './parts'
 import { Spinner } from './glyphs'
-import { FullLog } from './FullLog'
+import { CheckOutput, FullLog } from './FullLog'
 import { BaselineSection } from './BaselineSection'
 import { TierLine } from './TierLine'
 
@@ -58,6 +58,7 @@ function LogView({ runId, node, attempt, kind }: { runId?: string; node: NodeVie
         <SafeText text={text || t('node.noLog')} />
       </pre>
       {kind === 'shell' && runId !== undefined && <FullLog runId={runId} nodeId={node.id} attemptId={attempt?.id} revision={`${node.status}:${node.attempts.length}`} />}
+      {node.startedAt !== undefined && runId !== undefined && <CheckOutput runId={runId} nodeId={node.id} attemptId={attempt?.id} revision={`${node.status}:${node.attempts.length}`} />}
     </>
   )
 }

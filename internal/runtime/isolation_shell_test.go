@@ -42,7 +42,9 @@ func (e shellRunner) ExecuteNodeObserved(ctx context.Context, id string, n graph
 	return values, nil, err
 }
 
-func (shellRunner) ReceivesSecrets(nodeType string) bool { return nodeType == "shell" }
+func (shellRunner) ReceivesSecret(node graph.NodeDefinition, _ string) bool {
+	return node.Type == "shell"
+}
 
 func (e shellRunner) ValidateNodeConfig(id string, n graph.NodeDefinition) error {
 	if n.Type == "shell" {

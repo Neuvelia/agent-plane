@@ -64,7 +64,9 @@ func (e *receiverExecutor) ExecuteNode(context.Context, string, graph.NodeDefini
 	return map[string]graph.Value{}, nil
 }
 
-func (e *receiverExecutor) ReceivesSecrets(nodeType string) bool { return nodeType == e.nodeType }
+func (e *receiverExecutor) ReceivesSecret(node graph.NodeDefinition, _ string) bool {
+	return node.Type == e.nodeType
+}
 
 // observedReceiver is a receiver that is also an ObservedExecutor.
 type observedReceiver struct{ receiverExecutor }

@@ -59,6 +59,7 @@ func pinnedLoopDefinition() *graph.Definition {
 }
 
 // roadmap: F1.6b-AC8
+// roadmap: F3.8-AC3
 func TestSemanticVersionUnchangedWhenLoopTiersAbsent(t *testing.T) {
 	got, err := yamlgraph.SemanticVersion(pinnedLoopDefinition())
 	if err != nil {
