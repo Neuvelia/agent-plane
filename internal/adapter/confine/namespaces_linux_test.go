@@ -56,14 +56,19 @@ func decodeView(t *testing.T, output []byte) view {
 }
 
 // lookWith runs the look role held to limits; a nil Writes and no Offline means
-// not held at all.
+// not held at all, which runs the control role.
 func lookWith(t *testing.T, root string, limits Limits, environment []string) (view, int) {
 	t.Helper()
+	held := limits.Offline || limits.Writes != nil
+	role := roleControl
+	if held {
+		role = roleLook
+	}
 	command := exec.Command(selfExecutable)
-	command.Dir, command.Env = root, append([]string{roleVariable + "=" + roleLook}, environment...)
+	command.Dir, command.Env = root, append([]string{roleVariable + "=" + role}, environment...)
 	var output, failures bytes.Buffer
 	command.Stdout, command.Stderr = &output, &failures
-	if limits.Offline || limits.Writes != nil {
+	if held {
 		start, err := Confine(command, limits)
 		if err != nil {
 			t.Fatal(err)
@@ -103,10 +108,33 @@ func requirePowerless(t *testing.T, seen view) {
 	if seen.NoNewPrivs != "1" {
 		t.Errorf("NoNewPrivs = %q", seen.NoNewPrivs)
 	}
+	if _, tried := seen.Refused["mount"]; !tried {
+		t.Error("the step did not try to mount")
+	}
 	for action, refused := range seen.Refused {
 		if !refused {
 			t.Errorf("the step could %s", action)
 		}
+	}
+}
+
+// The control run is held to nothing, so as root it is able to mount: a probe
+// that did would stay, and hide the temporary directory from the whole machine.
+func TestControlRunLeavesNoMount(t *testing.T) {
+	mounts := func() string {
+		t.Helper()
+		info, err := os.ReadFile("/proc/self/mountinfo")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(info)
+	}
+	environment := listeners(t)
+	root := t.TempDir()
+	before := mounts()
+	lookWith(t, root, Limits{}, environment)
+	if after := mounts(); after != before {
+		t.Errorf("the control run changed the mounts:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 }
 
@@ -118,6 +146,11 @@ func TestCommandWithoutNetworkReachesNoListener(t *testing.T) {
 	requireNetworkNamespaces(t)
 	environment := listeners(t)
 	free, _ := lookWith(t, t.TempDir(), Limits{}, environment)
+	// Checked here as well as by TestControlRunLeavesNoMount, which only goes
+	// red as root: an ordinary user is refused the mount.
+	if _, tried := free.Refused["mount"]; tried {
+		t.Error("the control run tried to mount")
+	}
 	for _, name := range []string{"tcp", "abstract", "socket"} {
 		if !free.Reached[name] {
 			t.Fatalf("the control run does not reach %s: %+v", name, free)
