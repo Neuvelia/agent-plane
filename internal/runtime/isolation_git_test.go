@@ -1,6 +1,7 @@
 package runtime_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -15,11 +16,13 @@ import (
 	"time"
 
 	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/canonpath"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/gitlocate"
+	"github.com/Neuvelia/tarmind/internal/gitstate"
 	"github.com/Neuvelia/tarmind/internal/runtime"
-	"github.com/Neuvelia/tarmind/internal/testenv"
 	"github.com/Neuvelia/tarmind/internal/worktree"
 )
 
@@ -97,13 +100,18 @@ func (*gitWorkspaces) IntegratedRef(runID string) (string, error) {
 
 func isoGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	testenv.RequireExecutable(t, "/usr/bin/git")
-	c := exec.Command("/usr/bin/git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
-	c.Dir = dir
-	c.Env = []string{"PATH=/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C"}
-	out, err := c.CombinedOutput()
+	git, err := gitlocate.ResolveGit()
 	if err != nil {
-		t.Fatalf("git %s: %v: %s", strings.Join(args, " "), err, out)
+		t.Fatal(err)
+	}
+	c := exec.Command(git, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
+	c.Dir = dir
+	c.Env = gitstate.Environment(git)
+	var diagnostics bytes.Buffer
+	c.Stderr = &diagnostics
+	out, err := c.Output()
+	if err != nil {
+		t.Fatalf("git %s: %v: %s", strings.Join(args, " "), err, diagnostics.String())
 	}
 	return strings.TrimSpace(string(out))
 }
@@ -129,11 +137,13 @@ func isoRead(t *testing.T, dir, name string) string {
 // isoRepo is a committed repository: a.txt, a three-line b.txt and shared.txt.
 func isoRepo(t *testing.T) string {
 	t.Helper()
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := canonpath.Resolve(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	isoGit(t, dir, "init", "-q")
+	// The assertions compare exact LF bytes even where Git defaults to CRLF.
+	isoGit(t, dir, "config", "--local", "core.autocrlf", "false")
 	isoWrite(t, dir, "a.txt", "a\n")
 	isoWrite(t, dir, "b.txt", "l1\nl2\nl3\n")
 	isoWrite(t, dir, "shared.txt", "one\ntwo\nthree\n")
@@ -144,7 +154,7 @@ func isoRepo(t *testing.T) string {
 
 func newGitWorkspaces(t *testing.T) *gitWorkspaces {
 	t.Helper()
-	root, err := filepath.EvalSymlinks(t.TempDir())
+	root, err := canonpath.Resolve(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,6 +396,7 @@ func TestIsolationIntegrationDeterministic(t *testing.T) {
 	}
 }
 
+// roadmap: F3.1-AC2
 func TestIsolationRealConflictKeepsTipAndRetainsTheWorktree(t *testing.T) {
 	src := isoRepo(t)
 	a, count := editAdapter(t, func(t *testing.T, in agent.AgentExecutionInput, _ int) bool {
