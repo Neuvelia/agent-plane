@@ -27,7 +27,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
 | [F0.1](../../docs/features/F0.1-graph-definition-schema-v0.md) | Graph Definition Schema v0 | P0 | diverged | 3/3 | #179 |
-| [F0.2](../../docs/features/F0.2-graph-validator-and-lint.md) | Graph Validator and lint | P0 | done | 4/4 | #180 |
+| [F0.2](../../docs/features/F0.2-graph-validator-and-lint.md) | Graph Validator and lint | P0 | done | 7/7 | #180 |
 | [F0.3](../../docs/features/F0.3-data-bindings.md) | Data bindings on edges | P0 | done | 2/2 |  |
 | [F0.4](../../docs/features/F0.4-dag-scheduler.md) | DAG Scheduler in-memory | P0 | done | 3/3 |  |
 | [F0.5](../../docs/features/F0.5-shell-node.md) | Shell Node | P0 | diverged | 3/3 | #181 |
@@ -59,7 +59,7 @@ Note: The e2e covers shell + human graphs and an Agent node started from the des
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | done | 2/2 |  |
+| [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | done | 3/3 |  |
 | [F2.2](../../docs/features/F2.2-node-inspector.md) | Node Inspector | P0 | done | 2/2 | #184 |
 | [F2.3](../../docs/features/F2.3-edge-data-mapping-editor.md) | Edge/Data Mapping Editor | P0 | diverged | 2/2 | #185 |
 | [F2.4](../../docs/features/F2.4-graph-validation-ui.md) | Graph Validation UI | P0 | done | 2/2 |  |

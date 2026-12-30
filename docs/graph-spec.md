@@ -127,6 +127,7 @@ inputs do not need to declare an empty list.
 
 - key under `nodes`;
 - unique within the graph;
+- at most 128 characters (the identifier grammar is ASCII, so also bytes);
 - stable enough to appear in events and diagnostics;
 - must not depend on visual position.
 
@@ -136,6 +137,15 @@ Graph IDs, node IDs, graph input names, node input names, node output names,
 and graph output names must begin with a lowercase ASCII letter. Remaining
 characters may be lowercase ASCII letters, digits, hyphens, or underscores.
 Dots are not permitted because they delimit references.
+
+Only node IDs have a length limit. A longer one is the blocking diagnostic
+`E_NODE_ID_TOO_LONG`; it is the one diagnostic whose `node_id` and `path` carry
+the ID whole. The graph editor and `graph import` refuse such an ID.
+
+In diagnostics, a name longer than 128 characters, of any kind, is shown as its
+first 64 followed by `...`, and a path stops at the collection that holds it.
+A `node_id` over the limit is left out of other diagnostics, and a longer graph
+ID is shortened in `graph_id`. Shorter names are shown whole.
 
 ### Reference grammar
 
