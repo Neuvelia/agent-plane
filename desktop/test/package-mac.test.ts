@@ -4,9 +4,9 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { packAsar } from './packAsar'
 
 const load = createRequire(import.meta.url)
-const asar = load('@electron/asar') as { createPackage(source: string, destination: string): Promise<void> }
 const { checkMacApp } = load('../e2e/mac-contents.cjs') as {
   checkMacApp(app: string, dmg: string, tools: {
     chromiumDigest: string
@@ -49,7 +49,7 @@ interface Fixture {
 async function inspect({ arch = 'arm64', engine = arch, bundle = version, metadata = version, reported = version }: Fixture = {}) {
   const source = join(work, 'source')
   write(join(source, 'package.json'), JSON.stringify({ version: metadata }))
-  await asar.createPackage(source, join(resources, 'app.asar'))
+  await packAsar(source, join(resources, 'app.asar'))
   const sidecar = join(resources, 'bin', 'tarmind')
   return checkMacApp(app, `Tarmind-${version}-${arch}.dmg`, {
     chromiumDigest: createHash('sha256').update('Chromium Copyright').digest('hex'),
