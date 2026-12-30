@@ -1572,6 +1572,7 @@ features:
           - "internal/runtime/attempt_duration_test.go::TestAttemptDurationDoesNotCountTheWaitForTheBatch"
           - "internal/runtime/attempt_duration_test.go::TestAttemptDurationsAcrossAHangupAndAResume"
           - "internal/adapter/runexport/build_test.go::TestBuildAttemptDurationIsTheRecordedOne"
+          - "internal/adapter/runexport/duration_test.go::TestExportDistinguishesUnknownAttemptTimeFromZero"
         note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries the accepted attempt's usage in the usage_* cells and leaves the red attempt's cells empty; usage is 'if available' (it needs --record-values, a declared usage output and an adapter that reports usage, see F3.10-AC2). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Exporting raw secrets is forbidden."

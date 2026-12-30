@@ -140,7 +140,7 @@ func (n *nodeAccumulator) attemptFinished(e events.Event, p events.AttemptFinish
 		return
 	}
 	a.attempt.Status, a.attempt.CheckID = p.Outcome, p.CheckID
-	if p.DurationMS != nil {
+	if a.segment == segment && p.DurationMS != nil {
 		d := *p.DurationMS
 		a.attempt.DurationMS = &d
 	}
@@ -270,7 +270,9 @@ func (n *nodeAccumulator) lastObservedStatus(status string) string {
 func (a *attemptAccumulator) resolve() Attempt {
 	out := a.attempt
 	if out.DurationMS == nil && a.hasStart && a.hasEnd {
-		if ms := a.finished.Sub(a.started).Milliseconds(); ms >= 0 {
+		// Check the sign before rounding a sub-millisecond rollback to zero.
+		if elapsed := a.finished.Sub(a.started); elapsed >= 0 {
+			ms := elapsed.Milliseconds()
 			out.DurationMS = &ms
 		}
 	}
