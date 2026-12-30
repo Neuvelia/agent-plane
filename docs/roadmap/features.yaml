@@ -1546,7 +1546,10 @@ features:
           - "cmd/tarmind/agent_secret_env_test.go::TestRunRefusesAnAgentSecretNoAdapterAccepts"
           - "cmd/tarmind/agent_secret_env_test.go::TestAdapterSecretNamesAgreeWithTheTable"
           - "cmd/tarmind/agent_secret_env_test.go::TestRunRefusesAnAgentVariableThatIsNotTheLogin"
-          - "internal/agent/opencode/secretenv_test.go::TestAdapterAcceptsOnlyProviderAPIKeyNames"
+          - "internal/agent/opencode/secretenv_test.go::TestAdapterAcceptsOnlyTheKeyOfTheModelProvider"
+          - "internal/agent/opencode/secretenv_test.go::TestAdapterAcceptsNoKeyWithoutAUsableProvider"
+          - "cmd/tarmind/agent_secret_env_test.go::TestOpenCodeTakesAnotherProgramsLoginOnlyForItsOwnProvider"
+          - "cmd/tarmind/agent_secret_tiers_unix_test.go::TestEachTierOfALoopGetsOnlyItsOwnKey"
           - "internal/agent/copilot/secretenv_test.go::TestSecretEnvNamesOneTokenOnly"
           - "internal/agent/secretenv_test.go::TestExecutorAcceptsSecretOnlyForTheNodesRegisteredAdapter"
       - id: F3.8-AC6
@@ -1574,7 +1577,7 @@ features:
       - "A central cloud secrets vault only in Team/Business."
     decisions: ["ADR-0029", "ADR-0099"]
     divergences:
-      - text: "Only the env provider and Shell nodes; keychain and Agent secret_env deferred."
+      - text: "Only the env provider; the keychain provider is deferred."
         adr: ADR-0029
       - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3 to AC6 are met, and AC7 stays open with partial evidence); the Codex adapter accepts no secret until its spike."
         adr: ADR-0099

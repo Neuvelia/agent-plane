@@ -81,8 +81,9 @@ notice and the result messages.
   `OPENCODE_DISABLE_*` switches. Neither source may name `HOME` or any
   `OPENCODE_*` or `XDG_*` variable (so `OPENCODE_PERMISSION` and
   `OPENCODE_CONFIG_CONTENT` never reach the child). `AcceptsSecret` allows only
-  an upper-case name ending in `_API_KEY` that the adapter does not reserve,
-  because the provider depends on the model; a detection probe never gets it.
+  the key variable of the provider of `Model` (`loginkeys.go`: the derived
+  `PROVIDER_API_KEY`, or the documented exception; none without a model,
+  ADR-0099); a detection probe never gets it.
   The provider key comes through `secret_env`, which is redacted automatically,
   or through `environment_refs` (ADR-0057 D4), which is not, so those runs pass
   `--redact-env PROVIDER_KEY`, and `run` refuses to start without it when the key
