@@ -142,6 +142,21 @@ func TestAnInvalidLongNodeIDIsNotCarried(t *testing.T) {
 	}
 }
 
+// The node ID limit covers enrolled units too: there is no second bound.
+//
+// roadmap: F0.2-AC5
+func TestAnOverLongUnitIDIsReportedOnce(t *testing.T) {
+	id := strings.Repeat("a", 300)
+	definition := longNodeGraph(id, 0)
+	definition.Nodes[id] = NodeDefinition{Type: "shell", Loop: &LoopDefinition{}}
+	definition.Units = []string{id}
+	for _, d := range Validate(definition).Diagnostics {
+		if d.Code == "E_UNIT_INVALID" {
+			t.Fatalf("diagnostics = %.500v", d)
+		}
+	}
+}
+
 // Paths built once per binding or Gate input do not copy the node ID each time.
 //
 // roadmap: F0.2-AC5

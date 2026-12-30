@@ -301,7 +301,7 @@ func refuseOtherAdapters(starting *graph.Definition, own serveAdapters, recorded
 			continue
 		}
 		nodes = append(nodes, byAdapter[id]...)
-		remedies = append(remedies, "adapter "+string(id)+": serve was not started with the binary and option the run recorded; start serve with those of the run, or use `tarmind runs resume`")
+		remedies = append(remedies, "adapter "+graph.ShownName(string(id))+": serve was not started with the binary and option the run recorded; start serve with those of the run, or use `tarmind runs resume`")
 	}
 	if len(nodes) == 0 {
 		return nil

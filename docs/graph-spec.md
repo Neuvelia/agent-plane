@@ -142,7 +142,8 @@ Only node IDs have a length limit. A longer one is the blocking diagnostic
 `E_NODE_ID_TOO_LONG`; it is the one diagnostic whose `node_id` and `path` carry
 the ID whole. The graph editor and `graph import` refuse such an ID.
 
-Diagnostics, configuration errors and refused editor operations show a name
+Diagnostics, configuration errors, refused editor operations and the text of a
+refused run or resume show a name
 longer than 128 characters, of any kind, as its first 64 followed by `...`; the
 `path` of a diagnostic stops at the collection that holds it. A `node_id` over
 the limit is left out of other diagnostics, and a longer graph ID is shortened

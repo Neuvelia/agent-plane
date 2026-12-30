@@ -34,3 +34,19 @@ func TestCommandMessagesShortenLongNames(t *testing.T) {
 		}
 	}
 }
+
+// The refusals of `serve` name an unknown adapter shortened.
+//
+// roadmap: F0.2-AC6
+func TestServedAdapterRefusalsShortenALongAdapterName(t *testing.T) {
+	long := strings.Repeat("n", 5*graph.MaxNodeIDLength)
+	def := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"work": {Type: "agent", Config: graph.NodeConfig{"adapter": long}}}}
+	for name, err := range map[string]error{
+		"unregistered": refuseUnregisteredAdapters(def, serveAdapters{}),
+		"mismatch":     refuseOtherAdapters(def, serveAdapters{}, nil),
+	} {
+		if err == nil || strings.Contains(err.Error(), strings.Repeat("n", graph.MaxNodeIDLength+1)) {
+			t.Errorf("%s: %.600v", name, err)
+		}
+	}
+}

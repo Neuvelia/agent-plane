@@ -132,6 +132,7 @@ features:
           - "internal/agent/long_names_test.go::TestErrorsShortenLongNames"
           - "internal/shell/long_names_test.go::TestErrorsShortenLongNames"
           - "internal/runtime/long_names_test.go::TestPreflightDiagnosticsShortenALongGraphID"
+          - "internal/domain/resume/long_names_test.go::TestValueRefusalShortensALongPortName"
       - id: F0.2-AC7
         text: "The graph editor's add and rename and graph import refuse a node id longer than 128 characters; the editor can rename one that a file already has."
         status: met

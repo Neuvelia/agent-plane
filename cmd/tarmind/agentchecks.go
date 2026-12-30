@@ -118,7 +118,7 @@ func refuseUnregisteredAdapters(def *graph.Definition, adapters serveAdapters) e
 			continue
 		}
 		nodes = append(nodes, byAdapter[id]...)
-		remedies = append(remedies, "adapter "+string(id)+" is not registered: "+adapters.remedy(id))
+		remedies = append(remedies, "adapter "+graph.ShownName(string(id))+" is not registered: "+adapters.remedy(id))
 	}
 	if len(nodes) == 0 {
 		return nil
