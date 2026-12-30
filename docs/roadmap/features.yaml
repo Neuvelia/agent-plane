@@ -1008,6 +1008,8 @@ features:
     evidence:
       - "internal/worktree/representable_test.go::TestRepresentableWindowsPaths"
       - "internal/worktree/representable_test.go::TestPreflightChecksWindowsNamesInTheRecordedTree"
+      - "internal/worktree/preflight_test.go::TestPreflightChecksTheRecordedBaseBeforeDirtyStatus"
+      - "internal/worktree/root_windows_test.go::TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers"
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024
