@@ -4978,7 +4978,7 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC1"
           - ".github/workflows/ci.yml::desktop-package-macos"
-        note: "First step (#384). The configuration half is pinned by the vitest (arm64 dmg only, publish null, ad-hoc identity, sidecar copied to the path the packaged resolver reads, asar file list). The build half runs in the advisory CI job desktop package (macos-arm64): make desktop-package, the .dmg and .app exist, the sidecar is Mach-O arm64 and prints the app version, codesign verifies, app.asar has no excluded files, the mounted image holds the app and an Applications link. Green on the macos-arm64 runner on 2026-12-22 (PR #386): Tarmind-0.0.0-arm64.dmg, 31 files in app.asar, ad-hoc signature verified."
+        note: "First step (#384), extended to Intel by AC17 (#503 D1). The configuration half is pinned by the vitest (native dmg by default, publish null, ad-hoc identity, sidecar copied to the path the packaged resolver reads, asar file list). The build half runs in the advisory CI job desktop package (macos-arm64): make desktop-package, the .dmg and .app exist, the sidecar is Mach-O arm64 and prints the app version, codesign verifies, app.asar has no excluded files, the mounted image holds the app and an Applications link. Green on the macos-arm64 runner on 2026-12-22 (PR #386): Tarmind-0.0.0-arm64.dmg, 31 files in app.asar, ad-hoc signature verified."
       - id: REL1-AC2
         text: "In a packaged app main resolves the sidecar only from process.resourcesPath, also when TARMIND_BIN names another binary; a missing bundled sidecar is an error with no fallback; an unpackaged app keeps TARMIND_BIN and the repository default."
         status: met
@@ -5095,7 +5095,9 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC17"
           - "desktop/test/package-linux.test.ts::REL1-AC17"
-        note: "Linux half built locally on 2026-12-29 (amd64 native, arm64 cross-built, not run): make desktop-package-linux, version from TAG when set. Open: no macOS amd64 .dmg, and no release run has built any package."
+          - "desktop/test/package-mac.test.ts::REL1-AC17"
+          - "desktop/e2e/mac-contents.cjs"
+        note: "Linux half built locally on 2026-12-29 (amd64 native, arm64 cross-built, not run): make desktop-package-linux, version from TAG when set. macOS builds target Intel and Apple silicon. Both DMGs passed local checks with TAG=v0.1.0-alpha.1 on Apple silicon (Intel via Rosetta). No release run has built any package."
       - id: REL1-AC18
         text: "Every desktop package holds LICENSE, NOTICE, THIRD_PARTY_NOTICES, the Geist font licenses, Electron's LICENSE and LICENSES.chromium.html; a test lists the package contents."
         status: open
@@ -5103,7 +5105,9 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC18"
           - "desktop/test/package-linux.test.ts::REL1-AC18"
-        note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb (license files, modes, owners, listed paths, reviewed scripts and AppArmor profile); it passed on the four Linux packages built locally. Open: no such check of a .dmg, it runs in no CI yet, and the AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098). Owner, 2026-12-30: the first alpha publishes only the .deb, so no AppImage is published."
+          - "desktop/test/package-mac.test.ts::REL1-AC18"
+          - "desktop/e2e/mac-contents.cjs"
+        note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb (license files, modes, owners, listed paths, reviewed scripts and AppArmor profile); it passed on the four Linux packages built locally. mac-contents.cjs passed on both DMGs and runs in advisory macOS CI. The AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098). Owner, 2026-12-30: the first alpha publishes only the .deb, so no AppImage is published."
       - id: REL1-AC19
         text: "On each supported platform CI installs or unpacks the desktop package and shows that the bundled sidecar listens on loopback only, that TARMIND_BIN is ignored, that the app reaches a running state and that quitting leaves no sidecar process."
         status: open
@@ -5112,7 +5116,10 @@ features:
           - "desktop/e2e/package-smoke.cjs"
           - "desktop/e2e/without-userns.sh"
           - "desktop/test/sandbox-refusal.test.ts::REL1-AC19"
-        note: "Passed locally on 2026-12-29 on linux/amd64 for the .deb and the AppImage (unpacked, and the AppImage also mounted), with a second start that must be refused because the environment asks for no sandbox. Open: not in CI (workflow change), arm64 built and inspected but never started, not run on macOS."
+          - "desktop/test/mac-smoke.test.ts::REL1-AC19"
+          - "desktop/e2e/mac-smoke.cjs"
+          - ".github/workflows/ci.yml::desktop-package-macos"
+        note: "Passed locally on 2026-12-29 on linux/amd64 for the .deb and the AppImage (unpacked, and the AppImage also mounted), with a second start that must be refused because the environment asks for no sandbox. Both DMGs passed locally on 2026-12-30 with TAG=v0.1.0-alpha.1 on Apple silicon (Intel via Rosetta). Both macOS targets have advisory CI jobs. Linux CI and a native Linux arm64 start remain open."
       - id: REL1-AC20
         text: "A packet capture or proxy log of the packaged app's smoke test shows no request outside loopback (requirement 8)."
         status: open
@@ -5140,12 +5147,13 @@ features:
           - "docs/install.md::Install Tarmind"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
-        note: "Instructions written on 2026-12-30 in docs/install.md, linked from the top of the README, for v0.1.0-alpha.1 before it exists. Cannot be met until files are published: the download links, gh attestation verify, the .deb installation and the macOS approval steps have not been tried on released files. The checksum, unpack, per-user install, self-check and first-run steps were run on Linux amd64 with locally built archives, and the first-graph steps of the desktop app from a checkout. README, release texts and package metadata call Tarmind source-available and claim no Windows support (read on 2026-12-30); no test covers that half."
+          - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
+        note: "Instructions written on 2026-12-30 in docs/install.md, linked from the top of the README, for v0.1.0-alpha.1 before it exists. Cannot be met until files are published: the download links, gh attestation verify, the .deb installation and the macOS approval steps have not been tried on released files. The checksum, unpack, per-user install, self-check and first-run steps were run on Linux amd64 with locally built archives, and the first-graph steps of the desktop app from a checkout. README, release texts and package metadata call Tarmind source-available and claim no Windows support (read on 2026-12-30); TestPublicReleaseClaims checks wording in the README, install guide, release notes and archive READMEs."
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092", "ADR-0098"]
     divergences: []
     tasks: [384, 389, 500, 501, 503, 544]
-    note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Later: signing and notarization. The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Actions are pinned by commit (#501, REL1-AC9); the rest of requirement 9 and the other findings of #501 are open. Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting. From #503 the commit and build date in tarmind version are done (REL1-AC10). Owner decisions of 2026-12-29 are in the spec: all targets in the first release, macOS amd64 desktop included (#503 D1 = C), first alpha unsigned (D2 = A), first version v0.1.0-alpha.1 as a pre-release (D3 = A), repository stays public (#501 D1 = B). The rest of #503 is split into the CLI release (REL1-AC11 to AC16), implemented except that no tag has started the workflow yet (AC15), and the desktop packages (REL1-AC17 to AC23): the build tooling half of AC22 is done; the Linux AppImage and .deb build and pass their checks locally on amd64 (arm64 built and inspected, never started; ADR-0098 proposed), with no CI or release job yet. No AppImage is published until its runtime's license notice exists; the first alpha publishes only the .deb (owner, 2026-12-30)."
+    note: "LICENSE exists. First step (#384, ADR-0030 accepted 2026-12-22): a local, unsigned macOS arm64 .dmg (make desktop-package), requirements 5-7 for this one target. Rename to tarmind: ADR-0092 (#500). Later: signing and notarization. The download of spellchecker dictionaries from redirector.gvt1.com on Linux and Windows is turned off (#389, REL1-AC6). Public documents (#502): user README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, docs/release.md and THIRD_PARTY_NOTICES (REL1-AC8). Actions are pinned by commit (#501, REL1-AC9); the rest of requirement 9 and the other findings of #501 are open. Open from #502: docs/provider-terms.md, the CLA, CODE_OF_CONDUCT.md and turning on GitHub private vulnerability reporting. From #503 the commit and build date in tarmind version are done (REL1-AC10). Owner decisions of 2026-12-29 are in the spec: all targets in the first release, macOS amd64 desktop included (#503 D1 = C), first alpha unsigned (D2 = A), first version v0.1.0-alpha.1 as a pre-release (D3 = A), repository stays public (#501 D1 = B). The rest of #503 is split into the CLI release (REL1-AC11 to AC16), implemented except that no tag has started the workflow yet (AC15), and the desktop packages (REL1-AC17 to AC23): the build tooling half of AC22 is done; the Linux AppImage and .deb build and pass their checks locally on amd64 (arm64 built and inspected, never started; ADR-0098 proposed), with no Linux desktop CI or release job yet. The Intel and Apple silicon DMG builds have advisory CI checks. Both DMGs passed local contents and startup checks on Apple silicon (Intel via Rosetta). No AppImage is published until its runtime's license notice exists; the first alpha publishes only the .deb (owner, 2026-12-30)."
   - id: REL2
     name: "Public roadmap status feed"
     kind: enabler
