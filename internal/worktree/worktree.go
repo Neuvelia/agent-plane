@@ -69,27 +69,44 @@ func (h *Handle) Path() string { return h.path }
 // current user: mode 0700, on Windows an equivalent access list. An existing
 // root must be just as private and a real directory, not a link.
 func NewManager(root string) (*Manager, error) {
+	return newManager(root, nil)
+}
+
+func newManager(root string, probe func(string) error) (*Manager, error) {
 	if !filepath.IsAbs(root) || strings.ContainsAny(root, "\x00\n\r") {
 		return nil, fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
 	}
 	root = filepath.Clean(root)
-	if err := ensureRoot(root); err != nil {
+	var setup rootSetup
+	create := createRoot
+	if probe != nil {
+		create = setup.createPrivate
+	}
+	if err := ensureRoot(root, create); err != nil {
+		if cleanup := setup.rollback(); cleanup != nil {
+			return nil, fail(CodeWorktreeRoot, "cannot prepare or clean up the worktree root", errors.Join(err, cleanup))
+		}
 		return nil, err
 	}
 	real, err := canonpath.Resolve(root)
 	if err != nil {
-		return nil, fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
+		return nil, fail(CodeWorktreeRoot, "cannot resolve the worktree root", errors.Join(err, setup.rollback()))
+	}
+	if probe != nil {
+		if err := probe(real); err != nil {
+			return nil, linkProbeError(errors.Join(err, setup.rollback()))
+		}
 	}
 	return &Manager{root: real, mountPoints: readMountPoints, live: map[*Handle]struct{}{}, registry: &sync.Mutex{}}, nil
 }
 
 // ensureRoot creates a missing root private to the user and rejects a root that is
 // not a private, real directory.
-func ensureRoot(root string) error {
+func ensureRoot(root string, create func(string) error) error {
 	info, err := os.Lstat(root)
 	switch {
 	case os.IsNotExist(err):
-		if err := createRoot(root); err != nil {
+		if err := create(root); err != nil {
 			return fail(CodeWorktreeRoot, "cannot create the worktree root", err)
 		}
 		if info, err = os.Lstat(root); err != nil {
@@ -98,6 +115,10 @@ func ensureRoot(root string) error {
 	case err != nil:
 		return fail(CodeWorktreeRoot, "cannot inspect the worktree root", err)
 	}
+	return verifyRoot(root, info)
+}
+
+func verifyRoot(root string, info os.FileInfo) error {
 	if canonpath.IsLink(info.Mode()) || !info.IsDir() {
 		return fail(CodeWorktreeRoot, "worktree root must be a real directory, not a symlink, junction or file", nil)
 	}
@@ -157,7 +178,7 @@ func checkOut(ctx context.Context, src Source, path string) (*Handle, error) {
 	if err := rejectFilterDrivers(ctx, path); err != nil {
 		return nil, err
 	}
-	if err := checkBaseSymlinks(ctx, path, src.BaseSHA); err != nil {
+	if _, err := checkBaseSymlinks(ctx, path, src.BaseSHA); err != nil {
 		return nil, err
 	}
 	if _, err := gitstate.Run(ctx, path, src.mutating(), "reset", "--quiet", "--hard", "--no-recurse-submodules"); err != nil {
