@@ -4303,6 +4303,7 @@ features:
         evidence:
           - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
           - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
+          - "cmd/tarmind/check_confinement_e2e_linux_test.go::TestServedRunHoldsItsCheckOrIsNotStarted"
       - id: F3.9f-AC2
         text: "A write outside cwd fails and the file does not exist; writes to cwd and TMPDIR work, and TMPDIR is gone after the check."
         status: met
@@ -4310,6 +4311,7 @@ features:
           - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
           - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
+          - "cmd/tarmind/check_confinement_e2e_linux_test.go::TestServedRunHoldsItsCheckOrIsNotStarted"
       - id: F3.9f-AC3
         text: "Files on the credential list (for example HOME/.ssh, HOME/.netrc), the target of a linked entry and a file replaced during the check are unreadable to the check and stay unchanged outside it."
         status: met
@@ -4321,6 +4323,7 @@ features:
           - "internal/adapter/confine/mounts_layouts_linux_test.go::TestFurtherMountsOfAListedPlaceAreUnreadable"
           - "internal/adapter/confine/mounts_layouts_linux_test.go::TestReadOnlySecondMountKeepsTheProfileAvailable"
           - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
+          - "cmd/tarmind/check_confinement_e2e_linux_test.go::TestServedRunHoldsItsCheckOrIsNotStarted"
       - id: F3.9f-AC4
         text: "A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts."
         status: met
@@ -4333,6 +4336,7 @@ features:
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunnerTemporaryDirectoryInsideTheCheckIsRefusedInPreflight"
           - "internal/runtime/check_cleanup_internal_test.go::TestConfinerThatIsNotObservedCannotConfine"
           - "internal/adapter/confine/profile_message_linux_test.go::TestProbeRefusalIsSaidWithoutTheExitStatus"
+          - "cmd/tarmind/check_confinement_e2e_linux_test.go::TestServedRunHoldsItsCheckOrIsNotStarted"
       - id: F3.9f-AC5
         text: "The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason."
         status: open
@@ -4355,6 +4359,8 @@ features:
           - "internal/runtime/check_policy_test.go::TestBuildThatDoesNotHoldTheCheckRefusesEachPermission"
           - "internal/gate/confinement_policy_test.go::TestLimitsOfARequiredCheckUnderAPolicyAreTheNarrowerOnes"
           - "internal/app/permissions/permissions_test.go::TestCoveredByTheNodesOwnLimits"
+          - "cmd/tarmind/check_confinement_e2e_linux_test.go::TestShellLoopWithAGoTestThatStartsAServer"
+          - "cmd/tarmind/check_confinement_e2e_linux_test.go::TestResumeThroughServeHoldsTheCheck"
       - id: F3.9f-AC8
         text: "A start that cannot be confined never runs the command: E_CONFINEMENT_FAILED without a verdict or retry for required, policy_blocked for the policy."
         status: met
@@ -4383,6 +4389,7 @@ features:
           - "cmd/tarmind/check_confinement_wiring_test.go::TestServeSaysThatItsCheckHasNoLocalhost"
           - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
           - "internal/gate/confinement_test.go::TestReasonOfAConfinedCheckNamesItsLimits"
+          - "cmd/tarmind/check_confinement_e2e_linux_test.go::TestShellLoopWithAGoTestThatStartsAServer"
       - id: F3.9f-AC10
         text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
         status: met
@@ -4396,6 +4403,7 @@ features:
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestResumedRunConfinesItsCheck"
           - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
+          - "cmd/tarmind/check_confinement_e2e_linux_test.go::TestResumeThroughServeHoldsTheCheck"
       - id: F3.9f-AC11
         text: "A confined check that times out or is cancelled has its process group ended and its private directory removed."
         status: met
