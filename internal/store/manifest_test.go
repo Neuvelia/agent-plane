@@ -70,7 +70,7 @@ func TestReadManifestRefusesWhatItCannotTrust(t *testing.T) {
 		}
 	}
 	var unsupported *UnsupportedManifestError
-	if _, err := readChanged(t, s, path, valid, map[string]any{"format_version": 2, "new_field": true}); !errors.As(err, &unsupported) || unsupported.Version != 2 {
+	if _, err := readChanged(t, s, path, valid, map[string]any{"format_version": 3, "new_field": true}); !errors.As(err, &unsupported) || unsupported.Version != 3 {
 		t.Errorf("a newer format gave %v", err)
 	}
 	if err := os.WriteFile(path, valid[:len(valid)/2], 0o600); err != nil {
@@ -204,5 +204,33 @@ func TestPruneRemovesValueFilesAndManifest(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(s.Dir, runA)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the run directory is still there: %v", err)
+	}
+}
+
+// roadmap: F3.5a-AC2, F3.5a-AC8
+// keep_check_output moves the manifest to format 2; without it the file is the
+// format an older build reads.
+func TestManifestFormatFollowsKeepCheckOutput(t *testing.T) {
+	for _, keep := range []bool{false, true} {
+		s := Store{Dir: t.TempDir()}
+		want := testManifest(t)
+		want.KeepCheckOutput = keep
+		openResumableRun(t, s, want, nil)
+		path := filepath.Join(s.Dir, runA, manifestFile)
+		written, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.ReadManifest(runA)
+		format := 1
+		if keep {
+			format = 2
+		}
+		if err != nil || got.FormatVersion != format || got.KeepCheckOutput != keep || strings.Contains(string(written), "keep_check_output") != keep {
+			t.Fatalf("keep=%v: %+v, %v in %s", keep, got, err, written)
+		}
+		if _, err := readChanged(t, s, path, written, map[string]any{"format_version": 3 - format}); err == nil {
+			t.Errorf("keep=%v was accepted as format %d", keep, 3-format)
+		}
 	}
 }

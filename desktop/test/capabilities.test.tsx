@@ -7,7 +7,7 @@ import { en } from '../src/i18n/en'
 
 // The closed sets of internal/capability (F2.11 requirements 2 and 5).
 const STATUSES = ['available', 'missing', 'not_configured', 'unsupported_platform', 'unsupported_version', 'detected_no_adapter', 'error']
-const REASONS = ['no_binary_configured', 'not_executable', 'probe_failed', 'probe_timeout', 'output_too_large', 'unrecognized_version', 'missing_required_flags', 'platform_not_supported', 'developer_tools_missing', 'found_on_path']
+const REASONS = ['no_binary_configured', 'not_executable', 'probe_failed', 'probe_timeout', 'output_too_large', 'unrecognized_version', 'missing_required_flags', 'platform_not_supported', 'developer_tools_missing', 'found_on_path', 'no_write_limit', 'no_network_limit', 'no_credential_limit', 'localhost_unavailable']
 const tool = (t: Partial<CapabilityTool>): CapabilityTool => ({ id: 'git', kind: 'tool', status: 'available', version: '', reason: '', ...t })
 
 describe('capability rows', () => {
@@ -18,7 +18,7 @@ describe('capability rows', () => {
       expect(k, r).toBeDefined()
       expect(en[k!], r).toBeTruthy()
     }
-    for (const id of ['git', 'codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode', 'shell', 'docker']) expect(en[`cap.tool.${id}` as keyof typeof en], id).toBeTruthy()
+    for (const id of ['git', 'codex', 'claude', 'cursor-agent', 'gemini', 'grok', 'copilot', 'opencode', 'shell', 'docker', 'check_confinement']) expect(en[`cap.tool.${id}` as keyof typeof en], id).toBeTruthy()
   })
 
   it('maps the agent CLI and Codex states the owner decision names', () => {

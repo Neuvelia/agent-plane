@@ -26,8 +26,8 @@ is superseded.
 tarmind graph validate PATH [--json]
 tarmind graph permissions PATH [--json]  # requested permissions and what this machine can do about each; read-only, runs nothing (F3.9a T3)
 tarmind graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]  # one-way translation into a graph file; runs nothing (F0.1a, ADR-0069)
-tarmind run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--watch | --json] ...  # --run-timeout only shortens the graph's limit, --cancel-grace is the time before a forced kill (F3.4, ADR-0028); --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
-tarmind serve [--store-dir DIR] [--keep-shell-logs] [--policy-mode audit|enforce] [--cancel-grace D] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
+tarmind run PATH [--input key=value]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--keep-shell-logs] [--keep-check-output] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--watch | --json] ...  # --run-timeout only shortens the graph's limit, --cancel-grace is the time before a forced kill (F3.4, ADR-0028); --keep-shell-logs needs --store-dir (F3.5, ADR-0074); --keep-check-output also does (F3.5a, ADR-0099); --policy-mode is the runner's mode, a graph can raise it, never lower it (F3.9a T4)
+tarmind serve [--store-dir DIR] [--keep-shell-logs] [--keep-check-output] [--policy-mode audit|enforce] [--cancel-grace D] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] ...  # loopback API for the desktop; --<id>-bin registers an Agent adapter (ADR-0060); --policy-mode applies to every run the sidecar starts, no per-run field (F3.9a T4, N3 of #376)
 tarmind adapters [--json]                # the adapter table as names only (ADR-0062)
 tarmind runs list|show|prune ...
 tarmind runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... ...  # continues an interrupted --resumable run under the same ID; Linux and macOS (F3.3, ADR-0070)
@@ -155,7 +155,9 @@ run artifact (artifact id `sha256-<hex>`, `type`, `media_type`, `size_bytes`,
 optional `failure` code `write_failed`), never content. The producer is the
 event envelope (`node_id`, `node_run_id`, and `attempt_id` for a loop attempt, as on
 `log_chunk`; ADR-0074 amendment of 2026-12-20, no schema bump). It is validated from schema 18 and emitted by the Shell producer
-behind `--keep-shell-logs` on `run` and `serve` (F3.5 T3).
+behind `--keep-shell-logs` on `run` and `serve` (F3.5 T3). A second producer behind
+`--keep-check-output` announces the complete output of `test_command` checks as type
+`test_output`, served as plain text (F3.5a, ADR-0099).
 A reader rejects it below schema 18, and a build older than 18 reports a newer
 run as unsupported. It is the canonical counterpart of the architecture plan's
 `ArtifactCreated`.
@@ -165,7 +167,8 @@ The loopback API reads artifacts (F3.5 T4, ADR-0074 decision 8):
 takes an id matching `^sha256-[0-9a-f]{64}$` that an `artifact_recorded` event of
 that run names; the client never sends a path. The server checks both path levels
 with Lstat, compares the opened file with `os.SameFile` and hashes the whole file
-before any header. It answers `text/plain; charset=utf-8` for a `log` and
+before any header. It answers `text/plain; charset=utf-8` for a `log` or
+`test_output` (F3.5a, ADR-0099) and
 `application/octet-stream` otherwise, with `Content-Disposition: attachment`,
 `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`, and serves one
 byte `Range` (206) from the verified handle; a multi-range request gets the whole

@@ -17,6 +17,8 @@ Flags:
         ABSOLUTE_PATH to the Gemini CLI binary; registers the adapter and feeds capability detection
   --grok-bin ABSOLUTE_PATH
         ABSOLUTE_PATH to the Grok Build binary; registers the adapter and feeds capability detection
+  --keep-check-output
+        keep the complete, redacted stdout and stderr of test_command checks as artifacts in the run store
   --keep-shell-logs
         keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store
   --max-concurrency N

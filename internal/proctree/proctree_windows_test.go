@@ -52,6 +52,7 @@ func init() {
 			panic(err)
 		}
 	}
+	extraModes["exit-on-break"] = exitOnBreakMode
 	extraModes["hold-deaf"] = holdDeafMode
 	extraModes["spawn-first"] = spawnFirstMode
 	extraModes["orphan"] = orphanMode

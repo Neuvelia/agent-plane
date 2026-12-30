@@ -42,6 +42,8 @@ Errors:
 
 - invalid schema, an unknown field, or a value outside a vocabulary;
 - a duplicate feature or criterion ID;
+- a phase without a unique integer ID from 0 to 6 or with a missing, blank or
+  non-string public field (`name`, `goal`, `release`);
 - an unknown dependency, or a dependency cycle;
 - `done` or `diverged` while a criterion is `open` or has no evidence, or with
   neither criteria nor feature evidence;

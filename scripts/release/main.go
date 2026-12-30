@@ -2,7 +2,7 @@
 //
 //	go run ./scripts/release check-tag TAG       # version=..., prerelease=...
 //	go run ./scripts/release build TAG DIRECTORY # archives and SHA256SUMS
-//	go run ./scripts/release notes TAG           # text of the GitHub release
+//	go run ./scripts/release notes TAG [DIRECTORY] # include desktop after checking all release files
 //
 // Run it from the repository root. It publishes nothing and contacts no service
 // except, through the go command, the module proxy for modules not yet downloaded.
@@ -18,7 +18,7 @@ import (
 	"runtime"
 )
 
-var errUsage = errors.New("usage: go run ./scripts/release check-tag TAG | build TAG DIRECTORY | notes TAG")
+var errUsage = errors.New("usage: go run ./scripts/release check-tag TAG | build TAG DIRECTORY | notes TAG [DIRECTORY]")
 
 func main() {
 	if err := run(os.Stdout, os.Args[1:]); err != nil {
@@ -42,6 +42,8 @@ func run(out io.Writer, args []string) error {
 		return err
 	case command == "notes" && len(args) == 2:
 		return writeNotes(out, release)
+	case command == "notes" && len(args) == 3:
+		return writeDesktopNotes(out, release, args[2])
 	case command == "build" && len(args) == 3:
 		if err := checkToolchain(".", runtime.Version()); err != nil {
 			return err
