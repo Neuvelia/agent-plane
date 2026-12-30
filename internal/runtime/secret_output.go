@@ -12,6 +12,9 @@ import (
 // assigned (F3.8 requirement 21, ADR-0099).
 const codeAgentOutputSecret = "agent_output_holds_secret"
 
+// secretOutputStep is what a person can do about such an output.
+const secretOutputStep = "Replace the key if the output was shown anywhere, tell the agent not to repeat its key, then run the graph again; a short or common value can also match ordinary text"
+
 // secretOutputError says which output holds which secret. It carries names
 // only, never a value or a part of one.
 type secretOutputError struct{ port, secret, variable string }
@@ -25,7 +28,7 @@ func (e secretOutputError) Error() string {
 	if secrets.ValidEnvIdentifier(e.variable) {
 		assigned = "variable " + e.variable
 	}
-	return fmt.Sprintf("%s holds the value of secret %q, assigned as %s; the output is not accepted", output, graph.ShownName(e.secret), assigned)
+	return fmt.Sprintf("%s holds the value of secret %q, assigned as %s; the output is not accepted. %s", output, graph.ShownName(e.secret), assigned, secretOutputStep)
 }
 
 // DiagnosticCode is what node_finished carries.

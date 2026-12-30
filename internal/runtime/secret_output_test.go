@@ -216,7 +216,7 @@ func requireRefusedOutput(t *testing.T, r echoRun, exec *echoAgent, port, secret
 		t.Fatalf("state = %s, next ran %d times", r.result.State, exec.count("next"))
 	}
 	message := r.result.Failure.Err.Error()
-	for _, want := range []string{port, fmt.Sprintf("%q", secret), "variable " + variable} {
+	for _, want := range []string{port, fmt.Sprintf("%q", secret), "variable " + variable, "then run the graph again"} {
 		if !strings.Contains(message, want) {
 			t.Errorf("failure %q does not name %s", message, want)
 		}

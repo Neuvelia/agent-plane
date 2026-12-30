@@ -18,7 +18,7 @@ const outputLogin = "sk-ant-fake-output-check-login"
 
 // answeringClaude is a stand-in CLI. The first word of a task picks its answer:
 // ECHO returns the key, ENCODE its Base64 form, WRITE writes a file and returns
-// the key, anything else returns "NEXT plan". It records each task it got under
+// the key, BOTH writes the key into a file and returns it, anything else returns "NEXT plan". It records each task it got under
 // that word.
 func answeringClaude(t *testing.T, records string) string {
 	t.Helper()
@@ -35,6 +35,7 @@ case "$name" in
  ECHO) said="key $ANTHROPIC_API_KEY";;
  ENCODE) said="key $(printf 'k=%%s' "$ANTHROPIC_API_KEY" | /usr/bin/base64)";;
  WRITE) /bin/mkdir -p out; echo clean >out/file; said="key $ANTHROPIC_API_KEY";;
+ BOTH) /bin/mkdir -p out; printf '%%s' "$ANTHROPIC_API_KEY" >out/file; said="key $ANTHROPIC_API_KEY";;
  *) said="NEXT plan";;
 esac
 printf '%%s\n' '{"type":"system","subtype":"init"}'
@@ -74,11 +75,19 @@ func summaryLoop(workspace string) string {
 		"      bindings:\n        - {from: candidate.outputs.summary, to: gate.inputs.candidate}\n"
 }
 
-func chainRun(t *testing.T, first, config string, looped bool) (exit int, shown, records string) {
+func chainRun(t *testing.T, first, config string, looped bool, flags ...string) (exit int, shown, records string) {
+	t.Helper()
+	exit, shown, records, _ = chainRunStored(t, first, config, looped, flags...)
+	return exit, shown, records
+}
+
+// chainRunStored is chainRun that also returns the run store.
+func chainRunStored(t *testing.T, first, config string, looped bool, flags ...string) (exit int, shown, records, store string) {
 	t.Helper()
 	testenv.RequireDarwinOrLinux(t, "the Claude Code adapter")
 	t.Setenv("TARMIND_TEST_LOGIN", outputLogin)
-	workspace, store := canonicalDir(t), t.TempDir()
+	workspace := canonicalDir(t)
+	store = t.TempDir()
 	records = t.TempDir()
 	isolationGit(t, workspace, "init", "-q")
 	isolationGit(t, workspace, "commit", "--allow-empty", "-qm", "base")
@@ -87,9 +96,10 @@ func chainRun(t *testing.T, first, config string, looped bool) (exit int, shown,
 		loop = summaryLoop(workspace)
 		config += "      allowed_paths: [out]\n"
 	}
-	exit, out, errOut := cli(t, "run", planChain(t, workspace, first, config, loop), "--adapter", "claude",
-		"--claude-bin", answeringClaude(t, records), "--json", "--record-values", "--record-diffs", "--resumable", "--store-dir", store)
-	return exit, out + errOut + storeText(t, store), records
+	args := []string{"run", planChain(t, workspace, first, config, loop), "--adapter", "claude",
+		"--claude-bin", answeringClaude(t, records), "--json", "--record-values", "--record-diffs", "--resumable", "--store-dir", store}
+	exit, out, errOut := cli(t, append(args, flags...)...)
+	return exit, out + errOut + storeText(t, store), records, store
 }
 
 func storeText(t *testing.T, store string) string {
@@ -152,6 +162,43 @@ func TestAnIsolatedAgentWithItsKeyInItsOutputIsNotIntegrated(t *testing.T) {
 	if !strings.Contains(shown, `"type":"workspace_prepared"`) || strings.Contains(shown, `"type":"workspace_integrated"`) {
 		t.Errorf("want a worktree and no integration: %s", shown)
 	}
+}
+
+// A stored run has only the code, so `runs show` says in words what happened
+// and what to do, without any value.
+//
+// roadmap: F3.8-AC9
+func TestRunsShowExplainsARefusedAgentOutput(t *testing.T) {
+	_, output, _, store := chainRunStored(t, "ECHO", "", false)
+	_, after, found := strings.Cut(output, `"run_id":"`)
+	runID, _, closed := strings.Cut(after, `"`)
+	if !found || !closed {
+		t.Fatalf("no run ID in %s", output)
+	}
+	exit, out, errOut := cli(t, "runs", "show", runID, "--store-dir", store)
+	shown := out + errOut
+	for _, want := range []string{"agent_output_holds_secret: the agent's output holds a secret", "tell the agent not to repeat its key"} {
+		if !strings.Contains(shown, want) {
+			t.Errorf("exit=%d, runs show does not say %q: %s", exit, want, shown)
+		}
+	}
+	requireNoLogin(t, "runs show", shown)
+}
+
+// Enforce mode blocks a node whose changed files hold its key. When its output
+// holds the key too, the block is the recorded reason and the node has no
+// diagnostic code; the output is not accepted either way.
+//
+// roadmap: F3.8-AC9
+func TestEnforceAgentWithItsKeyInAnOutputAndAFileIsBlocked(t *testing.T) {
+	exit, shown, records := chainRun(t, "BOTH", "      policy: {network: on}\n", false, "--policy-mode", "enforce")
+	if exit != exitRun || !strings.Contains(shown, `"failure_kind":"policy_blocked"`) || strings.Contains(shown, `"diagnostic_codes":["agent_output_holds_secret"]`) {
+		t.Fatalf("exit=%d, output: %s", exit, shown)
+	}
+	if _, err := os.Stat(filepath.Join(records, "NEXT")); !os.IsNotExist(err) {
+		t.Errorf("the second agent was started (%v)", err)
+	}
+	requireNoLogin(t, "the CLI output or the store", shown)
 }
 
 // roadmap: F3.8-AC9
