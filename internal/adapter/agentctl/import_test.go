@@ -65,6 +65,7 @@ func TestSourceStructureIsStrict(t *testing.T) {
 		{[]byte("version: 1\nname: g\nnodes: {}\n"), "nodes", "nonempty mapping"},
 		{source("  a: &x {type: shell, run: x}\n  b: *x\n"), "line 5", "aliases"},
 		{source("  a: {type: shell, run: x, run: y}\n"), "line 4", "duplicate mapping key"},
+		{append([]byte("%TAG !e! x:\n---\n"), source(ok)...), "source", "%TAG directives are not accepted"},
 		{source("  a: 1\n"), "a", "must be a mapping"},
 		{source("  a: {run: x}\n"), "a.type", "type must be"},
 		{source("  a: {type: banana, run: x}\n"), "a.type", "type must be"},
