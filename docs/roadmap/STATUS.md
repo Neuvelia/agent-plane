@@ -155,6 +155,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 
 | ID | Name | Kind | Parent | Status | Note |
 | --- | --- | --- | --- | --- | --- |
+| [F3.5a](../../docs/features/F3.5a-check-output-artifacts.md) | Complete output of test command checks as artifacts | derived | F3.5 | in_progress | Decided by the owner in #496 (D1 = A): a derived entry with an opt-in producer, spec first. ADR-0099 is proposed. |
 | [F1.4b](../../docs/features/F1.4b-test-command-loop-check.md) | Test command as a loop check | derived | F1.4 | done | ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044). |
 | [F1.2b](../../docs/features/F1.2b-claude-code-adapter.md) | Adapter Claude Code | derived | F1.2 | in_progress | The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; live spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth. Static part of the spike on 2.1.358 (2026-12-29, no session): Detect accepts the real binary and no contradiction was found. |
 | [F1.2c](../../docs/features/F1.2c-gemini-cli-adapter.md) | Gemini CLI adapter | derived | F1.2 | in_progress | The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 0.74.1 (2026-12-29, no session): no run can succeed yet; the npm install needs node, -p needs a value, and an untrusted folder stops a headless run. Owner decisions pending (#262). |
@@ -209,7 +210,6 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 - **F3.3-Q13** (F3.3): What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3).
 - **F3.3-Q16** (F3.3): Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit).
-- **AUD-2026-12-21-Q3** (F1.5): The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)
 
 ## Open criteria
 
@@ -218,6 +218,15 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
 | F2.12-AC3 | The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows). |  |  |
+| F3.5a-AC1 | With --keep-check-output the complete stdout and stderr of each attempt's test_command check are stored as test_output artifacts with its IDs, announced before gate_check. |  |  |
+| F3.5a-AC2 | Without the flag no artifact, event or manifest change exists; with it verdict, evidence and exit code are unchanged. |  |  |
+| F3.5a-AC3 | A redacted value, also split across writes, is in no artifact. |  |  |
+| F3.5a-AC4 | A write failure or a full budget leaves the node's result unchanged and is recorded. |  |  |
+| F3.5a-AC5 | The baseline run stores artifacts without attempt_id; the golden proof run stores none. |  |  |
+| F3.5a-AC6 | Without --store-dir the flag is a usage error; the notice is printed once; serve keeps the output of a served run. |  |  |
+| F3.5a-AC7 | A check ended by its timeout or a cancel keeps the output received before it, without a verdict. |  |  |
+| F3.5a-AC8 | A resumed run restores the flag from the launch manifest. |  |  |
+| F3.5a-AC9 | The API serves test_output as plain text and the inspector lists and opens it. |  |  |
 | F3.9-AC1 | A node cannot write outside allowed paths in enforce mode. |  | Partial (F3.9a T4 and T7, F3.9b T8): on Linux with Landlock the kernel refuses a Shell node's write outside its directories; enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell that the kernel cannot hold and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking an Agent's write itself needs its sandbox pinned (T10). |
 | F3.9-AC15 | Enforce mode on Linux with user namespaces: a Shell node with network: off cannot connect to a loopback listener; with network: on it can. |  | Spec criterion 7 (F3.9b T9, ADR-0096 proposed). Proven locally on Linux 6.6; open until a CI job runs the tests with TARMIND_REQUIRE_NETNS=1. |
 | F3.10-AC2 | The export contains usage metadata. |  | Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. No production adapter reports usage, so the evidence uses a test adapter; if any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first adapter that reports usage; docs/features/F3.7-export.md, ADR-0075. |
@@ -274,7 +283,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F0.6 | Detecting an interrupted run works through the optional store (F2.9/F3.2). | ADR-0027 |  |  |
 | F1.3 | A raw provider event is not attached as a debug payload; the memory limits concern progress, not Shell logs. | ADR-0011 |  |  |
 | F1.4 | A test command only as a Gate in a loop (test_command); a standalone Gate stays read-only (diff). | ADR-0042 |  |  |
-| F1.5 | scope means checked inputs; full output as an artifact is deferred; F3.5 (done) does not provide it, the new target awaits a decision. | ADR-0013 | #496 |  |
+| F1.5 | scope means checked inputs; the full output of a test_command check is only an opt-in artifact (--keep-check-output, F3.5a, ADR-0099), the Check Result itself stays bounded; other Gate kinds keep no full output. | ADR-0013 | #496 | F3.5a |
 | F2.3 | The value on an edge only with --record-values on. | ADR-0023 |  |  |
 | F2.9 | JSONL instead of SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) only when the decision goes solely to graph outputs (no kind of Gate compares a text value). | ADR-0043 |  |  |
