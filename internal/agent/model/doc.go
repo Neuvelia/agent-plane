@@ -6,7 +6,7 @@
 // them inside an exact list of allowed files. The reply is untrusted input. It
 // is parsed and written, never executed.
 //
-// The adapter itself is not implemented: nothing in the product calls this
+// The package-private adapter combines Client and Apply. Nothing in the product calls this
 // package, and registration, endpoint flags, graph config, events and Check
 // Results are still missing.
 package model

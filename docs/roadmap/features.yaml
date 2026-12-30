@@ -1002,9 +1002,20 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesIsNotOfferedOnWindows"
+          - "internal/worktree/preflight_test.go::TestPreflightRejectsSubmodulesInRecordedBase"
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
+    evidence:
+      - "internal/worktree/representable_test.go::TestRepresentableWindowsPaths"
+      - "internal/worktree/representable_test.go::TestPreflightChecksWindowsNamesInTheRecordedTree"
+      - "internal/worktree/preflight_test.go::TestPreflightChecksTheRecordedBaseBeforeDirtyStatus"
+      - "internal/worktree/volume_windows_test.go::TestWindowsVolumeRules"
+      - "internal/worktree/volume_windows_test.go::TestWindowsVolumeChecksUseExistingCanonicalAncestors"
+      - "internal/worktree/root_windows_test.go::TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers"
+      - "internal/worktree/symlinks_test.go::TestWindowsSymlinkConfigUsesControlledGitAndBaseModes"
+      - "internal/worktree/symlinks_test.go::TestPreflightChecksSymlinkSupportOnlyOnWindows"
+      - "internal/worktree/symlinks_windows_test.go::TestCreateRefusesDisabledSymlinksInLinkedWorktree"
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024
@@ -1024,6 +1035,7 @@ features:
     tasks: [189, 324, 404, 425, 434, 554]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
+    note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
     kind: roadmap
     phase: 3
     priority: P0
@@ -1037,16 +1049,18 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
+          - ".github/workflows/windows-store.yml"
       - id: F3.2-AC2
         text: "The state can be reconstructed from the events."
         status: met
         evidence:
           - "cmd/tarmind/crash_test.go::TestStoredEventsEqualLiveEventsForAFinishedRun"
+          - "internal/store/snapshot_link_test.go::TestListRebuildsALinkedSnapshotFromTheLog"
     out_of_scope:
       - "A distributed event bus is not needed locally."
     decisions: ["ADR-0027"]
     divergences:
-      - text: "The author of PR #394 ran the store tests natively on Windows on a local machine on 2026-12-22 (according to their report; snapshot replacement with retries, closing handles, an injected fsync error; #324 group 3); TestListFiveThousandRunsMeetsTheBudget failed once with a transient sharing error and passed on retries. A Windows runner on GitHub has not yet run these fixes (the windows-x64 job is manual); a run in the CLI continues after a write error (amendment A1 in the spec)."
+      - text: "The author of PR #394 ran the store tests natively on Windows on a local machine on 2026-12-22 (according to their report; snapshot replacement with retries, closing handles, an injected fsync error; #324 group 3); TestListFiveThousandRunsMeetsTheBudget failed once with a transient sharing error and passed on retries. The store suite and CLI crash proofs passed on windows-latest (run 52798667448, 2df02ea7, 2026-12-30). A run in the CLI continues after a write error (amendment A1 in the spec)."
         adr: ADR-0027
     tasks: []
   - id: F3.3
@@ -1063,6 +1077,7 @@ features:
         text: "After a restart a run with three finished nodes does not execute them a second time."
         status: met
         evidence:
+          - "cmd/tarmind/resume_agent_isolation_unix_test.go::TestResumeRetriesOnlyTheUncertainIsolatedAgent"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
           - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
           - "internal/runtime/suspend_test.go::TestHangupAfterTheLastSuccessLeavesTheEndToTheResume"
@@ -1074,6 +1089,9 @@ features:
         text: "An uncertain command with a side effect is not replayed automatically."
         status: met
         evidence:
+          - "cmd/tarmind/resume_agent_isolation_unix_test.go::TestResumeRetriesOnlyTheUncertainIsolatedAgent"
+          - "cmd/tarmind/resume_cli_test.go::TestResumeRefusalsLeaveLogByteIdentical"
+          - "cmd/tarmind/resume_api_test.go::TestResumeAPIMatchesCLIRefusals"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeRetryRunsUncertainNodeAgain"
           - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
@@ -1120,7 +1138,7 @@ features:
       - text: "F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097, proposed)."
         adr: ADR-0097
         deferred_to: F3.3a
-      - text: "Resume is not checked with a real agent CLI: the evidence uses Shell nodes and stand-in CLIs, and resume with isolation through the command covers Shell units only."
+      - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
         adr: ADR-0070
     tasks: [207, 533]
     note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner questions F3.3-Q16 (recording per node), F3.3-Q13 and points 1 and 4 of Open points for T4b. Missing: Windows (F3.4a), control in the desktop, a trial with a real agent CLI."
@@ -1280,6 +1298,7 @@ features:
         status: met
         evidence:
           - "internal/runtime/timeout_test.go::TestNodeDeadlineFailsOnlyThatNodeWithTimeoutReason"
+          - "internal/adapter/yamlgraph/limits_test.go::TestMergedNodeTimeoutMustBeAnInteger"
           - "internal/runtime/timeout_test.go::TestRunDeadlineCancelsWithRunTimeoutReason"
           - "internal/runtime/timeout_test.go::TestAbandonedExecutorUnderRunTimeoutIsCancelledAndRecordedAsAbandoned"
           - "internal/runtime/cancel_abandon_test.go::TestAbandonedExecutorUnderTypedRunCancelIsCancelledAndRecordedAsAbandoned"
@@ -1400,6 +1419,7 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs::keptShellLog"
           - "cmd/tarmind/runs_artifacts_test.go::TestFreshBuiltServeReturnsAStoredArtifact"
+          - "internal/store/artifact_prefix_test.go::TestArtifactKeepsOnlyAPrefixWhenDeduplicationReleasesRoom"
           - "internal/api/artifacts_test.go::TestArtifactRouteServesExactBytesAsAPlainTextAttachment"
           - "internal/api/artifacts_test.go::TestArtifactRouteRequiresTheTokenAndTheHost"
           - "internal/api/artifacts_test.go::TestArtifactRouteRefusesUnannouncedMalformedAndSymlinkedArtifacts"
@@ -1476,11 +1496,13 @@ features:
         text: "A check ended by its timeout or a cancel keeps the output received before it, without a verdict."
         status: met
         evidence:
+          - "cmd/tarmind/checkoutput_resume_unix_test.go::TestCheckOutputSurvivesHangupAndRetry"
           - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputKeepsTheOutputBeforeATimeout"
       - id: F3.5a-AC8
         text: "A resumed run restores the flag from the launch manifest."
         status: met
         evidence:
+          - "cmd/tarmind/checkoutput_resume_unix_test.go::TestCheckOutputSurvivesHangupAndRetry"
           - "cmd/tarmind/resume_settings_unix_test.go::TestRunsResumeRestoresKeepCheckOutput"
           - "internal/store/manifest_test.go::TestManifestFormatFollowsKeepCheckOutput"
       - id: F3.5a-AC9
@@ -1556,6 +1578,7 @@ features:
           - "internal/runtime/attempt_duration_test.go::TestAttemptDurationDoesNotCountTheWaitForTheBatch"
           - "internal/runtime/attempt_duration_test.go::TestAttemptDurationsAcrossAHangupAndAResume"
           - "internal/adapter/runexport/build_test.go::TestBuildAttemptDurationIsTheRecordedOne"
+          - "internal/adapter/runexport/duration_test.go::TestExportDistinguishesUnknownAttemptTimeFromZero"
         note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries the accepted attempt's usage in the usage_* cells and leaves the red attempt's cells empty; usage is 'if available' (it needs --record-values, a declared usage output and an adapter that reports usage, see F3.10-AC2). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Exporting raw secrets is forbidden."
@@ -1580,6 +1603,9 @@ features:
           - "cmd/tarmind/secret_value_guard_test.go::TestGraphEmbeddingResolvedValueRejectedBeforeStoreCopy"
           - "cmd/tarmind/secret_value_guard_test.go::TestGraphWithoutTheResolvedValueRunsAndStoresNothingSecret"
           - "cmd/tarmind/secret_scan_test.go::TestRunEchoedSecretIsAbsentFromCLIOutputAndStore"
+          - "cmd/tarmind/secret_scan_test.go::TestRunMasksLowercasePercentEscapesInRecordedOutput"
+          - "internal/runtime/redaction_set_test.go::TestRedactionSetCoversHexAndPercentForms"
+          - "cmd/tarmind/secret_json_output_test.go::TestASecretInAJSONOutputIsWithheldEverywhere"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportFileHoldsNoFormOfAShellSecret"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportSecretScanFindsEachEncodedFormOfALeak"
@@ -1632,12 +1658,20 @@ features:
           - "internal/agent/claudecode/secretenv_test.go::TestEmptyTokenGuardReadsTheDeliveredValue"
       - id: F3.8-AC7
         text: "No form of an Agent's secret is in events, the store, the export, CLI output or API responses when the agent repeats it in progress, outputs, errors or files."
-        status: open
+        status: met
         evidence:
           - "cmd/tarmind/agent_secret_delivery_unix_test.go::TestAnAgentThatRepeatsItsKeyIsMasked"
+          - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestNoFormOfAnAgentKeyIsRecordedOrShown"
+          - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestWatchShowsNoFormOfAnAgentKey"
+          - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestServeShowsNoFormOfAnAgentKey"
       - id: F3.8-AC8
         text: "A secret an Agent wrote into a changed file is recorded in audit mode and blocks the node in enforce mode, in a shared workspace and in a worktree."
-        status: open
+        status: met
+        note: "A resumed run searches what its own node runs change, not what an interrupted node run left in the shared workspace (divergence, F3.9)."
+        evidence:
+          - "cmd/tarmind/agent_secret_scan_unix_test.go::TestAKeyInAFileOfAnAgentIsRecordedInAudit"
+          - "cmd/tarmind/agent_secret_scan_unix_test.go::TestAKeyInAFileOfAnAgentBlocksItInEnforce"
+          - "cmd/tarmind/agent_secret_scan_unix_test.go::TestEnforceRefusesAnAgentKeyWithoutADeclaredNetwork"
       - id: F3.8-AC9
         text: "An Agent output that holds the node's secret is not accepted and does not reach the next node; a clean output may feed another Agent."
         status: met
@@ -1660,15 +1694,21 @@ features:
           - "internal/runtime/secret_trimmed_test.go::TestAgentOutputHoldingItsSecretWithoutSurroundingWhiteSpaceIsNotAccepted"
       - id: F3.8-AC10
         text: "Every attempt gets the value, a resume resolves it again, and nothing about it is stored."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/agent_secret_resume_unix_test.go::TestRunsResumeResolvesTheAgentKeyAgain"
+          - "cmd/tarmind/agent_secret_resume_unix_test.go::TestServeResumeResolvesTheAgentKeyAgain"
     out_of_scope:
       - "A central cloud secrets vault only in Team/Business."
-    decisions: ["ADR-0029", "ADR-0099"]
+    decisions: ["ADR-0029", "ADR-0101"]
     divergences:
       - text: "Only the env provider; the keychain provider is deferred."
         adr: ADR-0029
-      - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3 to AC6 and AC9 are met, and AC7 stays open with partial evidence); the Codex adapter accepts no secret until its spike."
-        adr: ADR-0099
+      - text: "Agent secret_env covers login keys only (F3.8-AC3 to F3.8-AC10 met with stand-in CLIs; no real CLI was run); the Codex adapter accepts no secret until its spike."
+        adr: ADR-0101
+      - text: "The workspace search of a resumed run does not cover what an interrupted node run left in the shared workspace, so enforce does not block a key found only there (F3.8-AC8; spec requirement 24)."
+        adr: ADR-0101
+        deferred_to: F3.9
     tasks: []
   - id: F3.9
     name: "Permissions / Execution Policy v0"
@@ -1805,6 +1845,7 @@ features:
         text: "A secret value never appears in graph.yaml, events.jsonl, policy_evaluated, policy_violation evidence, the permissions report, API responses or the store directory (byte scan, shared with F3.8)."
         status: met
         evidence:
+          - "internal/domain/graph/policy_test.go::TestPolicyRejectsEmptyCommandPathComponentsWithoutQuotingValues"
           - "cmd/tarmind/policy_run_test.go::TestRunWithPolicyHoldsNoSecretValue"
           - "cmd/tarmind/policy_run_test.go::TestServeWithPolicyHoldsNoSecretValue"
           - "cmd/tarmind/policy_run_test.go::TestServeEnforcePreflightRefusalStartsNothingAndHoldsNoSecret"
@@ -1895,6 +1936,7 @@ features:
         status: open
         evidence:
           - "internal/adapter/runexport/build_test.go::TestBuildUsageSelectionExclusions"
+          - "internal/adapter/runexport/usage_type_test.go::TestExportRequiresJSONUsagePort"
           - "internal/adapter/runexport/build_test.go::TestBuildUsageMembersAreValidatedIndependently"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportRejectedAttemptUsageNeverReachesTheExport"
@@ -1923,6 +1965,7 @@ features:
           - "cmd/tarmind/diagnostics_test.go::TestGoldenDiagnostics"
           - "cmd/tarmind/diagnostics_privacy_test.go::TestDiagnosticsNeverCarriesPlantedText"
           - "internal/app/diagnostics/build_test.go::TestDocumentHasOnlyTheAllowlistedKeys"
+          - "internal/app/diagnostics/build_test.go::TestEngineVersionMustBeAVersionNumber"
     out_of_scope:
       - "Remote support tooling later."
     decisions: ["ADR-0025", "ADR-0076"]
@@ -2695,7 +2738,7 @@ features:
       - "Starting agents from the desktop (F2.14)."
       - "Usage/cost as data (F3.10); v1 returns Usage nil."
       - "--max-budget-usd budgets as graph configuration (F5.11)."
-      - "secret_env for Agents and keychain (F3.9, further F3.8)."
+      - "secret_env for Codex and keychain (F3.9, further F3.8)."
       - "Session resumption, sub-agents, MCP, plugins, Claude in the cloud."
       - "Windows, fail closed like Codex (together with F3.4a)."
       - "A shared adapter SDK (F6.5)."
@@ -3964,13 +4007,15 @@ features:
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsTerminateKillsTree"
           - "internal/shell/executor_windows_test.go::TestExecuteCancellationKillsGrandchildOnWindows"
-        note: "Proven at the proctree level and through the Shell executor on Windows (Job Object). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+          - ".github/workflows/windows-timeouts.yml"
+        note: "Proven at the proctree level and through the Shell executor on Windows (Job Object). The Windows process timeouts workflow requires this on relevant pull requests."
       - id: F3.4a-AC2
         text: "W2 startup race: a child whose first action is spawning a grandchild is killed with its descendants, 200 iterations."
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsStartRaceKillsDescendants"
-        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+          - ".github/workflows/windows-timeouts.yml"
+        note: "Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). The Windows process timeouts workflow requires this on relevant pull requests."
       - id: F3.4a-AC3
         text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
         status: met
@@ -3979,19 +4024,22 @@ features:
           - "internal/shell/executor_test.go::TestExecuteCancelAfterExitIsNotAnExitFailure"
           - "cmd/tarmind/integration_test.go::TestBuiltBinaryInterruptCancelsRun"
           - "cmd/tarmind/exitcode_test.go::TestBuiltBinaryInterruptReportsInterruptReasonInJSON"
-        note: "CLI half: the built CLI starts in its own process group and receives CTRL_BREAK (GenerateConsoleCtrlEvent); Go maps it to os.Interrupt, so the run ends cancelled, reason interrupt, exit 130, and the child is gone. No production change. Windows-only evidence: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI; they skip only when the test process has no console at all and fail on CI in that case."
+          - ".github/workflows/windows-timeouts.yml"
+        note: "CLI half: the built CLI starts in its own process group and receives CTRL_BREAK (GenerateConsoleCtrlEvent); Go maps it to os.Interrupt, so the run ends cancelled, reason interrupt, exit 130, and the child is gone. No production change. The Windows process timeouts workflow requires both CLI tests. Headless CI allocates a console or fails."
       - id: F3.4a-AC4
         text: "W4 runner crash: killing the runner closes the job and the child tree dies."
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsRunnerCrashKillsTree"
-        note: "Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+          - ".github/workflows/windows-timeouts.yml"
+        note: "The Windows process timeouts workflow requires this on relevant pull requests."
       - id: F3.4a-AC5
         text: "W5 no console: a runner started detached still force-terminates within grace plus the verify bound."
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsDetachedRunnerForcesWithinGrace"
-        note: "A DETACHED_PROCESS runner stands in for a desktop sidecar or service. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+          - ".github/workflows/windows-timeouts.yml"
+        note: "A DETACHED_PROCESS runner stands in for a desktop sidecar or service. The Windows process timeouts workflow requires this on relevant pull requests."
       - id: F3.4a-AC6
         text: "W6 Codex fake CLI: the Windows adapter mirrors process_test.go (no process left after cancel; a successful leader with an inherited pipe is bounded)."
         status: met
@@ -3999,13 +4047,15 @@ features:
           - "internal/agent/codex/process_windows_test.go::TestWindowsCodexFakeCLINoProcessLeftAfterCancel"
           - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
           - "internal/agent/codex/process_windows_test.go::TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded"
-        note: "Proven at the shared process helper (internal/agent/cliproc, used by every CLI adapter) through Codex's runProcess with a fake CLI built from the test binary. The adapters' unsupported_platform guard stays on Windows until W8. Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+          - ".github/workflows/windows-timeouts.yml"
+        note: "Proven at the shared process helper (internal/agent/cliproc, used by every CLI adapter) through Codex's runProcess with a fake CLI built from the test binary. The adapters' unsupported_platform guard stays on Windows until W8. The Windows process timeouts workflow requires this on relevant pull requests."
       - id: F3.4a-AC7
         text: "W7 nested job: W1-W3 also pass when the test process is first placed in a Job Object."
         status: met
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsNestedJob"
-        note: "Covers the proctree halves of W1-W3 (not the CLI exit 130 of W3). Evidence runs only on Windows: the manual ci-other-os workflow (check (windows-x64)) or the author's Windows host, not in required CI."
+          - ".github/workflows/windows-timeouts.yml"
+        note: "Covers the proctree halves of W1-W3 (not the CLI exit 130 of W3). The Windows process timeouts workflow requires this on relevant pull requests."
       - id: F3.4a-AC8
         text: "W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI)."
         status: open
@@ -4391,11 +4441,15 @@ features:
         status: open
         evidence:
           - "internal/agent/model/apply_test.go::TestRejectedReplyLeavesTheTreeUntouched"
+          - "internal/agent/model/edit_feedback_test.go::TestAdapterRejectsEditsWithBoundedFeedback"
       - id: F1.6b-AC4
         text: "A remote endpoint without data_egress: remote ends preflight with an error; the fake server receives no request."
         status: open
         evidence:
+          - "internal/agent/model/preflight_test.go::TestPreflightChecksConsentWithoutDialing"
+          - "internal/agent/model/preflight_test.go::TestPreflightDoesNotAuthorizeChangedAddresses"
           - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
+          - "internal/agent/model/adapter_test.go::TestAdapterRefusesRemoteWithoutConsent"
       - id: F1.6b-AC5
         text: "A secret in the scope files with a remote endpoint stops the node before the request; the value does not reach events."
         status: open
@@ -4406,11 +4460,14 @@ features:
         status: open
         evidence:
           - "internal/agent/model/response_test.go::TestUsageIsOnlyWhatTheProviderReturned"
+          - "internal/agent/model/adapter_usage_test.go::TestAdapterKeepsOnlyReportedUsage"
       - id: F1.6b-AC7
         text: "A URL with credentials, the API key, the prompt and file contents do not appear in events or summary.json."
         status: open
         evidence:
           - "internal/agent/model/endpoint_test.go::TestFormattingShowsNeitherURLNorKey"
+          - "internal/agent/model/registry_test.go::TestEndpointAssignmentErrorsHideArguments"
+          - "internal/agent/model/endpoint_keys_test.go::TestEndpointKeyDiagnosticsHideReferences"
       - id: F1.6b-AC8
         text: "Graphs without loop.tiers keep their semantic hash and F1.6 behaviour."
         status: met
@@ -4422,7 +4479,7 @@ features:
     decisions: ["ADR-0066"]
     divergences: []
     tasks: [203]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0066 accepted by the owner on 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers over the existing adapters and tier fields in attempt_started (event schema 22); AC1 stays open because its text requires a tier `model`, and the evidence shows only a ladder over fake adapters. No `model` adapter, endpoints, egress, usage or new Check Result kinds; egress consent is per node (F1.6b-Q1 = A, 2026-12-22), so parts B/C are unblocked as far as decisions go. The desktop run inspector shows the tier, adapter and escalation reason of the selected attempt (desktop/test/attempt-tier.test.tsx). summary.json names the accepted tier of each succeeded tiered node (accepted_tiers, 2026-12-30, derived from the log; not in the API or runs show); no criterion covers it, and AC7 stays open. Slice 2 (2026-12-23): a parser and applier of SEARCH/REPLACE responses in internal/agent/model, not yet wired anywhere; AC3 stays open because it also requires a red Check Result and feedback. Slice 3 (2026-12-23): the prompt, the egress control (consent and secret scan) and the HTTP client in internal/agent/model, still not wired (no graph, flag or command makes a request); the evidence for AC4-AC7 is only the library part, so the criteria stay open until wiring."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0066 accepted by the owner on 2026-12-21 (PR #208). Slice 1 (2026-12-22): loop.tiers over the existing adapters and tier fields in attempt_started (event schema 22); AC1 stays open because its text requires a tier `model`, and the evidence shows only a ladder over fake adapters. No `model` adapter, endpoints, egress, usage or new Check Result kinds; egress consent is per node (F1.6b-Q1 = A, 2026-12-22), so parts B/C are unblocked as far as decisions go. The desktop run inspector shows the tier, adapter and escalation reason of the selected attempt (desktop/test/attempt-tier.test.tsx). summary.json names the accepted tier of each succeeded tiered node (accepted_tiers, 2026-12-30, derived from the log; not in the API or runs show); no criterion covers it, and AC7 stays open. Slice 2 (2026-12-23): a parser and applier of SEARCH/REPLACE responses in internal/agent/model, not yet wired anywhere; AC3 stays open because it also requires a red Check Result and feedback. Slice 3 (2026-12-23): the prompt, the egress control (consent and secret scan) and the HTTP client in internal/agent/model, still not wired (no graph, flag or command makes a request); the evidence for AC4-AC7 is only the library part, so the criteria stay open until wiring. Slice 5 joins the client and applier in a private adapter. No registration or product caller."
   - id: F1.4c
     name: "Baseline and golden preflight for loop checks"
     kind: derived
@@ -5354,7 +5411,7 @@ features:
           - "scripts/versionstamp/main_test.go::TestSourceDateEpochReplacesTheCommitDate"
           - "scripts/versionstamp/main_test.go::TestChangedWorkTreeIsMarkedDirty"
           - "desktop/test/sidecar.test.ts::REL1-AC10"
-        note: "One item of #503 (requirement 2). make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
+        note: "One item of #503 (requirement 2). The CLI archive smoke test also compares the full stamp including the UTC committer date. make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
       - id: REL1-AC11
         text: "A release tag that is not v plus a semantic version without build metadata is refused before anything is built; a pre-release version is recognised as one."
         status: met
@@ -5366,9 +5423,11 @@ features:
         text: "make release-archives builds one .tar.gz each for linux and darwin on amd64 and arm64, holding exactly tarmind, LICENSE, NOTICE, THIRD_PARTY_NOTICES and README; the binary is static on Linux, built for its target, and prints the tag's version, the commit and its date; SHA256SUMS covers every archive and sha256sum -c accepts it."
         status: met
         evidence:
+          - "scripts/release/smoke_legal_test.go::TestSmokeRejectsChangedLegalText"
           - "scripts/release/smoke_archive_test.go::TestSmokeRejectsUnexpectedArchiveMembers"
           - "scripts/release/build_test.go::TestReleaseBuild"
           - "scripts/release/smoke_checksum_test.go::TestSmokeRequiresHostChecksum"
+          - "scripts/release/smoke_checksum_test.go::TestSmokeRejectsMissingPlatformChecksum"
         note: "The test builds all four archives and runs scripts/release/smoke.sh on the one of its own platform. The others are inspected, not run; release.yml runs them on four runners, which needs a tag (REL1-AC15)."
       - id: REL1-AC13
         text: "Building one commit in two different directories gives byte-identical archives and SHA256SUMS; a changed work tree is refused, and files that Git does not show as changed do not reach the archives."
@@ -5397,6 +5456,9 @@ features:
         text: "A pushed tag has produced a draft release with the archives, SHA256SUMS and a provenance attestation that gh attestation verify accepts, with the smoke test green on linux and macOS, amd64 and arm64."
         status: open
         issue: 503
+        evidence:
+          - "internal/archtest/release_attestation_test.go::TestReleaseChecksEveryAttestedFile"
+        note: "The verification script runs against a stand-in for gh in tests. A real tag, draft and downloaded files are still needed."
       - id: REL1-AC16
         text: "A shipped npm package, Go module or font without an accepted license fails a test, shown with a fixture, and THIRD_PARTY_NOTICES holds the full text of the Apache License 2.0."
         status: met
@@ -5410,6 +5472,7 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC17"
           - "desktop/test/package-linux.test.ts::REL1-AC17"
+          - "desktop/e2e/package-rules.cjs::debViolations"
           - "desktop/test/package-mac.test.ts::REL1-AC17"
           - "desktop/e2e/mac-contents.cjs"
         note: "Linux half built locally on 2026-12-29 (amd64 native, arm64 cross-built, not run): make desktop-package-linux, version from TAG when set. macOS builds target Intel and Apple silicon. Both DMGs passed local checks with TAG=v0.1.0-alpha.1 on Apple silicon (Intel via Rosetta). No release run has built any package."
@@ -5421,6 +5484,7 @@ features:
           - "desktop/test/package-config.test.ts::REL1-AC18"
           - "desktop/test/package-linux.test.ts::REL1-AC18"
           - "desktop/test/package-mac.test.ts::REL1-AC18"
+          - "desktop/e2e/mac-contents.cjs::checkBundlePaths"
           - "desktop/e2e/mac-contents.cjs"
         note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb (license files, modes, owners, listed paths, reviewed scripts and AppArmor profile); it passed on the four Linux packages built locally. mac-contents.cjs passed on both DMGs and runs in advisory macOS CI. The AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098). Owner, 2026-12-30: the first alpha publishes only the .deb, so no AppImage is published."
       - id: REL1-AC19
@@ -5441,6 +5505,7 @@ features:
         issue: 503
         evidence:
           - "desktop/e2e/netcapture.py"
+          - "desktop/e2e/test_netcapture.py::REL1-AC20"
         note: "netcapture.py around the smoke test of the linux/amd64 .deb recorded no packet outside loopback on 2026-12-29 (305 packets on loopback). Open: not in CI, not run on arm64 or macOS."
       - id: REL1-AC21
         text: "release.yml builds the desktop packages with npm ci --ignore-scripts and an unchanged lock file, and the same draft, SHA256SUMS and attestation cover them."
@@ -5462,12 +5527,23 @@ features:
         status: open
         issue: 503
         evidence:
+          - "scripts/release/manifest_lf_test.go::TestDesktopNotesRequireFinalLF"
+          - "scripts/release/inventory_test.go::TestDesktopNotesRefuseUnexpectedEntries"
+          - "scripts/release/preview_directory_test.go::TestDesktopNotesRefuseDirectoryLink"
+          - "scripts/release/preview_directory_test.go::TestDesktopNotesRefuseAmbiguousDirectory"
           - "docs/install.md::Install Tarmind"
+          - "scripts/release/notes_platform_test.go::TestReleaseNotesWindows"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
+          - "scripts/release/notes_unsigned_test.go::TestReleaseNotesUnsigned"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
+          - "scripts/release/notes_architecture_test.go::TestReleaseNotesArchitecture"
+          - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
+          - "scripts/release/notes_versions_test.go::TestReleaseNotesVersions"
           - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
+          - "scripts/release/notes_availability_test.go::TestReleaseNotesAvailability"
           - "scripts/release/notes_test.go::TestDesktopNotesRequireVerifiedFiles"
           - "scripts/release/notes_test.go::TestDesktopNotesRefusePartialInventory"
+          - "scripts/release/notes_verify_test.go::TestReleaseNotesVerificationLink"
         note: "Desktop release notes can be previewed with verified files. Workflow integration remains open (#612, #613). Instructions written on 2026-12-30 in docs/install.md, linked from the top of the README, for v0.1.0-alpha.1 before it exists. Cannot be met until files are published: the download links, gh attestation verify, the .deb installation and the macOS approval steps have not been tried on released files. The checksum, unpack, per-user install, self-check and first-run steps were run on Linux amd64 with locally built archives, and the first-graph steps of the desktop app from a checkout. README, release texts and package metadata call Tarmind source-available and claim no Windows support (read on 2026-12-30); TestPublicReleaseClaims checks wording in the README, install guide, release notes and archive READMEs."
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092", "ADR-0098"]

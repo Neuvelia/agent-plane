@@ -240,6 +240,12 @@ var refusalCases = []refusalCase{
 	{name: "flag that does not apply", args: []string{"--retry", "a"}, exit: exitUsage, message: "is not uncertain"},
 	{name: "approve a shell node", args: []string{"--retry", "b", "--approve", "d"}, exit: exitUsage, message: "not a human node"},
 	{name: "manifest version", args: retryB, exit: exitRun, message: "unsupported resume manifest version 9", setup: manifestSetting("format_version", 9)},
+	{name: "manifest encoding", args: retryB, exit: exitRun, message: "UTF-8", setup: func(t *testing.T, s store.Store, work, id string) {
+		manifestSetting("worktree_root", filepath.Join(work, "private-root"))(t, s, work, id)
+		rewrite(t, filepath.Join(s.Dir, id, "resume.json"), func(document string) string {
+			return strings.Replace(document, "private-root", "private-\xff", 1)
+		})
+	}},
 	{name: "manifest field", args: retryB, exit: exitRun, message: "decode resume manifest", setup: manifestSetting("extra", true)},
 	{name: "policy mode", args: retryB, exit: exitRun, message: "--policy-mode", setup: manifestSetting("policy_mode", "off")},
 	{name: "retention", args: retryB, exit: exitRun, message: "--retain-worktrees", setup: manifestSetting("retain_worktrees", "sometimes")},
@@ -259,6 +265,8 @@ var refusalCases = []refusalCase{
 
 // A refused resume leaves the log byte-identical, a torn final line included,
 // and starts nothing (F3.3 FR2).
+//
+// roadmap: F3.3-AC2
 func TestResumeRefusalsLeaveLogByteIdentical(t *testing.T) {
 	for _, c := range refusalCases {
 		t.Run(c.name, func(t *testing.T) {

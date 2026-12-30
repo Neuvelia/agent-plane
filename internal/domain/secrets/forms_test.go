@@ -73,6 +73,8 @@ func TestFormsHexAndPercentCaseVariants(t *testing.T) {
 		strings.ToUpper(hex.EncodeToString([]byte(value))),
 		url.QueryEscape(value),
 		url.PathEscape(value),
+		"p%40ss+word%2f%2b9%3dZ",
+		"p@ss%20word%2f+9=Z",
 		base64.StdEncoding.EncodeToString([]byte(value))[:18],
 		base64.URLEncoding.EncodeToString([]byte(value))[:18],
 	} {

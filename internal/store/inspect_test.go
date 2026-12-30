@@ -89,7 +89,7 @@ func TestInspectReadsThePayloadOfARunListedFromItsSnapshot(t *testing.T) {
 	if _, err := (Store{Dir: dir}).List(); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := (Store{Dir: dir}).plainSnapshot(inspectID(1)); !ok {
+	if _, ok := (Store{Dir: dir}).trustedSnapshot(inspectID(1)); !ok {
 		t.Fatal("no snapshot")
 	}
 	if got := inspect(t, dir, 1).Recent[0]; got.Finished == nil || got.Finished.DurationMS != 7 {

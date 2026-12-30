@@ -17,7 +17,7 @@ type Environment struct {
 	// Refs are the environment_refs: variables read from the runner under the
 	// same name.
 	Refs []string
-	// Secrets are the values the run granted for secret_env (ADR-0099), already
+	// Secrets are the values the run granted for secret_env (ADR-0101), already
 	// reduced to the variables the adapter accepts.
 	Secrets secrets.Env
 	// Reserved are the names the adapter owns; neither source may set them.

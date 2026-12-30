@@ -9,6 +9,9 @@ export interface FieldText {
 
 const ENV_WARNING = 'Never type secrets here: environment values belong outside the graph (env_allowlist, environment_refs).'
 
+// Secret bindings are shown only: the engine refuses an edit of one (secrets_read_only).
+const SECRETS_READ_ONLY = 'The editor shows this and does not change it: edit the graph file as text.'
+
 const en: Record<string, FieldText> = {
   'shell.config.command': { label: 'Command', help: 'The program to run, as a path or a name on PATH. It runs without a shell: no pipes, globbing or variable expansion.' },
   'shell.config.args': { label: 'Arguments', help: 'Passed to the command one by one, exactly as written.' },
@@ -20,7 +23,7 @@ const en: Record<string, FieldText> = {
   'shell.config.env_name': { label: 'Variable name', help: 'An environment variable name: no "=" and not TARMIND_ATTEMPT.' },
   'shell.config.env': { label: 'Fixed environment', help: `Variables set to these literal values. ${ENV_WARNING}` },
   'shell.config.input_env': { label: 'Inputs as environment', help: `Passes a declared string input to the command as an environment variable. ${ENV_WARNING}` },
-  'shell.config.secret_env': { label: 'Secrets as environment', help: "Maps an environment variable to the NAME of a secret declared in the graph's secrets section. Never type a secret value here; the runner provides the value." },
+  'shell.config.secret_env': { label: 'Secrets as environment', help: `Maps an environment variable to the NAME of a secret declared in the graph's secrets section. The file never holds the value; the runner provides it. ${SECRETS_READ_ONLY}` },
   'shell.config.secret_name': { label: 'Secret name', help: 'The name of a secret declared in the graph: lowercase letters, digits and underscores.' },
   'shell.config.stdout_json': { label: 'Parse stdout as JSON', help: 'When on, standard output must be JSON and the json output can be declared.' },
   'agent.config.adapter': { label: 'Adapter', help: 'Which coding agent runs this node, for example codex. Whether it is installed is checked when the run starts.' },
@@ -31,7 +34,7 @@ const en: Record<string, FieldText> = {
   'agent.config.context_refs': { label: 'Context references', help: 'References the agent receives as context.' },
   'agent.config.context_refs.item': { label: 'Reference', help: 'One context reference.' },
   'agent.config.environment_refs': { label: 'Environment references', help: `Names of environment entries the agent may use. ${ENV_WARNING}` },
-  'agent.config.secret_env': { label: 'Secrets as environment', help: "Maps the login variable of the agent program to the NAME of a secret declared in the graph's secrets section. Never type a secret value here; the runner provides the value." },
+  'agent.config.secret_env': { label: 'Secrets as environment', help: `The sign-in key of the agent program. Left: the variable the program reads. Right: the name of a secret listed in the secrets section of the graph file. The file never holds the key; the app looks it up when the run starts. A key of a connected agent is found by its usual variable name; add any other variable name under Extra variables in Settings, Agents. ${SECRETS_READ_ONLY}` },
   'agent.config.secret_name': { label: 'Secret name', help: 'The name of a secret declared in the graph: lowercase letters, digits and underscores.' },
   'agent.config.environment_refs.item': { label: 'Reference', help: 'One environment reference, by name.' },
   'agent.config.isolation': { label: 'Isolation', help: 'none runs in the workspace itself. worktree runs a loop unit in its own Git worktree; this is a separate directory, not a sandbox.' },

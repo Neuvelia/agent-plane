@@ -169,7 +169,13 @@ func (s *ArtifactStream) Write(p []byte) (int, error) {
 	if s.err != nil {
 		return 0, s.err
 	}
+	// A duplicate can release run budget between writes. Once a byte is
+	// omitted, storing later chunks would splice a gap into the log.
+	truncated := s.received > s.stored
 	s.received += int64(len(p))
+	if truncated {
+		return len(p), nil
+	}
 	want := int64(len(p))
 	if room := s.owner.maxArtifact - s.stored; want > room {
 		want = room

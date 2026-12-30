@@ -54,22 +54,31 @@ jobs:
           require_tests ./internal/runtime \
             TestIsolationGitFixtureCreatesACleanCommittedRepository
           require_tests ./internal/worktree \
+            TestWindowsVolumeRules \
+            TestWindowsVolumeChecksUseExistingCanonicalAncestors \
             TestNewManagerCreatesAPrivateWindowsRoot \
             TestNewManagerVerifiesOwnerAndAccessListOfAnExistingRoot \
             TestNewManagerRefusesAWindowsRootOfAnotherOwner \
             TestNewManagerRefusesAWindowsRootThatIsALinkOrAFile \
             TestPreflightRefusesATreeThatDoesNotFitBelowTheRoot \
+            TestRepresentableWindowsPaths \
+            TestPreflightChecksWindowsNamesInTheRecordedTree \
             TestShortDirectoryNameIsFixedLengthAndDependsOnBothIDs \
             TestCheckPathLengthCountsTheWholePathInUTF16Units \
             TestPreflightComparesCanonicalWindowsPaths \
             TestDirectoryResolvesWindowsJunctionsBeforeCheckingBounds \
             TestCheckDirectoryRefusesWindowsJunctionReplacements \
+            TestWindowsSymlinkConfigUsesControlledGitAndBaseModes \
+            TestCreateRefusesDisabledSymlinksInLinkedWorktree \
+            TestPreflightChecksSymlinkSupportOnlyOnWindows \
             TestJunctionInAWorktreeCannotStageOutsideFiles \
             TestStagedFilesBehindALinkedDirectoryAreRefused \
             TestSnapshotConvertsLineEndingsAsTheUsersGitDoes \
             TestPreflightReadsTheUsersLineEndingsOnWindowsOnly \
             TestCheckGitVersion \
             TestPreflightAcceptsCleanRepoAndIgnoresUntracked \
+            TestPreflightChecksTheRecordedBaseBeforeDirtyStatus \
+            TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers \
             TestPreflightRejectsDirtyTrackedFiles \
             TestPreflightRejectsFilterDriverWithoutRunningIt \
             TestPreflightRejectsFilterDriverDefinedInIncludedConfig \

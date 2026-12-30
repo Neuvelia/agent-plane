@@ -122,6 +122,7 @@ describe('rules for a built package', () => {
   }
 
   // A .deb that breaks no rule, so that each test breaks exactly one.
+  const metadata = 'Package: tarmind-desktop\nVersion: 1.2.3~alpha.1\nArchitecture: amd64\n'
   async function goodDeb() {
     const root = join(work, 'root')
     const control = join(work, 'control')
@@ -134,13 +135,32 @@ describe('rules for a built package', () => {
     await packAsar(join(work, 'asar'), join(app, 'resources', 'app.asar'))
     chmodSync(join(app, 'resources', 'app.asar'), 0o644)
     write(join(root, 'usr/share/applications/tarmind-desktop.desktop'), '[Desktop Entry]\nExec=/opt/Tarmind/tarmind-desktop %U\n')
-    write(join(control, 'control'), 'Package: tarmind-desktop\nVersion: 1.2.3~alpha.1\n')
+    write(join(control, 'control'), metadata)
     write(join(control, 'postinst'), maintainerScript('after-install.tpl'), 0o755)
     write(join(control, 'postrm'), maintainerScript('after-remove.tpl'), 0o755)
     write(join(app, 'resources', 'apparmor-profile'), maintainerScript('apparmor-profile.tpl'))
     plainDirs(root)
     return { kind: 'deb' as const, root, control, app, listing, version, arch: 'amd64' }
   }
+
+  it('[REL1-AC17] accepts arm64 when the binaries, control and filename agree', async () => {
+    const deb = await goodDeb()
+    for (const binary of ['tarmind-desktop', 'resources/bin/tarmind']) write(join(deb.app, binary), arm64, 0o755)
+    write(join(deb.control, 'control'), metadata.replace('amd64', 'arm64'))
+    expect(findViolations({ ...deb, arch: 'arm64' })).toEqual([])
+  })
+
+  it.each([
+    ['another package', metadata.replace('tarmind-desktop', 'other'), 'Package: tarmind-desktop'],
+    ['another version', metadata.replace('1.2.3~alpha.1', '0.0.0'), 'Version: 1.2.3~alpha.1'],
+    ['another architecture', metadata.replace('amd64', 'arm64'), 'Architecture: amd64'],
+    ['a missing architecture', metadata.replace('Architecture: amd64', ''), 'Architecture: amd64'],
+    ['a conflicting field', metadata + 'architecture: arm64\n', 'Architecture: amd64'],
+  ])('[REL1-AC17] rejects %s in the Debian control file', async (_name, fields, expected) => {
+    const deb = await goodDeb()
+    write(join(deb.control, 'control'), fields)
+    expect(findViolations(deb)).toEqual([`control must contain exactly one "${expected}"`])
+  })
 
   // roadmap: REL1-AC18
   it('[REL1-AC18] passes a package that holds every license file, both binaries and only reviewed scripts', async () => {
@@ -163,7 +183,6 @@ describe('rules for a built package', () => {
     ['another maintainer script', 'control/postinst', '#!/bin/sh\n', 'postinst is not the reviewed script'],
     ['one more script that runs as root', 'control/preinst', '#!/bin/sh\n', 'control scripts are'],
     ['a sidecar of another architecture', 'root/opt/Tarmind/resources/bin/tarmind', arm64, 'bin/tarmind is arm64'],
-    ['another version in the control file', 'control/control', 'Package: tarmind-desktop\nVersion: 0.0.0\n', 'no "Version: 1.2.3~alpha.1"'],
   ])('[REL1-AC17] refuses %s', async (_name, file, contentOf, message) => {
     const deb = await goodDeb()
     write(join(work, file), contentOf)

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -29,6 +29,7 @@ beforeEach(() => {
   work = realpathSync(mkdtempSync(join(tmpdir(), 'tarmind-mac-test-')))
   app = join(work, 'Tarmind.app')
   resources = join(app, 'Contents', 'Resources')
+  write(join(app, 'Contents', 'Info.plist'), 'metadata')
   write(join(app, 'Contents', 'MacOS', 'Tarmind'), 'app')
   write(join(resources, 'bin', 'tarmind'), 'sidecar')
   for (const name of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES']) copyFileSync(join(repo, name), join(resources, name))
@@ -44,16 +45,19 @@ interface Fixture {
   bundle?: string
   metadata?: string
   reported?: string
+  mutate?: () => void
 }
 
-async function inspect({ arch = 'arm64', engine = arch, bundle = version, metadata = version, reported = version }: Fixture = {}) {
+async function inspect({ arch = 'arm64', engine = arch, bundle = version, metadata = version, reported = version, mutate }: Fixture = {}) {
   const source = join(work, 'source')
   write(join(source, 'package.json'), JSON.stringify({ version: metadata }))
   await packAsar(source, join(resources, 'app.asar'))
+  mutate?.()
   const sidecar = join(resources, 'bin', 'tarmind')
   return checkMacApp(app, `Tarmind-${version}-${arch}.dmg`, {
     chromiumDigest: createHash('sha256').update('Chromium Copyright').digest('hex'),
     run(command, args) {
+      if (mutate) throw new Error(`unexpected tool before rejecting unsafe paths: ${command}`)
       if (command === 'codesign') return ''
       if (command === 'plutil') return bundle
       expect(command).toBe('lipo')
@@ -95,6 +99,30 @@ describe('the app installed from a DMG', () => {
       await expect(inspect()).rejects.toThrow(name)
     },
   )
+
+  it.each([
+    '.', 'Contents', 'Contents/MacOS', 'Contents/MacOS/Tarmind', 'Contents/Info.plist',
+    'Contents/Resources', 'Contents/Resources/bin', 'Contents/Resources/bin/tarmind',
+    ...['app.asar', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES', 'LICENSE.electron.txt', 'LICENSES.chromium.html']
+      .map((name) => `Contents/Resources/${name}`),
+  ])('[REL1-AC18] rejects a symlink at %s before running any tool', async (relative) => {
+    const original = join(app, relative)
+    const target = join(work, 'redirected')
+    const mutate = () => {
+      renameSync(original, target)
+      symlinkSync(target, original)
+    }
+    await expect(inspect({ mutate })).rejects.toThrow(`inside the app: ${original}`)
+  })
+
+  it('[REL1-AC18] rejects a directory in place of app.asar', async () => {
+    const archive = join(resources, 'app.asar')
+    const mutate = () => {
+      rmSync(archive)
+      mkdirSync(archive)
+    }
+    await expect(inspect({ mutate })).rejects.toThrow(`regular file inside the app: ${archive}`)
+  })
 
   it('[REL1-AC18] rejects truncated Chromium notices', async () => {
     write(join(resources, 'LICENSES.chromium.html'), 'Chromium')

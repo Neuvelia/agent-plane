@@ -1,0 +1,29 @@
+# An Agent node that gets the login key of its CLI from secret_env (F3.8, ADR-0101). NOT RUN against a
+# real CLI: the Claude Code protocol is an unconfirmed assumption
+# (docs/validation/F1.2b-claude-code-spike.md).
+# Replace the quoted __WORKSPACE__ placeholder with an absolute disposable committed repository root,
+# set TARMIND_AGENT_KEY to an API key in the environment that starts tarmind, then run
+#   tarmind run FILE --adapter claude --claude-bin /absolute/path/to/claude
+# The file holds the name of the variable, never the key. No --redact-env is needed for it. What this
+# protects and what it does not: docs/cli.md, "Give an agent its key".
+schema_version: 0
+id: agent-login-key-example
+inputs: {}
+secrets:
+  login: {secret_ref: env/TARMIND_AGENT_KEY}
+nodes:
+  edit:
+    type: agent
+    config:
+      adapter: claude
+      workspace: "__WORKSPACE__"
+      secret_env: {ANTHROPIC_API_KEY: login}
+      allowed_paths: [hello.txt]
+      task: >-
+        Write exactly after followed by one newline to hello.txt. Do not modify
+        other files. Return the structured final result.
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+edges: []
+outputs: {}

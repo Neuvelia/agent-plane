@@ -255,7 +255,7 @@ executor for both (adapter flags, remedies and constructors are rows of
 graph with any `secret_env` node, loop or non-Shell node gets `nodeExecutor`,
 the only composed executor that hands `ExecutionObservation.SecretEnv` to Shell
 (`ReceivesSecret(node, variable)` is true for every `shell` node, and for an
-`agent` node only when its registered adapter accepts that variable, ADR-0099). The CLI document
+`agent` node only when its registered adapter accepts that variable, ADR-0101). The CLI document
 prints `run.Result` as the runtime presents it: with an active redaction set the
 runtime already masked the outputs and `Failure.Err` (C4.5), so `cliOutput`
 only maps `PortValue.Redacted`/`Withheld` (`redacted: true`; a withheld value

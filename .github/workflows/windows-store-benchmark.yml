@@ -1,0 +1,50 @@
+name: Windows store benchmark
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-store-benchmark.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Measure warm listing of 5,000 runs (F3.2)
+        run: |
+          set -euo pipefail
+          {
+            echo "### F3.2 listing of 5,000 finished runs"
+            echo "windows-latest (${ImageOS:-Windows} ${ImageVersion:-unknown}), $RUNNER_ARCH, $NUMBER_OF_PROCESSORS CPUs, $(go version), $GITHUB_SHA"
+            echo
+            echo "| Listing path | ms/op |"
+            echo "| --- | ---: |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          go test -count=1 -timeout=8m -run '^$' -bench '^BenchmarkList5000$' -benchtime=1x ./internal/store | tee "$RUNNER_TEMP/benchmark.txt"
+          # Refuse a missing or skipped sub-benchmark even if go test succeeded.
+          awk '
+            $2 == 1 && $3 > 0 && $4 == "ns/op" {
+              if ($1 ~ /^BenchmarkList5000\/Snapshots(-[0-9]+)?$/) snapshots = $3
+              if ($1 ~ /^BenchmarkList5000\/Logs(-[0-9]+)?$/) logs = $3
+            }
+            END {
+              if (!snapshots || !logs) { print "Missing listing measurements" > "/dev/stderr"; exit 1 }
+              printf "| Valid snapshots | %.3f |\n| Parse all logs and rebuild snapshots | %.3f |\n", snapshots / 1e6, logs / 1e6
+            }
+          ' "$RUNNER_TEMP/benchmark.txt" | tee -a "$GITHUB_STEP_SUMMARY"

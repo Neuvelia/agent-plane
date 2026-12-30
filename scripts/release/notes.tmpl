@@ -1,6 +1,10 @@
-{{if .Prerelease}}This is a pre-release for testing. Commands, files and formats can still change.
+{{if .Prerelease}}**This is an unsigned pre-release for testing.** Commands, files and formats can still change.
 
 {{end}}## Download
+
+- On Linux, run `uname -m`. Choose `amd64` for `x86_64` or `arm64` for `aarch64`.
+- On macOS, open **About This Mac** from the Apple menu. Choose `arm64` for an Apple chip
+  or `amd64` for an Intel processor.{{if .Installers}} The Intel installer is labeled `x64`.{{end}}
 
 | Platform | Command line tool |
 | --- | --- |
@@ -13,7 +17,8 @@
 | --- | --- |
 {{range .Installers}}| {{.Platform}} | `{{.Name}}` |
 {{end}}
-{{end}}Check the file before you use it. In the directory with the download and `SHA256SUMS`:
+{{end}}[Check the checksum and provenance](https://github.com/Neuvelia/agent-plane/blob/v{{.Version}}/docs/install.md#check-the-download)
+before using the file. Run the command for your system in the directory with the download and `SHA256SUMS`.
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS        # Linux
@@ -51,7 +56,7 @@ includes its own engine. The installers are unsigned.
   (Linux and macOS; not a sandbox).
 - An interrupted run can be resumed only if it was stored for that: start it with `--resumable`, or turn on
   "Make runs resumable" in the settings of the desktop app.
-- Supported platforms are Linux and macOS, on amd64 and arm64.
+- Supported platforms are Linux and macOS, on amd64 and arm64. Windows is not supported.
 
 Tarmind is source-available under the PolyForm Noncommercial License 1.0.0. Commercial use needs a separate
 license: hello@neuvelia.com.

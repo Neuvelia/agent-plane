@@ -272,3 +272,23 @@ func TestDeclaredPolicyIsEvaluatedWithoutInterimWarning(t *testing.T) {
 		})
 	}
 }
+
+// roadmap: F3.9-AC11
+func TestPolicyRejectsEmptyCommandPathComponentsWithoutQuotingValues(t *testing.T) {
+	for _, path := range []string{"/private-marker//go", "/private-marker/go/", `C:\private-marker\\go.exe`, `D:/private-marker/go.exe\`, `C:\private-marker/\go.exe`} {
+		permissions := map[string]any{"commands": []any{path}}
+		for location, definition := range map[string]*Definition{
+			"policy.defaults.commands":           policyBaseDefinition(PolicyConfig{"defaults": permissions}, nil),
+			"nodes.build.config.policy.commands": policyBaseDefinition(nil, permissions),
+		} {
+			result := Validate(definition)
+			if got := policyCodes(result); !reflect.DeepEqual(got, []string{"E_POLICY_COMMAND_INVALID"}) {
+				t.Fatalf("command %q at %s: got %v", path, location, got)
+			}
+			finding := result.Diagnostics[0]
+			if finding.Location.Path != location || strings.Contains(finding.Message+finding.Suggestion, "private-marker") {
+				t.Errorf("expected a value-free error at %s, got %+v", location, finding)
+			}
+		}
+	}
+}

@@ -13,8 +13,8 @@ import (
 const (
 	MaxSecrets     = 64
 	MaxSecretBytes = 16 * 1024
-	// MaxForms is per value. A value has at most 17 whole-value forms (34 with
-	// surrounding white space) and one or two per line; 512 holds PEM text (64 characters a line) of any size up to
+	// MaxForms is per value. A value has at most 21 whole-value forms (42 with
+	// surrounding white space) and up to three per line; 512 holds PEM text (64 characters a line) of any size up to
 	// MaxSecretBytes, such as a certificate chain.
 	MaxForms = 512
 
@@ -25,7 +25,7 @@ const (
 
 // Forms returns the byte strings a redactor must replace for one secret value:
 // the raw bytes and, from MinFormLength bytes up, lower and upper hex, the query
-// and path percent-encodings (when they differ from raw), standard and URL-safe
+// and path percent-encodings with upper or lower hex digits, standard and URL-safe
 // Base64 for each of the three alignments the secret can take inside a larger
 // blob, and the JSON string escaping with and without HTML escaping. A value of
 // several lines also has its LF and CRLF spellings (raw and JSON) and each line,
@@ -60,8 +60,11 @@ func (f *formSet) addEncoded(value string) {
 	lower := hex.EncodeToString(raw)
 	f.add(lower)
 	f.add(strings.ToUpper(lower))
-	f.add(percentEncode(value, true))
-	f.add(percentEncode(value, false))
+	// Vary only the escape digits. Literal letters retain their original case.
+	for _, digits := range []string{"0123456789ABCDEF", "0123456789abcdef"} {
+		f.add(percentEncode(value, queryComponent, digits))
+		f.add(percentEncode(value, pathComponent, digits))
+	}
 	for k := 0; k < 3; k++ {
 		f.add(stableBase64(base64.RawStdEncoding, raw, k))
 		f.add(stableBase64(base64.RawURLEncoding, raw, k))
@@ -111,26 +114,32 @@ func armorLine(line string) bool {
 	return strings.HasPrefix(line, "----") && strings.HasSuffix(line, "----")
 }
 
-// percentEncode matches net/url's QueryEscape (query true: space becomes '+')
-// and PathEscape (query false: "$&+=:@" stay literal). It is written out here
+type urlComponent int
+
+const (
+	queryComponent urlComponent = iota
+	pathComponent
+)
+
+// percentEncode matches net/url's QueryEscape (space becomes '+')
+// and PathEscape ("$&+=:@" stay literal). It is written out here
 // because a domain package that net/url would pull into the dependency graph
 // breaks the capability package's no-network-dependency guarantee.
-func percentEncode(s string, query bool) string {
-	const upperHex = "0123456789ABCDEF"
+func percentEncode(s string, component urlComponent, digits string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
 		case unreserved(c):
 			b.WriteByte(c)
-		case query && c == ' ':
+		case component == queryComponent && c == ' ':
 			b.WriteByte('+')
-		case !query && strings.IndexByte("$&+=:@", c) >= 0:
+		case component == pathComponent && strings.IndexByte("$&+=:@", c) >= 0:
 			b.WriteByte(c)
 		default:
 			b.WriteByte('%')
-			b.WriteByte(upperHex[c>>4])
-			b.WriteByte(upperHex[c&15])
+			b.WriteByte(digits[c>>4])
+			b.WriteByte(digits[c&15])
 		}
 	}
 	return b.String()

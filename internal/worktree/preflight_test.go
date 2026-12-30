@@ -92,6 +92,23 @@ func TestPreflightRejectsSubmodules(t *testing.T) {
 	wantCode(t, err, CodeSubmodule)
 }
 
+// roadmap: F3.1-AC8
+func TestPreflightRejectsSubmodulesInRecordedBase(t *testing.T) {
+	source := newSource(t)
+	head := gitIn(t, source, "rev-parse", "HEAD")
+	gitIn(t, source, "update-index", "--add", "--cacheinfo", "160000,"+head+",vendor/lib")
+	tree := gitIn(t, source, "write-tree")
+	gitIn(t, source, "reset", "--mixed", "HEAD")
+	base := gitIn(t, source, "commit-tree", tree, "-m", "recorded gitlink")
+	root := filepath.Join(filepath.Dir(source), "wt")
+
+	_, err := PreflightAt(t.Context(), source, root, base)
+	wantCode(t, err, CodeSubmodule)
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("preflight must leave the worktree root absent, got %v", err)
+	}
+}
+
 func TestPreflightRejectsBareMissingHeadAndNonRootWorkspaces(t *testing.T) {
 	dir := canonical(t, t.TempDir())
 	root := filepath.Join(dir, "wt")
@@ -152,4 +169,15 @@ func TestPreflightIsReadOnly(t *testing.T) {
 	if gitIn(t, src, "for-each-ref") != before || gitIn(t, src, "status", "--porcelain=v1", "--untracked-files=all") != status {
 		t.Fatal("preflight changed the source repository")
 	}
+}
+
+func TestPreflightChecksTheRecordedBaseBeforeDirtyStatus(t *testing.T) {
+	src := newSource(t)
+	writeFile(t, filepath.Join(src, "a.txt"), "changed\n")
+	root := filepath.Join(filepath.Dir(src), "wt")
+	head := gitIn(t, src, "rev-parse", "HEAD")
+	_, err := PreflightAt(t.Context(), src, root, strings.Repeat("0", len(head)))
+	wantCode(t, err, CodeWorkspace)
+	_, err = PreflightAt(t.Context(), src, root, head)
+	wantCode(t, err, CodeDirtyTracked)
 }

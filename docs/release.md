@@ -124,7 +124,12 @@ scripts/release/smoke.sh dist v0.1.0-alpha.1 "$(git rev-parse HEAD)"
 
 This needs a clean checkout and an empty `dist/`. The tag does not have to exist, and none is created. The result
 is one `tarmind-<version>-<os>-<arch>.tar.gz` for linux and darwin on amd64 and arm64, and
-`SHA256SUMS`. The second command checks and runs the archive of your own platform.
+`SHA256SUMS`. The second command requires checksums for all four CLI archives, verifies them all
+and runs the archive of your own platform.
+
+Smoke checks all three lines of `tarmind version` against the tag and commit, including the UTC
+committer date. For a local build with `SOURCE_DATE_EPOCH` or outside the source Git checkout,
+pass the expected UTC date as a fourth argument in the form `2026-12-29T10:11:12Z`.
 
 The tool builds from the files of the commit: ignored files and local changes that Git was told to skip are
 not used.
@@ -140,7 +145,9 @@ a pre-release. Build metadata (`+...`) is refused.
 `go run ./scripts/release notes TAG` lists the CLI archives, as the workflow does today.
 To preview desktop notes too, use `go run ./scripts/release notes TAG DIRECTORY` with all four
 CLI archives, two DMGs, two Debian packages and their combined `SHA256SUMS`. The command checks
-names and hashes before printing anything. It cannot verify provenance or publication. The desktop
+names and hashes before printing anything. Use a dedicated directory containing only those nine
+files. The directory itself and its entries must not be symbolic links. Write any preview output
+outside that directory. The check cannot verify provenance or publication. The desktop
 workflow is still pending (#612), and the AppImage is excluded under ADR-0098.
 
 When wiring up #612, run `scripts/release/smoke.sh` with the CLI-only `SHA256SUMS` before
@@ -152,9 +159,15 @@ assembling the combined manifest. End every checksum line in both manifests with
 
 1. `build` checks the tag, builds the archives, builds them again with an empty cache and compares the bytes.
 2. `smoke` checks and runs the archive on Linux amd64 and arm64 and on macOS arm64 and amd64.
+   It compares `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES` byte for byte with the tagged checkout
+   before running the binary.
 3. `attest` writes a build-provenance attestation for every file.
 4. `release` creates a **draft** GitHub release with the archives, `SHA256SUMS` and the notes from
    `scripts/release/notes.tmpl`. A version with a pre-release part is marked as a pre-release.
+
+Before the draft, `attest` runs `gh attestation verify` for each archive and `SHA256SUMS` against
+the generated bundle, requiring this repository, workflow, tag ref and source commit. The downloaded
+files still need the independent check below.
 
 Any failure stops the run before a draft exists. If an upload fails, the draft is deleted. A run that is
 cancelled, times out or loses its runner during the upload can leave a partial draft: delete it (see "Undo a

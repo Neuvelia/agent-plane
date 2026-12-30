@@ -66,20 +66,6 @@ func readPlain(path string, limit int64) ([]byte, error) {
 	return data, nil
 }
 
-// plainSnapshot is trustedSnapshot without following a link.
-func (s Store) plainSnapshot(runID string) (Summary, bool) {
-	dir := filepath.Join(s.Dir, runID)
-	data, err := readPlain(filepath.Join(dir, snapshotFile), maxSnapshotBytes)
-	if err != nil {
-		return Summary{}, false
-	}
-	info, err := os.Lstat(filepath.Join(dir, eventsFile))
-	if err != nil || !info.Mode().IsRegular() {
-		return Summary{}, false
-	}
-	return believeSnapshot(data, runID, info.Size())
-}
-
 // logScan is one streamed pass over a log; it retains no event.
 type logScan struct {
 	summary  Summary

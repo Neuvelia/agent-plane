@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -147,12 +146,8 @@ func terminalStatus(status string) bool {
 // else, including an unreadable or oversized file, means "parse the log".
 func (s Store) trustedSnapshot(runID string) (Summary, bool) {
 	dir := filepath.Join(s.Dir, runID)
-	file, err := os.Open(filepath.Join(dir, snapshotFile))
+	data, err := readPlain(filepath.Join(dir, snapshotFile), maxSnapshotBytes)
 	if err != nil {
-		return Summary{}, false
-	}
-	data, err := io.ReadAll(io.LimitReader(file, maxSnapshotBytes+1))
-	if closeErr := file.Close(); err != nil || closeErr != nil || len(data) > maxSnapshotBytes {
 		return Summary{}, false
 	}
 	info, err := os.Lstat(filepath.Join(dir, eventsFile))
