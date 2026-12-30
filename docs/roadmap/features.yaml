@@ -5431,6 +5431,7 @@ features:
       - "scripts/roadmapcheck/go_evidence_test.go::TestNamedGoEvidenceRequiresATestDeclaration"
       - "scripts/roadmapcheck/adr_test.go::TestDecisionRequiresRegularMarkdownFile"
       - "scripts/roadmapcheck/go_evidence_test.go::TestCommentedGoTestFailsRegistryCheck"
+      - "scripts/roadmapcheck/go_tags_test.go::TestGoTagsRequireLineComments"
     out_of_scope: []
     decisions: ["ADR-0038"]
     divergences: []
