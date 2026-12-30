@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 func source(nodes string) []byte { return []byte("version: 1\nname: g\nnodes:\n" + nodes) }
@@ -132,4 +134,13 @@ func TestRepeatedPlaceholdersGiveOneEdgeAndOneBinding(t *testing.T) {
 	if got := definition.Nodes["b"].Config["args"].([]any)[1]; got != want {
 		t.Fatalf("script %q", got)
 	}
+}
+
+// roadmap: F0.2-AC7
+func TestANodeNameOverTheIDLimitIsRefused(t *testing.T) {
+	node := func(name string) []byte { return source("  " + name + ":\n    type: shell\n    run: echo\n") }
+	if definition, report := Import(node(strings.Repeat("a", graph.MaxNodeIDLength)), Options{}); definition == nil {
+		t.Fatalf("a name at the limit: %q", refusals(report))
+	}
+	wantRefused(t, node(strings.Repeat("a", graph.MaxNodeIDLength+1)), "node#1", "longer than 128 characters")
 }

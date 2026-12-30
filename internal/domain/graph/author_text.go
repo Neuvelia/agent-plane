@@ -9,7 +9,7 @@ import (
 // guards look for resolved secret values, so they never echo author text that
 // failed the identifier grammar: a value pasted in place of a key could be a
 // secret. Text that matches the grammar is graph structure that events already
-// carry and is quoted as usual.
+// carry and is quoted as usual, shortened when it is long (ShownName).
 
 // InvalidIdentifierText stands in for author text that is not shown. Adapters
 // that report configuration errors use the same placeholder.
@@ -19,24 +19,24 @@ const InvalidIdentifierText = "<invalid identifier>"
 // InvalidIdentifierText otherwise.
 func quotedKey(key string) string {
 	if validIdentifier(key) {
-		return fmt.Sprintf("%q", key)
+		return fmt.Sprintf("%q", ShownName(key))
 	}
 	return InvalidIdentifierText
 }
 
-// mapPath addresses key under prefix. An invalid key is not echoed, so the
-// path names the enclosing collection.
+// mapPath addresses key under prefix. An invalid or long key is not echoed, so
+// the path names the enclosing collection.
 func mapPath(prefix, key string) string {
-	if validIdentifier(key) {
+	if inPath(key) {
 		return prefix + "." + key
 	}
 	return prefix
 }
 
-// safeLocation drops a node id that fails the grammar and, for a path inside
+// safeLocation drops a node id that is invalid or long and, for a path inside
 // that node, points at the nodes collection instead.
 func safeLocation(location DiagnosticLocation) DiagnosticLocation {
-	if location.NodeID == "" || validIdentifier(location.NodeID) {
+	if location.NodeID == "" || inPath(location.NodeID) {
 		return location
 	}
 	location.NodeID = ""
@@ -47,9 +47,9 @@ func safeLocation(location DiagnosticLocation) DiagnosticLocation {
 }
 
 // fieldPath addresses field of the entry key under prefix, or only the
-// enclosing collection when key is invalid.
+// enclosing collection when key is invalid or long.
 func fieldPath(prefix, key, field string) string {
-	if validIdentifier(key) {
+	if inPath(key) {
 		return prefix + "." + key + "." + field
 	}
 	return prefix
@@ -59,7 +59,7 @@ func fieldPath(prefix, key, field string) string {
 // the identifier grammar.
 func typeText(nodeType string) string {
 	if validIdentifier(nodeType) {
-		return nodeType
+		return ShownName(nodeType)
 	}
 	return InvalidIdentifierText
 }
