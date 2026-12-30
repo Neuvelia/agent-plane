@@ -108,8 +108,8 @@ func TestOnlyTheAssignedAgentProcessGetsItsSecret(t *testing.T) {
 	}
 }
 
-// An agent that repeats its key in its summary leaves no copy in the CLI output
-// or the run store.
+// An agent that repeats its key in its progress text and its summary fails, and
+// leaves no copy in the CLI output or the run store.
 //
 // roadmap: F3.8-AC7
 func TestAnAgentThatRepeatsItsKeyIsMasked(t *testing.T) {
@@ -130,7 +130,7 @@ func TestAnAgentThatRepeatsItsKeyIsMasked(t *testing.T) {
 		}
 	}
 	exit, out, errOut := cli(t, "run", graph, "--adapter", "claude", "--claude-bin", binary, "--json", "--record-values", "--store-dir", store)
-	if exit != 0 || !strings.Contains(out, "key ") {
+	if exit == 0 || !strings.Contains(out, "key ") || !strings.Contains(out, "agent_output_holds_secret") {
 		t.Fatalf("exit=%d out=%s err=%s", exit, out, errOut)
 	}
 	recorded := out + errOut

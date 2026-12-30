@@ -36,17 +36,52 @@ func TestValidateAgentSecretEnvKeepsTheNameRules(t *testing.T) {
 	}
 }
 
-// Until an Agent's output is checked, an agent that holds a secret feeds no
-// other agent (ADR-0099 owner decision 3).
+// The output of an Agent that holds a secret is checked before it is accepted,
+// so such an Agent may feed another one, directly or through other nodes
+// (ADR-0099 owner decision 3).
 //
-// roadmap: F3.8-AC3
-func TestValidateAgentWithASecretFeedsNoAgent(t *testing.T) {
-	text := "schema_version: 0\nid: flow\ninputs: {}\n" + oneSecret + "nodes:\n" +
-		secretAgent("a", "      secret_env: {LOGIN_KEY: gh_token}\n    outputs:\n      summary: {type: string}\n") +
-		secretAgent("b", "    inputs:\n      i: {type: string}\n") +
-		"edges:\n  - {from: a.outputs.summary, to: b.inputs.i}\noutputs: {}\n"
-	d := diagnosticFor(t, validateText(t, text), "E_SECRET_FLOWS_TO_AGENT")
-	if !strings.Contains(d.Message, `"a"`) || !strings.Contains(d.Message, `"b"`) {
-		t.Errorf("diagnostic = %+v", d)
+// roadmap: F3.8-AC9
+func TestValidateAgentWithASecretMayFeedAnAgent(t *testing.T) {
+	holder := secretAgent("a", "      secret_env: {LOGIN_KEY: gh_token}\n    outputs:\n      summary: {type: string}\n")
+	next := secretAgent("c", "    inputs:\n      i: {type: string}\n")
+	shell := "  b:\n    type: shell\n    config: {command: echo}\n    inputs:\n      i: {type: string}\n    outputs:\n      stdout: {type: string}\n"
+	for name, text := range map[string]string{
+		"direct":          flowGraph(holder+next, flowEdges("a.outputs.summary>c")),
+		"through a shell": flowGraph(holder+shell+next, flowEdges("a.outputs.summary>b", "b.outputs.stdout>c")),
+	} {
+		if result := validateText(t, text); !result.Valid() {
+			t.Errorf("%s: %+v", name, result.Diagnostics)
+		}
 	}
+}
+
+// A Shell output is not checked: a Shell node that holds a secret feeds no
+// Agent, also when the path runs through an Agent that holds one.
+//
+// roadmap: F3.8-AC9
+func TestValidateShellWithASecretFeedsNoAgentThroughAnAgent(t *testing.T) {
+	shell := "  a:\n    type: shell\n    config:\n      command: echo\n      secret_env: {TOKEN: gh_token}\n    outputs:\n      stdout: {type: string}\n"
+	middle := secretAgent("b", "      secret_env: {LOGIN_KEY: gh_token}\n    inputs:\n      i: {type: string}\n    outputs:\n      summary: {type: string}\n")
+	last := secretAgent("c", "    inputs:\n      i: {type: string}\n")
+	result := validateText(t, flowGraph(shell+middle+last, flowEdges("a.outputs.stdout>b", "b.outputs.summary>c")))
+	var found []string
+	for _, d := range result.Diagnostics {
+		if d.Code == "E_SECRET_FLOWS_TO_AGENT" {
+			found = append(found, d.Message)
+		}
+	}
+	if len(found) != 2 || strings.Contains(strings.Join(found, ""), `output of node "b"`) {
+		t.Fatalf("want one error for each Agent reached from the Shell node, got %q", found)
+	}
+}
+
+// flowEdges writes one edge per "node.outputs.port>consumer", each into the
+// consumer's input i.
+func flowEdges(edges ...string) string {
+	var text strings.Builder
+	for _, edge := range edges {
+		from, to, _ := strings.Cut(edge, ">")
+		text.WriteString("  - {from: " + from + ", to: " + to + ".inputs.i}\n")
+	}
+	return text.String()
 }
