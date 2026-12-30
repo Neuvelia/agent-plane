@@ -169,6 +169,9 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 		capture = rt.NewCheckCapture
 	}
 	stdout, stderr := capture(), capture()
+	if o.KeepCheckOutput != nil {
+		o.KeepCheckOutput(stdout, stderr)
+	}
 	bound := e.TestBound
 	if bound <= 0 {
 		bound = testCommandBound

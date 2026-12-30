@@ -145,6 +145,7 @@ func resumedComposition(loaded loadedResume, planned plannedResume) runCompositi
 	}
 	if !planned.plan.Finish.Ends() {
 		composition.recordDiffs, composition.keepShellLogs = launch.manifest.RecordDiffs, launch.manifest.KeepShellLogs
+		composition.keepCheckOutput = launch.manifest.KeepCheckOutput
 		composition.resumable = true
 	}
 	return composition

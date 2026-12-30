@@ -33,7 +33,9 @@ type launchSettings struct {
 	recordValues  bool
 	recordDiffs   bool
 	keepShellLogs bool
-	policyMode    graph.PolicyMode
+	// keepCheckOutput is --keep-check-output (F3.5a).
+	keepCheckOutput bool
+	policyMode      graph.PolicyMode
 }
 
 // manifest resolves the paths against the working directory, which is also what
@@ -59,6 +61,7 @@ func (s launchSettings) manifest() (store.Manifest, error) {
 		RecordValues:    s.recordValues,
 		RecordDiffs:     s.recordDiffs,
 		KeepShellLogs:   s.keepShellLogs,
+		KeepCheckOutput: s.keepCheckOutput,
 		PolicyMode:      string(s.policyMode),
 	}, nil
 }
@@ -85,7 +88,7 @@ func manifestAdapters(bins adapterBins, options map[agent.AdapterID]string, sele
 }
 
 func (config serveRunOptions) launchSettings(graphPath string) launchSettings {
-	return launchSettings{graphPath: graphPath, redactEnv: config.redactEnv, term: config.term, adapters: config.agents.manifest(), isolation: config.isolation, recordValues: config.recordValues, recordDiffs: config.recordDiffs, keepShellLogs: config.keepShellLogs != nil, policyMode: config.policyMode}
+	return launchSettings{graphPath: graphPath, redactEnv: config.redactEnv, term: config.term, adapters: config.agents.manifest(), isolation: config.isolation, recordValues: config.recordValues, recordDiffs: config.recordDiffs, keepShellLogs: config.keepShellLogs != nil, keepCheckOutput: config.keepCheckOutput != nil, policyMode: config.policyMode}
 }
 
 // resumableRun is what the store keeps of a resumable run besides its log.

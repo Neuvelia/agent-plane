@@ -32,7 +32,7 @@ type StoredLog struct {
 	Omitted   int64
 }
 
-// logMediaType is the media type of every log artifact.
+// logMediaType is the media type of every log and test output artifact.
 const logMediaType = "text/plain; charset=utf-8"
 
 // shellLogTap keeps the artifacts of one Shell attempt, one per stream. A nil
@@ -41,6 +41,7 @@ const logMediaType = "text/plain; charset=utf-8"
 type shellLogTap struct {
 	logs    ShellLogs
 	runID   events.RunID
+	kind    events.ArtifactType
 	streams map[events.Stream]*shellLogState
 }
 
@@ -56,7 +57,7 @@ func newShellLogTap(logs ShellLogs, runID events.RunID, nodeType string) *shellL
 	if logs == nil || nodeType != nodeTypeShell {
 		return nil
 	}
-	return &shellLogTap{logs: logs, runID: runID, streams: map[events.Stream]*shellLogState{}}
+	return &shellLogTap{logs: logs, runID: runID, kind: events.ArtifactLog, streams: map[events.Stream]*shellLogState{}}
 }
 
 const nodeTypeShell = "shell"
@@ -101,7 +102,7 @@ func (t *shellLogTap) finish(redacted func(events.Stream) bool) []events.Artifac
 		if state == nil {
 			continue
 		}
-		payload := state.seal()
+		payload := state.seal(t.kind)
 		payload.Stream, payload.RedactionsApplied = stream, redacted(stream)
 		payloads = append(payloads, payload)
 	}
@@ -110,8 +111,8 @@ func (t *shellLogTap) finish(redacted func(events.Stream) bool) []events.Artifac
 
 // seal finishes the stream. A failure is recorded as write_failed with every
 // received byte omitted (D4): a fixed code, never an OS message or a path.
-func (s *shellLogState) seal() events.ArtifactRecordedPayload {
-	payload := events.ArtifactRecordedPayload{Type: events.ArtifactLog, MediaType: logMediaType}
+func (s *shellLogState) seal(kind events.ArtifactType) events.ArtifactRecordedPayload {
+	payload := events.ArtifactRecordedPayload{Type: kind, MediaType: logMediaType}
 	failed := func() events.ArtifactRecordedPayload {
 		payload.Truncated, payload.OmittedBytes, payload.Failure = true, s.received, events.ArtifactFailureWriteFailed
 		return payload
@@ -132,11 +133,11 @@ func (s *shellLogState) seal() events.ArtifactRecordedPayload {
 	return payload
 }
 
-// recordShellLogs appends the artifact_recorded facts of one attempt. It runs in
+// recordArtifacts appends the artifact_recorded facts of one call. It runs in
 // the worker after the final redactor flush, so each event follows the rename
 // of its file and precedes the node's terminal event.
-func (m *runMachine) recordShellLogs(id string, nodeRunID events.NodeRunID, attemptID events.AttemptID, tap *shellLogTap, redactor *logRedactor) {
-	for _, payload := range tap.finish(redactor.redacted) {
-		m.appendEvent(events.Event{Type: events.ArtifactRecorded, NodeID: id, NodeRunID: nodeRunID, AttemptID: attemptID, Payload: payload})
+func (m *runMachine) recordArtifacts(scope eventScope, payloads []events.ArtifactRecordedPayload) {
+	for _, payload := range payloads {
+		m.appendEvent(events.Event{Type: events.ArtifactRecorded, NodeID: scope.nodeID, NodeRunID: scope.nodeRunID, AttemptID: scope.attemptID, Payload: payload})
 	}
 }

@@ -70,7 +70,7 @@ func TestReadManifestRefusesWhatItCannotTrust(t *testing.T) {
 		}
 	}
 	var unsupported *UnsupportedManifestError
-	if _, err := readChanged(t, s, path, valid, map[string]any{"format_version": 2, "new_field": true}); !errors.As(err, &unsupported) || unsupported.Version != 2 {
+	if _, err := readChanged(t, s, path, valid, map[string]any{"format_version": 3, "new_field": true}); !errors.As(err, &unsupported) || unsupported.Version != 3 {
 		t.Errorf("a newer format gave %v", err)
 	}
 	if err := os.WriteFile(path, valid[:len(valid)/2], 0o600); err != nil {

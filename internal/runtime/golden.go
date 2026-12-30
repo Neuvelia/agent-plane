@@ -199,7 +199,7 @@ func (p goldenProof) moved(loop *graph.LoopDefinition, workspace Workspace) *gra
 // checkGolden runs the Gate that check names.
 func (m *runMachine) checkGolden(ctx context.Context, check goldenCheck, work completedNode) completedNode {
 	request := check.request
-	gate := m.invoke(ctx, check.executor, request.id, request.node.Loop.GateNode(), check.bound, "", 0, nil, nil, nil, request.redactor)
+	gate := m.invoke(withoutCheckOutput(ctx), check.executor, request.id, request.node.Loop.GateNode(), check.bound, "", 0, nil, nil, nil, request.redactor)
 	work.shutdown = gate.shutdown
 	if err := ctx.Err(); err != nil {
 		work.err = err

@@ -54,6 +54,9 @@ type ExecutionObservation struct {
 	Progress           func(events.Type, events.Payload)
 	Check              func(events.GateCheckPayload)
 	NewCheckCapture    func() *CheckCapture
+	// KeepCheckOutput, when not nil, takes the captures of a test command
+	// before it starts, so that their complete output is kept (F3.5a).
+	KeepCheckOutput func(stdout, stderr *CheckCapture)
 	// LoopGate is set only when the executor runs a loop's embedded Gate: for an
 	// open attempt (AttemptID set) or for the loop's baseline before attempt 1
 	// (F1.4c, no AttemptID). Kinds that may run only there, such as test_command
@@ -112,6 +115,11 @@ type Options struct {
 	// produce one. A failed write is recorded as write_failed and never changes a
 	// node's result.
 	ShellLogs ShellLogs
+	// CheckOutput keeps the complete, redacted stdout and stderr of the
+	// test_command checks of attempts and baselines as test_output artifacts
+	// (F3.5a, ADR-0099). Nil, the default, keeps nothing. A failed write never
+	// changes a verdict.
+	CheckOutput ShellLogs
 	// Workspaces serves nodes with isolation: worktree (ADR-0024) and, when it
 	// implements GoldenWorkspaces, loops with a golden_patch (ADR-0067). A graph
 	// that asks for either and has no manager fails preflight; a graph that asks
@@ -246,6 +254,8 @@ type runMachine struct {
 	concurrency int
 	// shellLogs is Options.ShellLogs; nil keeps no Shell log artifact.
 	shellLogs ShellLogs
+	// checkOutput is Options.CheckOutput; nil keeps no test output.
+	checkOutput ShellLogs
 	// acceptedValues is Options.AcceptedValues; valueRefs holds what it returned
 	// for each node about to succeed.
 	acceptedValues AcceptedValues
@@ -385,6 +395,7 @@ func buildRunMachine(ctx context.Context, definition *graph.Definition, options 
 		limits:      options.TimeLimits,
 		concurrency: effectiveConcurrency(options),
 		shellLogs:   options.ShellLogs,
+		checkOutput: options.CheckOutput,
 
 		acceptedValues: options.AcceptedValues,
 		valueRefs:      map[string]map[string]string{},
@@ -740,6 +751,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 	if hasLogs || hasObserved {
 		redactor := redactionTemplate.clone()
 		logs := newShellLogTap(m.shellLogs, m.result.RunID, node.Type)
+		output := newCheckOutputTap(runCtx, m.checkOutput, m.result.RunID)
 		var logMu sync.Mutex
 		closed := false
 		emitLog := func(stream events.Stream, data []byte) {
@@ -802,7 +814,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 		}
 		if hasObserved {
 			call(func() execOutcome {
-				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation)})
+				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation), KeepCheckOutput: output.keeper()})
 				return execOutcome{outputs: o, evidence: ev, err: e}
 			})
 		} else {
@@ -820,7 +832,9 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 		progress.flush()
 		closed = true
 		logMu.Unlock()
-		m.recordShellLogs(id, nodeRunID, attemptID, logs, redactor)
+		scope := eventScope{nodeID: id, nodeRunID: nodeRunID, attemptID: attemptID}
+		m.recordArtifacts(scope, logs.finish(redactor.redacted))
+		m.recordArtifacts(scope, output.finish())
 	} else if correlated, ok := executor.(CorrelatedExecutor); ok {
 		call(func() execOutcome {
 			o, e := correlated.ExecuteNodeWithCorrelation(ctx, id, node, resolved, run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID})
