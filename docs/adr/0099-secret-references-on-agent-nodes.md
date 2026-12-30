@@ -9,6 +9,17 @@ and its section "Secrets must not reach an Agent over data edges"
 redacted), ADR-0062 and ADR-0080 (keys in the desktop app), ADR-0066 (model tiers), ADR-0070 (resume), ADR-0081
 (Claude account token), ADR-0086 (unobserved scan)
 
+The product owner chose the options below on 2026-12-30. The ADR stays `proposed` and is confirmed by merging it.
+
+## Owner decisions (2026-12-30)
+
+1. The small version is built now: `secret_env` on Agent nodes for login keys only, in small steps.
+2. An agent may hold only the login key of its own program.
+3. An agent that holds a secret may feed the next agent after a check that its output does not contain the secret.
+   This relaxes the flow rule for Agent sources only, and it comes with the check (task G3). Until then the rule of
+   ADR-0029 holds for every source.
+4. Codex stays out until a spike with the real CLI (task G6).
+
 ## Context
 
 ADR-0029 planned `config.secret_env` for Shell and Agent nodes. F3.8 shipped it for Shell nodes only and left Agent
