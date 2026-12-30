@@ -53,6 +53,7 @@ API are unchanged.
 
 ## Validation
 
-`TestPolicyScopeRootAcceptsWindowsDrivePaths` and `TestWorkspacePathsStillRequireAPosixRoot` in
+ADR-0082 §2a supersedes the POSIX-only event test. `TestWorkspaceEventsRoundTripStrictly` and
+`TestPolicyScopeRootAcceptsWindowsDrivePaths` in
 `internal/domain/events` run on every OS. The policy tests of `internal/runtime` and `cmd/agentplane` listed in #324
 must pass in the manual Windows job.

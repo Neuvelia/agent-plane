@@ -137,3 +137,38 @@ func TestIsolationRetainPoliciesLeaveTheDocumentedDirectoriesOnDisk(t *testing.T
 		})
 	}
 }
+
+type drivePathWorkspaces struct {
+	*fakeWorkspaces
+	source, path string
+}
+
+func (w drivePathWorkspaces) Preflight(context.Context, string) (runtime.WorkspaceSource, error) {
+	return runtime.WorkspaceSource{Root: w.source, BaseSHA: fakeBaseSHA}, nil
+}
+
+func (w drivePathWorkspaces) Create(context.Context, runtime.WorkspaceSource, string, string) (runtime.Workspace, error) {
+	return &fakeHandle{path: w.path}, nil
+}
+
+// ADR-0082 §2a only widens the event contract. The previous preparation
+// refusal must hold for either drive path until Windows isolation is ready.
+func TestIsolationDrivePathsStillStopBeforeAnAttempt(t *testing.T) {
+	for _, test := range []struct{ source, path string }{
+		{`D:\repo`, "/cache/wt"},
+		{"/repo", `C:\cache\wt`},
+	} {
+		workspaces := drivePathWorkspaces{&fakeWorkspaces{}, test.source, test.path}
+		adapter := newLoopAdapter()
+		result, err := runtime.Run(t.Context(), isolatedLoop(t.TempDir()), nil, compose(adapter), isolationOptions(workspaces))
+		if err != nil || result.State != run.RunFailed || result.Failure == nil || result.Failure.Kind != run.FailureExecutor {
+			t.Fatalf("%+v: err=%v state=%s failure=%+v", test, err, result.State, result.Failure)
+		}
+		if len(adapter.calls) != 0 || len(eventsOf(result, events.WorkspacePrepared)) != 0 {
+			t.Fatalf("%+v: Windows isolation was enabled", test)
+		}
+		if len(workspaces.removed) != 1 || workspaces.removed[0] != test.path {
+			t.Fatalf("%+v: cleanup removed %v", test, workspaces.removed)
+		}
+	}
+}
