@@ -881,7 +881,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.12-graph-templates.md
     depends_on: ["F2.1", "F2.4"]
@@ -900,7 +900,11 @@ features:
           - "desktop/test/templates.test.tsx::F2.12-AC2"
       - id: F2.12-AC3
         text: "The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows)."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/templates_test.go::TestWindowsTemplatesRunUnedited"
+          - ".github/workflows/windows-templates.yml"
+        note: "Both unchanged graphs passed on windows-latest at 5db45a83 (Actions run 52764195198, 2026-12-30)."
       - id: F2.12-AC4
         text: "Built-in graphs with an agent name no product; the adapter is a value to fill in."
         status: met

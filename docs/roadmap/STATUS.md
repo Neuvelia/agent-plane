@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 7/9 (77%) +2 diverged | 1/3 (33%) | - | met |
+| 2 | Local IDE | 7/9 (77%) +2 diverged | 2/3 (66%) | - | met |
 | 3 | Local Production Ready | 5/9 (55%) | 2/3 (66%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -70,7 +70,7 @@ Note: The e2e covers shell + human graphs and an Agent node started from the des
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 4/4 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | partial | 1/1 | #188, #85 |
-| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | partial | 5/6 |  |
+| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | done | 6/6 |  |
 
 ## Phase 3 - Local Production Ready (v0.4)
 
@@ -217,7 +217,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F2.12-AC3 | The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows). |  |  |
 | F3.9-AC1 | A node cannot write outside allowed paths in enforce mode. |  | Partial (F3.9a T4 and T7, F3.9b T8): on Linux with Landlock the kernel refuses a Shell node's write outside its directories; enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell that the kernel cannot hold and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking an Agent's write itself needs its sandbox pinned (T10). |
 | F3.9-AC15 | Enforce mode on Linux with user namespaces: a Shell node with network: off cannot connect to a loopback listener; with network: on it can. |  | Spec criterion 7 (F3.9b T9, ADR-0096 proposed). Proven locally on Linux 6.6; open until a CI job runs the tests with TARMIND_REQUIRE_NETNS=1. |
 | F3.10-AC2 | The export contains usage metadata. |  | Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. No production adapter reports usage, so the evidence uses a test adapter; if any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first adapter that reports usage; docs/features/F3.7-export.md, ADR-0075. |
