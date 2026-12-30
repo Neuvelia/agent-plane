@@ -795,11 +795,11 @@ secrets:
   applies to it as said above) and the approval context of a human node. Graph input
   bindings, graph outputs, Gate bindings and loop feedback do not carry one
   node's output into another node's Agent input.
-- The Shell executor accepts `secret_env` and publishes its field descriptor
-  (`shell.config.secret_env`) to the editor, so a valid graph passes
+- The Shell and Agent executors accept `secret_env` and publish its field descriptor
+  (`shell.config.secret_env`, `agent.config.secret_env`) to the editor, so a valid graph passes
   `graph validate`. At run time the runner resolves each assigned secret once,
-  before `run_started`, and adds it to the child environment of the node that is
-  assigned it and no other node, never to a loop's embedded Gate. Resolution
+  before `run_started` (a resume resolves it again), and adds it to the environment of the process of the node
+  that is assigned it and no other node, never to a loop's embedded Gate. Resolution
   failures stop the run before any event as preflight errors that name the
   secret and the node, never the variable behind the reference or a value:
   `secret_unresolved`, `secret_empty`, `secret_provider_unavailable`,
@@ -807,14 +807,14 @@ secrets:
   `secret_delivery_unsupported`, `secret_value_in_graph` and `secret_value_in_input`. Every resolved value, with its hex,
   percent-encoded and Base64 forms, is redacted in events, results and CLI/API
   output. Redaction is best effort: a child that transforms its own secret
-  defeats it, and a granted process can read, store or send the value. After a
+  is not covered, and a granted process can read, store or send the value. After a
   granted node ends, a scan of its changed files records a `secret_in_workspace`
-  Check Result; it detects after the fact, does not prevent, and does not fail
-  the node. A graph or `--input` that contains the resolved value of an assigned
-  secret fails preflight (`secret_value_in_graph`, `secret_value_in_input`)
+  Check Result; it detects after the fact and does not prevent. In audit mode it changes no outcome; in enforce
+  mode a finding blocks the node (`policy_blocked`). A graph or `--input` that contains the resolved value of an
+  assigned secret fails preflight (`secret_value_in_graph`, `secret_value_in_input`)
   before the graph is stored; a secret that is declared but assigned to no node
-  is not resolved and so is not checked. Agent
-  nodes cannot be granted secrets, and policy denial is F3.9.
+  is not resolved and so is not checked. How to give an agent its key, and what is and is not protected:
+  [CLI, "Give an agent its key"](cli.md#give-an-agent-its-key).
 
 ## Execution policy (F3.9a T1, ADR-0029)
 
