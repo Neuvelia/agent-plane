@@ -5427,6 +5427,7 @@ features:
     owner_package: release
     depends_on: []
     evidence:
+      - "scripts/roadmapcheck/registry_test.go::TestSingleRegistryDocument"
       - "scripts/roadmapcheck/go_evidence_test.go::TestNamedGoEvidenceRequiresATestDeclaration"
       - "scripts/roadmapcheck/adr_test.go::TestDecisionRequiresRegularMarkdownFile"
       - "scripts/roadmapcheck/go_evidence_test.go::TestCommentedGoTestFailsRegistryCheck"

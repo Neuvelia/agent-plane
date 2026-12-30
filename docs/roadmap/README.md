@@ -72,6 +72,8 @@ Warnings:
 CI runs the check through `scripts/check.sh` in the Go lane. Changes under
 `docs/roadmap/`, `docs/features/` or `docs/adr/` select that lane.
 
+Each registry file must contain exactly one YAML document, including when a second document would be empty.
+
 ## Registry schema (`features.yaml`)
 
 ```yaml
