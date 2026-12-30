@@ -5473,6 +5473,7 @@ features:
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
           - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
+          - "scripts/release/notes_versions_test.go::TestReleaseNotesVersions"
           - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
           - "scripts/release/notes_test.go::TestDesktopNotesRequireVerifiedFiles"
           - "scripts/release/notes_test.go::TestDesktopNotesRefusePartialInventory"
