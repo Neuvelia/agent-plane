@@ -131,6 +131,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		ValidateRepository: gitstate.CanonicalWorkspace,
 		WorkspaceCount:     checks.limitCount(countWorkspace),
 		Permissions:        permissionsPreview(policyMode, checks),
+		Export:             exporter(runStore),
 		Escalate:           term.escalate,
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.

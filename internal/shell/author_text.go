@@ -16,7 +16,7 @@ import (
 // grammar.
 func keyText(key string) string {
 	if graph.ValidIdentifier(key) {
-		return fmt.Sprintf("%q", key)
+		return fmt.Sprintf("%q", graph.ShownName(key))
 	}
 	return graph.InvalidIdentifierText
 }
@@ -45,7 +45,7 @@ func inputEntryText(field string, index int, key string) string {
 
 func mapEntryText(field string, index int, key string, quotable func(string) bool) string {
 	if quotable(key) {
-		return fmt.Sprintf("%s[%q]", field, key)
+		return fmt.Sprintf("%s[%q]", field, graph.ShownName(key))
 	}
 	return fmt.Sprintf("%s entry %d", field, index)
 }

@@ -131,16 +131,17 @@ Grok Build, GitHub Copilot CLI and OpenCode. Codex was verified with versions 0.
 0.169.0. How to run Codex is described in
 [docs/cli.md](docs/cli.md#installed-codex-adapter-f12).
 
-## Install / run from a .dmg (macOS arm64)
+## Install / run from a .dmg (macOS)
 
-The desktop app can be packaged as an unsigned `.dmg` for Apple silicon Macs,
-so it starts from the Finder, Launchpad or the Dock instead of a terminal. There is no published download yet: build it yourself on
-an Apple silicon Mac with Go, Node.js 24 and the repository checked out:
+On an Apple silicon or Intel Mac with Go, Node.js 24 and the repository checked out,
+build a local disk image for your Mac. There is no published download yet.
 
 ```bash
 make desktop-package
-open desktop/release/Tarmind-0.0.0-arm64.dmg   # the name carries desktop/package.json's version
 ```
+
+Open `desktop/release/Tarmind-0.0.0-arm64.dmg` on Apple silicon or
+`desktop/release/Tarmind-0.0.0-x64.dmg` on Intel.
 
 Drag `Tarmind.app` to Applications and start it from there. The app runs
 only the engine inside its own bundle (`Contents/Resources/bin/tarmind`,

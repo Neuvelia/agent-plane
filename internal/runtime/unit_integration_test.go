@@ -385,24 +385,22 @@ func TestUnitCancellationAndOperationalFailuresHaveNoInventedEnvelope(t *testing
 	}
 }
 
-func TestEnrolledUnitIdentityBoundBeforeDetectionPreservesLegacyIDs(t *testing.T) {
+// The graph-wide node ID limit is below the 256-byte bound of an enrolled unit,
+// so a longer ID stops at preflight, enrolled or not (ADR-0001 amendment).
+func TestNodeIDOverTheLimitStopsBeforeDetection(t *testing.T) {
 	for _, enrolled := range []bool{false, true} {
 		a := newLoopAdapter()
 		d := loopDefinition(1)
-		id := strings.Repeat("u", 257)
+		id := strings.Repeat("u", graph.MaxNodeIDLength+1)
 		d.Nodes[id] = d.Nodes["work"]
 		delete(d.Nodes, "work")
 		d.Edges[0].From = graph.NodeOutputReference(id + ".outputs.raw_metadata")
 		if enrolled {
 			d.Units = []string{id}
 		}
-		r, e := runtime.Run(context.Background(), d, nil, compose(a), runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}})
-		if enrolled {
-			if e == nil || a.detect != 0 || len(a.calls) != 0 {
-				t.Fatal("oversized unit ID reached provider", e, a.detect)
-			}
-		} else if e != nil || a.detect == 0 || len(a.calls) != 1 || r.Failure.Kind != run.FailureNeedsIntervention {
-			t.Fatal("legacy ID narrowed", r, e, a.detect)
+		_, e := runtime.Run(context.Background(), d, nil, compose(a), runtime.Options{GraphVersion: yamlgraph.Marshal, Clock: system.Clock{}, IDs: system.IDs{}})
+		if e == nil || a.detect != 0 || len(a.calls) != 0 {
+			t.Fatal("over-long node ID reached provider", enrolled, e, a.detect)
 		}
 	}
 }

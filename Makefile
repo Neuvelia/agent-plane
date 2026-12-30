@@ -63,27 +63,31 @@ desktop-stories:
 # reaches the shell only through the environment.
 DESKTOP_VERSION = if [ -n "$$TAG" ]; then go run ./scripts/release check-tag "$$TAG" >/dev/null && printf '%s' "$${TAG\#v}"; else node -p "require('./desktop/package.json').version"; fi
 
-# An unsigned macOS arm64 .dmg of the desktop app (REL1 first step, #384,
-# ADR-0030), written to desktop/release/. It needs an Apple silicon Mac: the
-# image is made by hdiutil. The sidecar is built for the same target and
-# stamped with the app's version and with the commit and its date.
-# No publish, no Developer ID.
+# An unsigned .dmg in desktop/release/ (REL1-AC17, ADR-0030). Building the
+# image needs macOS for hdiutil. Default to the host architecture, or set
+# ARCH=amd64 or arm64 for both Electron and the bundled engine.
+desktop-package: export TARMIND_ARCH = $(ARCH)
 desktop-package:
-	@if [ "$$(uname -s)/$$(uname -m)" != "Darwin/arm64" ]; then \
-		echo "desktop-package builds a macOS arm64 .dmg and needs an Apple silicon Mac (this is $$(uname -s)/$$(uname -m))" >&2; exit 2; fi
-	version="$$($(DESKTOP_VERSION))" && \
+	@if [ "$$(uname -s)" != Darwin ]; then echo "desktop-package needs macOS for hdiutil" >&2; exit 2; fi
+	arch="$${TARMIND_ARCH:-$$(go env GOHOSTARCH)}" && \
+	case "$$arch" in \
+		amd64) electron=x64 ;; \
+		arm64) electron=arm64 ;; \
+		*) echo "desktop-package: ARCH is amd64 or arm64" >&2; exit 2 ;; \
+	esac && \
+	umask 022 && version="$$($(DESKTOP_VERSION))" && \
 	ldflags="$$(go run ./scripts/versionstamp "$$version")" && \
-	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "$$ldflags" \
+	GOOS=darwin GOARCH="$$arch" CGO_ENABLED=0 go build -trimpath -ldflags "$$ldflags" \
 		-o desktop/release-sidecar/tarmind ./cmd/tarmind && \
 	cd desktop && npm ci --ignore-scripts && npm run build && \
-		npx --no-install electron-builder --mac dmg --arm64 --publish never -c.extraMetadata.version="$$version"
+		npx --no-install electron-builder --mac dmg --"$$electron" --publish never -c.extraMetadata.version="$$version"
 
 # Unsigned Linux packages of the desktop app (REL1-AC17, ADR-0098): an AppImage
 # and a .deb in desktop/release/ for ARCH=amd64 (default) or arm64. It runs on
 # Linux and cross-builds; nothing is published. The first run downloads Electron
 # and electron-builder's packaging tools (docs/release.md). Two invocations,
 # because only the AppImage gets the launcher of desktop/linux/.
-ARCH ?= amd64
+desktop-package-linux: ARCH ?= amd64
 
 desktop-package-linux:
 	@if [ "$$(uname -s)" != "Linux" ]; then echo "desktop-package-linux runs on Linux (this is $$(uname -s))" >&2; exit 2; fi

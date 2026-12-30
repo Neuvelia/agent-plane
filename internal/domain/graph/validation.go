@@ -132,6 +132,7 @@ func (v *definitionValidator) validateDefinition() {
 		node := v.definition.Nodes[nodeID]
 		nodePath := mapPath("nodes", nodeID)
 		v.validateIdentifier(nodeID, nodePath, "node id", nodeID)
+		v.validateNodeIDLength(nodeID)
 		if node.Type == "" {
 			v.error("E_NODE_TYPE_REQUIRED", fmt.Sprintf("node %s is missing required type", quotedKey(nodeID)), DiagnosticLocation{NodeID: nodeID, Path: nodePath + ".type"}, "set the node type")
 		}
@@ -200,7 +201,7 @@ func (v *definitionValidator) validateGraphInputBindings() {
 		input, sourceValid := v.definition.Inputs[inputID]
 		if inputValid {
 			if _, ok := v.definition.Inputs[inputID]; !ok {
-				v.error("E_GRAPH_INPUT_NOT_FOUND", fmt.Sprintf("graph input %q does not exist", inputID), bindingLocation(bindingIndex, fromPath), "declare the graph input or update the binding")
+				v.error("E_GRAPH_INPUT_NOT_FOUND", fmt.Sprintf("graph input %q does not exist", ShownName(inputID)), bindingLocation(bindingIndex, fromPath), "declare the graph input or update the binding")
 				sourceValid = false
 			}
 		}
@@ -214,7 +215,7 @@ func (v *definitionValidator) validateGraphInputBindings() {
 					v.addProvider(to.nodeID, to.portID, bindingLocation(bindingIndex, toPath))
 				}
 			case input.Type != toPort.Type:
-				v.error("E_BINDING_TYPE_MISMATCH", fmt.Sprintf("graph input binding binds %q (%s) to %q (%s)", binding.From, input.Type, binding.To, toPort.Type), bindingLocation(bindingIndex, fmt.Sprintf("graph_input_bindings[%d]", bindingIndex)), "bind ports with the same declared type")
+				v.error("E_BINDING_TYPE_MISMATCH", fmt.Sprintf("graph input binding binds %q (%s) to %q (%s)", ShownName(string(binding.From)), input.Type, ShownName(string(binding.To)), toPort.Type), bindingLocation(bindingIndex, fmt.Sprintf("graph_input_bindings[%d]", bindingIndex)), "bind ports with the same declared type")
 			default:
 				v.addProvider(to.nodeID, to.portID, bindingLocation(bindingIndex, toPath))
 			}
@@ -232,11 +233,11 @@ func (v *definitionValidator) validateGraphOutputs() {
 		}
 		node, ok := v.definition.Nodes[from.nodeID]
 		if !ok {
-			v.error("E_GRAPH_OUTPUT_SOURCE_NODE_NOT_FOUND", fmt.Sprintf("graph output %s references missing node %q", quotedKey(outputID), from.nodeID), DiagnosticLocation{Path: path}, "declare the node or update the graph output")
+			v.error("E_GRAPH_OUTPUT_SOURCE_NODE_NOT_FOUND", fmt.Sprintf("graph output %s references missing node %q", quotedKey(outputID), ShownName(from.nodeID)), DiagnosticLocation{Path: path}, "declare the node or update the graph output")
 			continue
 		}
 		if _, ok := node.Outputs[from.portID]; !ok {
-			v.error("E_GRAPH_OUTPUT_SOURCE_OUTPUT_NOT_FOUND", fmt.Sprintf("graph output %s references missing output %q on node %q", quotedKey(outputID), from.portID, from.nodeID), DiagnosticLocation{NodeID: from.nodeID, Path: path}, "declare the node output or update the graph output")
+			v.error("E_GRAPH_OUTPUT_SOURCE_OUTPUT_NOT_FOUND", fmt.Sprintf("graph output %s references missing output %q on node %q", quotedKey(outputID), ShownName(from.portID), ShownName(from.nodeID)), DiagnosticLocation{NodeID: from.nodeID, Path: path}, "declare the node output or update the graph output")
 		} else {
 			v.usedOutputs[outputKey(from.nodeID, from.portID)] = true
 		}
@@ -284,7 +285,7 @@ func (v *definitionValidator) validateCycles() {
 				cycle := append([]string(nil), stack[positions[dependency.to]:]...)
 				cycle = append(cycle, dependency.to)
 				path := fmt.Sprintf("edges[%d]", dependency.edgeIndex)
-				v.error("E_GRAPH_CYCLE", fmt.Sprintf("graph contains cycle: %s", strings.Join(cycle, " -> ")), edgeLocation(dependency.edgeIndex, path), "remove a dependency from the cycle")
+				v.error("E_GRAPH_CYCLE", fmt.Sprintf("graph contains cycle: %s", shownChain(cycle)), edgeLocation(dependency.edgeIndex, path), "remove a dependency from the cycle")
 			}
 		}
 		stack = stack[:len(stack)-1]
@@ -350,12 +351,12 @@ func (v *definitionValidator) resolveNodeOutput(reference nodeOutputReference, r
 	}
 	node, ok := v.definition.Nodes[reference.nodeID]
 	if !ok {
-		v.error(codePrefix+"_NODE_NOT_FOUND", fmt.Sprintf("reference %q uses missing node %q", reference.nodeID+".outputs."+reference.portID, reference.nodeID), edgeLocation(edgeIndex, path), "declare the node or update the reference")
+		v.error(codePrefix+"_NODE_NOT_FOUND", fmt.Sprintf("reference %q uses missing node %q", ShownName(reference.nodeID+".outputs."+reference.portID), ShownName(reference.nodeID)), edgeLocation(edgeIndex, path), "declare the node or update the reference")
 		return PortDefinition{}, false
 	}
 	port, ok := node.Outputs[reference.portID]
 	if !ok {
-		v.error(codePrefix+"_OUTPUT_NOT_FOUND", fmt.Sprintf("output %q does not exist on node %q", reference.portID, reference.nodeID), DiagnosticLocation{NodeID: reference.nodeID, EdgeIndex: intPointer(edgeIndex), Path: path}, "declare the output or update the reference")
+		v.error(codePrefix+"_OUTPUT_NOT_FOUND", fmt.Sprintf("output %q does not exist on node %q", ShownName(reference.portID), ShownName(reference.nodeID)), DiagnosticLocation{NodeID: reference.nodeID, EdgeIndex: intPointer(edgeIndex), Path: path}, "declare the output or update the reference")
 		return PortDefinition{}, false
 	}
 	return port, true
@@ -367,12 +368,12 @@ func (v *definitionValidator) resolveNodeInput(reference nodeInputReference, ref
 	}
 	node, ok := v.definition.Nodes[reference.nodeID]
 	if !ok {
-		v.error(codePrefix+"_NODE_NOT_FOUND", fmt.Sprintf("reference %q uses missing node %q", reference.nodeID+".inputs."+reference.portID, reference.nodeID), edgeLocation(edgeIndex, path), "declare the node or update the reference")
+		v.error(codePrefix+"_NODE_NOT_FOUND", fmt.Sprintf("reference %q uses missing node %q", ShownName(reference.nodeID+".inputs."+reference.portID), ShownName(reference.nodeID)), edgeLocation(edgeIndex, path), "declare the node or update the reference")
 		return PortDefinition{}, false
 	}
 	port, ok := node.Inputs[reference.portID]
 	if !ok {
-		v.error(codePrefix+"_INPUT_NOT_FOUND", fmt.Sprintf("input %q does not exist on node %q", reference.portID, reference.nodeID), DiagnosticLocation{NodeID: reference.nodeID, EdgeIndex: intPointer(edgeIndex), Path: path}, "declare the input or update the reference")
+		v.error(codePrefix+"_INPUT_NOT_FOUND", fmt.Sprintf("input %q does not exist on node %q", ShownName(reference.portID), ShownName(reference.nodeID)), DiagnosticLocation{NodeID: reference.nodeID, EdgeIndex: intPointer(edgeIndex), Path: path}, "declare the input or update the reference")
 		return PortDefinition{}, false
 	}
 	return port, true
@@ -384,12 +385,12 @@ func (v *definitionValidator) resolveNodeInputForBinding(reference nodeInputRefe
 	}
 	node, ok := v.definition.Nodes[reference.nodeID]
 	if !ok {
-		v.error("E_GRAPH_INPUT_TARGET_NODE_NOT_FOUND", fmt.Sprintf("node %q does not exist", reference.nodeID), bindingLocation(bindingIndex, path), "declare the node or update the binding")
+		v.error("E_GRAPH_INPUT_TARGET_NODE_NOT_FOUND", fmt.Sprintf("node %q does not exist", ShownName(reference.nodeID)), bindingLocation(bindingIndex, path), "declare the node or update the binding")
 		return PortDefinition{}, false
 	}
 	port, ok := node.Inputs[reference.portID]
 	if !ok {
-		v.error("E_GRAPH_INPUT_TARGET_INPUT_NOT_FOUND", fmt.Sprintf("input %q does not exist on node %q", reference.portID, reference.nodeID), DiagnosticLocation{NodeID: reference.nodeID, GraphInputBindingIndex: intPointer(bindingIndex), Path: path}, "declare the input or update the binding")
+		v.error("E_GRAPH_INPUT_TARGET_INPUT_NOT_FOUND", fmt.Sprintf("input %q does not exist on node %q", ShownName(reference.portID), ShownName(reference.nodeID)), DiagnosticLocation{NodeID: reference.nodeID, GraphInputBindingIndex: intPointer(bindingIndex), Path: path}, "declare the input or update the binding")
 		return PortDefinition{}, false
 	}
 	return port, true
@@ -432,7 +433,7 @@ func (v *definitionValidator) graphID() string {
 	if v.definition == nil || !validIdentifier(v.definition.ID) {
 		return ""
 	}
-	return v.definition.ID
+	return ShownName(v.definition.ID)
 }
 
 func (v *definitionValidator) result() ValidationResult {
@@ -561,10 +562,6 @@ func (v *definitionValidator) validateUnits() {
 	}
 	for i, id := range v.definition.Units {
 		n, ok := v.definition.Nodes[id]
-		if len(id) > 256 {
-			v.error("E_UNIT_INVALID", "enrolled unit/node ID exceeds 256 UTF-8 bytes", DiagnosticLocation{NodeID: id, Path: fmt.Sprintf("units[%d]", i)}, "use an enrolled node ID of at most 256 UTF-8 bytes")
-			continue
-		}
 		if id == "" || !ok || seen[id] || !LoopProducer(n.Type) || n.Loop == nil {
 			v.error("E_UNIT_INVALID", fmt.Sprintf("unit %s must uniquely reference an existing loop Agent or loop Shell node", quotedKey(id)), DiagnosticLocation{NodeID: id, Path: fmt.Sprintf("units[%d]", i)}, "use each loop Agent or loop Shell node ID at most once")
 		}

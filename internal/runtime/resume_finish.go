@@ -84,9 +84,9 @@ func unrecordedOutputs(definition *graph.Definition, sources []string) *run.Fail
 			continue
 		}
 		failure.Diagnostics = append(failure.Diagnostics, graph.Diagnostic{
-			Severity: graph.SeverityError, Code: "E_GRAPH_OUTPUT_UNRECORDED", GraphID: definition.ID,
-			Location: graph.DiagnosticLocation{Path: "outputs." + name + ".from"},
-			Message:  fmt.Sprintf("graph output %q has no recorded value", name),
+			Severity: graph.SeverityError, Code: "E_GRAPH_OUTPUT_UNRECORDED", GraphID: graph.ShownName(definition.ID),
+			Location: graph.DiagnosticLocation{Path: graph.FieldPath("outputs", name, "from")},
+			Message:  fmt.Sprintf("graph output %q has no recorded value", graph.ShownName(name)),
 		})
 	}
 	return failure

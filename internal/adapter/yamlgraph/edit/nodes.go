@@ -52,16 +52,28 @@ func (s *session) nodesMapping() (*yaml.Node, *Error) {
 	return nodes, nil
 }
 
+// checkNodeIDLength refuses an ID the validator would refuse as too long. ID
+// must match the identifier grammar.
+func checkNodeIDLength(id string) *Error {
+	if len(id) <= graph.MaxNodeIDLength {
+		return nil
+	}
+	return nodeError(CodeNodeID, id, fmt.Sprintf("node id %q is longer than %d characters", graph.ShownName(id), graph.MaxNodeIDLength), fmt.Sprintf("use a node id of at most %d characters", graph.MaxNodeIDLength))
+}
+
 func (s *session) addNode(op Op) *Error {
 	id := op.ID
 	if !graph.ValidIdentifier(id) {
-		return nodeError(CodeNodeID, id, fmt.Sprintf("%q is not a valid node id", id), "start with a lowercase letter, then lowercase letters, digits, - or _")
+		return nodeError(CodeNodeID, id, fmt.Sprintf("%q is not a valid node id", graph.ShownName(id)), "start with a lowercase letter, then lowercase letters, digits, - or _")
+	}
+	if err := checkNodeIDLength(id); err != nil {
+		return err
 	}
 	if !nodeTypes[op.Type] {
 		return nodeError(CodeNodeType, id, fmt.Sprintf("cannot create a node of type %q", op.Type), "use shell, agent, gate or human")
 	}
 	if _, exists := s.want.Nodes[id]; exists {
-		return nodeError(CodeNodeExists, id, fmt.Sprintf("node %q already exists", id), "choose another id")
+		return nodeError(CodeNodeExists, id, fmt.Sprintf("node %q already exists", graph.ShownName(id)), "choose another id")
 	}
 	var x, y int
 	if op.Layout != nil {
@@ -97,7 +109,7 @@ func (s *session) addNode(op Op) *Error {
 func (s *session) removeNode(op Op) *Error {
 	id := op.ID
 	if _, ok := s.want.Nodes[id]; !ok {
-		return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %q does not exist", id), "")
+		return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %q does not exist", graph.ShownName(id)), "")
 	}
 	// typed prediction
 	delete(s.want.Nodes, id)
@@ -158,13 +170,16 @@ func (s *session) renameNode(op Op) *Error {
 	id, to := op.ID, op.NewID
 	node, ok := s.want.Nodes[id]
 	if !ok {
-		return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %q does not exist", id), "")
+		return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %q does not exist", graph.ShownName(id)), "")
 	}
 	if !graph.ValidIdentifier(to) {
-		return nodeError(CodeNodeID, to, fmt.Sprintf("%q is not a valid node id", to), "start with a lowercase letter, then lowercase letters, digits, - or _")
+		return nodeError(CodeNodeID, to, fmt.Sprintf("%q is not a valid node id", graph.ShownName(to)), "start with a lowercase letter, then lowercase letters, digits, - or _")
+	}
+	if err := checkNodeIDLength(to); err != nil {
+		return err
 	}
 	if _, exists := s.want.Nodes[to]; exists {
-		return nodeError(CodeNodeExists, to, fmt.Sprintf("node %q already exists", to), "choose another id")
+		return nodeError(CodeNodeExists, to, fmt.Sprintf("node %q already exists", graph.ShownName(to)), "choose another id")
 	}
 	fix := func(ref string) string {
 		if hasNodePrefix(ref, id) {

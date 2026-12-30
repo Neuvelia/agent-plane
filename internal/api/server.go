@@ -124,6 +124,9 @@ type Server struct {
 	// Resume continues an interrupted run for POST /runs/{id}/resume (F3.3);
 	// nil answers 503.
 	Resume ResumeFunc
+	// Export renders a stored run for GET /runs/{id}/export (F3.7c), built by the
+	// composition root over the same code as `runs export`; nil answers 503.
+	Export ExportFunc
 
 	// readTimeout bounds reading one request and idleTimeout an idle
 	// connection (ADR-0019). Zero means the default; only tests set them.
@@ -217,6 +220,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /runs/{id}", s.getRun)
 	mux.HandleFunc("GET /runs/{id}/events", s.streamEvents)
 	mux.HandleFunc("GET /runs/{id}/artifacts/{artifact_id}", s.getArtifact)
+	mux.HandleFunc("GET /runs/{id}/export", s.exportRun)
 	mux.HandleFunc("POST /runs/{id}/decisions/{nodeRun}", s.decide)
 	mux.HandleFunc("POST /runs/{id}/cancel", s.cancelRun)
 	mux.HandleFunc("POST /runs/{id}/resume", s.resumeRun)
