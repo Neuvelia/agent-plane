@@ -8,6 +8,7 @@ ADR-0038 after the 2026-11-25 audit (`audit/AUDIT-2026-11-25.md`).
 | [`features.yaml`](features.yaml) | **Single source of feature status**: every roadmap feature F0.1–F6.5, derived entries, enablers and future entries; acceptance criteria with IDs, status and evidence | hand, in the PR that changes the feature |
 | [`phases.yaml`](phases.yaml) | phases, exit criteria and their status, demo milestones A–E | hand |
 | [`STATUS.md`](STATUS.md) | readable status: progress per phase and priority, exit criteria, demos, open criteria, divergences | **generated** (`make roadmap`), never by hand |
+| [`../roadmap.json`](../roadmap.json) | public status feed for the landing site (REL2, ADR-0031): allow-listed fields of the roadmap entries and phases | **generated** (`make roadmap`), never by hand |
 | [`canonical-spec.md`](canonical-spec.md) | the one binding version of names, states, events, graph format, adapter interface, layout | an ADR for every change |
 | [`decisions/`](decisions/README.md) | index of the ADRs that settle roadmap questions (the ADRs live in `docs/adr/`) | with each new ADR |
 | [`issue-triage.md`](issue-triage.md) | the `claude-ready` / `needs-owner` rule for GitHub issues and its enforcement workflow | hand |
@@ -27,11 +28,11 @@ to fix.
 ## Commands
 
 ```bash
-make roadmap      # validate the registry and regenerate STATUS.md
+make roadmap      # validate the registry and regenerate STATUS.md and ../roadmap.json
 ```
 
 ```bash
-make check        # includes `go run ./scripts/roadmapcheck`: fails on registry errors or a stale STATUS.md
+make check        # includes `go run ./scripts/roadmapcheck`: fails on registry errors or a stale STATUS.md or roadmap.json
 ```
 
 `scripts/roadmapcheck` exits non-zero on **errors** and only prints
@@ -47,7 +48,10 @@ Errors:
 - a `met` criterion whose evidence test files carry no tag for it;
 - a divergence without `adr`, `issue` or `deferred_to`;
 - a missing ADR or spec file;
-- a stale `STATUS.md`.
+- a spec that is not `docs/features/<id>-*.md` (a derived entry may use its
+  parent's), or a spec file there whose ID is not registered;
+- a stale `STATUS.md` or `docs/roadmap.json` (the feed is written and compared
+  only when the registry has no errors).
 - an entry of `desktop/src/agentVerification.json` (F2.14 requirement 12) whose `met` flag
   disagrees with its `criterion` status (`met`) or its `verified_by` feature status (`done`),
   or that names no registered criterion or feature, or a missing file in a repository with
@@ -153,7 +157,9 @@ criterion/divergence `issue` fields. Every issue carries `claude-ready` or
    - criterion `status` and `evidence`;
    - feature `status`;
    - `divergences`, `tasks` and the issue references.
-4. Run `make roadmap`, then `make check`. Commit `STATUS.md` with the change.
+4. Run `make roadmap`, then `make check`. Commit `STATUS.md` and
+   `docs/roadmap.json` with the change. The feed is public: feature names and
+   phase names and goals appear in it.
 5. Name the feature ID in the commit and the PR.
 
 The reusable prompts in `prompts/` (see `prompts/README.md`) encode this
