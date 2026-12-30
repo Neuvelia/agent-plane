@@ -1660,6 +1660,8 @@ features:
         text: "No form of an Agent's secret is in events, the store, the export, CLI output or API responses when the agent repeats it in progress, outputs, errors or files."
         status: met
         evidence:
+          - "cmd/tarmind/agent_secret_resume_unix_test.go::TestRunsResumeResolvesTheAgentKeyAgain"
+          - "cmd/tarmind/agent_secret_resume_unix_test.go::TestServeResumeResolvesTheAgentKeyAgain"
           - "cmd/tarmind/agent_secret_delivery_unix_test.go::TestAnAgentThatRepeatsItsKeyIsMasked"
           - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestNoFormOfAnAgentKeyIsRecordedOrShown"
           - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestWatchShowsNoFormOfAnAgentKey"

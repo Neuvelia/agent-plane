@@ -48,7 +48,7 @@ use() { printf '{"type":"tool_use","tool_name":"%s","tool_id":"%s","parameters":
 note() { use "$K" "$K" x; }
 wrote() { use "w-$K" write_file "$1"; }
 start() { printf '{"type":"init","session_id":"s","model":"m"}\n'; }
-answer() { say "$(printf '%s' "$1" | /bin/sed 's/\\/\\\\/g; s/"/\\"/g')"; printf '{"type":"result","status":"success"}\n'; }
+answer() { say "$(printf '%s' "$1" | /usr/bin/sed 's/\\/\\\\/g; s/"/\\"/g')"; printf '{"type":"result","status":"success"}\n'; }
 refused() { printf '{"type":"error","severity":"error","message":"%s"}\n{"type":"result","status":"error"}\n' "$K"; }
 `
 )
