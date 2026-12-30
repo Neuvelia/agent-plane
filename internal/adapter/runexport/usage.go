@@ -46,7 +46,7 @@ func usageFromValue(p events.ValueRecordedPayload, nodeType string) *Usage {
 // isUsageEvent applies the selection rules of F3.7 requirement 3: the output
 // port of an Agent node, not a selected input, not truncated or omitted.
 func isUsageEvent(p events.ValueRecordedPayload, nodeType string) bool {
-	return p.Port == usagePort && p.Select == "" && nodeType == agentType &&
+	return p.Type == "json" && p.Port == usagePort && p.Select == "" && nodeType == agentType &&
 		p.Value != nil && !p.Truncated
 }
 
