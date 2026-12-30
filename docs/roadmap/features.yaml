@@ -5472,6 +5472,7 @@ features:
           - "docs/install.md::Install Tarmind"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
+          - "scripts/release/notes_architecture_test.go::TestReleaseNotesArchitecture"
           - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
           - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
           - "scripts/release/notes_test.go::TestDesktopNotesRequireVerifiedFiles"
