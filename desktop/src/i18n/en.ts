@@ -1711,6 +1711,7 @@ export const en = {
   'ri.verdict.lastAttempt': "Last attempt:",
   'ri.verdict.reason': "Reason:",
   'ri.verdict.nodeFailed': "Stopped: {node} failed",
+  'ri.verdict.checkBroken': "The check could not run (exit 126 or 127), so no further attempt started:",
   'ri.verdict.failed': "The run failed",
   'ri.verdict.rejected': "Stopped: {node} was rejected",
   'ri.verdict.rejectedWhy': "Reason given: {comment}",

@@ -2,7 +2,6 @@ package worktree
 
 import (
 	"context"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,6 +13,7 @@ func TestRefNamesHostileNodeIDs(t *testing.T) {
 		"../x", "a b", "x.lock", "ünï", "a/b", "-leading", "@{u}", "a..b", "x~1", "x^", "x:y", "x\\y",
 		"tab\there", "newline\nhere", strings.Repeat("n", 256), strings.Repeat("ü", 128), ".", "..", "~", "*",
 	}
+	dir := t.TempDir()
 	seen := map[string]string{}
 	for _, id := range hostile {
 		ref, err := UnitRef(run, id)
@@ -32,9 +32,7 @@ func TestRefNamesHostileNodeIDs(t *testing.T) {
 				t.Fatalf("%q: ref component exceeds 255 bytes", id)
 			}
 		}
-		if out, err := exec.Command("/usr/bin/git", "check-ref-format", ref).CombinedOutput(); err != nil {
-			t.Fatalf("%q -> %s rejected by git: %s", id, ref, out)
-		}
+		gitIn(t, dir, "check-ref-format", ref)
 	}
 	// Sanitization alone would merge these; the hash keeps them distinct.
 	a, _ := UnitRef(run, "a b")

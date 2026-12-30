@@ -265,7 +265,7 @@
       "title": "Graph Templates",
       "phase": 2,
       "priority": "P1",
-      "status": "partial",
+      "status": "done",
       "spec_path": "docs/features/F2.12-graph-templates.md"
     },
     {
