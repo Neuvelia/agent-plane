@@ -319,8 +319,15 @@ nodes:
       secret_env: {ANTHROPIC_API_KEY: login} # the variable the CLI reads
 ```
 
-Set the variable in the environment that starts `tarmind` and run the graph as usual; the key needs no
-`--redact-env`. Each adapter takes only its own login variable:
+Set the variable in the environment that starts `tarmind` and run the graph as usual. In a terminal on Linux or
+macOS, these two lines read the value without showing it or keeping it in the shell history:
+
+```sh
+read -rs TARMIND_AGENT_KEY
+export TARMIND_AGENT_KEY
+```
+
+The key needs no `--redact-env`. Each adapter takes only its own login variable:
 
 | `--adapter` | Variable in `secret_env` |
 | --- | --- |
@@ -352,8 +359,8 @@ What Tarmind does:
 - An output of the step that holds the key is not accepted (`agent_output_holds_secret`).
 - On Linux and macOS, in a Git work tree, the step's changed files are searched for the key. A hit is recorded;
   `--policy-mode enforce` blocks the step (declare `policy: {network: on}` for it).
-- Nothing about the key is stored. `runs resume` reads the variable again and refuses when it is missing; a
-  replaced key is used, with the warning `secrets_not_compared`.
+- The key is not stored. `runs resume` reads the variable again and refuses when it is missing; a replaced key
+  is used, with the warning `secrets_not_compared`.
 
 What it does not do:
 
@@ -361,9 +368,14 @@ What it does not do:
   the model provider and has the network. Use a key with a small scope and a spending limit, and revoke it when a
   run reports it.
 - A value that was split, hashed or transformed in another way is not recognized.
-- The file search looks for the value as it is, in the files the step changed. A resumed run searches what its own
-  steps changed, not what an interrupted step left before. After you replace a key, the old value is no longer
-  masked or searched.
+- With `--record-diffs` the checksum (SHA-256) of a changed file is kept, taken before masking, also of a file that
+  holds the key.
+- The file search looks for the value as it is, in the files the step changed, and reads at most 256 files, 8 MiB
+  a file and 32 MiB in all. It does not search what was there before the step started, for example from an earlier
+  run or an interrupted step. Delete a file that a run reports.
+- With `isolation: worktree` in audit mode a reported file is also committed to the run's `refs/tarmind/...` refs
+  in your repository, so deleting the file is not enough: remove those refs too (`runs worktrees` lists them).
+- After you replace a key, the old value is no longer masked or searched.
 
 ## Installed Codex adapter (F1.2)
 
