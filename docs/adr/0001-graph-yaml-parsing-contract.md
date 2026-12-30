@@ -180,8 +180,9 @@ limits above can apply.
   columns are those of the library, as before. The limit is not configurable.
 
 **Consequence.** A graph has no use for `%TAG`: tags can be written in full. A file that used one and was
-accepted before is refused, also when a stored run of it is resumed or exported. A file with more than 100
-pairs of equal keys was refused before as well, unless they were in a part that is never decoded.
+accepted before is refused; a stored run of it cannot be resumed, and its export carries a warning and no
+node types. A file with more than 100 pairs of equal keys was refused before as well, unless they were in a
+part that is never decoded.
 
 **Alternatives.** A limit on the length of a `%TAG` prefix: it keeps a directive that no graph needs and
 has to read the prefix the way the library does. Refusing at the first repeated key: it would change the
