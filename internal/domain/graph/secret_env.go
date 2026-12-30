@@ -25,13 +25,8 @@ func (v *definitionValidator) validateNodeSecretEnv(nodeID string, node NodeDefi
 		return nil, true
 	}
 	loc := DiagnosticLocation{NodeID: nodeID, Path: mapPath("nodes", nodeID) + ".config.secret_env"}
-	switch node.Type {
-	case "shell":
-	case "agent":
-		v.error("E_SECRET_ENV_AGENT_UNSUPPORTED", fmt.Sprintf("node %s: secret_env is not supported on agent nodes yet", quotedKey(nodeID)), loc, "remove secret_env; secrets can be assigned to shell nodes only for now")
-		return nil, false
-	default:
-		v.error("E_SECRET_ENV_NODE_TYPE", fmt.Sprintf("node %s is a %s node and cannot receive secrets", quotedKey(nodeID), typeText(node.Type)), loc, "only shell nodes may use secret_env")
+	if !receivesSecrets(node) {
+		v.error("E_SECRET_ENV_NODE_TYPE", fmt.Sprintf("node %s is a %s node and cannot receive secrets", quotedKey(nodeID), typeText(node.Type)), loc, "only shell and agent nodes may use secret_env")
 		return nil, false
 	}
 	entries, ok := configStringMap(raw)
@@ -48,6 +43,13 @@ func (v *definitionValidator) validateNodeSecretEnv(nodeID string, node NodeDefi
 	}
 	sort.Strings(assigned)
 	return assigned, true
+}
+
+// receivesSecrets reports whether a node of this type starts a process that
+// secret_env can deliver to. Which variables an Agent's adapter accepts is not
+// a property of the graph; run preflight decides it (ADR-0099).
+func receivesSecrets(node NodeDefinition) bool {
+	return node.Type == nodeTypeShell || node.Type == nodeTypeAgent
 }
 
 // validateSecretEnvEntry checks one variable in order: name, duplicate,

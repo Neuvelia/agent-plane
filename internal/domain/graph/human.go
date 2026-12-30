@@ -16,6 +16,11 @@ const (
 // nodeTypeHuman is the Human node type (ADR-0017).
 const nodeTypeHuman = "human"
 
+const (
+	nodeTypeAgent = "agent"
+	nodeTypeShell = "shell"
+)
+
 // Values of human config.on_reject (ADR-0043). The default, absent or "fail",
 // is the ADR-0017 behavior: a rejection fails the node and the run.
 const (

@@ -166,6 +166,7 @@ func (m *runMachine) blastNode(id string) blastradius.Node {
 	case blastradius.KindAgent:
 		node.AllowedPaths = configNames(definition.Config["allowed_paths"])
 		node.EnvironmentRefs = configNames(definition.Config["environment_refs"])
+		node.SecretEnv = configNames(definition.Config["secret_env"])
 		if m.isolation.nodes[id] {
 			node.Isolation = blastradius.IsolationWorktree
 		}

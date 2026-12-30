@@ -7,6 +7,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 type AdapterID string
@@ -31,8 +32,18 @@ type CapabilityReport struct {
 	Workspace          *bool   `json:"workspace,omitempty"`
 }
 
+// SecretAdapter is an optional capability of an adapter that accepts a login
+// secret from secret_env (ADR-0099): it names the variables it accepts, and
+// reads them from AgentExecutionInput.SecretEnv into the environment of its CLI
+// process and nowhere else. The answer must not depend on any value.
+type SecretAdapter interface {
+	AgentAdapter
+	AcceptsSecret(variable string) bool
+}
+
 // AgentExecutionInput contains only explicitly authored references, not resolved
-// files, environment values, secrets, or hidden repository context.
+// files, environment values or hidden repository context. SecretEnv is the one
+// exception that holds values.
 type AgentExecutionInput struct {
 	Feedback        *run.CorrectionFeedback `json:"feedback,omitempty"`
 	Task            string                  `json:"task"`
@@ -40,9 +51,12 @@ type AgentExecutionInput struct {
 	AllowedPaths    []string                `json:"allowed_paths,omitempty"`
 	ContextRefs     []string                `json:"context_refs,omitempty"`
 	EnvironmentRefs []string                `json:"environment_refs,omitempty"`
-	RunID           events.RunID            `json:"run_id,omitempty"`
-	NodeRunID       events.NodeRunID        `json:"node_run_id,omitempty"`
-	AttemptID       events.AttemptID        `json:"attempt_id,omitempty"`
+	// SecretEnv holds the node's secret_env values its adapter accepts. It is
+	// never serialized.
+	SecretEnv secrets.Env      `json:"-"`
+	RunID     events.RunID     `json:"run_id,omitempty"`
+	NodeRunID events.NodeRunID `json:"node_run_id,omitempty"`
+	AttemptID events.AttemptID `json:"attempt_id,omitempty"`
 }
 
 type FileProvenance string

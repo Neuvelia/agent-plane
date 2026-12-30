@@ -140,7 +140,8 @@ starts, fails the run before any event when it is unset or empty, passes the val
 environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
 changed files of a granted node records whether the value was written into their names or content; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
-every transformation. Agent nodes cannot be granted secrets yet. See `docs/features/F3.8-secrets-references.md`.
+every transformation. No Agent adapter accepts a secret yet: a run that assigns one to an Agent node fails before it
+starts. See `docs/features/F3.8-secrets-references.md`.
 
 `--record-values` (off by default, on `run` and `serve`) adds one
 `value_recorded` event per supplied graph input and per accepted output port
