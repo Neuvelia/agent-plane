@@ -22,6 +22,7 @@ import (
 // The roles of the test binary for the network limit.
 const (
 	roleLook      = "look"      // reports what the step can reach and do
+	roleControl   = "control"   // the same for a step held to nothing, without the mount
 	roleNested    = "nested"    // the same from namespaces the step made itself
 	roleRunner    = "runner"    // runs a step without network, inside a namespace
 	roleExhausted = "exhausted" // a runner on a machine that lets it make no namespace
@@ -92,11 +93,19 @@ func look() view {
 	}
 	runner := "/proc/" + strconv.Itoa(os.Getppid())
 	seen.Refused["configure loopback"] = bringLoopbackUp() != nil
-	seen.Refused["mount"] = unix.Mount("none", os.TempDir(), "tmpfs", 0, "") != nil
 	_, err := os.Open(runner + "/ns/net")
 	seen.Refused["join the runner's network"] = err != nil
 	_, err = os.Readlink(runner + "/fd/0")
 	seen.Refused["open the runner's files"] = err != nil
+	return seen
+}
+
+// lookHeld also tries to mount over the temporary directory. It is for a held
+// step only: as root, a step held to nothing would succeed, and the mount would
+// hide that directory from the whole machine.
+func lookHeld() view {
+	seen := look()
+	seen.Refused["mount"] = unix.Mount("none", os.TempDir(), "tmpfs", 0, "") != nil
 	return seen
 }
 
@@ -145,6 +154,8 @@ func playNetworkRole(role string) {
 	var err error
 	switch role {
 	case roleLook:
+		err = json.NewEncoder(os.Stdout).Encode(lookHeld())
+	case roleControl:
 		err = json.NewEncoder(os.Stdout).Encode(look())
 	case roleNested:
 		nested := inNewNamespace(roleLook, os.Environ()[1:])

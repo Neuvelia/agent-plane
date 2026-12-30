@@ -112,9 +112,9 @@ func ApplyWith(src []byte, ops []Op, fields ConfigFields) (*Result, error) {
 		}
 		if err != nil {
 			err.OpIndex = i
-			return nil, err
+			return nil, shortenError(err)
 		}
-		res.Query = q
+		res.Query = shortenQuery(q)
 		results = append(results, res)
 		if !op.presentation() && !op.query() {
 			presentation = false

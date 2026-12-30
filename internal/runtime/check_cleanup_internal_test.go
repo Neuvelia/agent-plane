@@ -27,7 +27,7 @@ type unobserved struct {
 	asked *int
 }
 
-func (u unobserved) PreflightCheckConfinement(context.Context, string) (CheckConfinement, error) {
+func (u unobserved) PreflightCheckConfinement(context.Context, CheckAsk) (CheckConfinement, error) {
 	*u.asked++
 	return CheckConfinement{Root: "/r", Localhost: true}, nil
 }
@@ -38,7 +38,7 @@ func TestConfinerThatIsNotObservedCannotConfine(t *testing.T) {
 		Gate: graph.LoopGateDefinition{Config: graph.NodeConfig{"kind": "test_command", "cwd": "/r", "confinement": graph.ConfinementRequired}},
 	}}}}
 	asked := 0
-	_, err := preflightCheckConfinement(context.Background(), definition, unobserved{asked: &asked})
+	_, err := preflightCheckConfinement(context.Background(), definition, unobserved{asked: &asked}, nil)
 	var preflight *run.PreflightError
 	if !errors.As(err, &preflight) || preflight.Diagnostics.Diagnostics[0].Code != codeConfinementUnavailable || asked != 0 {
 		t.Fatalf("err %v, asked %d times", err, asked)

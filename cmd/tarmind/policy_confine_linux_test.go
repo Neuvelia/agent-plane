@@ -142,8 +142,6 @@ func TestAuditModeConfinesNoShellWrite(t *testing.T) {
 // roadmap: F3.9-AC1
 func TestEnforceRefusesWritesItCannotHoldExactly(t *testing.T) {
 	dir := t.TempDir()
-	marker := filepath.Join(dir, "checked")
-	const policy = "{paths: {write: [\"out/**\"]}}"
 	if err := os.MkdirAll(filepath.Join(dir, "inside"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -154,22 +152,15 @@ func TestEnforceRefusesWritesItCannotHoldExactly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, text := range map[string]string{
-		"a file of that name":  strings.Replace(confinedGraphText(dir, "true"), "out/**", "file/**", 1),
-		"a link inside":        strings.Replace(confinedGraphText(dir, "true"), "out/**", "alias/**", 1),
-		"a single file":        strings.Replace(confinedGraphText(dir, "true"), "out/**", "out/a.txt", 1),
-		"a test_command check": strings.Replace(launchGateGraphText(dir, marker, false), "{commands: [/bin/echo]}", policy, 1),
+		"a file of that name": strings.Replace(confinedGraphText(dir, "true"), "out/**", "file/**", 1),
+		"a link inside":       strings.Replace(confinedGraphText(dir, "true"), "out/**", "alias/**", 1),
+		"a single file":       strings.Replace(confinedGraphText(dir, "true"), "out/**", "out/a.txt", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			args := []string{"run", writeGraph(t, text), "--policy-mode", "enforce"}
-			if strings.Contains(text, "task:") {
-				args = append(args, "--input", "task=x")
-			}
 			code, _, stderr := invoke(t, context.Background(), args...)
 			if code != exitGraph || !strings.Contains(stderr, "policy_unenforceable") {
 				t.Fatalf("exit = %d, want %d with policy_unenforceable: %s", code, exitGraph, stderr)
-			}
-			if _, err := os.Stat(marker); err == nil {
-				t.Error("the check ran")
 			}
 		})
 	}

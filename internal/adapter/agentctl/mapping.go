@@ -143,6 +143,9 @@ func (b *builder) nodeIDs() {
 		if !ok {
 			b.report.refuse(n.shown, "the node name has no ASCII letter or digit", "")
 			id = n.shown
+		} else if len(id) > graph.MaxNodeIDLength {
+			b.report.refuse(n.shown, "the node name gives a node id longer than "+strconv.Itoa(graph.MaxNodeIDLength)+" characters", "no feature")
+			ok, id = false, n.shown
 		}
 		b.ids[n.name] = id
 		b.nodes[n.name] = newNodes(n, b.expand(n, id, taken))
