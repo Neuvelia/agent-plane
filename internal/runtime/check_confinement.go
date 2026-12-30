@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
@@ -29,6 +31,9 @@ const (
 
 	codeConfinementUnavailable = "E_CONFINEMENT_UNAVAILABLE"
 	codeNoLocalhost            = "W_CONFINEMENT_LOCALHOST"
+	// codeNotChecked marks a check of a preview that the machine was not asked
+	// about within the preview's time limit. It is no finding of a run.
+	codeNotChecked = "W_CONFINEMENT_NOT_CHECKED"
 )
 
 // CheckAsk is what one check asks to be held to.
@@ -132,6 +137,9 @@ func preflightCheckConfinement(ctx context.Context, definition *graph.Definition
 type PreviewHost struct {
 	Paths    PathResolver
 	Executor Executor
+	// Budget limits all questions about the confined checks together; zero sets
+	// no limit. A check without an answer inside it is not said to be held.
+	Budget time.Duration
 }
 
 // AdmitPreview applies the run preflight's admission steps to a report built
@@ -147,27 +155,103 @@ func AdmitPreview(ctx context.Context, definition *graph.Definition, report *per
 	if err != nil {
 		return nil, err
 	}
+	return previewChecks(ctx, definition, report, host, launch, faults)
+}
+
+// previewChecks records every confined check of definition on its node of
+// report and adds the faults of those that cannot be held to faults, which
+// holds what admission refused.
+func previewChecks(ctx context.Context, definition *graph.Definition, report *permissions.Report, host PreviewHost, launch map[string]LaunchRestrictions, faults []permissions.Fault) ([]permissions.Fault, error) {
 	refused := map[string]bool{}
 	for _, fault := range faults {
 		refused[fault.Node] = true
 	}
+	if err := addRefusedLimits(definition, *report, refused, launch); err != nil {
+		return nil, err
+	}
+	probes, cancel := host.probeContext(ctx)
+	defer cancel()
 	for _, asked := range confinedChecks(definition, launch) {
-		answer, err := askConfinement(ctx, host.Executor, asked.ask)
+		check, fault := previewCheck(probes, host.Executor, asked, refused[asked.node])
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		check := asked.report(answer, err)
-		if err != nil {
-			fault := checkFault(asked, err)
-			check.Code, check.Message = fault.Code, fault.Message
-			faults = append(faults, fault)
-		} else if refused[asked.node] {
-			check.Held, check.Localhost = false, ""
+		if fault != nil {
+			faults = append(faults, *fault)
 		}
 		report.SetCheck(asked.node, check)
 	}
 	sort.SliceStable(faults, func(i, j int) bool { return faults[i].Node < faults[j].Node })
 	return faults, nil
+}
+
+func (h PreviewHost) probeContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if h.Budget <= 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, h.Budget)
+}
+
+// previewCheck is what a preview says of one check. A node that admission
+// refuses holds nothing, and its policy alone is then no question for the
+// machine. No answer that came after the time limit of probes counts.
+func previewCheck(probes context.Context, executor Executor, asked nodeCheck, refused bool) (permissions.Check, *permissions.Fault) {
+	if refused && !asked.ask.Required {
+		return asked.unheld(), nil
+	}
+	var answer CheckConfinement
+	var err error
+	if probes.Err() == nil {
+		answer, err = askConfinement(probes, executor, asked.ask)
+	}
+	if probes.Err() != nil {
+		check := asked.unheld()
+		check.Code, check.Message = codeNotChecked, fmt.Sprintf("node %q: this computer was not asked about its check in time", asked.node)
+		return check, nil
+	}
+	check := asked.report(answer, err)
+	if err != nil {
+		fault := checkFault(asked, err)
+		check.Code, check.Message = fault.Code, fault.Message
+		return check, &fault
+	}
+	if refused {
+		return asked.unheld(), nil
+	}
+	return check, nil
+}
+
+// unheld names the limits asked for and says that none is held.
+func (c nodeCheck) unheld() permissions.Check {
+	check := c.report(CheckConfinement{}, nil)
+	check.Held, check.Localhost = false, ""
+	return check
+}
+
+// addRefusedLimits adds to the launch rules of a refused Shell loop the limits
+// it asks for that this machine cannot hold, so that its check names every
+// limit asked for. A run has no such rules: it does not start.
+func addRefusedLimits(definition *graph.Definition, report permissions.Report, refused map[string]bool, launch map[string]LaunchRestrictions) error {
+	if report.Mode != events.PolicyModeEnforce {
+		return nil
+	}
+	for _, node := range report.Nodes {
+		if node.Type != nodeTypeShell || !refused[node.ID] {
+			continue
+		}
+		effective, err := graph.NodePolicy(definition, node.ID)
+		if err != nil {
+			return fmt.Errorf("read policy of node %q: %w", node.ID, err)
+		}
+		plan := launch[node.ID]
+		for _, permission := range node.Permissions {
+			if permission.Request == permissions.RequestRestricted && permission.State == events.PolicyStateUnenforceable {
+				plan.Enforce.add(permission.Name, effective)
+			}
+		}
+		launch[node.ID] = plan
+	}
+	return nil
 }
 
 // checkAsk is what the node's test_command Gate asks for, when it asks for

@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/app/permissions"
 	"github.com/Neuvelia/tarmind/internal/capability"
@@ -76,6 +77,10 @@ func TestCapabilityRowReportAndPreflightAgree(t *testing.T) {
 			}
 			graph := confinedGraph(t, confinedNodeYAML("a", canonicalDir(t), "printf done"))
 			check := checkOf(t, cliReport(t, graph))
+			_, text, _ := cli(t, "graph", "permissions", graph)
+			if said := "  check        " + check.Code + ": " + check.Message + "\n"; !strings.Contains(text, said) {
+				t.Fatalf("the text does not say why:\n%s", text)
+			}
 			if check.Held || check.Code != "E_CONFINEMENT_UNAVAILABLE" || !strings.Contains(check.Message, words) {
 				t.Fatalf("check %+v", check)
 			}
@@ -90,7 +95,7 @@ func TestCapabilityRowReportAndPreflightAgree(t *testing.T) {
 // roadmap: F3.9f-AC5, F3.9f-AC12
 func TestCapabilityRowReportAndPreflightAgreeOnAHeldCheck(t *testing.T) {
 	useStandIn(t)
-	if found := confinedChecksProbe(context.Background()); found != (capability.Confinement{}) {
+	if found := confinedChecksProbe(context.Background()); found != (capability.Confinement{Proven: true}) {
 		t.Fatalf("probe %+v, want held without a localhost", found)
 	}
 	graph := confinedGraph(t, confinedNodeYAML("a", canonicalDir(t), "printf done"))
@@ -137,5 +142,62 @@ func TestCapabilitiesRouteAsksTheSameMachine(t *testing.T) {
 	row := `{"id":"check_confinement","kind":"tool","status":"error","version":"","reason":"no_network_limit"}`
 	if code != 200 || !strings.Contains(body, row) {
 		t.Fatalf("%d %s", code, body)
+	}
+}
+
+// A refusal that the launcher joins with the helper's exit stays one line.
+//
+// roadmap: F3.9f-AC12
+func TestRefusalOfACheckIsOneLine(t *testing.T) {
+	useStandIn(t)
+	checkHost.profile = func(context.Context, string, string) error {
+		return errors.Join(errors.New("refused"), errors.New("exit status 1"))
+	}
+	err := probeProfile(context.Background(), "")
+	if err == nil || strings.Contains(err.Error(), "\n") || !strings.HasSuffix(err.Error(), "refused; exit status 1") {
+		t.Fatalf("refusal %q", err)
+	}
+}
+
+// A localhost question that does not end within the row's time limit leaves a
+// proven profile available, as preflight does.
+//
+// roadmap: F3.9f-AC5
+func TestRowWithALocalhostQuestionThatRunsOutOfTime(t *testing.T) {
+	useStandIn(t)
+	checkHost.localhost = func(ctx context.Context) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	detector := capability.Detector{GOOS: "linux", Timeout: 50 * time.Millisecond, CheckConfinement: confinedChecksProbe}
+	tools := detector.Detect(context.Background()).Tools
+	row := tools[len(tools)-1]
+	if row.Status != capability.StatusAvailable || row.Reason != capability.ReasonLocalhostUnavailable {
+		t.Fatalf("row %+v", row)
+	}
+}
+
+// One preview asks about a localhost once, under one time limit; a run asks at
+// each check.
+//
+// roadmap: F3.9f-AC12
+func TestPreviewAsksAboutALocalhostOnceAndWithinALimit(t *testing.T) {
+	useStandIn(t)
+	asked, limited := 0, []bool{}
+	checkHost.localhost = func(ctx context.Context) error {
+		_, has := ctx.Deadline()
+		asked, limited = asked+1, append(limited, has)
+		return nil
+	}
+	graph := confinedGraph(t, confinedNodeYAML("a", canonicalDir(t), "printf done"), confinedNodeYAML("b", canonicalDir(t), "printf done"))
+	if code, stdout, stderr := cli(t, "graph", "permissions", graph); code != exitOK || strings.Count(stdout, "localhost=private") != 2 {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	if asked != 1 || !limited[0] {
+		t.Fatalf("a preview asked %d times, with a limit %v", asked, limited)
+	}
+	asked = 0
+	if code, stdout, stderr := cli(t, "run", graph, "--store-dir", t.TempDir()); code != exitOK || asked != 2 {
+		t.Fatalf("a run asked %d times, exit %d: %s %s", asked, code, stdout, stderr)
 	}
 }

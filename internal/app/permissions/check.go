@@ -21,7 +21,8 @@ type Check struct {
 	// Localhost is set for a held check without a network.
 	Localhost string `json:"localhost,omitempty"`
 	// Code and Message say why the machine cannot hold the check; they are those
-	// of the finding that would stop the run.
+	// of the finding that would stop the run. A preview that had no answer in
+	// time says so here, with W_CONFINEMENT_NOT_CHECKED, and lists no finding.
 	Code    string `json:"code,omitempty"`
 	Message string `json:"message,omitempty"`
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/confine"
 	"github.com/Neuvelia/tarmind/internal/adapter/hostprobe"
@@ -90,7 +91,7 @@ func checkLimits(limits gate.Limits) confine.Limits {
 // confinement: required, a localhost for a check that loses its network. A cwd
 // that does not exist yet is probed without a directory and held against the
 // credential list when the check starts.
-func (nodeExecutor) PreflightCheckConfinement(ctx context.Context, ask runtime.CheckAsk) (runtime.CheckConfinement, error) {
+func (e nodeExecutor) PreflightCheckConfinement(ctx context.Context, ask runtime.CheckAsk) (runtime.CheckConfinement, error) {
 	root, err := hostprobe.Roots{}.Resolve(ask.Cwd)
 	if err != nil {
 		return runtime.CheckConfinement{}, errors.New("its cwd cannot be resolved")
@@ -100,8 +101,28 @@ func (nodeExecutor) PreflightCheckConfinement(ctx context.Context, ask runtime.C
 			return runtime.CheckConfinement{}, err
 		}
 	}
-	localhost := !ask.NoNetwork || checkHost.localhost(ctx) == nil
+	localhost := !ask.NoNetwork || e.askLocalhost(ctx) == nil
 	return runtime.CheckConfinement{Root: root, Localhost: localhost}, nil
+}
+
+// askLocalhost asks this machine about a localhost, or takes the answer the
+// executor was given to share.
+func (e nodeExecutor) askLocalhost(ctx context.Context) error {
+	if e.localhost != nil {
+		return e.localhost(ctx)
+	}
+	return checkHost.localhost(ctx)
+}
+
+// localhostOnce asks about a localhost at its first call and repeats that
+// answer. A localhost is a fact of the machine, so one preview asks once.
+func localhostOnce() func(context.Context) error {
+	var once sync.Once
+	var answer error
+	return func(ctx context.Context) error {
+		once.Do(func() { answer = checkHost.localhost(ctx) })
+		return answer
+	}
 }
 
 // probeProfile asks whether a check in root can be held to the whole profile.
@@ -155,7 +176,7 @@ func confinedChecksProbe(ctx context.Context) capability.Confinement {
 		}
 		return capability.Confinement{Missing: capability.ReasonProbeFailed}
 	}
-	return capability.Confinement{Localhost: checkHost.localhost(ctx) == nil}
+	return capability.Confinement{Proven: true, Localhost: checkHost.localhost(ctx) == nil}
 }
 
 // serveWarnings writes the preflight warnings of a served run to the server's

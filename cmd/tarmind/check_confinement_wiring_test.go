@@ -40,6 +40,8 @@ func useStandIn(t *testing.T) *standIn {
 			m.probed = append(m.probed, directory)
 			return nil
 		},
+		writes:    func() error { return nil },
+		network:   func(context.Context) error { return nil },
 		localhost: func(context.Context) error { return errors.New("none") },
 		start: func(ctx context.Context, _ *exec.Cmd, limits confine.Limits) (gate.ConfinedStart, error) {
 			_, limited := ctx.Deadline()

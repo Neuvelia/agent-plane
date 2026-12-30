@@ -55,6 +55,11 @@ func permissionsCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 // the workspace counts of ADR-0073.
 const previewWorkTreeBudget = 5 * time.Second
 
+// previewCheckBudget is all questions of one report about its confined checks.
+// Each question has its own limit of 10 s; this one ends a preview of many
+// checks on a machine whose probe hangs.
+const previewCheckBudget = 20 * time.Second
+
 // buildPermissions is the permissions report of this machine in the effective
 // mode of runner and graph, after the run preflight's admission step, with the
 // faults that would stop such a run. `graph permissions` and the serve route use
@@ -67,7 +72,7 @@ func buildPermissions(ctx context.Context, def *graph.Definition, runner graph.P
 	if err != nil {
 		return permissions.Report{}, nil, err
 	}
-	blockers, err := runtime.AdmitPreview(ctx, def, &report, runtime.PreviewHost{Paths: hostprobe.Roots{}, Executor: nodeExecutor{}})
+	blockers, err := runtime.AdmitPreview(ctx, def, &report, runtime.PreviewHost{Paths: hostprobe.Roots{}, Executor: nodeExecutor{localhost: localhostOnce()}, Budget: previewCheckBudget})
 	if err != nil {
 		return permissions.Report{}, nil, err
 	}

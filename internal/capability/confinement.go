@@ -16,6 +16,9 @@ type Confinement struct {
 	// Missing is the reason code of the element this machine lacks, and empty
 	// when the whole profile can be applied.
 	Missing string
+	// Proven says that the whole profile passed. What runs out of time after
+	// that can only be the question about the localhost.
+	Proven bool
 	// Localhost says that a confined check gets a localhost of its own.
 	Localhost bool
 }
@@ -35,7 +38,7 @@ func (d Detector) confinement(ctx context.Context, goos string) Tool {
 	defer cancel()
 	found := d.CheckConfinement(pctx)
 	switch {
-	case ctx.Err() == nil && errors.Is(pctx.Err(), context.DeadlineExceeded):
+	case ctx.Err() == nil && !found.Proven && errors.Is(pctx.Err(), context.DeadlineExceeded):
 		t.Status, t.Reason = StatusError, ReasonProbeTimeout
 	case ctx.Err() != nil:
 		t.Status, t.Reason = StatusError, ReasonProbeFailed

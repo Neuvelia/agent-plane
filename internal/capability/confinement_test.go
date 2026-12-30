@@ -69,6 +69,34 @@ func TestCheckConfinementProbeHasATimeLimit(t *testing.T) {
 	}
 }
 
+// Once the profile has passed, only the localhost question can run out of time.
+//
+// roadmap: F3.9f-AC5
+func TestProvenProfileStaysAvailableWhenTheProbeRunsOutOfTime(t *testing.T) {
+	d := Detector{GOOS: "linux", Timeout: time.Millisecond, CheckConfinement: func(ctx context.Context) Confinement {
+		<-ctx.Done()
+		return Confinement{Proven: true}
+	}}
+	if got := confinementRow(t, d); got.Status != StatusAvailable || got.Reason != ReasonLocalhostUnavailable {
+		t.Fatalf("row %+v", got)
+	}
+}
+
+// An engine that stops during the probe has no answer to give.
+//
+// roadmap: F3.9f-AC5
+func TestProbeOfAStoppingEngineIsNotAPass(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	d := Detector{GOOS: "linux", CheckConfinement: func(context.Context) Confinement {
+		return Confinement{Proven: true, Localhost: true}
+	}}
+	tools := d.Detect(ctx).Tools
+	if got := tools[len(tools)-1]; got.Status != StatusError || got.Reason != ReasonProbeFailed {
+		t.Fatalf("row %+v", got)
+	}
+}
+
 func TestDetectorWithoutAConfinementProbeHasNoRow(t *testing.T) {
 	for _, tool := range (Detector{GOOS: "linux"}).Detect(context.Background()).Tools {
 		if tool.ID == "check_confinement" {
