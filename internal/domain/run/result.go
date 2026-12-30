@@ -26,9 +26,12 @@ const (
 	// outcome blocked and a red execution_policy Check Result precede it. The
 	// run fails like any other failed run.
 	FailurePolicyBlocked FailureKind = "policy_blocked"
-	// FailureBaselineGreen and FailureCheckBroken end a loop before attempt 1:
-	// its check already passed, or could not run (F1.4c, ADR-0067). A
-	// baseline_check with the same classification precedes them.
+	// FailureBaselineGreen ends a loop before attempt 1: its check already
+	// passed (F1.4c, ADR-0067). FailureCheckBroken ends a loop whose check could
+	// not run: before attempt 1, or when a test_command check of an attempt
+	// exits 126 or 127 (ADR-0042, amendment 2026-12-30). Before attempt 1 a
+	// baseline_check with the same classification precedes them, in an attempt
+	// the red gate_check.
 	FailureBaselineGreen FailureKind = FailureKind(events.BaselineGreen)
 	FailureCheckBroken   FailureKind = FailureKind(events.BaselineCheckBroken)
 	// FailureGoldenBroken and FailureCheckUnproven also end a loop before
