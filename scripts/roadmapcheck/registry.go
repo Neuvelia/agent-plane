@@ -71,17 +71,30 @@ type divergence struct {
 	DeferredTo string `yaml:"deferred_to"`
 }
 
-type phasesFile struct {
-	SchemaVersion int     `yaml:"schema_version"`
-	Phases        []phase `yaml:"phases"`
-	Demos         []demo  `yaml:"demos"`
+type phasesFile = phaseList[phase]
+
+type phaseList[T any] struct {
+	SchemaVersion int    `yaml:"schema_version"`
+	Phases        []T    `yaml:"phases"`
+	Demos         []demo `yaml:"demos"`
+}
+
+// Keep the public fields as YAML nodes until their types are checked. The
+// decoder otherwise treats a missing id as phase zero and coerces numbers
+// and booleans to strings.
+type phaseRecord struct {
+	ID      yaml.Node `yaml:"id"`
+	Name    yaml.Node `yaml:"name"`
+	Goal    yaml.Node `yaml:"goal"`
+	Release yaml.Node `yaml:"release"`
+	Details phase     `yaml:",inline"`
 }
 
 type phase struct {
-	ID            int      `yaml:"id" json:"id"`
-	Name          string   `yaml:"name" json:"name"`
-	Release       string   `yaml:"release" json:"release"`
-	Goal          string   `yaml:"goal" json:"goal"`
+	ID            int      `yaml:"-" json:"id"`
+	Name          string   `yaml:"-" json:"name"`
+	Release       string   `yaml:"-" json:"release"`
+	Goal          string   `yaml:"-" json:"goal"`
 	ExitCriterion string   `yaml:"exit_criterion" json:"exit_criterion"`
 	ExitStatus    string   `yaml:"exit_status" json:"exit_status"`
 	ExitEvidence  []string `yaml:"exit_evidence" json:"exit_evidence"`
@@ -121,11 +134,32 @@ func loadRegistry(root string) (registry, phasesFile, error) {
 	if err := recordLines(root, &features); err != nil {
 		return registry{}, phasesFile{}, err
 	}
-	var phases phasesFile
-	if err := decodeStrict(root, phasesPath, &phases); err != nil {
+	var records phaseList[phaseRecord]
+	if err := decodeStrict(root, phasesPath, &records); err != nil {
 		return registry{}, phasesFile{}, err
 	}
+	phases := phasesFile{SchemaVersion: records.SchemaVersion, Demos: records.Demos}
+	for index, record := range records.Phases {
+		item := record.Details
+		if record.ID.ShortTag() != "!!int" || record.ID.Decode(&item.ID) != nil {
+			return registry{}, phasesFile{}, fmt.Errorf("%s: phases[%d]: integer id is required", phasesPath, index)
+		}
+		item.Name = phaseText(record.Name)
+		item.Goal = phaseText(record.Goal)
+		item.Release = phaseText(record.Release)
+		phases.Phases = append(phases.Phases, item)
+	}
 	return features, phases, nil
+}
+
+func phaseText(node yaml.Node) string {
+	if node.Kind == yaml.AliasNode {
+		node = *node.Alias
+	}
+	if node.Kind == yaml.ScalarNode && node.ShortTag() == "!!str" {
+		return node.Value
+	}
+	return ""
 }
 
 // recordLines notes where each feature entry starts.

@@ -5302,6 +5302,7 @@ features:
         text: "Each rejection case of requirement 4 has a test with the exact error text."
         status: met
         evidence:
+          - "scripts/roadmapcheck/phase_metadata_test.go::TestInvalidPhaseMetadataLeavesFeedUntouched"
           - "scripts/roadmapcheck/specs_test.go::TestSpecRequiresRegularMarkdownFile"
           - "scripts/roadmapcheck/specs_test.go::TestSpecScanTreatsRootLiterally"
           - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"
