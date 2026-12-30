@@ -5503,6 +5503,7 @@ features:
           - "docs/install.md::Install Tarmind"
           - "scripts/release/notes_platform_test.go::TestReleaseNotesWindows"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
+          - "scripts/release/notes_unsigned_test.go::TestReleaseNotesUnsigned"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
           - "scripts/release/notes_architecture_test.go::TestReleaseNotesArchitecture"
           - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
