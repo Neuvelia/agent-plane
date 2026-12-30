@@ -160,7 +160,7 @@ func parse(n graph.NodeDefinition) (config, error) {
 	allowed := fields.AllowedKeys(ConfigFields(), n.Config)
 	for _, k := range keys {
 		if !allowed[k] {
-			return c, fmt.Errorf("config field %q is unsupported for %s", graph.ShownName(k), c.Kind)
+			return c, fmt.Errorf("config field %q is unsupported for %s", k, c.Kind)
 		}
 	}
 	if err != nil {

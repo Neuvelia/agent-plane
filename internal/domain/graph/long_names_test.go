@@ -85,6 +85,30 @@ func longBindings(t *testing.T) (*BindingPlan, string) {
 	return plan, long
 }
 
+// An edge without a select hands over the whole value, so its type is checked
+// apart from the selected ones.
+//
+// roadmap: F0.2-AC6
+func TestBoundValueTypeMismatchShortensLongNames(t *testing.T) {
+	long := strings.Repeat("n", longRunOfNames)
+	text := PortDefinition{Type: ValueTypeString}
+	plan, result := CompileBindings(&Definition{
+		ID: "g", Inputs: map[string]InputDefinition{}, Outputs: map[string]OutputDefinition{},
+		Nodes: map[string]NodeDefinition{
+			"make": {Type: "shell", Outputs: map[string]PortDefinition{long: text}},
+			"use":  {Type: "shell", Inputs: map[string]PortDefinition{long: text}},
+		},
+		Edges: []EdgeDefinition{{From: NodeOutputReference("make.outputs." + long), To: NodeInputReference("use.inputs." + long)}},
+	})
+	if plan == nil {
+		t.Fatalf("diagnostics = %.2000v", result.Diagnostics)
+	}
+	_, resolved := plan.ResolveNodeInputs("use", nil, map[string]map[string]Value{"make": {long: NewBooleanValue(true)}})
+	if !assertShortened(t, resolved.Diagnostics)["E_BOUND_VALUE_TYPE_MISMATCH"] {
+		t.Errorf("diagnostics = %.500v", resolved.Diagnostics)
+	}
+}
+
 // roadmap: F0.2-AC6
 func TestBindingDiagnosticsShortenLongNames(t *testing.T) {
 	plan, long := longBindings(t)

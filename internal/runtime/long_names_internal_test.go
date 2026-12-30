@@ -31,3 +31,19 @@ func TestRunDiagnosticsShortenLongNames(t *testing.T) {
 		}
 	}
 }
+
+// roadmap: F0.2-AC6
+func TestMissingKeptOutputShortensALongPortName(t *testing.T) {
+	long := strings.Repeat("n", 5*graph.MaxNodeIDLength)
+	port := graph.PortDefinition{Type: graph.ValueTypeString}
+	resumed := resumedRun{definition: &graph.Definition{
+		ID: "g", Inputs: map[string]graph.InputDefinition{}, Edges: []graph.EdgeDefinition{},
+		Nodes:   map[string]graph.NodeDefinition{"a": {Type: "shell", Outputs: map[string]graph.PortDefinition{long: port}}},
+		Outputs: map[string]graph.OutputDefinition{"out": {From: graph.NodeOutputReference("a.outputs." + long)}},
+	}}
+	resumed.Plan.Kept = []string{"a"}
+	err := resumed.checkOutputValues()
+	if err == nil || !strings.Contains(err.Error(), "kept node") || strings.Contains(err.Error(), strings.Repeat("n", graph.MaxNodeIDLength+1)) {
+		t.Fatalf("%.600v", err)
+	}
+}

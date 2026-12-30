@@ -19,6 +19,8 @@ func TestNodeChecksShortenANodeIDOverTheLimit(t *testing.T) {
 			long:       {Type: "shell", Outputs: map[string]graph.PortDefinition{"stdout": {Type: graph.ValueTypeString}}}, // no command: a configuration error
 			long + "b": {Type: strings.Repeat("t", 5*graph.MaxNodeIDLength)},
 			long + "c": {Type: "shell", Config: graph.NodeConfig{"command": "true"}, Inputs: map[string]graph.PortDefinition{long: {Type: graph.ValueTypeString}}},
+			"tiered":   {Type: "agent", Loop: &graph.LoopDefinition{Tiers: []graph.LoopTier{{Adapter: strings.Repeat("t", 5*graph.MaxNodeIDLength), Attempts: 3}}}},
+			long + "d": {Type: "agent", Loop: &graph.LoopDefinition{Tiers: []graph.LoopTier{{Adapter: "nope", Attempts: 3}}}},
 		},
 		Edges: []graph.EdgeDefinition{{From: graph.NodeOutputReference(long + ".outputs.stdout"), To: graph.NodeInputReference(long + "c.inputs." + long)}},
 	}
@@ -35,7 +37,7 @@ func TestNodeChecksShortenANodeIDOverTheLimit(t *testing.T) {
 			}
 		}
 	}
-	for _, code := range []string{nodeConfigCode, nodeTypeUnknownCode, edgeInputUnusedCode} {
+	for _, code := range []string{nodeConfigCode, nodeTypeUnknownCode, edgeInputUnusedCode, tierAdapterCode} {
 		if !codes[code] {
 			t.Errorf("the graph no longer raises %s: %v", code, codes)
 		}

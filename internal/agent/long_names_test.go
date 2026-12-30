@@ -29,6 +29,10 @@ func TestErrorsShortenLongNames(t *testing.T) {
 			t.Errorf("%s: %.300v", name, err)
 		}
 	}
+	bare := (&ExecutionError{NodeID: "work", AdapterID: AdapterID(long), Kind: ErrorUnavailable}).Error()
+	if strings.Contains(bare, strings.Repeat("n", graph.MaxNodeIDLength+1)) {
+		t.Errorf("error without a cause: %.600s", bare)
+	}
 	_, err := (Executor{}).ExecuteNode(context.Background(), "work", node(graph.NodeConfig{"adapter": long}, nil), nil)
 	if err == nil || strings.Contains(err.Error(), strings.Repeat("n", graph.MaxNodeIDLength+1)) {
 		t.Errorf("unregistered adapter: %.600v", err)
