@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
 // Retention is applied only by an explicit prune (F3.2 requirement 7, ADR-0027).
@@ -286,8 +288,8 @@ func (s Store) removeRun(ctx context.Context, runID string) error {
 	if err := errors.Join(err, lock.release()); err != nil {
 		return err
 	}
-	if scan.finished == nil {
-		return errors.New("refusing to prune a run without a complete run_finished event")
+	if scan.finished == nil || !run.ValidRunTransition(run.RunRunning, run.State(scan.summary.Status)) {
+		return errors.New("refusing to prune a run without a valid terminal run_finished event")
 	}
 	return s.ops().RemoveAll(dir)
 }

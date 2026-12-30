@@ -13,7 +13,12 @@ import (
 //
 // roadmap: F3.2-AC1
 func TestPruneRechecksTheLogBeforeDeletingRecoveryHistory(t *testing.T) {
-	for name, offset := range map[string]int{"torn terminal": 1, "malformed terminal": 2} {
+	for name, damage := range map[string]func(*testing.T, []byte){
+		"torn terminal":      func(_ *testing.T, log []byte) { log[len(log)-1] = '!' },
+		"malformed terminal": func(_ *testing.T, log []byte) { log[len(log)-2] = '!' },
+		"running status":     replaceSuccessStatus(`"running"  `),
+		"unknown status":     replaceSuccessStatus(`"untrusted"`),
+	} {
 		t.Run(name, func(t *testing.T) {
 			history := Store{Dir: t.TempDir()}
 			keep := finishedAgo(t, history, 1, 100)
@@ -29,7 +34,7 @@ func TestPruneRechecksTheLogBeforeDeletingRecoveryHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Preserve the length so summary.json still looks current.
-			log[len(log)-offset] = '!'
+			damage(t, log)
 			if err := os.WriteFile(path, log, fileMode); err != nil {
 				t.Fatal(err)
 			}
@@ -55,5 +60,16 @@ func TestPruneRefusesForeignNamesInAPlan(t *testing.T) {
 	result, err := history.Prune(t.Context(), PrunePlan{Remove: []string{"other"}})
 	if err == nil || len(result.Failed) != 1 || !exists(t, path) || exists(t, filepath.Join(path, lockFile)) {
 		t.Fatalf("foreign directory must be left untouched: %+v, %v", result, err)
+	}
+}
+
+func replaceSuccessStatus(replacement string) func(*testing.T, []byte) {
+	return func(t *testing.T, log []byte) {
+		const original = `"status":"succeeded"`
+		start := bytes.Index(log, []byte(original))
+		if start < 0 || len(replacement) != len(`"succeeded"`) {
+			t.Fatal("invalid status fixture")
+		}
+		copy(log[start+len(`"status":`):], replacement)
 	}
 }
