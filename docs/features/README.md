@@ -92,7 +92,7 @@ feature contract.
 | --- | --- |
 | `F3.1-workspace-isolation.md` | Implemented (opt-in Agent worktree isolation, ADR-0024; event schema 11); real-Codex demo passed once, see `docs/validation/F3.1-real-codex-demo.md` |
 | `F3.1-worktree-cleanup.md` | `tarmind runs worktrees` lists and removes what isolated runs left (#554); ADR-0095 proposed |
-| `F3.2-durable-run-state.md` | Implemented on Linux (store tests run on Windows only locally by the author of PR #394, 2026-12-22; no GitHub Windows runner run of those fixes yet); ADR-0027 accepted (JSONL, no SQLite) |
+| `F3.2-durable-run-state.md` | Implemented on Linux. Store tests and CLI crash proofs passed on Windows in GitHub Actions run 52798667448. ADR-0027 accepted (JSONL, no SQLite). |
 | `F3.4-cancellation-and-timeouts.md` (+ `F3.4a-windows-process-tree-termination.md`) | Done on Linux and macOS (enforced node and run timeouts, `--run-timeout`, cancel and termination events, the API cancel route (ADR-0079) and the orphaned-process record (ADR-0083)); ADR-0028 accepted. Windows is F3.4a, in progress |
 | `F3.5-artifact-store-local.md` | Implemented; ADR-0074 accepted (owner, 2026-12-19); opt-in full Shell log as a run-directory artifact (#200); T1-T6 implemented, every criterion met (#369) |
 | `F3.7-export.md` | Implemented (`runs export` JSON/CSV, export schema v1; T1-T5, #326, #327); ADR-0075 accepted (owner, 2026-12-20, including its amendments); evidence source for F3.8-AC1 and F3.10-AC2 |
