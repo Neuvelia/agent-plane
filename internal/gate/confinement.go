@@ -117,11 +117,11 @@ func (l *limitedStart) inForce() string {
 		return ""
 	}
 	const limits = "; confinement: network, writes, credentials; localhost: "
-	localhost := "unavailable"
+	const noLocalhost = limits + "unavailable"
 	if l.start.Localhost() {
-		localhost = "private"
+		return limits + "private" + l.cleanupNote()
 	}
-	return limits + localhost + l.cleanupNote()
+	return noLocalhost + l.cleanupNote()
 }
 
 func (l *limitedStart) cleanupNote() string {
