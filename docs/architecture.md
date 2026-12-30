@@ -408,7 +408,9 @@ instead of failing on an unknown field.
   redaction flag, optional `write_failed`), never content. Readers reject it
   below 18. The Shell producer behind `--keep-shell-logs` on `run` and `serve` (T3) emits it per
   Shell attempt and stream after the final redactor flush and before the node's
-  terminal event; the producer is the envelope as on `log_chunk`.
+  terminal event; the producer is the envelope as on `log_chunk`. A
+  `test_command` check behind `--keep-check-output` emits it with type
+  `test_output` (F3.5a, ADR-0099).
 - **`run_started.max_concurrency` (#209 slice B, schema 19, ADR-0064).** The
   effective per-run bound on concurrently running nodes: the `run` or `serve`
   `--max-concurrency` flag, or a lower value from `POST /runs`. Readers reject

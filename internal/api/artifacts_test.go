@@ -354,3 +354,16 @@ func artifactState(t *testing.T, body string) store.ArtifactState {
 	}
 	return doc.State
 }
+
+// roadmap: F3.5a-AC9
+func TestCheckOutputIsServedAsPlainTextAndOtherTypesAsBytes(t *testing.T) {
+	for artifact, want := range map[events.ArtifactType]string{
+		events.ArtifactLog:        "text/plain; charset=utf-8",
+		events.ArtifactTestOutput: "text/plain; charset=utf-8",
+		events.ArtifactReport:     "application/octet-stream",
+	} {
+		if got := artifactContentType(artifact); got != want {
+			t.Errorf("%s: %q, want %q", artifact, got, want)
+		}
+	}
+}

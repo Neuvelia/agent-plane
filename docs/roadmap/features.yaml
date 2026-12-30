@@ -1385,38 +1385,65 @@ features:
     parent: F3.5
     phase: 3
     priority: P1
-    status: in_progress
+    status: done
     owner_package: local-store
     spec: docs/features/F3.5a-check-output-artifacts.md
     depends_on: ["F3.5", "F1.4b"]
     acceptance:
       - id: F3.5a-AC1
         text: "With --keep-check-output the complete stdout and stderr of each attempt's test_command check are stored as test_output artifacts with its IDs, announced before gate_check."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputStoresBothStreamsOfEveryAttempt"
+          - "internal/runtime/checkoutput_test.go::TestCheckOutputKeepsTheRedactedStreamPastTheEvidenceBound"
       - id: F3.5a-AC2
         text: "Without the flag no artifact, event or manifest change exists; with it verdict, evidence and exit code are unchanged."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputStoresBothStreamsOfEveryAttempt"
+          - "internal/store/manifest_test.go::TestManifestFormatFollowsKeepCheckOutput"
       - id: F3.5a-AC3
         text: "A redacted value, also split across writes, is in no artifact."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputNeverStoresARedactedValue"
+          - "internal/runtime/checkoutput_test.go::TestCheckOutputKeepsTheRedactedStreamPastTheEvidenceBound"
       - id: F3.5a-AC4
         text: "A write failure or a full budget leaves the node's result unchanged and is recorded."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputWriteFailureLeavesTheVerdict"
+          - "internal/runtime/checkoutput_test.go::TestCheckOutputFailuresAreRecordedAndLeaveTheCaptureAlone"
       - id: F3.5a-AC5
         text: "The baseline run stores artifacts without attempt_id; the golden proof run stores none."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputKeepsTheBaselineAndNotTheGoldenProof"
       - id: F3.5a-AC6
         text: "Without --store-dir the flag is a usage error; the notice is printed once; serve keeps the output of a served run."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputWithoutAStoreIsAUsageErrorBeforeAnyNodeStarts"
+          - "cmd/tarmind/checkoutput_test.go::TestServeKeepCheckOutputStoresAndServesTheOutputOfAServedRun"
+          - "cmd/tarmind/checkoutput_test.go::TestServeKeepCheckOutputPrintsTheNoticeOnce"
       - id: F3.5a-AC7
         text: "A check ended by its timeout or a cancel keeps the output received before it, without a verdict."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/checkoutput_test.go::TestKeepCheckOutputKeepsTheOutputBeforeATimeout"
       - id: F3.5a-AC8
         text: "A resumed run restores the flag from the launch manifest."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/resume_settings_unix_test.go::TestRunsResumeRestoresKeepCheckOutput"
+          - "internal/store/manifest_test.go::TestManifestFormatFollowsKeepCheckOutput"
       - id: F3.5a-AC9
         text: "The API serves test_output as plain text and the inspector lists and opens it."
-        status: open
+        status: met
+        evidence:
+          - "internal/api/artifacts_test.go::TestCheckOutputIsServedAsPlainTextAndOtherTypesAsBytes"
+          - "cmd/tarmind/checkoutput_test.go::TestServeKeepCheckOutputStoresAndServesTheOutputOfAServedRun"
+          - "desktop/test/full-log.test.tsx::F3.5a-AC9"
     out_of_scope:
       - "Desktop Settings switch, golden proof output, output of other Gate kinds, export of artifact content."
     decisions: ["ADR-0099", "ADR-0074", "ADR-0013"]

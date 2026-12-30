@@ -1806,6 +1806,8 @@ export const en = {
   'ri.values.none': "No value was recorded for this step.",
   'ri.values.noneYet': "No value yet",
   'ri.values.bytes': "{count, plural, one {# byte} other {# bytes}}",
+  'ri.checkOutput.title': 'Check output',
+  'ri.checkOutput.beforeAttempts': 'Before attempt 1',
   'ri.fullLog.title': 'Full log',
   'ri.fullLog.loading': 'Checking for a stored full log…',
   'ri.fullLog.listFailed': 'The stored logs of this run could not be listed. The output above is unaffected.',
