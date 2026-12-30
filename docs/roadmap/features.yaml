@@ -3857,7 +3857,7 @@ features:
           - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
           - "cmd/tarmind/exitcode_test.go::TestBuiltBinaryRunTimeoutExits124WithReason"
           - ".github/workflows/windows-timeouts.yml"
-        note: "The Windows process timeouts workflow checks Shell and fake Codex descendant cleanup, Job Object termination, leak reporting, in-process Gate cancellation and CLI exit 124. Native CI proof is pending. SIGTERM is Unix-only (layer C)."
+        note: "The Windows process timeouts workflow checks Shell and fake Codex descendant cleanup, Job Object termination, leak reporting, in-process Gate cancellation and CLI exit 124. All 11 cases passed on windows-latest (Actions run 52764482054, commit 885bed74, 2026-12-30). AC9 remains open for a cooperative child reporting graceful termination on Windows. SIGTERM is Unix-only (layer C)."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
