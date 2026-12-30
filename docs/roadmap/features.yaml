@@ -1006,8 +1006,10 @@ features:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
     evidence:
+      - "internal/worktree/preflight_test.go::TestPreflightChecksTheRecordedBaseBeforeDirtyStatus"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeRules"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeChecksUseExistingCanonicalAncestors"
+      - "internal/worktree/root_windows_test.go::TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers"
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024

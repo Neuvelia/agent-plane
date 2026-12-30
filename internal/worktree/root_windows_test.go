@@ -151,3 +151,14 @@ func TestPreflightRefusesATreeThatDoesNotFitBelowTheRoot(t *testing.T) {
 	_, err := Preflight(context.Background(), src, filepath.Join(parent, strings.Repeat("r", 200)))
 	wantCode(t, err, CodePathTooLong)
 }
+
+func TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers(t *testing.T) {
+	src := newSource(t)
+	root := filepath.Join(filepath.Dir(src), strings.Repeat("r", 230))
+	writeFile(t, filepath.Join(src, "a.txt"), "changed\n")
+	_, err := Preflight(t.Context(), src, root)
+	wantCode(t, err, CodePathTooLong)
+	gitIn(t, src, "config", "filter.example.clean", "cat")
+	_, err = Preflight(t.Context(), src, root)
+	wantCode(t, err, CodePathTooLong)
+}
