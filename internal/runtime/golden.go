@@ -75,7 +75,7 @@ func explainGolden(d *graph.Definition, id string, err error) error {
 		Severity: graph.SeverityError, Code: "E_LOOP_PREFLIGHT", GraphID: d.ID,
 		Location:   graph.DiagnosticLocation{NodeID: id, Path: "nodes." + id + ".loop.baseline.golden_patch"},
 		Message:    fmt.Sprintf("node %q: golden_patch cannot be tested: %v", id, err),
-		Suggestion: "golden_patch needs Linux or macOS and a Git repository without submodules and filter drivers whose HEAD contains the cwd of the check; fix that or remove golden_patch",
+		Suggestion: "golden_patch needs Linux or macOS and a Git repository without submodules and filter drivers whose HEAD contains the cwd of the check, and of a step whose paths.write is enforced; fix that or remove golden_patch",
 	}
 	var missing interface{ NotRepository() bool }
 	if errors.As(err, &missing) && missing.NotRepository() {
@@ -198,7 +198,7 @@ func (m *runMachine) checkGolden(ctx context.Context, check goldenCheck, work co
 		return work
 	}
 	if gate.blocked != nil {
-		work.blocked, work.err = gate.blocked, gate.blocked.cause()
+		work.blocked, work.err = gate.blocked, gate.err // the refusal says why
 		return work
 	}
 	work.err = judgeGolden(gate)

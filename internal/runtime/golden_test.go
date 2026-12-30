@@ -363,6 +363,9 @@ func TestGoldenCheckThatThePolicyRefusesBlocksTheNode(t *testing.T) {
 	if p := onlyBaseline(t, result); p.Classification != events.BaselineRed {
 		t.Fatalf("baseline %+v", p)
 	}
+	if failure := nodeResult(result, "a").Failure; !strings.Contains(failure.Err.Error(), "policy refused") {
+		t.Errorf("failure %v, want the cause of the refusal", failure.Err)
+	}
 	requireNoTrace(t, src, before, w)
 }
 

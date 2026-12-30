@@ -105,15 +105,16 @@ func TestCheckThePolicyCannotHoldIsRefused(t *testing.T) {
 		required   bool
 		permission string
 	}{
-		"no confiner":                  {writeRules("/w", "out/"), nil, false, writes},
-		"no confiner, network":         {offline, nil, false, network},
-		"a pattern of one file":        {writeRules("/w", "notes"), &fakeConfiner{confined: true}, false, writes},
-		"limits cannot be applied":     {writeRules("/w", "out/"), &fakeConfiner{refuse: errors.New("no Landlock")}, false, writes},
-		"the network is what failed":   {both, &fakeConfiner{await: networkFailure{errors.New("up")}}, false, network},
-		"helper does not start":        {both, &fakeConfiner{breakPath: true}, false, network},
-		"helper does not start, files": {writeRules("/w", "out/"), &fakeConfiner{breakPath: true}, false, writes},
-		"helper gives nothing":         {writeRules("/w", "out/"), &fakeConfiner{}, false, writes},
-		"required asks too":            {writeRules("/w", "out/"), &fakeConfiner{await: errors.New("credentials: no")}, true, writes},
+		"no confiner":                   {writeRules("/w", "out/"), nil, false, writes},
+		"no confiner, network":          {offline, nil, false, network},
+		"a pattern of one file":         {writeRules("/w", "notes"), &fakeConfiner{confined: true}, false, writes},
+		"limits cannot be applied":      {writeRules("/w", "out/"), &fakeConfiner{refuse: errors.New("no Landlock")}, false, writes},
+		"the network is what failed":    {both, &fakeConfiner{await: networkFailure{errors.New("up")}}, false, network},
+		"helper does not start":         {both, &fakeConfiner{breakPath: true}, false, network},
+		"helper does not start, files":  {writeRules("/w", "out/"), &fakeConfiner{breakPath: true}, false, writes},
+		"helper gives nothing":          {writeRules("/w", "out/"), &fakeConfiner{}, false, writes},
+		"required asks too":             {writeRules("/w", "out/"), &fakeConfiner{await: errors.New("credentials: no")}, true, writes},
+		"the network required asks for": {writeRules("/w", "out/"), &fakeConfiner{await: networkFailure{errors.New("up")}}, true, writes},
 	} {
 		t.Run(name, func(t *testing.T) {
 			n := testCommandNode(t, "pass")

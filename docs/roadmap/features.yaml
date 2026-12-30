@@ -4348,6 +4348,7 @@ features:
           - "cmd/tarmind/check_confinement_other_test.go::TestShellLoopUnderAPolicyIsRefusedOnThisPlatform"
           - "internal/runtime/check_policy_test.go::TestEnforcedPolicyHoldsTheCheckAndAuditHoldsNothing"
           - "internal/runtime/check_policy_test.go::TestPolicyThatTheCheckCannotBeHeldToStartsNothing"
+          - "internal/runtime/check_policy_test.go::TestBuildThatDoesNotHoldTheCheckRefusesEachPermission"
           - "internal/gate/confinement_policy_test.go::TestLimitsOfARequiredCheckUnderAPolicyAreTheNarrowerOnes"
           - "internal/app/permissions/permissions_test.go::TestCoveredByTheNodesOwnLimits"
       - id: F3.9f-AC8

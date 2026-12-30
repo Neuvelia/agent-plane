@@ -1246,11 +1246,16 @@ nodes:
   | --- | --- |
   | check exits 0 | attempt 1 starts |
   | check exits otherwise or cannot start | node `failed`, `failure_kind: check_unproven`, exit 4 |
+  | the node's policy refuses the check, or cannot hold it at its start | node `failed`, `failure_kind: policy_blocked`, exit 4 |
   | patch file missing, unreadable or not applicable | node `failed`, `failure_kind: golden_broken`, exit 4 |
 
   It needs Linux or macOS and a Git repository without submodules and filter drivers whose
-  `HEAD` contains the `cwd` of the check; otherwise the run fails preflight, with
-  `E_BASELINE_GOLDEN_NO_GIT` when there is no repository. `command` and `args` are not rewritten: use relative
+  `HEAD` contains the `cwd` of the check, and the `cwd` of a step whose `paths.write` is enforced, because
+  the patterns start there in the temporary worktree; otherwise the run fails preflight, with
+  `E_BASELINE_GOLDEN_NO_GIT` when there is no repository. With an enforced `paths.write`, a patch that
+  removes the step's `cwd`, or replaces it by a link, while the check's directory stays blocks the node
+  (`policy_blocked`, `paths_write`): the writable directories start there, so the check is not started.
+  `command` and `args` are not rewritten: use relative
   paths in them, because an absolute path leads to the source checkout. A relative `command` names a file of
   the temporary worktree, whose path differs in every run, so a `policy.commands` list cannot hold it and in
   `enforce` mode the proof is `policy_blocked`. With such a list, run the script through a listed interpreter:
@@ -1269,6 +1274,9 @@ nodes:
   kind `executor`), never a classification; `node_finished` then carries
   `E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR`. A cancellation cancels the node. The
   producer starts in none of these cases.
+- With an enforced `paths.write`, a directory that a pattern names and that is missing is created before the
+  check starts, the baseline included. A check that only asks whether such a directory exists is therefore
+  green before the step, and the node ends `baseline_green`.
 - A check that runs a file the change adds must test for that file first and exit
   with 1, for example `test -f new_test.sh || exit 1`; otherwise it exits with 127 and
   is `check_broken`.

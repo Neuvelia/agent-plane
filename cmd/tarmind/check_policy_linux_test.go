@@ -27,7 +27,7 @@ type policyCheckFixture struct {
 
 func newPolicyCheckFixture(t *testing.T) policyCheckFixture {
 	t.Helper()
-	requireConfinement(t)
+	requireLandlock(t)
 	home := canonicalDir(t)
 	writeText(t, filepath.Join(home, ".netrc"), "a secret")
 	t.Setenv("HOME", home)
@@ -110,20 +110,29 @@ func runPolicyCheck(t *testing.T, text, mode string) (int, cliDocument, string) 
 func TestShellLoopCheckIsHeldToItsPolicy(t *testing.T) {
 	for name, c := range map[string]struct {
 		mode, confinement, sub, suffix string
+		writesAlone                    bool // needs no network namespace
 		want                           map[string]string
 	}{
-		"policy": {"enforce", "", ".", "; confinement: network, writes; localhost: ",
+		"writes alone": {"enforce", "", ".", "; confinement: writes", true,
+			map[string]string{"network": "yes", "outside": "no", "here": "no", "allowed": "yes", "tmpdir": "yes", "credential": "yes"}},
+		"policy": {"enforce", "", ".", "; confinement: network, writes; localhost: ", false,
 			map[string]string{"network": "no", "outside": "no", "here": "no", "allowed": "yes", "tmpdir": "yes", "credential": "yes"}},
-		"policy and required": {"enforce", askRequired, ".", "; confinement: network, writes, credentials; localhost: ",
+		"policy and required": {"enforce", askRequired, ".", "; confinement: network, writes, credentials; localhost: ", false,
 			map[string]string{"network": "no", "outside": "no", "here": "no", "allowed": "yes", "tmpdir": "yes", "credential": "no"}},
-		"policy and required, a cwd the patterns do not name": {"enforce", askRequired, "sub", "; confinement: network, writes, credentials; localhost: ",
+		"policy and required, a cwd the patterns do not name": {"enforce", askRequired, "sub", "; confinement: network, writes, credentials; localhost: ", false,
 			map[string]string{"network": "no", "outside": "no", "here": "no", "allowed": "no", "tmpdir": "yes", "credential": "no"}},
-		"audit": {"audit", "", ".", "",
+		"audit": {"audit", "", ".", "", false,
 			map[string]string{"network": "yes", "outside": "yes", "here": "yes", "allowed": "yes", "credential": "yes"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newPolicyCheckFixture(t)
-			code, document, stderr := runPolicyCheck(t, f.graph(f.lookScript(), filepath.Join(f.work, c.sub), c.confinement), c.mode)
+			text := f.graph(f.lookScript(), filepath.Join(f.work, c.sub), c.confinement)
+			if c.writesAlone {
+				text = strings.Replace(text, ", network: off", "", 1)
+			} else {
+				requireConfinement(t)
+			}
+			code, document, stderr := runPolicyCheck(t, text, c.mode)
 			if code != exitOK {
 				t.Fatalf("exit %d: %s", code, stderr)
 			}
@@ -153,6 +162,7 @@ func TestShellLoopCheckIsHeldToItsPolicy(t *testing.T) {
 func TestCheckThatCannotBeHeldBlocksTheShellLoop(t *testing.T) {
 	for name, confinement := range map[string]string{"policy": "", "policy and required": askRequired} {
 		t.Run(name, func(t *testing.T) {
+			requireConfinement(t)
 			f := newPolicyCheckFixture(t)
 			elsewhere := canonicalDir(t)
 			text := f.graph("touch ran", filepath.Join(f.work, "sub"), confinement)
@@ -178,7 +188,7 @@ func TestCheckThatCannotBeHeldBlocksTheShellLoop(t *testing.T) {
 //
 // roadmap: F3.9f-AC10
 func TestGoldenProofOfAShellLoopWritesInItsOwnWorktree(t *testing.T) {
-	requireConfinement(t)
+	requireLandlock(t)
 	t.Setenv("HOME", canonicalDir(t))
 	source := canonicalDir(t)
 	work := filepath.Join(source, "svc")
@@ -262,6 +272,7 @@ func TestCheckOfAStepInAWorktreeRunsWithoutNetwork(t *testing.T) {
 //
 // roadmap: F3.9f-AC10
 func TestResumedRunHoldsItsCheckToThePolicy(t *testing.T) {
+	requireConfinement(t)
 	f := newPolicyCheckFixture(t)
 	marks, dir := t.TempDir(), t.TempDir()
 	die := filepath.Join(marks, "die")

@@ -208,7 +208,9 @@ func (l *limitedStart) unconfined(cause error) error {
 	}
 	permission := events.PolicyPermissionPathsWrite
 	var network interface{ Network() bool }
-	if !l.rules.Writes.Declared || errors.As(cause, &network) && network.Network() {
+	lost := errors.As(cause, &network) && network.Network()
+	// required takes the network too, so it is named only when the policy asks.
+	if l.rules.Network == graph.ToggleOff && (lost || !l.rules.Writes.Declared) {
 		permission = events.PolicyPermissionNetwork
 	}
 	return refusedError{permission: permission, reason: cause.Error()}

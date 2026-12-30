@@ -176,6 +176,9 @@ func TestBaselineThatCannotBeHeldToThePolicyBlocksBeforeTheProducer(t *testing.T
 		t.Fatal(err)
 	}
 	requireRefusedStart(t, result, sink, events.PolicyPermissionNetwork)
+	if failure := nodeResult(result, "work").Failure; !strings.Contains(failure.Err.Error(), "the helper refused") {
+		t.Errorf("failure %v, want the cause of the refusal", failure.Err)
+	}
 	if _, err := os.Stat(filepath.Join(cwd, "produced")); err == nil || len(nodeEvents(sink, "work", events.BaselineCheck)) != 0 {
 		t.Fatal("the producer ran, or a baseline was recorded")
 	}
@@ -193,11 +196,33 @@ func requireUnenforceable(t *testing.T, err error, mention string) {
 	}
 }
 
+// Each permission alone needs the build to hold the check: neither is admitted
+// on the strength of the other.
+//
+// roadmap: F3.9f-AC7
+func TestBuildThatDoesNotHoldTheCheckRefusesEachPermission(t *testing.T) {
+	for name, policy := range map[string]map[string]any{
+		"writes":  {"paths": map[string]any{"write": []string{"out/**"}}},
+		"network": {"network": "off"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d, _, marker := heldLoop(t, policy)
+			var sink []events.Event
+			options := holdingOptions(graph.PolicyModeEnforce, &sink)
+			options.Policy.Mechanisms.ShellCheckConfinement = false
+			_, err := runtime.Run(context.Background(), d, nil, held{confining: &confining{}}, options)
+			requireUnenforceable(t, err, "cannot be enforced")
+			if len(sink) != 0 || starts(t, marker) != 0 {
+				t.Fatalf("something started: %d events", len(sink))
+			}
+		})
+	}
+}
+
 // roadmap: F3.9f-AC7
 func TestPolicyThatTheCheckCannotBeHeldToStartsNothing(t *testing.T) {
 	d, cwd, marker := heldLoop(t, bothHeld)
 	d.Nodes["work"].Config["args"] = []string{"-c", "touch produced"}
-	noGate := func(o *runtime.Options) { o.Policy.Mechanisms.ShellCheckConfinement = false }
 	noKernel := func(o *runtime.Options) { o.Policy.Prober = machineFacts{} }
 	nothing := func(*runtime.Options) {}
 	for name, c := range map[string]struct {
@@ -205,7 +230,6 @@ func TestPolicyThatTheCheckCannotBeHeldToStartsNothing(t *testing.T) {
 		change   func(*runtime.Options)
 		mention  string
 	}{
-		"a build that does not hold the Gate": {held{confining: &confining{}}, noGate, "cannot be enforced"},
 		"a machine without the kernel's help": {held{confining: &confining{}}, noKernel, "cannot be enforced"},
 		"a runner that does not confine":      {launchRunner{}, nothing, "cannot hold the test_command Gate to paths.write"},
 		"a check that cannot be asked about":  {held{confining: &confining{missing: errors.New("no such place")}}, nothing, "cannot be held to the policy: no such place"},
