@@ -38,6 +38,8 @@ jobs:
     #            and .github/
     #   stories: desktop/, .agents/ and .github/ only; stories render the
     #            renderer against recorded fixtures and never start the sidecar
+    #   vuln:    what `make vuln` reads: Go sources, go.mod, go.sum, the desktop
+    #            package.json and lock file, Makefile and .github/
     # Go tests read the README and install guide (REL1-AC23), and
     # scripts/roadmapcheck reads the roadmap, features and ADRs (ADR-0038).
     name: Detect changed areas
@@ -49,6 +51,7 @@ jobs:
       go: ${{ steps.lanes.outputs.go }}
       desktop: ${{ steps.lanes.outputs.desktop }}
       stories: ${{ steps.lanes.outputs.stories }}
+      vuln: ${{ steps.lanes.outputs.vuln }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -74,6 +77,7 @@ jobs:
             lane go all
             lane desktop all
             lane stories all
+            lane vuln all
             exit 0
           fi
           # Without --no-renames a moved file lists only its new path.
@@ -86,6 +90,7 @@ jobs:
           lane go "$outside_desktop$fixtures$roadmap"
           lane desktop "$(grep -E '^(desktop/|cmd/|internal/|scripts/versionstamp/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"
           lane stories "$(grep -E '^(desktop/|\.agents/|\.github/)' <<<"$code" || true)"
+          lane vuln "$(grep -E '(\.go$|^go\.(mod|sum)$|^desktop/package(-lock)?\.json$|^Makefile$|^\.github/)' <<<"$code" || true)"
 
   # One job for all Linux Go evidence: lint, `make check`, the race detector
   # and the build share one checkout, one Go setup and one build cache instead
@@ -148,6 +153,30 @@ jobs:
         run: ./scripts/check.sh
       - name: Build CLI
         run: make build
+
+  # `make vuln` (REL1-AC22): govulncheck with the Go release of go.mod and `npm
+  # audit --audit-level=high` on the desktop lock file, which needs no install.
+  # It asks vuln.go.dev and the npm registry, so it is outside `make check`; a
+  # newly published advisory can turn it red with no change of the code.
+  vuln:
+    name: known vulnerabilities
+    needs: detect
+    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.vuln == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Check for known vulnerabilities
+        run: make vuln
 
   # `npm run check` (typecheck, reducer tests, build, Storybook build, bundle
   # scan), then the real Electron app against the real sidecar under a virtual
