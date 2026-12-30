@@ -57,6 +57,7 @@ jobs:
           require_tests ./internal/proctree \
             TestTerminateNeverStartedTreeIsSuccess \
             TestWindowsTerminateAfterExitIsIdempotent \
+            TestWindowsCooperativeChildTerminatesGracefully \
             TestWindowsDetachedRunnerForcesWithinGrace
           require_tests ./internal/agent/codex \
             TestWindowsCodexFakeCLINoProcessLeftAfterCancel \
