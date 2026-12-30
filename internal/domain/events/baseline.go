@@ -58,12 +58,15 @@ func ClassifyBaseline(exitCode int) BaselineClassification {
 
 // BaselineCheckPayload is the outcome of a baseline. Check and ExitCode are
 // absent only when the check could not start. Reason explains a classification
-// that stops the node and is absent on red, where Check has its own.
+// that stops the node and is absent on red, where Check has its own. Golden is
+// the proof that followed a red baseline, absent when the loop asks for none or
+// the proof gave no classification.
 type BaselineCheckPayload struct {
 	Classification BaselineClassification `json:"classification"`
 	ExitCode       *int                   `json:"exit_code,omitempty"`
 	Reason         string                 `json:"reason,omitempty"`
 	Check          *CheckResult           `json:"check,omitempty"`
+	Golden         *GoldenResult          `json:"golden,omitempty"`
 }
 
 func (BaselineCheckPayload) eventPayload() {}
@@ -74,6 +77,9 @@ func (p BaselineCheckPayload) Clone() BaselineCheckPayload {
 	if p.Check != nil {
 		check := CloneGate(*p.Check)
 		p.Check = &check
+	}
+	if p.Golden != nil {
+		p.Golden = p.Golden.clone()
 	}
 	return p
 }
@@ -92,7 +98,20 @@ func (p BaselineCheckPayload) Validate() error {
 	default:
 		return fmt.Errorf("unknown baseline classification %q", p.Classification)
 	}
-	return p.validateCheck()
+	if err := p.validateCheck(); err != nil {
+		return err
+	}
+	return p.validateGolden()
+}
+
+func (p BaselineCheckPayload) validateGolden() error {
+	if p.Golden == nil {
+		return nil
+	}
+	if p.Classification != BaselineRed {
+		return errors.New("only a red baseline has a golden proof")
+	}
+	return p.Golden.validate()
 }
 
 func (p BaselineCheckPayload) validateCheck() error {
@@ -102,17 +121,29 @@ func (p BaselineCheckPayload) validateCheck() error {
 		}
 		return nil
 	}
-	if p.Check == nil || p.ExitCode == nil {
-		return errors.New("a baseline check result and its exit code belong together")
-	}
-	if p.Check.Kind != CheckTestCommand {
-		return errors.New("a baseline check result must be a test_command check")
-	}
-	if err := p.Check.Validate(); err != nil {
+	if err := validateTestCheck(p.Check, p.ExitCode); err != nil {
 		return err
 	}
-	if *p.Check.Evidence[0].ExitCode != *p.ExitCode || ClassifyBaseline(*p.ExitCode) != p.Classification {
+	if ClassifyBaseline(*p.ExitCode) != p.Classification {
 		return errors.New("inconsistent baseline exit code")
+	}
+	return nil
+}
+
+// validateTestCheck checks a test_command Check Result against the exit code
+// recorded beside it.
+func validateTestCheck(check *CheckResult, exitCode *int) error {
+	if check == nil || exitCode == nil {
+		return errors.New("a check result and its exit code belong together")
+	}
+	if check.Kind != CheckTestCommand {
+		return errors.New("a recorded check result must be a test_command check")
+	}
+	if err := check.Validate(); err != nil {
+		return err
+	}
+	if *check.Evidence[0].ExitCode != *exitCode {
+		return errors.New("inconsistent check exit code")
 	}
 	return nil
 }
@@ -123,6 +154,9 @@ func validateBaselineCheck(e Event, p BaselineCheckPayload) error {
 	}
 	if e.NodeRunID == "" || e.AttemptID != "" {
 		return errors.New("baseline_check requires a node run and no attempt")
+	}
+	if p.Golden != nil && e.SchemaVersion != 0 && e.SchemaVersion < SchemaGoldenResult {
+		return fmt.Errorf("baseline_check golden requires schema %d", SchemaGoldenResult)
 	}
 	return p.Validate()
 }

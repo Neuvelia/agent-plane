@@ -55,8 +55,8 @@
     "interrupted_runs": 1,
     "unreadable_runs": 2,
     "event_schema_versions": {
-      "min": 27,
-      "max": 28
+      "min": 28,
+      "max": 29
     },
     "recent_runs": [
       {

@@ -1,0 +1,555 @@
+{
+  "schema_version": 1,
+  "phases": [
+    {
+      "id": 0,
+      "name": "Execution Core",
+      "goal": "Prove the graph/node/edge/run semantics without investing in a UI.",
+      "release": "v0.1",
+      "state": "done"
+    },
+    {
+      "id": 1,
+      "name": "Agent Loop",
+      "goal": "Run a real coding agent as a node, introduce a deterministic gate and allow correction of only the failed unit of work.",
+      "release": "v0.2",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "name": "Local IDE",
+      "goal": "Move authoring, observation and debugging from the terminal to a local IDE, keeping the file-based, versionable graph model as the source of truth.",
+      "release": "v0.3",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "name": "Local Production Ready",
+      "goal": "Turn the demo IDE into a runtime that can be trusted with longer and riskier tasks without losing control after a crash, a restart or an agent error.",
+      "release": "v0.4",
+      "state": "now"
+    },
+    {
+      "id": 4,
+      "name": "Connected Control Plane",
+      "goal": "Add remote oversight of local runners without mandatorily sending repo code to the cloud.",
+      "release": "v0.5",
+      "state": "next"
+    },
+    {
+      "id": 5,
+      "name": "Pro / Team",
+      "goal": "Monetize continuity, remoteness, history and collaboration - not artificial limits on local authoring.",
+      "release": "v1.0",
+      "state": "later"
+    },
+    {
+      "id": 6,
+      "name": "Managed execution / enterprise",
+      "goal": "Only after demand for the control plane is confirmed, add the costly layer of executing untrusted customer code and enterprise features.",
+      "release": "Post-v1",
+      "state": "later"
+    }
+  ],
+  "items": [
+    {
+      "id": "F0.1",
+      "title": "Graph Definition Schema v0",
+      "phase": 0,
+      "priority": "P0",
+      "status": "diverged",
+      "spec_path": "docs/features/F0.1-graph-definition-schema-v0.md"
+    },
+    {
+      "id": "F0.2",
+      "title": "Graph Validator and lint",
+      "phase": 0,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F0.2-graph-validator-and-lint.md"
+    },
+    {
+      "id": "F0.3",
+      "title": "Data bindings on edges",
+      "phase": 0,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F0.3-data-bindings.md"
+    },
+    {
+      "id": "F0.4",
+      "title": "DAG Scheduler in-memory",
+      "phase": 0,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F0.4-dag-scheduler.md"
+    },
+    {
+      "id": "F0.5",
+      "title": "Shell Node",
+      "phase": 0,
+      "priority": "P0",
+      "status": "diverged",
+      "spec_path": "docs/features/F0.5-shell-node.md"
+    },
+    {
+      "id": "F0.6",
+      "title": "Event Model and Run/Node IDs",
+      "phase": 0,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F0.6-event-model.md"
+    },
+    {
+      "id": "F0.7",
+      "title": "CLI Runner",
+      "phase": 0,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F0.7-cli-runner.md"
+    },
+    {
+      "id": "F1.1",
+      "title": "Agent Adapter Contract",
+      "phase": 1,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F1.1-agent-adapter-contract.md"
+    },
+    {
+      "id": "F1.2",
+      "title": "First coding-agent adapter",
+      "phase": 1,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F1.2-first-coding-agent-adapter.md"
+    },
+    {
+      "id": "F1.3",
+      "title": "Unified Streaming",
+      "phase": 1,
+      "priority": "P0",
+      "status": "diverged",
+      "spec_path": "docs/features/F1.3-unified-streaming.md"
+    },
+    {
+      "id": "F1.4",
+      "title": "Gate Node",
+      "phase": 1,
+      "priority": "P0",
+      "status": "diverged",
+      "spec_path": "docs/features/F1.4-gate-node.md"
+    },
+    {
+      "id": "F1.5",
+      "title": "Check Result Contract",
+      "phase": 1,
+      "priority": "P0",
+      "status": "diverged",
+      "spec_path": "docs/features/F1.5-check-result-contract.md"
+    },
+    {
+      "id": "F1.6",
+      "title": "Correction Loop + maxAttempts",
+      "phase": 1,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F1.6-correction-loop.md"
+    },
+    {
+      "id": "F1.7",
+      "title": "Return Envelope / scoped retry",
+      "phase": 1,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F1.7-return-envelope-scoped-retry.md"
+    },
+    {
+      "id": "F1.8",
+      "title": "Changed-files Scope Check",
+      "phase": 1,
+      "priority": "P1",
+      "status": "done",
+      "spec_path": "docs/features/F1.8-changed-files-scope-check.md"
+    },
+    {
+      "id": "F2.1",
+      "title": "Graph Canvas",
+      "phase": 2,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F2.1-graph-canvas.md"
+    },
+    {
+      "id": "F2.2",
+      "title": "Node Inspector",
+      "phase": 2,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F2.2-node-inspector.md"
+    },
+    {
+      "id": "F2.3",
+      "title": "Edge/Data Mapping Editor",
+      "phase": 2,
+      "priority": "P0",
+      "status": "diverged",
+      "spec_path": "docs/features/F2.3-edge-data-mapping-editor.md"
+    },
+    {
+      "id": "F2.4",
+      "title": "Graph Validation UI",
+      "phase": 2,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F2.4-graph-validation-ui.md"
+    },
+    {
+      "id": "F2.5",
+      "title": "Live Execution Map",
+      "phase": 2,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F2.5-live-map.md"
+    },
+    {
+      "id": "F2.6",
+      "title": "Run Inspector - Overview",
+      "phase": 2,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F2.6-run-inspector-overview.md"
+    },
+    {
+      "id": "F2.7",
+      "title": "Run Inspector - Node Detail",
+      "phase": 2,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F2.7-run-inspector-node-detail.md"
+    },
+    {
+      "id": "F2.8",
+      "title": "Attempt Compare",
+      "phase": 2,
+      "priority": "P1",
+      "status": "done",
+      "spec_path": "docs/features/F2.8-attempt-compare.md"
+    },
+    {
+      "id": "F2.9",
+      "title": "Local Run History + SQLite",
+      "phase": 2,
+      "priority": "P0",
+      "status": "diverged",
+      "spec_path": "docs/features/F2.9-run-store.md"
+    },
+    {
+      "id": "F2.10",
+      "title": "Human Gate UI",
+      "phase": 2,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F2.10-human-node.md"
+    },
+    {
+      "id": "F2.11",
+      "title": "Onboarding + Capability Detection",
+      "phase": 2,
+      "priority": "P1",
+      "status": "partial",
+      "spec_path": "docs/features/F2.11-onboarding-capability-detection.md"
+    },
+    {
+      "id": "F2.12",
+      "title": "Graph Templates",
+      "phase": 2,
+      "priority": "P1",
+      "status": "partial",
+      "spec_path": "docs/features/F2.12-graph-templates.md"
+    },
+    {
+      "id": "F3.1",
+      "title": "Workspace Isolation / Git Worktrees",
+      "phase": 3,
+      "priority": "P0",
+      "status": "partial",
+      "spec_path": "docs/features/F3.1-workspace-isolation.md"
+    },
+    {
+      "id": "F3.2",
+      "title": "Durable Run State / Append-only Event Store",
+      "phase": 3,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F3.2-durable-run-state.md"
+    },
+    {
+      "id": "F3.3",
+      "title": "Resume / Recovery",
+      "phase": 3,
+      "priority": "P0",
+      "status": "in_progress",
+      "spec_path": "docs/features/F3.3-resume-recovery.md"
+    },
+    {
+      "id": "F3.3a",
+      "title": "Resume in the desktop",
+      "phase": 3,
+      "priority": "P1",
+      "status": "done",
+      "spec_path": "docs/features/F3.3a-desktop-resume.md"
+    },
+    {
+      "id": "F3.4",
+      "title": "Cancellation and Timeouts",
+      "phase": 3,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F3.4-cancellation-and-timeouts.md"
+    },
+    {
+      "id": "F3.5",
+      "title": "Artifact Store Local",
+      "phase": 3,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F3.5-artifact-store-local.md"
+    },
+    {
+      "id": "F3.6",
+      "title": "Graph Versioning and Run Reproducibility",
+      "phase": 3,
+      "priority": "P0",
+      "status": "done"
+    },
+    {
+      "id": "F3.7",
+      "title": "Export JSON/CSV",
+      "phase": 3,
+      "priority": "P0",
+      "status": "done",
+      "spec_path": "docs/features/F3.7-export.md"
+    },
+    {
+      "id": "F3.8",
+      "title": "Secrets References",
+      "phase": 3,
+      "priority": "P0",
+      "status": "partial",
+      "spec_path": "docs/features/F3.8-secrets-references.md"
+    },
+    {
+      "id": "F3.9",
+      "title": "Permissions / Execution Policy v0",
+      "phase": 3,
+      "priority": "P0",
+      "status": "in_progress",
+      "spec_path": "docs/features/F3.9-execution-policy-v0.md"
+    },
+    {
+      "id": "F3.10",
+      "title": "Cost/Usage Metadata",
+      "phase": 3,
+      "priority": "P1",
+      "status": "partial"
+    },
+    {
+      "id": "F3.11",
+      "title": "Local Diagnostics",
+      "phase": 3,
+      "priority": "P1",
+      "status": "done",
+      "spec_path": "docs/features/F3.11-local-diagnostics.md"
+    },
+    {
+      "id": "F4.1",
+      "title": "Account + Authentication",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.2",
+      "title": "Projects",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.3",
+      "title": "Runner Enrollment",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.4",
+      "title": "Outbound Secure Connection",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.5",
+      "title": "Runner Presence \u0026 Health",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.6",
+      "title": "Remote Run Start",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.7",
+      "title": "Cloud Run Metadata Sync",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.8",
+      "title": "Web Human Approval",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.9",
+      "title": "Cloud Security Baseline",
+      "phase": 4,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F4.10",
+      "title": "Optional Artifact Sync",
+      "phase": 4,
+      "priority": "P1",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.1",
+      "title": "Plans + Billing",
+      "phase": 5,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.2",
+      "title": "Scheduling",
+      "phase": 5,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.3",
+      "title": "Alerts / Notifications",
+      "phase": 5,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.4",
+      "title": "Long-term History \u0026 Analytics",
+      "phase": 5,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.5",
+      "title": "Organizations / Team Workspaces",
+      "phase": 5,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.6",
+      "title": "RBAC",
+      "phase": 5,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.7",
+      "title": "Shared Graph Registry",
+      "phase": 5,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.8",
+      "title": "Shared Constraints / Learning Edge v1",
+      "phase": 5,
+      "priority": "P1",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.9",
+      "title": "Policy Engine v1",
+      "phase": 5,
+      "priority": "P1",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.10",
+      "title": "Audit Log",
+      "phase": 5,
+      "priority": "P0",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.11",
+      "title": "Budgets \u0026 Guardrails",
+      "phase": 5,
+      "priority": "P1",
+      "status": "not_started"
+    },
+    {
+      "id": "F5.12",
+      "title": "Git Provider Integration",
+      "phase": 5,
+      "priority": "P1",
+      "status": "not_started"
+    },
+    {
+      "id": "F6.1",
+      "title": "Managed Ephemeral Runners",
+      "phase": 6,
+      "priority": "P2",
+      "status": "not_started"
+    },
+    {
+      "id": "F6.2",
+      "title": "Managed Artifact Storage",
+      "phase": 6,
+      "priority": "P2",
+      "status": "not_started"
+    },
+    {
+      "id": "F6.3",
+      "title": "Enterprise Identity",
+      "phase": 6,
+      "priority": "P2",
+      "status": "not_started"
+    },
+    {
+      "id": "F6.4",
+      "title": "Advanced Policy / Approval Chains",
+      "phase": 6,
+      "priority": "P2",
+      "status": "not_started"
+    },
+    {
+      "id": "F6.5",
+      "title": "Plugin/Adapter SDK",
+      "phase": 6,
+      "priority": "P2",
+      "status": "not_started"
+    }
+  ]
+}

@@ -94,8 +94,8 @@ nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) sho
 F1.4c (ADR-0067, event schema 23) adds opt-in `loop.baseline: {require: red}`: a loop's
 `test_command` check runs once before attempt 1, and a check that already passes or cannot run
 fails the node without starting the producer. An optional `golden_patch` must then turn the red check green in a
-temporary worktree at `HEAD` (Linux and macOS), else the node fails as `golden_broken` or `check_unproven`; the golden
-Check Result has no event field yet (#204).
+temporary worktree at `HEAD` (Linux and macOS), else the node fails as `golden_broken` or `check_unproven`; since
+event schema 28 `baseline_check` also holds the golden result.
 A Phase 2 vertical slice is also implemented (approval events: event schema 9): F1.6a adds the bounded
 loop to Shell nodes (ADR-0018), F2.10 adds the `human` node and local approval
 events (ADR-0017), F2.9 adds an opt-in JSONL run store with `runs list/show`, and
@@ -374,7 +374,8 @@ describes the workflow. For every feature, fix or docs change:
   `[F1.7-AC1]` in a vitest name, a `// roadmap:` comment in the e2e script) and list
   them in the criterion's `evidence`.
 - After work, update criterion status/evidence, feature status, `divergences` and
-  `tasks`; run `make roadmap` and `make check`; commit `docs/roadmap/STATUS.md`.
+  `tasks`; run `make roadmap` and `make check`; commit `docs/roadmap/STATUS.md`
+  and the public feed `docs/roadmap.json` (feature names and phase goals are public).
 - Reference the feature ID in commits and pull requests (`[F1.7] ...`).
 - Reusable prompts for planning, implementation, fixes, docs, reviews, new specs and
   re-audits live in `prompts/` (`prompts/README.md`).
