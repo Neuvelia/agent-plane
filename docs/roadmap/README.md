@@ -122,7 +122,8 @@ with an issue. Every deferral names its target (`deferred_to`).
 
 **Tag the test that proves a criterion**:
 
-- Go: a comment directly above the test function.
+- Go: a line comment directly above the test function. String literals and
+  bracketed vitest IDs in Go files do not count.
 
   ```go
   // roadmap: F1.7-AC1, F1.7-AC2

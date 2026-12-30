@@ -79,7 +79,7 @@ func (c *checker) checkEvidence(location string, items []string) {
 
 func containsTest(path, content, name string) bool {
 	if criterionIDPattern.MatchString(name) {
-		return contains(fileTags(content), name)
+		return contains(fileTags(path, content), name)
 	}
 	if strings.HasSuffix(path, ".go") {
 		return hasGoTest(path, content, name)
@@ -104,14 +104,17 @@ func (c *checker) checkTagged(ac *criterion) {
 		if !isTestFile(path) {
 			continue
 		}
-		if content, err := c.read(path); err == nil && contains(fileTags(content), ac.ID) {
+		if content, err := c.read(path); err == nil && contains(fileTags(path, content), ac.ID) {
 			return
 		}
 	}
 	c.out.errorf(ac.ID, "met, but no evidence test file carries the tag `roadmap: %s`", ac.ID)
 }
 
-func fileTags(content string) []string {
+func fileTags(path, content string) []string {
+	if strings.HasSuffix(path, ".go") {
+		return goCommentTags(content)
+	}
 	var tags []string
 	for _, match := range commentTagPattern.FindAllStringSubmatch(content, -1) {
 		tags = append(tags, tagIDPattern.FindAllString(match[1], -1)...)
@@ -135,7 +138,7 @@ func (c *checker) checkOrphanTags() {
 			c.out.errorf(rel, "cannot scan test file: %v", err)
 			continue
 		}
-		for _, tag := range fileTags(content) {
+		for _, tag := range fileTags(rel, content) {
 			if !c.criteria[tag] {
 				c.out.warnf(rel, "tag %s names no criterion in %s", tag, featuresPath)
 			}
