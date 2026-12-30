@@ -1412,6 +1412,7 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs::keptShellLog"
           - "cmd/tarmind/runs_artifacts_test.go::TestFreshBuiltServeReturnsAStoredArtifact"
+          - "internal/store/artifact_prefix_test.go::TestArtifactKeepsOnlyAPrefixWhenDeduplicationReleasesRoom"
           - "internal/api/artifacts_test.go::TestArtifactRouteServesExactBytesAsAPlainTextAttachment"
           - "internal/api/artifacts_test.go::TestArtifactRouteRequiresTheTokenAndTheHost"
           - "internal/api/artifacts_test.go::TestArtifactRouteRefusesUnannouncedMalformedAndSymlinkedArtifacts"
