@@ -155,6 +155,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 
 | ID | Name | Kind | Parent | Status | Note |
 | --- | --- | --- | --- | --- | --- |
+| [F3.5a](../../docs/features/F3.5a-check-output-artifacts.md) | Complete output of test command checks as artifacts | derived | F3.5 | done | Decided by the owner in #496 (D1 = A): a derived entry with an opt-in producer, spec first. ADR-0099 is proposed. |
 | [F1.4b](../../docs/features/F1.4b-test-command-loop-check.md) | Test command as a loop check | derived | F1.4 | done | ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044). AC10: exit 126 or 127 in the loop is check_broken (owner decision 2026-12-21 in F1.4c, ADR-0042 amendment 2026-12-30), no schema change. |
 | [F1.2b](../../docs/features/F1.2b-claude-code-adapter.md) | Adapter Claude Code | derived | F1.2 | in_progress | The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; live spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth. Static part of the spike on 2.1.358 (2026-12-29, no session): Detect accepts the real binary and no contradiction was found. |
 | [F1.2c](../../docs/features/F1.2c-gemini-cli-adapter.md) | Gemini CLI adapter | derived | F1.2 | in_progress | The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 0.74.1 (2026-12-29, no session): no run can succeed yet; the npm install needs node, -p needs a value, and an untrusted folder stops a headless run. Owner decisions pending (#262). |
@@ -209,7 +210,6 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 - **F3.3-Q13** (F3.3): What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3).
 - **F3.3-Q16** (F3.3): Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit).
-- **AUD-2026-12-21-Q3** (F1.5): The full Check Result output is deferred to F3.5, which is done without it: a new derived entry with a producer [recommended], or bounded evidence as the final contract (ADR-0013 amendment)? (#496)
 
 ## Open criteria
 
@@ -267,7 +267,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F0.6 | Detecting an interrupted run works through the optional store (F2.9/F3.2). | ADR-0027 |  |  |
 | F1.3 | A raw provider event is not attached as a debug payload; the memory limits concern progress, not Shell logs. | ADR-0011 |  |  |
 | F1.4 | A test command only as a Gate in a loop (test_command); a standalone Gate stays read-only (diff). | ADR-0042 |  |  |
-| F1.5 | scope means checked inputs; full output as an artifact is deferred; F3.5 (done) does not provide it, the new target awaits a decision. | ADR-0013 | #496 |  |
+| F1.5 | scope means checked inputs; the full output of a test_command check is only an opt-in artifact (--keep-check-output, F3.5a, ADR-0099), the Check Result itself stays bounded; other Gate kinds keep no full output. | ADR-0013 | #496 | F3.5a |
 | F2.3 | The value on an edge only with --record-values on. | ADR-0023 |  |  |
 | F2.9 | JSONL instead of SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) only when the decision goes solely to graph outputs (no kind of Gate compares a text value). | ADR-0043 |  |  |

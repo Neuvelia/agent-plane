@@ -32,24 +32,42 @@ func (l *lockedWriter) Write(p []byte) (int, error) {
 }
 
 // shellLogStore composes the run store's artifact writer (F3.5 T1) behind
-// runtime.ShellLogs for exactly one run: the writer and its per-run byte budget
-// are opened on the first stored byte and shared by every stream of the run.
+// runtime.ShellLogs for exactly one run. Shell logs and check output of the run
+// share one runArtifacts, so they share its per-run byte budget.
 type shellLogStore struct {
-	store    store.Store
-	warnings io.Writer
-	mu       sync.Mutex
-	writer   *store.Artifacts
+	artifacts *runArtifacts
+	warnings  io.Writer
+	what      string // names the lost output in a warning
 }
 
-// newShellLogStore returns the port for one run.
+// runArtifacts opens the artifact writer of one run on the first stored byte.
+type runArtifacts struct {
+	store  store.Store
+	mu     sync.Mutex
+	writer *store.Artifacts
+}
+
+// newShellLogStore returns the Shell log port for one run.
 func newShellLogStore(s store.Store, warnings io.Writer) *shellLogStore {
-	return &shellLogStore{store: s, warnings: warnings}
+	return &shellLogStore{artifacts: &runArtifacts{store: s}, warnings: warnings, what: "a Shell log"}
+}
+
+// configureArtifacts sets the artifact ports of one run that the flags ask for.
+// A nil writer means that the flag is off.
+func configureArtifacts(opts *runtime.Options, s store.Store, shellLogs, checkOutput io.Writer) {
+	artifacts := &runArtifacts{store: s}
+	if shellLogs != nil {
+		opts.ShellLogs = &shellLogStore{artifacts: artifacts, warnings: shellLogs, what: "a Shell log"}
+	}
+	if checkOutput != nil {
+		opts.CheckOutput = &shellLogStore{artifacts: artifacts, warnings: checkOutput, what: "a check output"}
+	}
 }
 
 // Begin opens one artifact stream of runID. A failure is warned about here,
 // because the event the runtime records carries only the fixed code.
 func (s *shellLogStore) Begin(runID events.RunID) (runtime.ShellLogStream, error) {
-	writer, err := s.open(runID)
+	writer, err := s.artifacts.open(runID)
 	if err != nil {
 		s.warn(runID, err)
 		return nil, err
@@ -57,7 +75,7 @@ func (s *shellLogStore) Begin(runID events.RunID) (runtime.ShellLogStream, error
 	return shellLogStream{stream: writer.Begin(), runID: runID, owner: s}, nil
 }
 
-func (s *shellLogStore) open(runID events.RunID) (*store.Artifacts, error) {
+func (s *runArtifacts) open(runID events.RunID) (*store.Artifacts, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.writer != nil {
@@ -71,9 +89,9 @@ func (s *shellLogStore) open(runID events.RunID) (*store.Artifacts, error) {
 	return writer, nil
 }
 
-// warn reports a lost Shell log on stderr; the node's result is unchanged (D4).
+// warn reports lost output on stderr; the node's result is unchanged (D4).
 func (s *shellLogStore) warn(runID events.RunID, err error) {
-	_, _ = fmt.Fprintf(s.warnings, "warning: a Shell log of run %s was not stored (write_failed): %v\n", runID, err)
+	_, _ = fmt.Fprintf(s.warnings, "warning: %s of run %s was not stored (write_failed): %v\n", s.what, runID, err)
 }
 
 type shellLogStream struct {
@@ -100,9 +118,9 @@ func announceKeepShellLogs(enabled bool, stderr io.Writer) {
 	}
 }
 
-// keepShellLogsWarnings returns stderr, which serve has made safe for
-// concurrent use, or nil when the flag is off.
-func keepShellLogsWarnings(enabled bool, stderr io.Writer) io.Writer {
+// artifactWarnings returns stderr, which the caller has made safe for
+// concurrent use, or nil when the flag of the artifacts is off.
+func artifactWarnings(enabled bool, stderr io.Writer) io.Writer {
 	if !enabled {
 		return nil
 	}
