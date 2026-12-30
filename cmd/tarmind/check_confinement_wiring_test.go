@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/confine"
@@ -25,9 +26,10 @@ import (
 // standIn is a machine with the whole profile and no localhost. Its starts run
 // the command as it is.
 type standIn struct {
-	probed   []string // the directory of each profile probe
-	roots    []string // the write root of each start
-	deadline []bool   // whether each start's context had a time limit
+	mu       sync.Mutex // independent nodes start their checks at once
+	probed   []string   // the directory of each profile probe
+	roots    []string   // the write root of each start
+	deadline []bool     // whether each start's context had a time limit
 }
 
 func useStandIn(t *testing.T) *standIn {
@@ -37,6 +39,8 @@ func useStandIn(t *testing.T) *standIn {
 	t.Cleanup(func() { checkHost = old })
 	checkHost = checkMachine{
 		profile: func(_ context.Context, _, directory string) error {
+			m.mu.Lock()
+			defer m.mu.Unlock()
 			m.probed = append(m.probed, directory)
 			return nil
 		},
@@ -45,6 +49,8 @@ func useStandIn(t *testing.T) *standIn {
 		localhost: func(context.Context) error { return errors.New("none") },
 		start: func(ctx context.Context, _ *exec.Cmd, limits confine.Limits) (gate.ConfinedStart, error) {
 			_, limited := ctx.Deadline()
+			m.mu.Lock()
+			defer m.mu.Unlock()
 			m.roots, m.deadline = append(m.roots, limits.Writes.Root), append(m.deadline, limited)
 			return unheld{}, nil
 		},
