@@ -945,6 +945,7 @@ features:
         evidence:
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
           - "internal/runtime/isolation_replaced_test.go::TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory"
+          - "internal/worktree/integrate_test.go::TestIntegrateRejectsBadInput"
       - id: F3.1-AC3
         text: "`runs worktrees` lists the worktrees and refs of runs with a state and a reason, and changes nothing unless `--remove` is given."
         status: met

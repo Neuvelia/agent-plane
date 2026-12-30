@@ -161,6 +161,26 @@ func TestIntegrateStartsFromBaseWhenTipIsAbsent(t *testing.T) {
 	}
 }
 
+func TestIntegrationSourceRequiresHostAbsolutePath(t *testing.T) {
+	commit := strings.Repeat("a", 40)
+	source := Source{Root: canonical(t, t.TempDir()), BaseSHA: commit}
+	tip := tipRef(t)
+	if err := validateIntegrateInput(source, tip, commit, ""); err != nil {
+		t.Fatalf("native absolute root %q: %v", source.Root, err)
+	}
+	invalid := []string{"", "rel", `C:repo`, `\repo`}
+	if filepath.Separator == '\\' {
+		invalid = append(invalid, "/repo")
+	} else {
+		invalid = append(invalid, `C:\repo`)
+	}
+	for _, root := range invalid {
+		source.Root = root
+		wantCode(t, validateIntegrateInput(source, tip, commit, ""), CodeInvalidInput)
+	}
+}
+
+// roadmap: F3.1-AC2
 func TestIntegrateRejectsBadInput(t *testing.T) {
 	f := newFixture(t)
 	u := unitFrom(t, f, nodeA, "one", func(d string) { writeFile(t, filepath.Join(d, "a.txt"), "x\n") })
