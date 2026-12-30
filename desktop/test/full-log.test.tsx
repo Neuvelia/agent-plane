@@ -177,6 +177,21 @@ describe('check output in the run inspector', () => {
     expect(q('[data-testid="full-log"]')).toBeNull()
   })
 
+  // A baseline that times out, is signalled or is cancelled records no baseline_check and no attempt.
+  it('[F3.5a-AC9] lists the output of a loop step whose check before attempt 1 gave no result', async () => {
+    const finished = events.find((e) => e.type === 'node_finished' && e.node_id === 'implement')!
+    const stopped = [
+      ...events.slice(0, events.findIndex((e) => e.type === 'attempt_started')),
+      { ...finished, sequence: 8, payload: { status: 'failed', diagnostic_codes: ['baseline_timeout'] } },
+      { ...events[events.length - 1]!, sequence: 9 },
+    ]
+    await openStoredRun({ events: stopped, artifacts: [output({})] })
+    await click('[data-testid="ri-step-implement"] > button')
+    await click('[data-testid="tab-log"]')
+    expect(q('[data-testid="ri-baseline"]')).toBeNull()
+    expect(q('[data-testid="check-output"]')!.textContent).toContain('Before attempt 1')
+  })
+
   it('[F3.5a-AC9] shows nothing for a loop step without stored check output', async () => {
     await openStoredRun({ artifacts: [artifact({ node_id: 'implement' })] })
     await click('[data-testid="ri-step-implement"] > button')
