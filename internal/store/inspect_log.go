@@ -151,7 +151,7 @@ func scanLines(ctx context.Context, rec *Record, reader *bufio.Reader) (finished
 		if p, ok := e.Payload.(events.RunFinishedPayload); ok {
 			finished = &FinishedFacts{DurationMS: p.DurationMS, FailureKind: clip(p.FailureKind), Reason: clip(p.Reason)}
 		}
-		rec.Summary.observe(e)
+		rec.Summary.observeRun(e)
 	}
 	return nil, ctx.Err()
 }

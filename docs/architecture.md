@@ -246,7 +246,8 @@ A run's durable state is exactly its append-only event log
   earlier schema stay readable; a newer schema is listed `unsupported` and never
   modified.
 - `<run>/summary.json` is a rebuildable snapshot written at the terminal event so
-  `List` does not parse every log. The log always wins.
+  `List` does not parse every log. The log always wins. It also holds
+  `accepted_tiers`, the tier that accepted each node of a loop with tiers (F1.6b).
 - `<run>/processes.jsonl` is the owned-process record (ADR-0083): which processes of
   the run may still be alive if the runner dies. It is never run state, is not
   exported, and is removed at the end of a run that left nothing behind. Every stored

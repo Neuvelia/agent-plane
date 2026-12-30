@@ -28,7 +28,10 @@ const (
 // computed from, which is how staleness is detected without reading the log.
 type snapshotRecord struct {
 	Summary
-	LogBytes int64 `json:"log_bytes"`
+	// AcceptedTiers is Summary.AcceptedTiers, which only the snapshot encodes.
+	// A snapshot written before the field has none and is read as such.
+	AcceptedTiers map[string]int `json:"accepted_tiers,omitempty"`
+	LogBytes      int64          `json:"log_bytes"`
 }
 
 // SnapshotWriteError reports that a run's summary snapshot could not be
@@ -97,17 +100,24 @@ func replaceSnapshot(fs fsOps, temp, target string, retry replaceRetry) error {
 }
 
 // writeSnapshotFile writes the snapshot to a uniquely named temporary file in
-// the run directory, syncs it, and renames it into place.
+// the run directory, syncs it, and renames it into place. A snapshot larger than
+// a reader accepts is not written: every listing would write it and sync it
+// again. Whatever summary.json is already there stays; it is trusted only while
+// its log_bytes equals the size of the log, as before.
 func writeSnapshotFile(fs fsOps, dir string, summary Summary, logBytes int64) error {
-	data, err := json.Marshal(snapshotRecord{Summary: summary, LogBytes: logBytes})
+	data, err := json.Marshal(snapshotRecord{Summary: summary, AcceptedTiers: summary.AcceptedTiers, LogBytes: logBytes})
 	if err != nil {
 		return &SnapshotWriteError{RunID: summary.RunID, Err: fmt.Errorf("encode: %w", err)}
+	}
+	data = append(data, '\n')
+	if len(data) > maxSnapshotBytes {
+		return nil
 	}
 	temp, err := snapshotTempPath(dir)
 	if err != nil {
 		return &SnapshotWriteError{RunID: summary.RunID, Err: err}
 	}
-	err = fs.WriteFileSync(temp, append(data, '\n'))
+	err = fs.WriteFileSync(temp, data)
 	if err == nil {
 		retry := replaceRetry{transient: transientReplaceError, sleep: time.Sleep}
 		err = replaceSnapshot(fs, temp, filepath.Join(dir, snapshotFile), retry)
@@ -162,6 +172,7 @@ func believeSnapshot(data []byte, runID string, logSize int64) (Summary, bool) {
 	if record.RunID != runID || !snapshotWorthy(record.Summary) {
 		return Summary{}, false
 	}
+	record.Summary.AcceptedTiers = record.AcceptedTiers
 	return record.Summary, true
 }
 
