@@ -18,8 +18,8 @@ const outputLogin = "sk-ant-fake-output-check-login"
 
 // answeringClaude is a stand-in CLI. The first word of a task picks its answer:
 // ECHO returns the key, ENCODE its Base64 form, WRITE writes a file and returns
-// the key, BOTH writes the key into a file and returns it, anything else returns "NEXT plan". It records each task it got under
-// that word.
+// the key, BOTH writes the key into a file and returns it, KEEP writes the key into a file and, as anything else, returns
+// "NEXT plan". It records each task it got under that word.
 func answeringClaude(t *testing.T, records string) string {
 	t.Helper()
 	script := fmt.Sprintf(`#!/bin/sh
@@ -36,6 +36,7 @@ case "$name" in
  ENCODE) said="key $(printf 'k=%%s' "$ANTHROPIC_API_KEY" | /usr/bin/base64)";;
  WRITE) /bin/mkdir -p out; echo clean >out/file; said="key $ANTHROPIC_API_KEY";;
  BOTH) /bin/mkdir -p out; printf '%%s' "$ANTHROPIC_API_KEY" >out/file; said="key $ANTHROPIC_API_KEY";;
+ KEEP) /bin/mkdir -p out; printf '%%s' "$ANTHROPIC_API_KEY" >out/file; said="NEXT plan";;
  *) said="NEXT plan";;
 esac
 printf '%%s\n' '{"type":"system","subtype":"init"}'
