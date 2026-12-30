@@ -173,7 +173,7 @@ type schemaRange struct{ min, max int }
 // inspectSummary reads one run from its trusted snapshot, else from its log.
 // listed is false for a run that is still being created.
 func (s Store) inspectSummary(ctx context.Context, runID string) (InspectedRun, schemaRange, bool) {
-	if summary, ok := s.plainSnapshot(runID); ok {
+	if summary, ok := s.trustedSnapshot(runID); ok {
 		return inspected(runID, summary), schemaRange{summary.MinSchema, summary.MaxSchema}, true
 	}
 	if s.parsed != nil {
