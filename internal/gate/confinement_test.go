@@ -28,12 +28,19 @@ type fakeConfiner struct {
 	hang   bool
 	roots  []string
 	closed int
+	// stuck makes Close fail, as for a directory it cannot remove.
+	stuck bool
+	// given sees the context of each Confine.
+	given  func(context.Context)
 	reader *os.File
 	writer *os.File
 }
 
-func (f *fakeConfiner) Confine(_ context.Context, command *exec.Cmd, root string) (ConfinedStart, error) {
+func (f *fakeConfiner) Confine(ctx context.Context, command *exec.Cmd, root string) (ConfinedStart, error) {
 	f.roots = append(f.roots, root)
+	if f.given != nil {
+		f.given(ctx)
+	}
 	if f.refuse != nil {
 		return nil, f.refuse
 	}
@@ -64,6 +71,9 @@ func (f *fakeConfiner) Close() error {
 	if f.reader != nil {
 		_ = f.reader.Close()
 		_ = f.writer.Close()
+	}
+	if f.stuck {
+		return errors.New("remove the scratch directory: unlinkat /tmp/tarmind-node-123/scratch: directory not empty")
 	}
 	return nil
 }
@@ -252,5 +262,60 @@ func TestConfinementKeyAcceptsOnlyItsValuesOnATestCommand(t *testing.T) {
 		if err := (Executor{}).ValidateNodeConfig("w", n); err == nil || !strings.Contains(err.Error(), "confinement") {
 			t.Errorf("%s: err = %v", kind, err)
 		}
+	}
+}
+
+// What is asked of the system before the start ends with the check's time limit
+// and with a cancel.
+//
+// roadmap: F3.9f-AC11
+func TestConfinerGetsTheContextOfTheCheck(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var limit time.Time
+	var after error
+	confiner := &fakeConfiner{refuse: errors.New("seen enough"), given: func(given context.Context) {
+		limit, _ = given.Deadline()
+		cancel()
+		after = given.Err()
+	}}
+	_, err := Executor{Confiner: confiner, TestBound: time.Hour}.testCommand(ctx, configOf(t, confinedNode(t, "pass")), rt.ExecutionObservation{LoopGate: true})
+	if err == nil || limit.IsZero() || time.Until(limit) > time.Hour {
+		t.Fatalf("time limit %v, err %v", limit, err)
+	}
+	if !errors.Is(after, context.Canceled) {
+		t.Errorf("after the cancel the confiner's context says %v", after)
+	}
+}
+
+// A private directory that stays is said in fixed words, never with its path and
+// never as output of the check.
+func TestDirectoryThatStaysIsNoEvidenceOfTheCheck(t *testing.T) {
+	var reasons []string
+	for range 2 {
+		confiner := &fakeConfiner{confined: true, localhost: true, stuck: true}
+		check, err := runTestCommand(t, Executor{Confiner: confiner}, confinedNode(t, "fail"), rt.ExecutionObservation{LoopGate: true})
+		if err == nil || check.Verdict != events.CheckRed || confiner.closed != 1 {
+			t.Fatalf("err %v, %+v, closed %d times", err, check, confiner.closed)
+		}
+		for _, e := range check.Evidence {
+			if output := string(e.Stdout) + string(e.Stderr); strings.Contains(output, "tarmind") {
+				t.Errorf("evidence holds %q", output)
+			}
+		}
+		reasons = append(reasons, check.Reason)
+	}
+	if reasons[0] != reasons[1] || !strings.HasSuffix(reasons[0], "localhost: private"+rt.CheckCleanupNote) || strings.Contains(reasons[0], "tarmind-node") {
+		t.Fatalf("reasons %q", reasons)
+	}
+}
+
+// A check without a verdict says it too, and keeps what its error is.
+func TestDirectoryThatStaysIsSaidWithoutAVerdictToo(t *testing.T) {
+	confiner := &fakeConfiner{stuck: true}
+	check, err := runTestCommand(t, Executor{Confiner: confiner}, confinedNode(t, "pass"), rt.ExecutionObservation{LoopGate: true})
+	requireUnconfined(t, check, err)
+	if !strings.HasSuffix(err.Error(), rt.CheckCleanupNote) || strings.Contains(err.Error(), "tarmind-node") {
+		t.Fatalf("err = %v", err)
 	}
 }

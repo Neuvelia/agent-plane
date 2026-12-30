@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os/exec"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -50,6 +49,8 @@ func (unconfinedError) DiagnosticCode() string { return rt.CodeConfinementFailed
 type limitedStart struct {
 	start  ConfinedStart
 	closed bool
+	// leftBehind says that Close could not remove the private directory.
+	leftBehind bool
 	// confined and err are Await's answer; awaited says there is one.
 	awaited, confined bool
 	err               error
@@ -109,28 +110,42 @@ func (l *limitedStart) failure() error {
 	return unconfinedError{"the confinement helper gave no answer"}
 }
 
-// inForce ends the reason of a check under limits with them. The text is the
-// same for every run of a check on one machine.
+// inForce ends the reason of a check under limits with them, and says, once
+// closed, that the private directory is still there.
 func (l *limitedStart) inForce() string {
 	if l.start == nil {
 		return ""
 	}
 	const limits = "; confinement: network, writes, credentials; localhost: "
-	const noLocalhost = limits + "unavailable"
+	localhost := "unavailable"
 	if l.start.Localhost() {
-		return limits + "private"
+		localhost = "private"
 	}
-	return noLocalhost
+	return limits + localhost + l.cleanupNote()
 }
 
-// close removes the temporary directory, once. One that cannot be removed does
-// not change what the command did, so it is told in the check's stderr.
-func (l *limitedStart) close(stderr io.Writer) {
+func (l *limitedStart) cleanupNote() string {
+	if l.leftBehind {
+		return rt.CheckCleanupNote
+	}
+	return ""
+}
+
+// noted adds to the error of a check that gave no verdict that the private
+// directory is still there. The error keeps what it wraps.
+func (l *limitedStart) noted(err error) error {
+	if !l.leftBehind {
+		return err
+	}
+	return fmt.Errorf("%w%s", err, l.cleanupNote())
+}
+
+// close removes the private directory, once. A failure changes no verdict. Its
+// text names a path that differs in every start, so only the fact is kept.
+func (l *limitedStart) close() {
 	if l.start == nil || l.closed {
 		return
 	}
 	l.closed = true
-	if err := l.start.Close(); err != nil {
-		_, _ = fmt.Fprintf(stderr, "tarmind: %v\n", err)
-	}
+	l.leftBehind = l.start.Close() != nil
 }

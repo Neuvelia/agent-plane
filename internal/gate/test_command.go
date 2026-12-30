@@ -181,52 +181,72 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 		capture = rt.NewCheckCapture
 	}
 	stdout, stderr := capture(), capture()
-	bound := e.TestBound
-	if bound <= 0 {
-		bound = testCommandBound
-	}
-	bounded, cancel := context.WithTimeout(ctx, bound)
+	bounded, cancel := context.WithTimeout(ctx, e.testBound())
 	defer cancel()
-	cmd := exec.Command(path, c.Args...)
-	cmd.Args[0] = c.Command
-	cmd.Dir = c.Cwd
-	cmd.Env = testEnvironment(c)
-	cmd.WaitDelay = time.Second
+	cmd := newTestCommand(path, c)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	limits, err := e.confine(bounded, cmd, c, o.CheckRoot)
 	if err != nil {
 		return p, err
 	}
-	defer limits.close(stderr)
+	defer limits.close()
+	exit, err := e.runTestProcess(ctx, bounded, cmd, limits)
+	limits.close() // before the reason ends: a failed removal is told there
+	if err != nil {
+		return p, limits.noted(err)
+	}
+	p = testResult(c, exit, stdout, stderr)
+	p.Reason += limits.inForce()
+	return p, nil
+}
+
+func (e Executor) testBound() time.Duration {
+	if e.TestBound <= 0 {
+		return testCommandBound
+	}
+	return e.TestBound
+}
+
+// newTestCommand is the configured command, not started.
+func newTestCommand(path string, c config) *exec.Cmd {
+	cmd := exec.Command(path, c.Args...)
+	cmd.Args[0] = c.Command
+	cmd.Dir = c.Cwd
+	cmd.Env = testEnvironment(c)
+	cmd.WaitDelay = time.Second
+	return cmd
+}
+
+// runTestProcess runs cmd to its end under bounded, the check's time limit
+// within ctx, and returns its exit status.
+func (e Executor) runTestProcess(ctx, bounded context.Context, cmd *exec.Cmd, limits *limitedStart) (int, error) {
 	own := e.ownership()
 	own.started = limits.await
 	waitErr, err := runOwned(bounded, cmd, own, "test command")
-	err = limits.startFailure(err)
-	limits.close(stderr) // before the evidence ends: a failed cleanup is told there
-	out, outOmitted := stdout.Finish()
-	errs, errOmitted := stderr.Finish()
-	if err != nil {
+	if err = limits.startFailure(err); err != nil {
 		if ctx.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded) {
-			return p, fmt.Errorf("test command exceeded %s: %w", bound, errors.Join(context.DeadlineExceeded, err))
+			return 0, fmt.Errorf("test command exceeded %s: %w", e.testBound(), errors.Join(context.DeadlineExceeded, err))
 		}
-		return p, err
+		return 0, err
 	}
 	if err := limits.failure(); err != nil {
-		return p, err
+		return 0, err
 	}
-	exit, err := testExit(waitErr)
-	if err != nil {
-		return p, err
-	}
-	p = events.GateCheckPayload{CheckID: c.CheckID, Kind: events.CheckKind(c.Kind), Verdict: "green",
+	return testExit(waitErr)
+}
+
+// testResult is the Check Result of a command that exited with exit.
+func testResult(c config, exit int, stdout, stderr *rt.CheckCapture) events.GateCheckPayload {
+	out, outOmitted := stdout.Finish()
+	errs, errOmitted := stderr.Finish()
+	p := events.GateCheckPayload{CheckID: c.CheckID, Kind: events.CheckKind(c.Kind), Verdict: "green",
 		Reason:   fmt.Sprintf("command exited 0; declared side_effects: %s", c.SideEffects),
 		Evidence: []events.GateEvidence{{Source: events.EvidenceSource(c.Kind), ExitCode: &exit, Stdout: out, Stderr: errs, StdoutOmitted: outOmitted, StderrOmitted: errOmitted}}}
 	if exit != 0 {
 		p.Verdict = "red"
 		p.Reason = fmt.Sprintf("command exited %d; declared side_effects: %s", exit, c.SideEffects)
 	}
-	p.Reason += limits.inForce()
-	return p, nil
+	return p
 }
 
 // testExit returns the exit status of a leader that exited by itself. A process
