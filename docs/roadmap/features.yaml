@@ -1040,6 +1040,7 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
+          - ".github/workflows/windows-store.yml"
       - id: F3.2-AC2
         text: "The state can be reconstructed from the events."
         status: met
@@ -1049,7 +1050,7 @@ features:
       - "A distributed event bus is not needed locally."
     decisions: ["ADR-0027"]
     divergences:
-      - text: "The author of PR #394 ran the store tests natively on Windows on a local machine on 2026-12-22 (according to their report; snapshot replacement with retries, closing handles, an injected fsync error; #324 group 3); TestListFiveThousandRunsMeetsTheBudget failed once with a transient sharing error and passed on retries. A Windows runner on GitHub has not yet run these fixes (the windows-x64 job is manual); a run in the CLI continues after a write error (amendment A1 in the spec)."
+      - text: "The author of PR #394 ran the store tests natively on Windows on a local machine on 2026-12-22 (according to their report; snapshot replacement with retries, closing handles, an injected fsync error; #324 group 3); TestListFiveThousandRunsMeetsTheBudget failed once with a transient sharing error and passed on retries. The store suite and CLI crash proofs passed on windows-latest (run 52798667448, 2df02ea7, 2026-12-30). A run in the CLI continues after a write error (amendment A1 in the spec)."
         adr: ADR-0027
     tasks: []
   - id: F3.3

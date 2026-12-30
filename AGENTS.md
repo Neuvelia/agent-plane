@@ -83,8 +83,8 @@ nodes, and supports Linux/macOS only; a real-Codex run passed once
 state exactly its JSONL event log: persist-before-deliver, durable creation, a run
 lock that separates `running` from `interrupted` (derived, no new event), a
 rebuildable `summary.json`, `store.json` and explicit `runs prune` retention.
-Implemented on Linux; the store tests were run natively on Windows by the author of PR #394 on a local
-machine on 2026-12-22 (one transient failure, passed on re-runs), not yet on a GitHub Windows runner with those fixes.
+Implemented on Linux. On 2026-12-30 the Windows store suite and two CLI crash tests passed
+on a GitHub runner (run 52798667448, F3.2). The full Windows job is separate.
 F3.3 (ADR-0070, event schema 21) continues an interrupted `--resumable` run with `runs resume` or
 `POST /runs/{id}/resume` (Linux and macOS): nodes recorded as succeeded are not run again and a node with uncertain side effects
 needs `--retry`. A SIGHUP interrupts a run started with `--resumable` (`run_interrupted`, event schema 25, ADR-0091) instead of
