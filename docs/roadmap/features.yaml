@@ -4011,7 +4011,7 @@ features:
         evidence:
           - "internal/proctree/proctree_windows_test.go::TestWindowsStartRaceKillsDescendants"
           - ".github/workflows/windows-timeouts.yml"
-        note: "The process-race job also requires the 200-iteration test under go test -race on Windows (Q2). Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). The Windows process timeouts workflow requires this on relevant pull requests."
+        note: "Windows process-race passed for all four packages in run 52838819290 at a4d16cf6. The job also requires the 200-iteration test under go test -race on Windows (Q2). Assignment race decided: CREATE_SUSPENDED, assign, resume (see the spec, Decisions). The test sets a 50 ms head start before the child is owned (beforeAdopt seam) and goes red when the suspended start is removed (checked locally: every iteration leaks the deaf descendant). The Windows process timeouts workflow requires this on relevant pull requests."
       - id: F3.4a-AC3
         text: "W3 idempotence: cancelling an already exited child gives cancelled, not an exit failure, and CLI exit 130."
         status: met

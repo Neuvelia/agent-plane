@@ -105,9 +105,10 @@ jobs:
           # Some Unix-only cases skip on Windows. Require the native proofs
           # in addition to a successful package exit, with no silent fallback.
           jq -se --args '
-            ($ARGS.positional - [.[] | select(.Action == "pass") | .Test]) == []
-          ' TestWindowsStartRaceKillsDescendants TestWindowsNestedJob \
-            TestExecuteCancellationKillsGrandchildOnWindows TestExecuteDeadlineKillsGrandchildOnWindows \
-            TestClassifyTellsACancelFromACompletedLeader \
-            TestWindowsCodexFakeCLINoProcessLeftAfterCancel TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded \
+            ($ARGS.positional - [.[] | select(.Action == "pass" and .Test != null)
+              | (.Package + ":" + .Test) | ltrimstr("github.com/Neuvelia/tarmind/internal/")]) == []
+          ' proctree:TestWindowsStartRaceKillsDescendants proctree:TestWindowsNestedJob \
+            shell:TestExecuteCancellationKillsGrandchildOnWindows shell:TestExecuteDeadlineKillsGrandchildOnWindows \
+            agent/cliproc:TestClassifyTellsACancelFromACompletedLeader \
+            agent/codex:TestWindowsCodexFakeCLINoProcessLeftAfterCancel agent/codex:TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded \
             < race.jsonl
