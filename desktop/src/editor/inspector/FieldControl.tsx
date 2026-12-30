@@ -43,7 +43,9 @@ function inputChoices(field: FieldDescriptor, inputs: Record<string, PortDef>, c
   return current && !names.includes(current) ? [...names, current] : names
 }
 
-export function FieldControl(p: FieldProps) {
+export function FieldControl(props: FieldProps) {
+  // The engine refuses an edit that would write or drop a secret binding, so none is offered (F3.8 requirement 27).
+  const p = props.field.item?.format === 'secret_name' ? { ...props, readOnly: true } : props
   const { t } = useI18n()
   const uid = useId()
   const f = p.field
