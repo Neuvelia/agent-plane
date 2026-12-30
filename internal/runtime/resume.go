@@ -141,7 +141,7 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 	if err := checkSameSource(prepared.isolation, r.recorded.Isolation); err != nil {
 		return run.Result{}, err
 	}
-	if err := prepared.policy.announce(r.options.Policy.Report); err != nil {
+	if err := prepared.announce(r.options); err != nil {
 		return run.Result{}, err
 	}
 	runCtx, cancelRun := runContext(ctx, limit, r.options.CancelHandle)

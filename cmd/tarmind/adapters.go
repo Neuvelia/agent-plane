@@ -29,7 +29,7 @@ func (e nodeExecutor) ExecuteNode(ctx context.Context, id string, n graph.NodeDe
 }
 func (e nodeExecutor) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
 	if n.Type == "gate" {
-		return (gate.Executor{Termination: e.policy, Launcher: gateLauncher{}, Recorder: e.record.nodes(store.ProcessGate)}).ExecuteNodeObserved(ctx, id, n, in, o)
+		return (gate.Executor{Termination: e.policy, Launcher: gateLauncher{}, Confiner: checkConfiner{}, Recorder: e.record.nodes(store.ProcessGate)}).ExecuteNodeObserved(ctx, id, n, in, o)
 	}
 	if n.Type == "agent" {
 		return e.agents.ExecuteNodeObserved(e.record.agent(ctx, id), id, n, in, o)

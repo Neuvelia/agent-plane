@@ -33,6 +33,20 @@ func (l *LoopDefinition) GoldenPatch() string {
 	return l.Baseline.GoldenPatch
 }
 
+// CheckConfinementRequired reports that the loop, which may be nil, asks for
+// its test_command Gate to be confined (F3.9f, ADR-0068).
+func (l *LoopDefinition) CheckConfinementRequired() bool {
+	return l != nil && l.Gate.Config["kind"] == gateKindTestCommand && l.Gate.Config[GateConfinementKey] == ConfinementRequired
+}
+
+// The key of a test_command Gate that asks for confinement, and its values. An
+// absent key means ConfinementNone.
+const (
+	GateConfinementKey  = "confinement"
+	ConfinementNone     = "none"
+	ConfinementRequired = "required"
+)
+
 // BaselineBindings returns the loop bindings a baseline can resolve: the
 // producer's own inputs. No candidate exists before attempt 1.
 func (l *LoopDefinition) BaselineBindings() []LoopBinding {
