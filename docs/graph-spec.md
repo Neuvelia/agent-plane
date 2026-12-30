@@ -677,6 +677,10 @@ version uses a `sha256-v0:` prefix so a future algorithm can be distinguished.
   itself, values nest at most 200 deep (counted through aliases), and aliases add
   at most 100,000 values (plus one per input byte) and about 8 MB of text. A
   document over a limit is a parse error that names the line (ADR-0001 amendments).
+- Equal keys of one mapping are errors. A file with more than 100 pairs of them,
+  counted at every use of a mapping through an alias, is refused with one error on
+  the line of the first repeated key.
+- `%TAG` directives are refused; tags are written in full.
 - `schema_version` is required, must be a YAML integer, and schemas 0 and 1
   are supported. Any other version is rejected with the unsupported-version
   error, which is also how an older build rejects a v1 graph.

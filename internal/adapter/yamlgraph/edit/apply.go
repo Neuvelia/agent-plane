@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/yamlguard"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -52,6 +53,9 @@ var tamper func(doc *yaml.Node)
 // it can: valid schema-v0 YAML without anchors, aliases or merge keys. The YAML
 // text can still be edited by hand in either case.
 func Inspect(src []byte) []string {
+	if yamlguard.CheckDirectives(src) != nil {
+		return []string{"parse_error"}
+	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(src, &doc); err != nil {
 		return []string{"parse_error"}
