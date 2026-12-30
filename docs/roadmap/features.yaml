@@ -1077,6 +1077,7 @@ features:
         text: "After a restart a run with three finished nodes does not execute them a second time."
         status: met
         evidence:
+          - "cmd/tarmind/resume_agent_isolation_unix_test.go::TestResumeRetriesOnlyTheUncertainIsolatedAgent"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
           - "internal/runtime/suspend_test.go::TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen"
           - "internal/runtime/suspend_test.go::TestHangupAfterTheLastSuccessLeavesTheEndToTheResume"
@@ -1088,6 +1089,7 @@ features:
         text: "An uncertain command with a side effect is not replayed automatically."
         status: met
         evidence:
+          - "cmd/tarmind/resume_agent_isolation_unix_test.go::TestResumeRetriesOnlyTheUncertainIsolatedAgent"
           - "cmd/tarmind/resume_cli_test.go::TestResumeRefusalsLeaveLogByteIdentical"
           - "cmd/tarmind/resume_api_test.go::TestResumeAPIMatchesCLIRefusals"
           - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
@@ -1136,7 +1138,7 @@ features:
       - text: "F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097, proposed)."
         adr: ADR-0097
         deferred_to: F3.3a
-      - text: "Resume is not checked with a real agent CLI: the evidence uses Shell nodes and stand-in CLIs, and resume with isolation through the command covers Shell units only."
+      - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
         adr: ADR-0070
     tasks: [207, 533]
     note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner questions F3.3-Q16 (recording per node), F3.3-Q13 and points 1 and 4 of Open points for T4b. Missing: Windows (F3.4a), control in the desktop, a trial with a real agent CLI."
