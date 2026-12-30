@@ -3,6 +3,7 @@ package worktree
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -147,7 +148,7 @@ func validateIntegrateInput(src Source, tipRef, unitCommit, recorded string) err
 	if err := validateRef(tipRef); err != nil || !strings.HasSuffix(tipRef, "/integrated") {
 		return fail(CodeInvalidInput, "tip ref must be a run's integrated ref", nil)
 	}
-	if !shaPattern.MatchString(unitCommit) || !shaPattern.MatchString(src.BaseSHA) || !strings.HasPrefix(src.Root, "/") {
+	if !shaPattern.MatchString(unitCommit) || !shaPattern.MatchString(src.BaseSHA) || !filepath.IsAbs(src.Root) {
 		return fail(CodeInvalidInput, "source or unit commit is invalid", nil)
 	}
 	if recorded != "" && !shaPattern.MatchString(recorded) {

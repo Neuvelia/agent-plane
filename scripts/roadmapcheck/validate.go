@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 )
@@ -59,11 +58,6 @@ func newChecker(root string, reg registry) *checker {
 		c.features[item.ID] = item
 	}
 	return c
-}
-
-func (c *checker) exists(rel string) bool {
-	_, err := os.Stat(filepath.Join(c.root, rel))
-	return err == nil
 }
 
 func (c *checker) checkRegistry(reg registry) {
