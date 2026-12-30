@@ -70,6 +70,8 @@ jobs:
             TestPreflightReadsTheUsersLineEndingsOnWindowsOnly \
             TestCheckGitVersion \
             TestPreflightAcceptsCleanRepoAndIgnoresUntracked \
+            TestPreflightChecksTheRecordedBaseBeforeDirtyStatus \
+            TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers \
             TestPreflightRejectsDirtyTrackedFiles \
             TestPreflightRejectsFilterDriverWithoutRunningIt \
             TestPreflightRejectsFilterDriverDefinedInIncludedConfig \

@@ -29,7 +29,7 @@ func PreflightGolden(ctx context.Context, directory, worktreeRoot string) (Sourc
 	if err != nil {
 		return Source{}, err
 	}
-	return preflight(ctx, root, worktreeRoot, "", rejectUnusableCheckout)
+	return preflight(ctx, root, worktreeRoot, "", rejectFilterDrivers)
 }
 
 func requireGoldenPlatform(goos string) error {
@@ -37,15 +37,6 @@ func requireGoldenPlatform(goos string) error {
 		return nil
 	}
 	return fail(CodePlatform, fmt.Sprintf("the temporary worktree of a golden patch requires Darwin or Linux, not %s", goos), nil)
-}
-
-// rejectUnusableCheckout refuses a source whose checkout would be incomplete or
-// would run commands.
-func rejectUnusableCheckout(ctx context.Context, root string) error {
-	if err := rejectSubmodules(ctx, root); err != nil {
-		return err
-	}
-	return rejectFilterDrivers(ctx, root)
 }
 
 // ApplyPatch applies the unified diff in the file patch to the files of a
