@@ -236,8 +236,7 @@ var baselineErrors = map[string]string{
 	events.CodeBaselineError:   "the check before attempt 1 gave no usable result",
 }
 
-// goldenFailures explains the failure kinds of a golden proof, which has no event
-// of its own.
+// goldenFailures explains the failure kinds of a golden proof.
 var goldenFailures = map[run.FailureKind]string{
 	run.FailureGoldenBroken:  "the golden patch could not be read or applied, so no attempt started",
 	run.FailureCheckUnproven: "the golden patch does not turn the check green, so no attempt started",
@@ -292,6 +291,23 @@ func (r *eventRenderer) checkEvidence(evidence []events.GateEvidence) error {
 // stopped the node, and the check's evidence.
 func (r *eventRenderer) baselineCheck(node string, p events.BaselineCheckPayload) error {
 	if _, err := fmt.Fprintf(r.stderr, "%s baseline %s\n", node, withReason(string(p.Classification), p.Reason)); err != nil {
+		return err
+	}
+	if p.Check != nil {
+		if err := r.checkEvidence(p.Check.Evidence); err != nil {
+			return err
+		}
+	}
+	return r.goldenResult(node, p.Golden)
+}
+
+// goldenResult prints what the golden proof of a red baseline showed; nothing
+// without one.
+func (r *eventRenderer) goldenResult(node string, p *events.GoldenResult) error {
+	if p == nil {
+		return nil
+	}
+	if _, err := fmt.Fprintf(r.stderr, "%s golden %s\n", node, withReason(string(p.Classification), p.Reason)); err != nil {
 		return err
 	}
 	if p.Check == nil {

@@ -126,7 +126,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `policy_evaluated`, `policy_violation` | 14 | F3.8, F3.9 / ADR-0029 (`policy_evaluated` emitted since F3.9a T4, once per node run before its first attempt, for graphs with a policy or secrets; `scope_root` may be a Windows drive path, ADR-0085; `policy_violation` emitted since F3.9a T6a, with the permission value `secrets` for a secret found in a workspace since T6b, ADR-0029 amendment, read from schema 24 only, ADR-0086) | none |
 | `executor_abandoned` | 15 | F3.4 / ADR-0044 | none |
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
-| `baseline_check` | 23 | F1.4c / ADR-0067 | none |
+| `baseline_check` | 23 (`golden`: 28) | F1.4c / ADR-0067 | none |
 | `run_interrupted` | 25 | F3.4 / ADR-0091 | none |
 
 Schema 15 also adds two things to existing types (ADR-0044):
@@ -248,8 +248,15 @@ rejects the type below schema 23, an unknown classification and an exit code tha
 contradicts it. A baseline that gave no classification (check timeout, signal,
 unusable result) emits no `baseline_check`; the node fails as `executor` with
 `E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR` in
-`node_finished.diagnostic_codes`. The golden proof of ADR-0067 has no field
-yet: a node it stops has a `red` `baseline_check` and its failure kind on `node_finished`.
+`node_finished.diagnostic_codes`.
+
+Schema 28 (ADR-0067 decision 6, F1.4c) adds the optional `golden` object to
+`baseline_check`, for a `red` baseline of a loop with `golden_patch`:
+`classification` (`green`, `check_unproven` or `golden_broken`), `exit_code`,
+`check` (the version-1 Check Result) and `reason`. `green` has a check and no
+reason; `golden_broken` has a reason and no check; `check_unproven` has a reason,
+and no check only when it could not start. A proof without an answer records no
+`golden`. A reader rejects `golden` below schema 28.
 
 Schema 24 (ADR-0086, F3.9a, #448 decisions 1 and 2 = A) widens `policy_violation`:
 the permission value `secrets` (added by F3.9a T6b inside schema 14 and moved here)

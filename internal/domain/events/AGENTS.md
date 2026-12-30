@@ -30,6 +30,7 @@ the CLI, local run store, loopback API and desktop client.
 | `run_interrupted`, its closed reason and the schema check (schema 25, ADR-0091) | `interrupted.go` |
 | `attempt_finished.duration_ms` (schema 26, ADR-0093) | `attemptduration.go` |
 | view fields of the workspace facts (schema 27, ADR-0077) | `workspaceview.go` |
+| `baseline_check.golden`, its closed classifications (schema 28, ADR-0067) | `goldenresult.go` |
 | Cancel/timeout facts, closed cause vocabulary, terminal `reason` (schema 13) | `cancel.go` |
 
 ## Preserve these contracts
@@ -40,7 +41,7 @@ the CLI, local run store, loopback API and desktop client.
   the distinction between `node_finished` after a start and
   `node_terminated` before one. The runtime owns state transitions and
   decides when to emit facts; this package owns their shape and collection.
-- New events use `SchemaVersion` 27 (`SchemaWorkspaceView`, ADR-0077). JSON readers accept schemas 1 through 27
+- New events use `SchemaVersion` 28 (`SchemaGoldenResult`, ADR-0067). JSON readers accept schemas 1 through 28
   with their actual historical payload shapes; in-memory zero is a builder
   convention, not a serialized schema. Keep strict type/payload matching,
   unknown payload-field rejection and the schema-4 legacy Gate payload distinct
