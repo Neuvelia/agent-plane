@@ -126,6 +126,10 @@ This needs a clean checkout and an empty `dist/`. The tag does not have to exist
 is one `tarmind-<version>-<os>-<arch>.tar.gz` for linux and darwin on amd64 and arm64, and
 `SHA256SUMS`. The second command checks and runs the archive of your own platform.
 
+Smoke checks all three lines of `tarmind version` against the tag and commit, including the UTC
+committer date. For a local build with `SOURCE_DATE_EPOCH` or outside the source Git checkout,
+pass the expected UTC date as a fourth argument in the form `2026-12-29T10:11:12Z`.
+
 The tool builds from the files of the commit: ignored files and local changes that Git was told to skip are
 not used.
 

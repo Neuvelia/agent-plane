@@ -5376,7 +5376,7 @@ features:
           - "scripts/versionstamp/main_test.go::TestSourceDateEpochReplacesTheCommitDate"
           - "scripts/versionstamp/main_test.go::TestChangedWorkTreeIsMarkedDirty"
           - "desktop/test/sidecar.test.ts::REL1-AC10"
-        note: "One item of #503 (requirement 2). make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
+        note: "One item of #503 (requirement 2). The CLI archive smoke test also compares the full stamp including the UTC committer date. make desktop-package stamps the sidecar this way; make build and a plain go build stamp nothing. The version still comes from desktop/package.json, not from a release tag. The advisory macOS job checks the version and commit lines of the packaged sidecar; it passed for #564 on 2026-12-29."
       - id: REL1-AC11
         text: "A release tag that is not v plus a semantic version without build metadata is refused before anything is built; a pre-release version is recognised as one."
         status: met
