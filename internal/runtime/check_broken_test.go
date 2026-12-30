@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 )
 
 // F1.4b, ADR-0042 amendment 2026-12-30: exit 126 or 127 of a test_command
@@ -154,6 +157,100 @@ func TestCheckThatCannotRunDoesNotEscalateTheTier(t *testing.T) {
 	requireBroken(t, result, "work", 127, "execution_error")
 	if len(l.cheap.calls) != 1 || len(l.strong.calls) != 0 {
 		t.Fatalf("cheap %d, strong %d; want one cheap attempt only", len(l.cheap.calls), len(l.strong.calls))
+	}
+}
+
+// grantedBrokenShell is a Shell loop that holds a secret and whose check in
+// dir exits 127.
+func grantedBrokenShell(dir string) *graph.Definition {
+	node := isolatedShell(dir, "true"+accept, 3)
+	delete(node.Config, "isolation")
+	node.Config["secret_env"] = map[string]any{"GH_TOKEN": "gh_token"}
+	d := feedTask(secretGraph(map[string]graph.NodeDefinition{"a": checked(node, dir, "exit 127")}), "a")
+	d.ID = "shell"
+	return d
+}
+
+func runGrantedBrokenShell(t *testing.T, policy graph.PolicyConfig) scanRun {
+	t.Helper()
+	requirePOSIXShell(t)
+	dir := t.TempDir()
+	d := grantedBrokenShell(dir)
+	d.Policy = policy
+	var sink []events.Event
+	options := deliveryOptions(tokenResolver{}, &sink)
+	options.WorkspaceScanner = &fakeScanner{report: leakReport("leak.txt")}
+	if policy != nil {
+		options.Policy = runtime.PolicyOptions{Prober: fakeFacts{permissions.Facts{GitEvidence: true}}, WorkTrees: everyWorkTree{}, Paths: absoluteRoots{}}
+	}
+	result, err := runtime.Run(context.Background(), d, map[string]graph.Value{"task": graph.NewStringValue("fix it")}, shellRunner{agents: compose(newLoopAdapter())}, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scanRun{result: result, events: sink}
+}
+
+// A broken check ends the loop, so the worker scans the workspace then and does
+// not wait for a retry that never comes.
+// roadmap: F1.4b-AC10
+func TestCheckThatCannotRunStillScansTheWorkspaceForSecrets(t *testing.T) {
+	got := runGrantedBrokenShell(t, nil)
+	checks := checksOf(got.events, "a", events.CheckSecretInWorkspace)
+	if len(checks) != 1 || checks[0].Verdict != events.CheckRed || checks[0].Reason != "secret_found_in_workspace" {
+		t.Fatalf("secret checks = %+v, want one red secret_found_in_workspace", checks)
+	}
+	got.requireWorkerAndCoordinatorAgree(t)
+	if node := nodeResult(got.result, "a"); node.State != run.NodeFailed || node.Failure.Kind != run.FailureCheckBroken {
+		t.Fatalf("node %+v, failure %+v; want check_broken", node, node.Failure)
+	}
+}
+
+// ADR-0042 amendment, clarification 4: a block by the execution policy wins.
+// roadmap: F1.4b-AC10
+func TestPolicyBlockWinsOverACheckThatCannotRun(t *testing.T) {
+	got := runGrantedBrokenShell(t, graph.PolicyConfig{"mode": "enforce", "defaults": map[string]any{"network": "on"}})
+	requireBlocked(t, got.result, got.events, "a", events.PolicyPermissionSecrets, events.PolicyReasonSecretInWorkspace)
+	if outcomes := attemptOutcomes(got.result); fmt.Sprint(outcomes) != "[execution_error]" {
+		t.Fatalf("attempt outcomes = %v", outcomes)
+	}
+	if text := got.result.Failure.Err.Error(); !strings.HasPrefix(text, "the execution policy blocked") {
+		t.Fatalf("failure text = %q, want the policy's", text)
+	}
+	got.requireWorkerAndCoordinatorAgree(t)
+}
+
+// cancelAfterCheck cancels the run once the embedded Gate has its verdict.
+type cancelAfterCheck struct {
+	shellRunner
+	cancel context.CancelFunc
+}
+
+func (c cancelAfterCheck) ExecuteNodeObserved(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+	values, evidence, err := c.shellRunner.ExecuteNodeObserved(ctx, id, n, in, o)
+	if n.Type == "gate" {
+		c.cancel()
+	}
+	return values, evidence, err
+}
+
+// ADR-0042 amendment, clarification 4: a cancellation of the run wins.
+// roadmap: F1.4b-AC10
+func TestCancellationWinsOverACheckThatCannotRun(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	a := newLoopAdapter()
+	executor := cancelAfterCheck{shellRunner: shellRunner{agents: compose(a)}, cancel: cancel}
+	result := runBaselined(t, ctx, agentChecked(t.TempDir(), "exit 127", 3), executor, loopOptions())
+	checks := eventsOf(result, events.GateCheck)
+	if len(checks) != 1 || *checks[0].Payload.(events.GateCheckPayload).Evidence[0].ExitCode != 127 {
+		t.Fatalf("gate checks = %+v, want the red exit 127 recorded", checks)
+	}
+	node := nodeResult(result, "work")
+	if result.State != run.RunCancelled || node.State != run.NodeCancelled || (node.Failure != nil && node.Failure.Kind == run.FailureCheckBroken) {
+		t.Fatalf("run %s, node %+v", result.State, node)
+	}
+	if outcomes := attemptOutcomes(result); fmt.Sprint(outcomes) != "[cancelled]" || len(a.calls) != 1 {
+		t.Fatalf("attempt outcomes = %v, producer starts %d", outcomes, len(a.calls))
 	}
 }
 
