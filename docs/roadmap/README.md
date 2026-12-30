@@ -43,7 +43,8 @@ Errors:
 - invalid schema, an unknown field, or a value outside a vocabulary;
 - a duplicate feature or criterion ID;
 - an unknown dependency, or a dependency cycle;
-- `done` while a criterion is `open` or has no evidence;
+- `done` or `diverged` while a criterion is `open` or has no evidence, or with
+  neither criteria nor feature evidence;
 - an evidence file or named test that does not exist;
 - a `met` criterion whose evidence test files carry no tag for it;
 - a divergence without `adr`, `issue` or `deferred_to`;

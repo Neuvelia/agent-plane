@@ -64,8 +64,9 @@ var publicStatus = map[string]string{
 }
 
 // buildFeed publishes the roadmap entries only, in registry order. Derived
-// entries are slices of a roadmap entry, whose status covers them; enablers and
-// future entries are not part of the roadmap and have no phase.
+// entries are slices of a roadmap entry and are not published, so an entry can
+// be done while one of its slices is open and the feed does not show it.
+// Enablers and future entries are not part of the roadmap and have no phase.
 func buildFeed(reg registry, phases phasesFile) (feed, error) {
 	ordered := slices.Clone(phases.Phases)
 	slices.SortFunc(ordered, func(a, b phase) int { return a.ID - b.ID })

@@ -50,15 +50,17 @@ goal, release label and exit status. `docs/roadmap.md` and the spec
      `spec_path` (a repository-relative path under `docs/features/`).
 
    Items are the registry entries of `kind: roadmap`. Derived entries are slices
-   of a roadmap entry, whose status covers them; enablers and future entries are
-   not part of the roadmap and have no phase. A phase's state therefore follows
-   from the items in the file and its exit status.
+   of a roadmap entry and are not published: a parent can be `done` while a
+   derived slice is still open (for example F3.4 and F3.4a), and the feed does
+   not show that. Enablers and future entries are not part of the roadmap and
+   have no phase. A phase's state therefore follows from the items in the file
+   and its exit status.
 
    `status` is the registry's own word: `not_started`, `in_progress`, `partial`,
    `done`, `diverged` (every criterion met, scope changed by an ADR) or
    `deferred`. The mapping is explicit, and a status without a public word is an
    error. Consumers must not show `partial`, `in_progress`, `not_started` or
-   `deferred` as implemented.
+   `deferred` as implemented, and must not present `diverged` as plain `done`.
 3. Phase state is derived, not typed:
    - `done`: the phase's `exit_status` is `met`, it has at least one P0 item and
      every P0 item is `done` or `diverged`;
@@ -67,8 +69,9 @@ goal, release label and exit status. `docs/roadmap.md` and the spec
    - `next`: the first phase after `now` that is not `done`; without a `now`
      phase, the first phase that is not `done`;
    - `later`: every other phase.
-4. The checker rejects: an unknown status value, a duplicate ID, a spec that
-   does not exist, an entry whose spec is not `docs/features/<id>-*.md` (a
+4. The checker rejects: an unknown status value, a duplicate ID, a `done` or
+   `diverged` entry with an open or unproven criterion (or with neither criteria
+   nor evidence), a spec that does not exist, an entry whose spec is not `docs/features/<id>-*.md` (a
    derived entry may use its parent's spec), a spec file in `docs/features/`
    (other than `README.md` and `_template.md`) whose ID is not in the registry,
    and a roadmap entry whose phase is not in `phases.yaml`. Errors name the file
@@ -162,7 +165,11 @@ body lists changed items (ID, old status, new status).
 3. **Open (owner's decision):** what shows as "Known limit" on the landing: a
    per-entry public note, a fixed platform statement (Windows), both or neither?
    Schema version 1 has no such field; an optional `public_note` can be added once
-   this is decided.
+   this is decided. The decision should also cover:
+   - Windows: F3.4 is published as `done` while its slice F3.4a (Windows
+     process-tree termination) is `in_progress` and not published;
+   - how to label `diverged`: for example F2.9 is titled "Local Run History +
+     SQLite" but the history is stored as JSONL (ADR-0027).
 
 ## Out of scope for this iteration
 

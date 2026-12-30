@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -146,6 +147,46 @@ func TestFeedRefusesARoadmapEntryWhosePhaseIsNotListed(t *testing.T) {
 	}
 }
 
+func TestDivergedRequiresEveryCriterionLikeDone(t *testing.T) {
+	cases := []struct {
+		name     string
+		features string
+		want     string
+	}{
+		{"open criterion", strings.Replace(validFeatures, "status: in_progress", "status: diverged", 1),
+			"error: F0.2: status diverged but F0.2-AC1 is open"},
+		{"neither criteria nor evidence", validFeatures + `  - {id: REL1, name: "Release", kind: enabler, status: diverged, priority: P1, owner_package: release}
+`, "error: REL1: status diverged needs acceptance criteria or feature evidence"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := fixture(t, tc.features, validPhases, taggedTest)
+			failed, out := runCheck(t, root, writeStatus)
+			if !failed || !strings.Contains(out, tc.want+"\n") {
+				t.Fatalf("want failure with %q, got failed=%v:\n%s", tc.want, failed, out)
+			}
+		})
+	}
+}
+
+// roadmap: REL2-AC1
+func TestFeedListsPhasesByIDWhateverTheirOrderInTheRegistry(t *testing.T) {
+	phases := phasesFile{Phases: []phase{{ID: 2}, {ID: 0, ExitStatus: criterionMet}, {ID: 1}}}
+	zero := 0
+	reg := registry{Features: []feature{{ID: "F0.1", Kind: kindRoadmap, Phase: &zero, Priority: "P0", Status: statusDone}}}
+	built, err := buildFeed(reg, phases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range built.Phases {
+		got = append(got, fmt.Sprintf("%d:%s", p.ID, p.State))
+	}
+	if want := "0:done 1:next 2:later"; strings.Join(got, " ") != want {
+		t.Fatalf("got %q, want %q", strings.Join(got, " "), want)
+	}
+}
+
 // phaseCase lists a phase's exit status and its items as "priority:status".
 type phaseCase struct {
 	exit  string
@@ -218,6 +259,8 @@ func TestRegistryRejectionsNameTheFileAndEntry(t *testing.T) {
 			"error: docs/roadmap/features.yaml:22 F0.2: spec docs/features/F0.1-schema.md" + mismatch},
 		{"spec outside docs/features", withSpec("docs/adr/0001-first-adr.md"), "",
 			"error: docs/roadmap/features.yaml:22 F0.2: spec docs/adr/0001-first-adr.md" + mismatch},
+		{"well named spec outside docs/features", withSpec("docs/adr/F0.2-x.md"), "docs/adr/F0.2-x.md",
+			"error: docs/roadmap/features.yaml:22 F0.2: spec docs/adr/F0.2-x.md" + mismatch},
 		{"spec file of an unregistered id", validFeatures, "docs/features/F9.9-ghost.md",
 			"error: docs/features/F9.9-ghost.md: spec id F9.9 is not in docs/roadmap/features.yaml"},
 		{"spec file without an id", validFeatures, "docs/features/notes.md",
