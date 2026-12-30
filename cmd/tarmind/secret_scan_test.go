@@ -75,3 +75,22 @@ func TestRunSecretEchoedIntoGraphOutputIsRedactedInCLIDocument(t *testing.T) {
 	}
 	testenv.AssertNoSecretText(t, "stdout", out, deliveryValue)
 }
+
+// roadmap: F3.8-AC1
+func TestRunMasksLowercasePercentEscapesInRecordedOutput(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh", "/usr/bin/sed")
+	const key = "FakeKey/Alpha1"
+	const encoded = "FakeKey%2fAlpha1"
+	t.Setenv(deliveryEnvName, key)
+	command := strings.Replace(declaredOutputGraph, `echo "token=$GH_TOKEN"`, `echo "token=$GH_TOKEN" | /usr/bin/sed "s|/|%2f|g"`, 1)
+	graph := strings.Replace(secretGraphText(command), "outputs: {}\n", "outputs:\n  out: {from: leaker.outputs.stdout}\n", 1)
+	store := t.TempDir()
+	exit, out, errout := cli(t, "run", writeGraph(t, graph), "--json", "--record-values", "--store-dir", store)
+	if exit != 0 || !strings.Contains(out, "token=") {
+		t.Fatalf("expected a successful run with an output, exit %d", exit)
+	}
+	testenv.AssertNoSecretText(t, "stdout", out, key, encoded)
+	testenv.AssertNoSecretText(t, "stderr", errout, key, encoded)
+	testenv.AssertNoSecretBytes(t, store, key, encoded)
+	assertStoreHoldsRun(t, store)
+}
