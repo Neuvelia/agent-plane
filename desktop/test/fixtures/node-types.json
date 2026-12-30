@@ -58,6 +58,16 @@
     }
    },
    {
+    "id": "agent.config.secret_env",
+    "key": "secret_env",
+    "kind": "map",
+    "item": {
+     "id": "agent.config.secret_name",
+     "kind": "string",
+     "format": "secret_name"
+    }
+   },
+   {
     "id": "agent.config.isolation",
     "key": "isolation",
     "kind": "enum",

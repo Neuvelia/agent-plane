@@ -157,6 +157,7 @@ F3.9b: [ADR-0094 - Landlock confines the writes of a Shell node](0094-landlock-c
 F3.1: [ADR-0095 - A command that lists and removes the worktrees and refs runs left](0095-cleanup-of-run-worktrees-and-refs.md) (proposed, #554; follows ADR-0076 decision 6).
 F3.9b: [ADR-0096 - `network: off` starts a Shell step in its own namespaces](0096-network-off-starts-a-shell-step-in-its-own-namespaces.md) (proposed 2026-12-29; amends ADR-0029).
 F3.3a: [ADR-0097 - Resume in the desktop app](0097-resume-in-the-desktop-app.md) (proposed; amends ADR-0070 on the desktop control).
+F3.8: [ADR-0099 - Secret references on Agent nodes](0099-secret-references-on-agent-nodes.md) (proposed 2026-12-30; amends ADR-0029 when accepted).
 REL1: [ADR-0098 - Linux desktop packages keep the Chromium sandbox](0098-linux-desktop-packages-and-chromium-sandbox.md) (proposed, #503).
 F3.5a: [ADR-0099 - Opt-in artifacts of the complete output of a test command check](0099-check-output-artifacts.md) (proposed, #496; amends ADR-0070).
 F3.7c: [ADR-0100 - Run export route and desktop save path](0100-run-export-route-and-desktop-save.md) (proposed).

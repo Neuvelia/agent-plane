@@ -45,22 +45,22 @@ func TestPlanSecretsGrantsSortedByVariable(t *testing.T) {
 	}
 }
 
-func TestPlanSecretsSkipsUnassignedAndNonShell(t *testing.T) {
+func TestPlanSecretsGrantsShellAndAgentNodesOnly(t *testing.T) {
 	definition := planDefinition(
-		map[string]string{"used": "env/U", "unused": "env/X"},
+		map[string]string{"used": "env/U", "login": "env/L", "unused": "env/X"},
 		map[string]NodeDefinition{
 			"sh":   planNode("shell", map[string]string{"TOKEN": "used"}),
-			"ag":   planNode("agent", map[string]string{"TOKEN": "unused"}),
+			"ag":   planNode("agent", map[string]string{"TOKEN": "login"}),
 			"gate": planNode("gate", map[string]string{"TOKEN": "unused"}),
 			"bare": planNode("shell", nil),
 		},
 	)
 	plan := PlanSecrets(definition)
-	if got := plan.NodeIDs(); !reflect.DeepEqual(got, []string{"sh"}) {
-		t.Errorf("NodeIDs = %v, want only the shell node", got)
+	if got := plan.NodeIDs(); !reflect.DeepEqual(got, []string{"ag", "sh"}) {
+		t.Errorf("NodeIDs = %v, want the agent and the shell node", got)
 	}
-	if got := plan.Assigned(); !reflect.DeepEqual(got, []string{"used"}) {
-		t.Errorf("Assigned = %v, want only the assigned secret", got)
+	if got := plan.Assigned(); !reflect.DeepEqual(got, []string{"login", "used"}) {
+		t.Errorf("Assigned = %v, want only the assigned secrets", got)
 	}
 }
 

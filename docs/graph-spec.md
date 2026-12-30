@@ -748,9 +748,14 @@ secrets:
   (empty, `=`, NUL or `TARMIND_ATTEMPT`), `E_SECRET_ENV_DUPLICATE`
   (case-insensitive), `E_SECRET_ENV_COLLISION` (the variable is also named by the
   node's `env`, `env_allowlist`, `input_env` or `environment_refs`, compared
-  case-insensitively), `E_SECRET_ENV_NODE_TYPE` (Gate, Human or a loop's embedded
-  Gate) and `E_SECRET_ENV_AGENT_UNSUPPORTED` (Agent nodes cannot take
-  `secret_env` until the Codex spike reports).
+  case-insensitively) and `E_SECRET_ENV_NODE_TYPE` (Gate, Human or a loop's embedded
+  Gate).
+- Shell and Agent nodes may have `secret_env` (ADR-0099). An Agent node's secret
+  can only be the login key of its own program, under a variable its adapter
+  accepts; no adapter accepts one yet. Which variables are accepted is not part
+  of graph validation: the run refuses any other before a secret is read
+  (`secret_delivery_unsupported`). In a loop with tiers each variable must be
+  accepted by at least one tier's adapter.
 - The editor does not change secrets: edit operations that would write or drop a
   `secret_env` binding are refused with `secrets_read_only` (ADR-0021 annotation).
   Declarations and bindings are edited as YAML text.
