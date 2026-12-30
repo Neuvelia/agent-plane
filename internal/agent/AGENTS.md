@@ -12,6 +12,7 @@ behavior.
 | Adapter identity, capabilities, typed input/output and optional progress | `contract.go` |
 | Explicit adapter lookup, detection, dispatch and graph output conversion | `executor.go` |
 | Agent node config, task source, workspace and output-port validation | `config.go` |
+| `secret_env` on an Agent node: variable names, which adapter accepts them and which granted values an attempt delivers (`SecretAdapter`, ADR-0099) | `secretenv.go` |
 | Typed failure categories and safe diagnostic codes | `errors.go` |
 | Reusable conformance fixture, deterministic mock and the CLI adapters' owned-child cleanup check | `adaptertest/contract.go`, `adaptertest/mock.go`, `adaptertest/ownedchild_unix.go` |
 | Installed Codex process, Git evidence and progress translation | `codex/` |
@@ -42,7 +43,9 @@ behavior.
   wrong types and unsupported output ports before calling the adapter.
   `allowed_paths`, `context_refs` and `environment_refs` are explicit
   references in the neutral contract. This package does not read referenced
-  files, resolve secrets, copy the parent environment or isolate writes.
+  files, resolve secrets, copy the parent environment or isolate writes. The
+  one value-bearing field is `SecretEnv`, filled from the runtime's grants and
+  reduced to what a `SecretAdapter` accepts; it is never serialized.
   `allowed_paths` is advisory; an opt-in F1.8 Gate can check Git-observed
   changes after execution, but that is not a sandbox or rollback.
 - The runtime owns run, node-run and attempt IDs. Pass correlation and a
