@@ -169,6 +169,9 @@ Cons:
   must be changed too, or validation refuses the graph.
 - A very short secret can match ordinary output and fail the node.
 - Codex users gain nothing yet.
+- A resume uses the value it reads. A value replaced since the first process is no longer masked or searched, and
+  the workspace search of the resumed process does not cover what an interrupted node run left (F3.3-Q15, spec
+  requirement 24).
 
 ## Compatibility and migration
 
