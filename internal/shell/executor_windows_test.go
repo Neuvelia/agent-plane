@@ -20,10 +20,22 @@ const (
 
 // roadmap: F3.4a-AC1
 func TestExecuteCancellationKillsGrandchildOnWindows(t *testing.T) {
-	dir := t.TempDir()
-	pidFile, ready := filepath.Join(dir, "grandchild.pid"), filepath.Join(dir, "ready")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	requireWindowsTreeStopped(ctx, t, cancel, context.Canceled)
+}
+
+// roadmap: F3.4a-AC9
+func TestExecuteDeadlineKillsGrandchildOnWindows(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	requireWindowsTreeStopped(ctx, t, func() { <-ctx.Done() }, context.DeadlineExceeded)
+}
+
+func requireWindowsTreeStopped(ctx context.Context, t *testing.T, stop func(), cause error) {
+	t.Helper()
+	dir := t.TempDir()
+	pidFile, ready := filepath.Join(dir, "grandchild.pid"), filepath.Join(dir, "ready")
 	done := make(chan error, 1)
 	go func() {
 		_, err := (Executor{}).Execute(ctx, "worker", helperNode("spawn-tree", pidFile, ready), nil)
@@ -42,6 +54,27 @@ func TestExecuteCancellationKillsGrandchildOnWindows(t *testing.T) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
+	grandchild := openGrandchild(t, pidFile)
+	if err := ctx.Err(); err != nil {
+		t.Fatalf("context ended before grandchild was ready: %v", err)
+	}
+	stop()
+	select {
+	case err := <-done:
+		var executionErr *ExecutionError
+		if !errors.As(err, &executionErr) || executionErr.Kind != FailureCanceled || !errors.Is(err, cause) {
+			t.Fatalf("execution error = %v, want cancellation caused by %v", err, cause)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("execute did not return after cancellation")
+	}
+	if event, err := syscall.WaitForSingleObject(grandchild, 1000); err != nil || event != syscall.WAIT_OBJECT_0 {
+		t.Fatalf("grandchild survived cancellation (wait=%d, err=%v)", event, err)
+	}
+}
+
+func openGrandchild(t *testing.T, pidFile string) syscall.Handle {
+	t.Helper()
 	data, err := os.ReadFile(pidFile)
 	if err != nil {
 		t.Fatal(err)
@@ -56,18 +89,10 @@ func TestExecuteCancellationKillsGrandchildOnWindows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenProcess(%d): %v", pid, err)
 	}
-	defer func() { _ = syscall.CloseHandle(grandchild) }()
-	cancel()
-	select {
-	case err := <-done:
-		var executionErr *ExecutionError
-		if !errors.As(err, &executionErr) || executionErr.Kind != FailureCanceled {
-			t.Fatalf("cancellation = %v", err)
+	t.Cleanup(func() {
+		if err := syscall.CloseHandle(grandchild); err != nil {
+			t.Errorf("close grandchild handle: %v", err)
 		}
-	case <-time.After(15 * time.Second):
-		t.Fatal("execute did not return after cancellation")
-	}
-	if ev, err := syscall.WaitForSingleObject(grandchild, 1000); err != nil || ev != syscall.WAIT_OBJECT_0 {
-		t.Fatalf("grandchild %d survived cancellation (wait=%d, err=%v)", pid, ev, err)
-	}
+	})
+	return grandchild
 }
