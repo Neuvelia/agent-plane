@@ -1037,6 +1037,7 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
+          - ".github/workflows/windows-store.yml"
       - id: F3.2-AC2
         text: "The state can be reconstructed from the events."
         status: met
