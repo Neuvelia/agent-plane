@@ -17,6 +17,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
@@ -475,7 +476,7 @@ func assertEnvironment(t *testing.T, path string) {
 
 func TestEnvironmentRefsAreValidated(t *testing.T) {
 	for _, refs := range [][]string{{"MISSING_TARMIND_VAR"}, {"INVALID-NAME"}, {"ALL=oops"}, {"HOME"}, {"GROK_HOME"}, {"GROK_CONFIG_DIR"}} {
-		if _, err := environment(refs); err == nil {
+		if _, err := environment(refs, secrets.Env{}); err == nil {
 			t.Fatalf("refs accepted %v", refs)
 		}
 	}

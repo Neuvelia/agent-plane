@@ -2,18 +2,19 @@ package opencode
 
 import (
 	"errors"
-	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // arguments is the exact argv of one invocation; the task never appears here.
 // The permission boundary is the private config file (config.go), not a flag.
 // Never add --dangerously-skip-permissions, --attach, --share, --port, the
 // `serve` subcommand, a positional message or an API key flag (the key travels
-// only through environment_refs), and never put task text here. The model is a
+// only through environment_refs or secret_env), and never put task text here. The model is a
 // validated PROVIDER/MODEL name (ValidateModel), so it cannot be read as a flag.
 // ASSUMED(spike): `opencode run` without a positional message reads the whole
 // prompt from stdin; `--format json` selects the JSON event stream; `--model`
@@ -43,8 +44,6 @@ func ValidateModel(model string) error {
 	return nil
 }
 
-var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
 // configPathVar names the variable that points the CLI at the private config
 // file the adapter writes.
 // ASSUMED(spike): OPENCODE_CONFIG names a config file merged above the global
@@ -61,8 +60,8 @@ var fixedEnvironment = []string{
 	"OPENCODE_DISABLE_LSP_DOWNLOAD=1",
 }
 
-// reservedPrefixes are owned by the adapter: environment_refs may not name any
-// variable starting with one. Every OPENCODE_* variable is reserved because
+// reservedPrefixes are owned by the adapter: neither environment_refs nor
+// secret_env may name any variable starting with one. Every OPENCODE_* variable is reserved because
 // several of them (OPENCODE_CONFIG, OPENCODE_CONFIG_DIR, OPENCODE_CONFIG_CONTENT,
 // OPENCODE_PERMISSION) replace or widen the private config; XDG_* would move the
 // CLI's global config and data directories out of the private HOME.
@@ -71,38 +70,25 @@ var reservedPrefixes = []string{"OPENCODE_", "XDG_"}
 // reservedEnvironment are reserved exact names.
 var reservedEnvironment = map[string]bool{"HOME": true}
 
-func reserved(name string) bool {
-	if reservedEnvironment[name] {
-		return true
-	}
-	for _, prefix := range reservedPrefixes {
-		if strings.HasPrefix(name, prefix) {
-			return true
-		}
-	}
-	return false
+// loginKeyPattern is the shape of a provider's API key variable, which depends
+// on the model: an upper-case provider name and the suffix _API_KEY. Variables
+// that move the CLI's configuration, its endpoint or what it loads do not end
+// so; a name the adapter owns is refused too.
+var loginKeyPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]*_API_KEY$`)
+
+// environment builds the caller-controlled child variables: environment_refs
+// and the granted secret_env values.
+func environment(refs []string, granted secrets.Env) ([]string, error) {
+	return cliproc.Environment{
+		Refs: refs, Secrets: granted, Reserved: reservedEnvironment, ReservedPrefixes: reservedPrefixes,
+		Owned: " (HOME, OPENCODE_* and XDG_* are owned by the adapter)",
+	}.Build(fail)
 }
 
-// environment resolves environment_refs, the only caller-controlled source of
-// child variables. The provider key (ADR-0057 D4) arrives here.
-func environment(refs []string) ([]string, error) {
-	env := make([]string, 0, len(refs)+len(fixedEnvironment)+2)
-	seen := map[string]bool{}
-	for _, name := range refs {
-		if !envName.MatchString(name) || reserved(name) {
-			return nil, fail("environment", "environment_refs must contain valid, non-reserved variable names (HOME, OPENCODE_* and XDG_* are owned by the adapter)", nil)
-		}
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		value, ok := os.LookupEnv(name)
-		if !ok || strings.ContainsRune(value, 0) {
-			return nil, fail("environment", "referenced environment variable is missing or invalid", nil)
-		}
-		env = append(env, name+"="+value)
-	}
-	return env, nil
+// reserved reports whether the adapter owns name.
+func reserved(name string) bool {
+	owned := func(prefix string) bool { return strings.HasPrefix(name, prefix) }
+	return reservedEnvironment[name] || slices.ContainsFunc(reservedPrefixes, owned)
 }
 
 // privateVars are the variables the adapter points into its private HOME.

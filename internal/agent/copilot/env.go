@@ -2,11 +2,10 @@ package copilot
 
 import (
 	"errors"
-	"os"
-	"regexp"
-	"strings"
+	"slices"
 
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // promptFromStdin is the fixed value of -p: it tells the CLI to read the prompt
@@ -42,10 +41,8 @@ func arguments() []string {
 	}
 }
 
-var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
 // reservedEnvironment names are owned by the adapter or would widen its
-// boundary; environment_refs may not name them.
+// boundary; neither environment_refs nor secret_env may name them.
 // ASSUMED(spike): COPILOT_ALLOW_ALL is the environment form of
 // --allow-all-tools, and COPILOT_HOME relocates the configuration directory;
 // either would undo the argv boundary or the private directory.
@@ -57,27 +54,31 @@ var reservedEnvironment = map[string]bool{
 	"COPILOT_ALLOW_ALL": true,
 }
 
-// environment resolves environment_refs, the only caller-controlled source of
-// child variables. The token (COPILOT_GITHUB_TOKEN or GH_TOKEN, D2) arrives
-// only this way.
-func environment(refs []string) ([]string, error) {
-	env := make([]string, 0, len(refs)+3)
-	seen := map[string]bool{}
-	for _, name := range refs {
-		if !envName.MatchString(name) || reservedEnvironment[name] {
-			return nil, fail("environment", "environment_refs must contain valid, non-reserved variable names", nil)
-		}
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		value, ok := os.LookupEnv(name)
-		if !ok || strings.ContainsRune(value, 0) {
-			return nil, fail("environment", "referenced environment variable is missing or invalid", nil)
-		}
-		env = append(env, name+"="+value)
+// tokenName and fallbackTokenName are the variables the CLI reads its token
+// from (ADR-0056 D2).
+const (
+	tokenName         = "COPILOT_GITHUB_TOKEN"
+	fallbackTokenName = "GH_TOKEN"
+)
+
+// environment builds the caller-controlled child variables: environment_refs
+// and the granted secret_env values. The token arrives only this way.
+func environment(refs []string, granted secrets.Env) ([]string, error) {
+	if err := oneToken(refs, granted.Names()); err != nil {
+		return nil, err
 	}
-	return env, nil
+	return cliproc.Environment{Refs: refs, Secrets: granted, Reserved: reservedEnvironment}.Build(fail)
+}
+
+// oneToken refuses, for a node with a token from secret_env, naming both token
+// variables: which one the CLI would use is its own precedence and not visible
+// in the graph (ADR-0099). environment_refs alone keep their meaning.
+func oneToken(refs, secretNames []string) error {
+	names := slices.Concat(refs, secretNames)
+	if len(secretNames) == 0 || !slices.Contains(names, tokenName) || !slices.Contains(names, fallbackTokenName) {
+		return nil
+	}
+	return fail("environment", "environment_refs and secret_env together name both "+tokenName+" and "+fallbackTokenName+"; name exactly one token", nil)
 }
 
 // privateVars are the variables the adapter points into its private HOME.

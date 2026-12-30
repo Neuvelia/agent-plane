@@ -55,6 +55,12 @@ type Adapter struct {
 // ID returns the logical adapter identifier used by graphs and the CLI.
 func (Adapter) ID() agent.AdapterID { return adapterID }
 
+// AcceptsSecret reports whether secret_env may set variable (ADR-0099): a
+// provider API key name that the adapter does not own.
+func (Adapter) AcceptsSecret(variable string) bool {
+	return loginKeyPattern.MatchString(variable) && !reserved(variable)
+}
+
 // Error retains a cause for programmatic inspection but prints only a safe message.
 type Error struct {
 	Code, Message string
@@ -177,7 +183,7 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
-	env, err := environment(in.EnvironmentRefs)
+	env, err := environment(in.EnvironmentRefs, in.SecretEnv)
 	if err != nil {
 		return inv, err
 	}
@@ -244,3 +250,4 @@ func processFailure(ctx context.Context, stream *progress, err error) error {
 
 var _ agent.AgentAdapter = Adapter{}
 var _ agent.NormalizedProgressAdapter = Adapter{}
+var _ agent.SecretAdapter = Adapter{}
