@@ -117,3 +117,17 @@ func TestEnvFormatAgreesWithCount(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvSelectKeepsOnlyAcceptedBindings(t *testing.T) {
+	env := NewEnv([]Binding{
+		{Variable: "B_KEY", Secret: "b", Value: NewValue("fake-b")},
+		{Variable: "A_KEY", Secret: "a", Value: NewValue("fake-a")},
+	})
+	got := env.Select(func(variable string) bool { return variable == "B_KEY" })
+	if !reflect.DeepEqual(got.Environ(), []string{"B_KEY=fake-b"}) {
+		t.Fatalf("selected = %v", got.Names())
+	}
+	if len(env.Names()) != 2 || len(env.Select(func(string) bool { return false }).Names()) != 0 {
+		t.Fatal("Select must not change the source, and may select nothing")
+	}
+}

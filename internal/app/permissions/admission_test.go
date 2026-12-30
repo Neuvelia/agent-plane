@@ -140,3 +140,23 @@ func TestAdmitRefusesASecretWhoseWorkspaceCannotBeScanned(t *testing.T) {
 		})
 	}
 }
+
+// An Agent's secret follows the same rules as a Shell step's; the report lists
+// it by name and the remedy names the Agent's own directory key.
+//
+// roadmap: F3.8-AC5
+func TestAdmitTreatsAnAgentSecretLikeAShellSecret(t *testing.T) {
+	const document = "schema_version: 0\nid: s\ninputs: {}\nsecrets: {tok: {secret_ref: env/TOK}}\npolicy: {defaults: {network: on}}\nnodes:\n" +
+		"  holder: {type: agent, config: {adapter: claude, workspace: /w, task: t, secret_env: {ANTHROPIC_API_KEY: tok}}}\nedges: []\noutputs: {}\n"
+	report, err := BuildForRunner(parse(t, document), graph.PolicyModeEnforce, Machine{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(report.Nodes[0].Secrets, []string{"tok"}) {
+		t.Fatalf("secrets = %v", report.Nodes[0].Secrets)
+	}
+	admission := Admit(report)
+	if len(admission.Faults) == 0 || !admission.Denied["holder"] || !strings.Contains(admission.Faults[0].Suggestion, "with its workspace at the root") {
+		t.Fatalf("admission = %+v", admission)
+	}
+}

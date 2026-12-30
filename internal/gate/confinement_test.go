@@ -27,6 +27,7 @@ type fakeConfiner struct {
 	// hang makes Await return only when the started process ends.
 	hang   bool
 	roots  []string
+	asked  []Limits
 	closed int
 	// stuck makes Close fail, as for a directory it cannot remove.
 	stuck bool
@@ -36,8 +37,8 @@ type fakeConfiner struct {
 	writer *os.File
 }
 
-func (f *fakeConfiner) Confine(ctx context.Context, command *exec.Cmd, root string) (ConfinedStart, error) {
-	f.roots = append(f.roots, root)
+func (f *fakeConfiner) Confine(ctx context.Context, command *exec.Cmd, limits Limits) (ConfinedStart, error) {
+	f.roots, f.asked = append(f.roots, limits.Cwd), append(f.asked, limits)
 	if f.given != nil {
 		f.given(ctx)
 	}
@@ -228,8 +229,8 @@ type signalling struct {
 	awaiting chan struct{}
 }
 
-func (s *signalling) Confine(ctx context.Context, command *exec.Cmd, root string) (ConfinedStart, error) {
-	_, err := s.fakeConfiner.Confine(ctx, command, root)
+func (s *signalling) Confine(ctx context.Context, command *exec.Cmd, limits Limits) (ConfinedStart, error) {
+	_, err := s.fakeConfiner.Confine(ctx, command, limits)
 	return s, err
 }
 func (s *signalling) Await() (bool, error) {

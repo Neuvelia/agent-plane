@@ -80,6 +80,17 @@ func (e Env) Pick(variables map[string]string) []string {
 	return entries
 }
 
+// Select returns the bindings whose variable keep accepts, as a new Env.
+func (e Env) Select(keep func(variable string) bool) Env {
+	var kept []Binding
+	for _, b := range e.bindings {
+		if keep(b.Variable) {
+			kept = append(kept, b)
+		}
+	}
+	return NewEnv(kept)
+}
+
 // Format implements fmt.Formatter so that no verb prints a value.
 func (e Env) Format(f fmt.State, _ rune) {
 	noun := "variables"

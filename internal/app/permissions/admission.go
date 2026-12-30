@@ -85,7 +85,7 @@ func nodeFaults(node NodeReport) []Fault {
 		faults = append(faults, Fault{
 			Code: CodeUnenforceable, Node: node.ID, Path: secretEnvPath(node.ID),
 			Message:    fmt.Sprintf("node %q holds a secret and its workspace cannot be checked for it", node.ID),
-			Suggestion: "on Linux or macOS, run the node with its cwd at the root of a Git work tree that has a commit, no submodules and no unresolved merge; a loop step in a clean repository without submodules can use isolation: worktree instead; or use audit mode, which records the gap and does not block. A Git that does not answer in time gives the same finding",
+			Suggestion: "on Linux or macOS, run the node with its " + directoryKey(node.Type) + " at the root of a Git work tree that has a commit, no submodules and no unresolved merge; a loop step in a clean repository without submodules can use isolation: worktree instead; or use audit mode, which records the gap and does not block. A Git that does not answer in time gives the same finding",
 		})
 	}
 	if len(node.Secrets) > 0 && !networkDeclared {
@@ -96,6 +96,14 @@ func nodeFaults(node NodeReport) []Fault {
 		})
 	}
 	return faults
+}
+
+// directoryKey is the config key of the directory a node works in.
+func directoryKey(nodeType string) string {
+	if nodeType == nodeTypeAgent {
+		return "workspace"
+	}
+	return "cwd"
 }
 
 func secretEnvPath(nodeID string) string { return "nodes." + nodeID + ".config.secret_env" }
@@ -126,9 +134,9 @@ func remedy(nodeType, permission string) string {
 	}
 	switch permission {
 	case events.PolicyPermissionPathsWrite:
-		return "limiting where a Shell step writes needs Linux with Landlock (kernel 6.2 or newer), patterns that name folders (ending in / or /**, and ./ for the whole cwd), no isolation: worktree and no test_command check on the step; otherwise " + audit
+		return "limiting where a Shell step writes needs Linux with Landlock (kernel 6.2 or newer), patterns that name folders (ending in / or /**, and ./ for the whole cwd) and no isolation: worktree; otherwise " + audit
 	case events.PolicyPermissionNetwork:
-		return "taking the network from a Shell step needs Linux that lets an ordinary user create user and network namespaces, and no test_command check on the step; otherwise " + audit
+		return "taking the network from a Shell step needs Linux that lets an ordinary user create user and network namespaces; otherwise " + audit
 	}
 	return "this runner cannot check which programs a step starts; use a runner that can, or " + audit
 }

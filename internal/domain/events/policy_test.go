@@ -2,7 +2,6 @@ package events
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -337,24 +336,6 @@ func TestPolicyScopeRootAcceptsWindowsDrivePaths(t *testing.T) {
 	for _, root := range refused {
 		if _, err := json.Marshal(event(root)); err == nil {
 			t.Errorf("%q was accepted", root)
-		}
-	}
-}
-
-// ADR-0085 decision 4: this check stops an isolated node on Windows before it
-// starts, until ADR-0082 is implemented.
-func TestWorkspacePathsStillRequireAPosixRoot(t *testing.T) {
-	const posix, windows = "/cache/wt", `C:\cache\wt`
-	prepared := WorkspacePreparedPayload{BaseSHA: strings.Repeat("a", 40), Mode: WorkspaceModeWorktree, Path: posix, SourceRoot: posix}
-	released := WorkspaceReleasedPayload{Action: WorkspaceRemoved, Reason: ReleaseIntegrated, Path: posix}
-	if err := errors.Join(prepared.Validate(), released.Validate()); err != nil {
-		t.Fatal(err)
-	}
-	windowsPath, windowsSource := prepared, prepared
-	windowsPath.Path, windowsSource.SourceRoot, released.Path = windows, windows, windows
-	for name, payload := range map[string]interface{ Validate() error }{"path": windowsPath, "source_root": windowsSource, "released": released} {
-		if payload.Validate() == nil {
-			t.Errorf("%s: a Windows path was accepted", name)
 		}
 	}
 }

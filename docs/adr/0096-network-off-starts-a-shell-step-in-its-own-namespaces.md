@@ -43,7 +43,9 @@ the word must not cover a gap.
    enforce mode refuses the run at preflight. A namespace that can no longer be made at the start of a node ends it
    `policy_blocked` with `enforcement_unavailable` under `network`; the command never runs with the network.
 8. **A `test_command` Gate.** A node whose loop has one is `unenforceable` for `network: off`, because nothing takes the
-   network from the Gate's command (F3.9f). Isolated (`isolation: worktree`) and looping nodes are held.
+   network from the Gate's command (F3.9f). Isolated (`isolation: worktree`) and looping nodes are held. Changed by
+   F3.9f T4: the Gate runs without the network too, so this no longer refuses the node (ADR-0068, amendment
+   2026-12-30, item 3).
 9. **The working directory.** A directory the user cannot enter is a start failure, as in audit mode. The runner asks
    with its effective IDs before the confined start, since inside its namespace the helper could enter it. The same
    holds for a node confined for `paths.write` (ADR-0094).

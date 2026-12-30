@@ -23,6 +23,7 @@ spec before changing an IPC or API boundary.
 | Whether a stream the engine ended with `error` is lost or finished (`resume_stopped`, F3.3a) | `streamEnd.cjs` |
 | "Default max concurrency" (F2.5i): `execution.json`, the logical-core bound, the `--max-concurrency` argument and the save through the restart gate | `execution.cjs` |
 | Stored artifact read for the renderer (`ap:readArtifact`, F3.5): ids validated, own `Range`, 1 MiB cap | `artifacts.cjs` |
+| Run export to a file (`ap:exportRun`, F3.7c, ADR-0100): ids validated, the native save dialog, atomic 0600 write, run store refused | `runExport.cjs` |
 | Which agent program paths count as absolute (Go's rule, also on Windows) | `absolutePath.cjs` |
 | `agents.json` load/validate/save and the engine's adapter table (`adapters --json`) (F2.14) | `agents.cjs` |
 | Provider catalogue names stripped when the table read fails (F2.14, pinned by a Go test) | `knownProviderEnv.json` |
@@ -123,6 +124,13 @@ spec before changing an IPC or API boundary.
   sends and returns it as text with `{state, status, truncated}`. It takes no
   path, header or range from the renderer; the content route stays off the
   generic allowlist.
+- Run export (F3.7c, ADR-0100) goes through `ap:exportRun(runId, format)`,
+  never `ap:request`: main checks the run id (allowlist `ID`, at most 128
+  characters) and `json|csv`, reads `GET /runs/{id}/export` with its own token,
+  then opens the save dialog (default name `run-<runId>.<format>`) and writes
+  the engine's bytes through a temporary file (0600) and a rename, refusing a
+  target inside the run store by directory identity. The renderer passes no
+  path and gets back only the file's base name, or a message without a path.
 - Agent adapters (F2.14, ADR-0060, ADR-0062). `agents.json` in user data is
   `{"version":1,"adapters":{"<id>":{"path","model","env"}}}`: `path` absolute
   (Go's rule), no NUL, at most 4096 characters; `model` only on a row with an

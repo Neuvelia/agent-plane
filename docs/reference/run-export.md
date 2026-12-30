@@ -32,6 +32,16 @@ on stderr.
 On platforms without advisory file locks a live run reads as interrupted, so the running refusal is best effort
 there.
 
+## API route
+
+`GET /runs/{id}/export?format=json|csv` on the loopback API of `serve` (F3.7c, ADR-0100, proposed) answers the
+same bytes as the command for the same stored run, with `Content-Type` `application/json` or
+`text/csv; charset=utf-8`, `Content-Disposition: attachment`, `nosniff` and `no-store`. It needs the bearer token,
+takes no path and writes nothing. Refusals use the error envelope: 400 `bad_request` (any query but one `format`
+of `json` or `csv`), 404 `not_found` (unknown or unreadable run), 422 `unsupported_schema`, 409 `run_running`
+(running or starting), 500 `internal`, 503 `unavailable` (a server without an exporter). The command's warnings
+on stderr are not repeated. The desktop's "Export…" button in the run inspector uses this route.
+
 ## Versioning
 
 `export_schema_version` is `1`. It is independent of the event schema and is the only version a consumer needs

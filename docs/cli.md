@@ -140,7 +140,8 @@ starts, fails the run before any event when it is unset or empty, passes the val
 environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
 changed files of a granted node records whether the value was written into their names or content; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
-every transformation. Agent nodes cannot be granted secrets yet. See `docs/features/F3.8-secrets-references.md`.
+every transformation. No Agent adapter accepts a secret yet: a run that assigns one to an Agent node fails before it
+starts. See `docs/features/F3.8-secrets-references.md`.
 
 `--record-values` (off by default, on `run` and `serve`) adds one
 `value_recorded` event per supplied graph input and per accepted output port
@@ -269,7 +270,8 @@ not a SIGTERM.
 - `runs list` lists the stored runs, newest first. If a given `--store-dir` does not exist or is empty text, it warns on
   stderr (also with `--json`); the list is empty and the exit code stays 0.
 - `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
-  refused. See [F3.7](features/F3.7-export.md).
+  refused. `serve` offers the same bytes at `GET /runs/{id}/export?format=json|csv`, and the desktop run inspector
+  saves them with "Export…". See [F3.7](features/F3.7-export.md) and [F3.7c](features/F3.7c-run-export-api-and-desktop.md).
 - `diagnostics` writes one JSON report to attach to an issue (F3.11, ADR-0076): the engine and Go version, OS, the
   capability report, the self-check result, the health of the run store and its last 20 runs (ID, status, timings, graph
   version hash, failure kind and reason). It is built from an allowlist: no repository or graph names, paths, file or
@@ -413,8 +415,11 @@ See [the example graph](examples/scoped-retry.yaml),
 ## Test command as a loop check (F1.4b)
 
 A loop's embedded Gate with `kind: test_command` runs a command and is green on
-exit 0. It runs as your user, held to fixed limits only with `confinement: required`
-([graph spec](graph-spec.md)), in the workspace the node wrote, so a node that
+exit 0. Any other exit is red and the loop corrects it, except 126 and 127: the
+command, interpreter or a file it runs is missing or cannot be executed, so the
+node fails at once as `check_broken` (run exit 4). It runs as your user, held to
+fixed limits only with `confinement: required` ([graph spec](graph-spec.md)), in
+the workspace the node wrote, so a node that
 may edit the tests or the check script can change what is checked. To limit this,
 keep the check program (and, if possible, the tests) outside the node's workspace
 and name them by absolute path, or put a Human node after the loop and review the

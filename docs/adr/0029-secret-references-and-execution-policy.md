@@ -2,6 +2,7 @@
 
 **Status:** accepted (owner, 2026-11-26); the F3.9 execution-policy part is accepted as the design and is not implemented yet
 **Date:** 2026-11-17
+**Amended by:** ADR-0099 (proposed 2026-12-30): `secret_env` on Agent nodes
 **Features:** F3.8 (`docs/features/F3.8-secrets-references.md`), F3.9 (`docs/features/F3.9-execution-policy-v0.md`)
 
 ## Context
@@ -220,6 +221,7 @@ node, so the run has to apply them to every command it starts from the graph for
 
 **Not covered.** `paths.write` and `network` of the Gate's process, and what it starts itself (F3.9f, ADR-0068).
 *Replaced in part by the amendment 2026-12-27 for `paths.write` of an isolated Agent node.*
+*For a Shell node's enforced `paths.write` and `network: off` the Gate's process is held by F3.9f T4.*
 
 ## Amendment 2026-12-26: the forms of a redacted value
 

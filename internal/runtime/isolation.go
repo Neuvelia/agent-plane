@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -329,8 +330,8 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 	}
 	prepared := events.WorkspacePreparedPayload{BaseSHA: m.isolation.source.BaseSHA, Mode: events.WorkspaceModeWorktree, Path: handle.Path(), SourceRoot: m.isolation.source.Root}
 	view.describe(&prepared)
-	if err := prepared.Validate(); err != nil {
-		// A handle the trace cannot describe is unusable; give it back.
+	if err := validatePreparedWorkspace(prepared); err != nil {
+		// Give the unusable handle back before any attempt can start.
 		if removeErr := m.removeBounded(ctx, handle); removeErr != nil {
 			err = errors.Join(err, removeErr)
 		}
@@ -338,6 +339,18 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 	}
 	m.worktrees[id] = &isolatedWorkspace{handle: handle, path: handle.Path(), base: view.commit, view: m.isolation.ephemeral(id)}
 	m.appendEvent(events.Event{Type: events.WorkspacePrepared, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, Payload: prepared})
+	return nil
+}
+
+// Reading drive paths in a trace does not enable Windows execution. Keep
+// the previous preparation boundary until F3.1 W-T3 and W-T4 are complete.
+func validatePreparedWorkspace(prepared events.WorkspacePreparedPayload) error {
+	if err := prepared.Validate(); err != nil {
+		return err
+	}
+	if !strings.HasPrefix(prepared.Path, "/") || !strings.HasPrefix(prepared.SourceRoot, "/") {
+		return errors.New("worktree isolation on Windows is not supported yet")
+	}
 	return nil
 }
 
