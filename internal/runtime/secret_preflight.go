@@ -130,7 +130,7 @@ func secretDeliveryFault(id, nodeType string, grant graph.SecretGrant) secretFau
 			variable = "variable " + grant.Variable
 		}
 		fault.message = fmt.Sprintf("node %q is assigned secret %q as %s, which no registered adapter of this node accepts", id, grant.Secret, variable)
-		fault.suggestion = "remove secret_env from this node; only the login variable of the node's own agent program can be assigned, and not every adapter accepts one"
+		fault.suggestion = "register the node's agent program for this run (for example --adapter claude --claude-bin ABSOLUTE_PATH) if it accepts this variable, or remove secret_env from this node; only the login variable of the node's own agent program can be assigned, and not every adapter accepts one"
 	}
 	return fault
 }

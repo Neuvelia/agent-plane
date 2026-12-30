@@ -752,10 +752,13 @@ secrets:
   Gate).
 - Shell and Agent nodes may have `secret_env` (ADR-0099). An Agent node's secret
   can only be the login key of its own program, under a variable its adapter
-  accepts; no adapter accepts one yet. Which variables are accepted is not part
-  of graph validation: the run refuses any other before a secret is read
+  accepts: `claude` accepts `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, and
+  no other adapter accepts one yet. Which variables are accepted is not part of
+  graph validation: the run refuses any other before a secret is read
   (`secret_delivery_unsupported`). In a loop with tiers each variable must be
-  accepted by at least one tier's adapter.
+  accepted by at least one tier's adapter, and an attempt gets only those of its
+  own adapter. The value reaches only the environment of that node's CLI
+  process.
 - The editor does not change secrets: edit operations that would write or drop a
   `secret_env` binding are refused with `secrets_read_only` (ADR-0021 annotation).
   Declarations and bindings are edited as YAML text.

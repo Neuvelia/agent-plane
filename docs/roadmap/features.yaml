@@ -1532,6 +1532,10 @@ features:
       - id: F3.8-AC4
         text: "Only the CLI process of the assigned Agent node gets the value, under the mapped name; argv, stdin, probes, siblings and the loop's Gate do not."
         status: open
+        evidence:
+          - "cmd/tarmind/agent_secret_delivery_unix_test.go::TestOnlyTheAssignedAgentProcessGetsItsSecret"
+          - "internal/agent/secretenv_test.go::TestAgentInputHoldsOnlyTheAcceptedSecret"
+          - "internal/agent/claudecode/secretenv_test.go::TestSecretEnvAPIKeyKeepsTheAPIKeyInvocation"
       - id: F3.8-AC5
         text: "A variable that no registered adapter of the node accepts, and so any secret on a Codex node, stops the run before a secret is read. In a loop with tiers one accepting tier is enough."
         status: met
@@ -1543,10 +1547,16 @@ features:
           - "internal/agent/secretenv_test.go::TestExecutorAcceptsSecretOnlyForTheNodesRegisteredAdapter"
       - id: F3.8-AC6
         text: "The Claude login rules (one login name, the empty-token and project-settings guard) hold for a value from secret_env."
-        status: open
+        status: met
+        evidence:
+          - "internal/agent/claudecode/secretenv_test.go::TestSecretEnvAccountTokenSelectsAccountTokenMode"
+          - "internal/agent/claudecode/secretenv_test.go::TestSecretEnvKeepsTheLoginRules"
+          - "internal/agent/claudecode/secretenv_test.go::TestEmptyTokenGuardReadsTheDeliveredValue"
       - id: F3.8-AC7
         text: "No form of an Agent's secret is in events, the store, the export, CLI output or API responses when the agent repeats it in progress, outputs, errors or files."
         status: open
+        evidence:
+          - "cmd/tarmind/agent_secret_delivery_unix_test.go::TestAnAgentThatRepeatsItsKeyIsMasked"
       - id: F3.8-AC8
         text: "A secret an Agent wrote into a changed file is recorded in audit mode and blocks the node in enforce mode, in a shared workspace and in a worktree."
         status: open
@@ -1562,7 +1572,7 @@ features:
     divergences:
       - text: "Only the env provider and Shell nodes; keychain and Agent secret_env deferred."
         adr: ADR-0029
-      - text: "Agent secret_env is in progress (F3.8-AC4 and F3.8-AC6 to F3.8-AC10 open); the Codex adapter waits for its spike."
+      - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3, AC5 and AC6 are met, and AC4 and AC7 stay open with partial evidence); only the Claude adapter accepts a secret, and the Codex adapter waits for its spike."
         adr: ADR-0099
     tasks: []
   - id: F3.9

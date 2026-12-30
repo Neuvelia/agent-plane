@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 )
 
 // projectSettingsDir and projectSettingsFiles are the workspace-controlled
@@ -22,22 +24,23 @@ const guardLiftedBy = "; this account-token mode guard (ADR-0081) is lifted once
 // (ADR-0081, option A) for account-token mode, which runs without --bare:
 // it refuses an empty token and a workspace with project settings before the
 // CLI starts. API-key mode is unchanged.
-func accountTokenGuard(mode authMode, workspace string) error {
+func accountTokenGuard(mode authMode, env []string, workspace string) error {
 	if mode != accountTokenMode {
 		return nil
 	}
-	if err := requireAccountToken(); err != nil {
+	if err := requireAccountToken(env); err != nil {
 		return err
 	}
 	return refuseProjectSettings(workspace)
 }
 
-// requireAccountToken refuses an account token that is set but empty or only
-// whitespace: the CLI could then fall back to another credential source, such
-// as the keychain (ADR-0081 guard). The message names the variable only.
-// A missing variable is left to environment, which reports it as today.
-func requireAccountToken() error {
-	value, ok := os.LookupEnv(accountTokenName)
+// requireAccountToken refuses an account token that is delivered to the CLI
+// but empty or only whitespace, whether environment_refs or secret_env named
+// it: the CLI could then fall back to another credential source, such as the
+// keychain (ADR-0081 guard). The message names the variable only. A missing
+// variable is left to environment, which reports it as today.
+func requireAccountToken(env []string) error {
+	value, ok := cliproc.Value(env, accountTokenName)
 	if ok && strings.TrimSpace(value) == "" {
 		return fail("environment", accountTokenName+" is set but empty; set it to the token from `claude setup-token`", nil)
 	}
