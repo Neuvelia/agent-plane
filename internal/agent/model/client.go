@@ -51,13 +51,7 @@ func (c Call) Format(f fmt.State, _ rune) { _, _ = f.Write([]byte("Call(" + c.En
 // error that holds paths. Only *CallError and *ReplyError follow a request.
 func (c Client) Complete(ctx context.Context, call Call) (Completion, error) {
 	c = c.withDefaults()
-	if !validModelName(call.Model) || !validKey(call.Key.Reveal()) {
-		return Completion{}, &CallError{Class: ClassConfig}
-	}
-	if err := checkHost(call); err != nil {
-		return Completion{}, err
-	}
-	to, err := c.permit(ctx, call)
+	to, err := c.checkEndpoint(ctx, call)
 	if err != nil {
 		return Completion{}, err
 	}
@@ -70,6 +64,25 @@ func (c Client) Complete(ctx context.Context, call Call) (Completion, error) {
 		return Completion{}, err
 	}
 	return parseResponse(response)
+}
+
+// Preflight validates this call's endpoint and egress consent without reading
+// the workspace or dialing the provider. Supply the same key and secrets as for
+// Complete so the host is scanned before DNS. Complete repeats the check because
+// a later lookup may return different addresses (F1.6b FR 15).
+func (c Client) Preflight(ctx context.Context, call Call) error {
+	_, err := c.withDefaults().checkEndpoint(ctx, call)
+	return err
+}
+
+func (c Client) checkEndpoint(ctx context.Context, call Call) (target, error) {
+	if !validModelName(call.Model) || !validKey(call.Key.Reveal()) {
+		return target{}, &CallError{Class: ClassConfig}
+	}
+	if err := checkHost(call); err != nil {
+		return target{}, err
+	}
+	return c.permit(ctx, call)
 }
 
 func (c Client) withDefaults() Client {
