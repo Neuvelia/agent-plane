@@ -4435,6 +4435,7 @@ features:
         status: open
         evidence:
           - "internal/agent/model/response_test.go::TestUsageIsOnlyWhatTheProviderReturned"
+          - "internal/agent/model/adapter_usage_test.go::TestAdapterKeepsOnlyReportedUsage"
       - id: F1.6b-AC7
         text: "A URL with credentials, the API key, the prompt and file contents do not appear in events or summary.json."
         status: open

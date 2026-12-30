@@ -33,6 +33,7 @@ func (a adapter) Detect(ctx context.Context) (agent.CapabilityReport, error) {
 	return agent.CapabilityReport{
 		Available: true, DisplayName: string(a.ID()) + " (" + a.endpoint.Name() + ")",
 		Workspace: new(true), CorrectionFeedback: new(true), Cancellation: new(true), Streaming: new(false),
+		UsageReporting: new(true),
 	}, nil
 }
 
@@ -45,17 +46,21 @@ func (a adapter) Execute(ctx context.Context, input agent.AgentExecutionInput) (
 	completion, err := a.client.Complete(ctx, Call{
 		Endpoint: a.endpoint, Model: a.model, Key: a.key, Egress: a.egress, Secrets: a.secrets, Input: input,
 	})
+	// An unusable response can still be billed. Keep the provider facts even
+	// when no changes can be published.
+	output := agent.AgentExecutionOutput{Usage: completion.Usage}
 	if err != nil {
-		return agent.AgentExecutionOutput{}, err
+		return output, err
 	}
 	if ctx.Err() != nil {
-		return agent.AgentExecutionOutput{}, callError(ctx, ClassCanceled)
+		return output, callError(ctx, ClassCanceled)
 	}
 	result, err := Apply(input.Workspace, input.AllowedPaths, completion.Reply)
 	if err != nil {
-		return agent.AgentExecutionOutput{}, editFailure(err)
+		return output, editFailure(err)
 	}
-	return agent.AgentExecutionOutput{ChangedFiles: reportedFiles(result)}, nil
+	output.ChangedFiles = reportedFiles(result)
+	return output, nil
 }
 
 // A temporary file that could not be removed is also an observable write.
