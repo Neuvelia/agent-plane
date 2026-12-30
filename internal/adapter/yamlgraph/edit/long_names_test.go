@@ -93,3 +93,75 @@ func TestBlankLinesFollowARenamedPath(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
+
+// A sequence under a renamed key keeps its blank lines, and of two elements
+// written with one path the later one counts.
+//
+// roadmap: F2.1-AC3
+func TestBlankLinesAtSequenceBoundariesAndRepeatedPaths(t *testing.T) {
+	got := string(restoreBlankLines([]byte("a:\n  - 1\n\n  - 2\n"), []byte("b:\n  - 1\n  - 2\n"), [][2]string{{"a", "b"}}))
+	if want := "b:\n  - 1\n\n  - 2\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	same := "x: 0\n\"a.b\": 1\na:\n  b: 2\n"
+	got = string(restoreBlankLines([]byte("x: 0\n\"a.b\": 1\na:\n\n  b: 2\n"), []byte(same), nil))
+	if want := "x: 0\n\"a.b\": 1\na:\n\n  b: 2\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// A refused operation says a long name shortened.
+//
+// roadmap: F0.2-AC6
+func TestRefusedOperationsShortenLongNames(t *testing.T) {
+	long := strings.Repeat("n", 5*graph.MaxNodeIDLength)
+	cut := `"` + strings.Repeat("n", 64) + `..."`
+	src := oneNodeGraph("work")
+	for _, op := range []Op{
+		{Op: OpRemoveGraphInput, ID: long},
+		{Op: OpRemoveNode, ID: long},
+		{Op: OpRemoveEdge, From: long + ".outputs.a", To: "work.inputs.b"},
+	} {
+		e := applyErr(t, src, op)
+		if strings.Contains(e.Message+e.Suggestion, strings.Repeat("n", graph.MaxNodeIDLength+1)) || !strings.Contains(e.Message, strings.Repeat("n", 64)+"...") {
+			t.Errorf("%s: %.300q", op.Op, e.Message)
+		}
+	}
+	result, err := Apply([]byte(src), []Op{{Op: OpListConnections, To: long + ".inputs.a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := result.Results[0].Query.Message, "node "+cut+" does not exist"; got != want {
+		t.Errorf("query message = %.300q, want %q", got, want)
+	}
+}
+
+// A node with an ID over the limit is offered in no connection list.
+//
+// roadmap: F0.2-AC6
+func TestConnectionListsLeaveOutANodeIDOverTheLimit(t *testing.T) {
+	long := strings.Repeat("n", graph.MaxNodeIDLength+1)
+	node := func(id string) string {
+		return "  " + id + ":\n    type: shell\n    config: {command: \"true\"}\n    inputs: {in: {type: string}}\n    outputs: {out: {type: string}}\n"
+	}
+	src := "schema_version: 0\nid: g\ninputs: {}\nnodes:\n" + node("a") + node("b") + node(long) + "edges: []\noutputs: {}\n"
+	for name, c := range map[string]struct {
+		op   Op
+		want string
+	}{
+		"targets": {Op{Op: OpListConnections, From: "a.outputs.out"}, "a.inputs.in b.inputs.in"},
+		"sources": {Op{Op: OpListConnections, To: "a.inputs.in"}, "a.outputs.out b.outputs.out"},
+	} {
+		result, err := Apply([]byte(src), []Op{c.op})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var refs []string
+		for _, o := range result.Results[0].Query.Options {
+			refs = append(refs, o.Ref)
+		}
+		if got := strings.Join(refs, " "); got != c.want {
+			t.Errorf("%s = %.300s, want %s", name, got, c.want)
+		}
+	}
+}
