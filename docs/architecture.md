@@ -399,7 +399,9 @@ instead of failing on an unknown field.
     repositories with the same name apart.
   - Collection is best effort and bounded at 2 seconds before `run_started`.
 - **Gate check kind `test_command` (F1.4b, ADR-0042).** Valid only in a loop.
-  Graph validation and the Gate executor both refuse it standalone.
+  Graph validation and the Gate executor both refuse it standalone. Exit 126 or
+  127 after an attempt fails the node as `check_broken` with no further attempt
+  (ADR-0042, amendment 2026-12-30).
 - **`executor_abandoned` (F3.4).** Emitted when an executor ignored a typed
   cancellation past the abandon bound. It precedes the node's terminal event.
   Schema 17 (ADR-0061) allows every cancel reason; schema 15 allowed only the
@@ -409,7 +411,9 @@ instead of failing on an unknown field.
   redaction flag, optional `write_failed`), never content. Readers reject it
   below 18. The Shell producer behind `--keep-shell-logs` on `run` and `serve` (T3) emits it per
   Shell attempt and stream after the final redactor flush and before the node's
-  terminal event; the producer is the envelope as on `log_chunk`.
+  terminal event; the producer is the envelope as on `log_chunk`. A
+  `test_command` check behind `--keep-check-output` emits it with type
+  `test_output` (F3.5a, ADR-0099).
 - **`run_started.max_concurrency` (#209 slice B, schema 19, ADR-0064).** The
   effective per-run bound on concurrently running nodes: the `run` or `serve`
   `--max-concurrency` flag, or a lower value from `POST /runs`. Readers reject

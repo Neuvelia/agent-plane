@@ -71,10 +71,11 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, runID, ar
 	http.ServeContent(w, r, "", time.Time{}, io.NewSectionReader(f, 0, recorded.SizeBytes))
 }
 
-// artifactContentType never follows the recorded media type: a log is plain
-// UTF-8 text and anything else is opaque bytes, so no body is ever HTML.
+// artifactContentType never follows the recorded media type: a log and test
+// output are plain UTF-8 text and anything else is opaque bytes, so no body is
+// ever HTML.
 func artifactContentType(t events.ArtifactType) string {
-	if t == events.ArtifactLog {
+	if t == events.ArtifactLog || t == events.ArtifactTestOutput {
 		return "text/plain; charset=utf-8"
 	}
 	return "application/octet-stream"

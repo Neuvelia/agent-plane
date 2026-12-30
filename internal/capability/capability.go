@@ -58,10 +58,17 @@ const (
 	// ReasonFoundOnPath means an adapter has no configured binary, but its command
 	// name was found on PATH. The path itself is never reported.
 	ReasonFoundOnPath = "found_on_path"
+	// The check_confinement row (F3.9f requirement 12): the element of the
+	// profile this machine lacks, and, on an available row, that a confined
+	// check gets no localhost of its own.
+	ReasonNoWriteLimit         = "no_write_limit"
+	ReasonNoNetworkLimit       = "no_network_limit"
+	ReasonNoCredentialLimit    = "no_credential_limit"
+	ReasonLocalhostUnavailable = "localhost_unavailable"
 )
 
 // Reasons lists every reason code, for tests and clients.
-var Reasons = []string{ReasonNone, ReasonNoBinaryConfigured, ReasonNotExecutable, ReasonProbeFailed, ReasonProbeTimeout, ReasonOutputTooLarge, ReasonUnrecognizedVersion, ReasonMissingRequiredFlags, ReasonPlatformNotSupported, ReasonDeveloperToolsMissing, ReasonFoundOnPath}
+var Reasons = []string{ReasonNone, ReasonNoBinaryConfigured, ReasonNotExecutable, ReasonProbeFailed, ReasonProbeTimeout, ReasonOutputTooLarge, ReasonUnrecognizedVersion, ReasonMissingRequiredFlags, ReasonPlatformNotSupported, ReasonDeveloperToolsMissing, ReasonFoundOnPath, ReasonNoWriteLimit, ReasonNoNetworkLimit, ReasonNoCredentialLimit, ReasonLocalhostUnavailable}
 
 type Engine struct {
 	Version string `json:"version"`
@@ -144,6 +151,9 @@ type Detector struct {
 	// LookPath finds a command on PATH without executing it. Default:
 	// exec.LookPath, which stats candidates and checks the execute permission.
 	LookPath func(string) (string, error)
+	// CheckConfinement asks what the run preflight asks about a confined check.
+	// It is called on Linux only. Nil leaves the row out of the report.
+	CheckConfinement func(context.Context) Confinement
 }
 
 const maxProbeOutput = 4 << 10
@@ -184,9 +194,13 @@ func (d Detector) Detect(ctx context.Context) Report {
 		return err == nil
 	}
 	clis := unadaptedCLIs(d.CLIs, agents)
-	// Rows: git, then adapters, then agent CLIs, then the shell and Docker.
+	// Rows: git, then adapters, then agent CLIs, then the shell, Docker and
+	// check confinement.
 	tail := 1 + len(agents) + len(clis)
-	tools := make([]Tool, tail+2)
+	tools := make([]Tool, tail+2, tail+3)
+	if d.CheckConfinement != nil {
+		tools = tools[:tail+3]
+	}
 	var wg sync.WaitGroup
 	run := func(i int, id, kind string, probe func() Tool) {
 		wg.Add(1)
@@ -209,6 +223,9 @@ func (d Detector) Detect(ctx context.Context) Report {
 		}
 		return Tool{ID: "docker", Kind: "tool", Status: StatusMissing}
 	})
+	if d.CheckConfinement != nil {
+		run(tail+2, checkConfinementID, kindTool, func() Tool { return d.confinement(ctx, goos) })
+	}
 	for i, a := range agents {
 		if !posix(goos) {
 			// Every adapter today needs Darwin/Linux process ownership (ADR-0010),
@@ -334,11 +351,7 @@ func (d Detector) git(ctx context.Context, goos string) Tool {
 		t.Status, t.Reason = StatusMissing, ReasonDeveloperToolsMissing
 		return t
 	}
-	timeout := d.Timeout
-	if timeout <= 0 {
-		timeout = 10 * time.Second
-	}
-	out, reason := probe(ctx, timeout, path, "--version")
+	out, reason := probe(ctx, d.probeTimeout(), path, "--version")
 	if reason != ReasonNone {
 		t.Status, t.Reason = StatusError, reason
 		return t
@@ -350,6 +363,14 @@ func (d Detector) git(ctx context.Context, goos string) Tool {
 	}
 	t.Status, t.Version = StatusAvailable, m[1]
 	return t
+}
+
+// probeTimeout bounds one probe.
+func (d Detector) probeTimeout() time.Duration {
+	if d.Timeout <= 0 {
+		return 10 * time.Second
+	}
+	return d.Timeout
 }
 
 // probe runs one bounded process: structured argv, a minimal explicit

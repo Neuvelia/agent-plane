@@ -25,7 +25,7 @@ first release is on the releases page, [build from source](#install).
 
 ## Platforms
 
-Linux and macOS. Windows is not a supported platform: Agent nodes and `runs resume` do not work there, and no validation record covers a run on Windows.
+Linux and macOS. Windows is not a supported platform: Agent nodes and `runs resume` do not work there. The two PowerShell templates passed a [native CI run](https://github.com/Neuvelia/agent-plane/actions/runs/52764195198).
 
 ## Install
 
@@ -194,8 +194,8 @@ do not do that. More in [docs/release.md](docs/release.md).
 tarmind graph validate PATH [--json]
 tarmind graph permissions PATH [--json]
 tarmind graph import --from agentctl-v1 SOURCE [--output FILE] [--workdir DIR] [--allow-weaker] [--json]
-tarmind run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--watch | --json]
-tarmind serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--resumable] [--policy-mode audit|enforce] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
+tarmind run PATH [--input key=value]... [--redact-env NAME]... [--approve NODE]... [--reject NODE]... [--store-dir DIR] [--record-values] [--record-diffs] [--keep-shell-logs] [--keep-check-output] [--resumable] [--policy-mode audit|enforce] [--run-timeout D] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--adapter ID]... [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL] [--watch | --json]
+tarmind serve [--store-dir DIR] [--redact-env NAME]... [--record-values] [--record-diffs] [--keep-shell-logs] [--keep-check-output] [--resumable] [--policy-mode audit|enforce] [--cancel-grace D] [--max-concurrency N] [--worktree-root ABSOLUTE_PATH] [--retain-worktrees never|failed|always] [--<id>-bin ABSOLUTE_PATH]... [--opencode-model PROVIDER/MODEL]
 tarmind adapters [--json]
 tarmind runs list [--store-dir DIR] [--json]
 tarmind runs show RUN_ID [--store-dir DIR] [--json]

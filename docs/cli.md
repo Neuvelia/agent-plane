@@ -140,7 +140,9 @@ starts, fails the run before any event when it is unset or empty, passes the val
 environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
 changed files of a granted node records whether the value was written into their names or content; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
-every transformation. Agent nodes cannot be granted secrets yet. See `docs/features/F3.8-secrets-references.md`.
+every transformation. A Claude Code Agent node can be granted its login key with `secret_env`
+(`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`), without `--redact-env`; no other Agent adapter accepts a secret
+yet, and such a run fails before it starts. See `docs/features/F3.8-secrets-references.md`.
 
 `--record-values` (off by default, on `run` and `serve`) adds one
 `value_recorded` event per supplied graph input and per accepted output port
@@ -162,6 +164,15 @@ secret-reference values are masked. Each artifact keeps at most 64 MiB and a run
 at most 256 MiB; a cut is recorded as `truncated` with `omitted_bytes`. A failed
 write never changes the node's result: it is recorded as `failure: write_failed`
 and warned about on stderr. Artifacts are removed with their run by `runs prune`.
+
+`--keep-check-output` (off by default, on `run` and `serve`; `run` needs
+`--store-dir`, otherwise a usage error, exit 2) keeps the complete stdout and
+stderr of every `test_command` check of a loop attempt or baseline as
+`test_output` artifacts, stored, redacted and limited like Shell logs, with one
+per-run budget for both (ADR-0099, `docs/features/F3.5a-check-output-artifacts.md`).
+The golden patch proof is not kept, and the `diff` command Gate produces none.
+The verdict and its bounded evidence do not change. The desktop app has no switch
+for it yet.
 
 `--resumable` (off by default, on `run` and `serve`; `run` needs `--store-dir`,
 otherwise a usage error, exit 2) stores what a later resume of an interrupted run
@@ -250,7 +261,7 @@ not a SIGTERM.
 
 ## Other commands and flags
 
-- `graph permissions PATH` reports what each node requests and what this machine can enforce. It runs nothing.
+- `graph permissions PATH` reports what each node requests, what this machine can enforce and what a confined `test_command` is held to. It runs nothing from the graph.
 - `graph import --from agentctl-v1 SOURCE [--output FILE]` translates an agentctl v1 file into a graph and runs
   nothing. It writes no graph and exits 3 when a construct is unsupported; `--allow-weaker` accepts the listed
   weakened guarantees, and `--workdir DIR` resolves relative `cwd` values. See
@@ -414,12 +425,14 @@ See [the example graph](examples/scoped-retry.yaml),
 ## Test command as a loop check (F1.4b)
 
 A loop's embedded Gate with `kind: test_command` runs a command and is green on
-exit 0. It runs as your user. On Linux it is held to fixed limits when it says `confinement: required`, and in
-enforce mode the check of a Shell node is held to the node's `paths.write` and `network: off`
-([graph spec](graph-spec.md), [security model](security-model.md)); neither is a sandbox. Where the limits of
-`confinement: required` cannot be applied, the run is refused before it starts (`E_CONFINEMENT_UNAVAILABLE`), and a
-start that cannot be confined fails the node (`E_CONFINEMENT_FAILED`, or `policy_blocked` where the policy holds the
-check too). The check runs in the workspace the node wrote, so a node that
+exit 0. Any other exit is red and the loop corrects it, except 126 and 127: the
+command, interpreter or a file it runs is missing or cannot be executed, so the
+node fails at once as `check_broken` (run exit 4). It runs as your user. On Linux it is held to fixed limits when it
+says `confinement: required`, and in enforce mode the check of a Shell node is held to the node's `paths.write` and
+`network: off` ([graph spec](graph-spec.md), [security model](security-model.md)); neither is a sandbox. Where the
+limits of `confinement: required` cannot be applied, the run is refused before it starts
+(`E_CONFINEMENT_UNAVAILABLE`), and a start that cannot be confined fails the node (`E_CONFINEMENT_FAILED`, or
+`policy_blocked` where the policy holds the check too). The check runs in the workspace the node wrote, so a node that
 may edit the tests or the check script can change what is checked. To limit this,
 keep the check program (and, if possible, the tests) outside the node's workspace
 and name them by absolute path, or put a Human node after the loop and review the

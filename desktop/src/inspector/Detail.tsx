@@ -15,7 +15,7 @@ import { SafeText } from '../safeText'
 import { clock, TYPE_KEYS, type Step } from './model'
 import { ChangedCard, CheckCard, Section, Skeleton, Tabs, type TabSpec } from './parts'
 import { Spinner } from './glyphs'
-import { FullLog } from './FullLog'
+import { CheckOutput, FullLog } from './FullLog'
 import { BaselineSection } from './BaselineSection'
 import { TierLine } from './TierLine'
 
@@ -58,6 +58,7 @@ function LogView({ runId, node, attempt, kind }: { runId?: string; node: NodeVie
         <SafeText text={text || t('node.noLog')} />
       </pre>
       {kind === 'shell' && runId !== undefined && <FullLog runId={runId} nodeId={node.id} attemptId={attempt?.id} revision={`${node.status}:${node.attempts.length}`} />}
+      {node.startedAt !== undefined && runId !== undefined && <CheckOutput runId={runId} nodeId={node.id} attemptId={attempt?.id} revision={`${node.status}:${node.attempts.length}`} />}
     </>
   )
 }
@@ -115,7 +116,9 @@ function Feedback({ attempt, step, run }: { attempt: Attempt; step: Step; run: R
     )
   const next = attemptInRun(step.attempts, attempt, attempt.number + 1)
   const last = attempt.number >= step.max
-  const title: MessageKey = next ? 'ri.told.next' : last ? 'ri.told.noneLeft' : run.status === 'running' && !attempt.nodeRunLost ? 'ri.told.willBe' : 'ri.told.notSent'
+  // A check that could not run ends the loop: nothing is sent, whatever the budget.
+  const broken = !next && nodeView(run, step.id).failureKind === 'check_broken'
+  const title: MessageKey = next ? 'ri.told.next' : broken ? 'ri.told.notSent' : last ? 'ri.told.noneLeft' : run.status === 'running' && !attempt.nodeRunLost ? 'ri.told.willBe' : 'ri.told.notSent'
   return (
     <Section n={3} title={t(title, { n: attempt.number + 1 })} testId="ri-told">
       <FeedbackQuote check={check} />

@@ -13,9 +13,11 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Bounded attempts, Gate observations, accepted units | `loop.go`, `gate.go`, `unit.go` |
 | Check baseline of a loop before attempt 1 (F1.4c, ADR-0067): a batch round of its own, classification, codes for a check without one; not the F1.8 Git baseline | `check_baseline.go`, called from `batch.go` and `accept.go` |
 | Golden proof after a red baseline (F1.4c, ADR-0067): `GoldenWorkspaces` port, preflight, the temporary worktree owned by the worker and its removal | `golden.go`, called from `preflight.go` and `check_baseline.go` |
+| Attempt check that could not run (exit 126 or 127, ADR-0042 amendment): `check_broken`, no retry | `check_broken.go`, called from `accept.go` and `secret_scan.go` |
 | Human approval and cancellation | `human.go` |
 | Workspace identity and changed-file baselines | `workspace.go`, `loop.go` |
 | Bounded progress, logs and redaction | `progress.go`, `log_redactor.go` |
+| Opt-in artifacts: Shell logs (F3.5) and the complete output of `test_command` checks (F3.5a, ADR-0099), taken from the `CheckCapture` after redaction and before the evidence bound; the golden proof keeps none | `shelllog.go`, `checkoutput.go` |
 | Redaction set for resolved secrets and `--redact-env` values, with the same forms from `internal/domain/secrets.Forms`: raw and, from 8 bytes up, hex, percent, Base64 (three alignments), JSON-escaped, both line endings and each line (from 8 bytes, no armor lines) of a multi-line value; bounded to 64 resolved secrets, and to 16 KiB and 512 forms per value, with the structured `secret_redaction_bound_exceeded` preflight error, whose path is `secrets.<name>` or `redact_env[<position>]`; the redactor indexes forms by first byte (F3.8, ADR-0029) | `redaction_set.go`, `log_redactor.go` |
 | Result redaction (C4.5): `runMachine.snapshot()` presents redacted copies of `Result.Outputs`, `Nodes[].Outputs` and `Failure.Err` from the same set; accepted outputs and dataflow stay raw; nil without a set | `result_redaction.go` |
 | `SecretResolver` port (one method) for resolving a `secrets.Ref` to a `secrets.Value`, and the optional `SecretReceiver` executor capability | `secret_resolver.go`, `secret_receiver.go` |
@@ -170,6 +172,7 @@ Before changing a contract, read its feature spec and ADR:
   `events_test.go`.
 - Loops, Gates and units: `loop_test.go`, `gate_test.go`,
   `unit_integration_test.go`, `unit_registry_test.go`.
+- Broken attempt check: `check_broken_test.go`.
 - Check baseline: `check_baseline_test.go`, `check_baseline_isolation_test.go`; golden proof: `golden_test.go`.
 - Human decisions, workspace scope and observations: `human_test.go`,
   `workspace_test.go`, `changed_scope_integration_test.go`,

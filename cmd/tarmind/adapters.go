@@ -21,6 +21,9 @@ type nodeExecutor struct {
 	policy proctree.Policy
 	// record is the owned-process record of the run; the zero value has none.
 	record processRecorders
+	// localhost answers for the machine whether a check gets a localhost; nil
+	// asks at every check.
+	localhost func(context.Context) error
 }
 
 func (e nodeExecutor) ExecuteNode(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value) (map[string]graph.Value, error) {
@@ -61,10 +64,16 @@ func auditedLaunch(restrictions runtime.LaunchRestrictions) shell.LaunchAudit {
 	return audit
 }
 
-// ReceivesSecrets declares that Shell nodes read ExecutionObservation.SecretEnv.
-// Agent nodes do not: until an adapter delivers secrets, a graph that assigns
-// one to an Agent node fails preflight (F3.8, ADR-0029).
-func (nodeExecutor) ReceivesSecrets(nodeType string) bool { return nodeType == shellNodeType }
+// ReceivesSecret declares that Shell nodes read ExecutionObservation.SecretEnv,
+// and that an Agent node receives the variables its registered adapter accepts
+// as a login secret; a graph that assigns any other fails preflight (F3.8,
+// ADR-0029, ADR-0099).
+func (e nodeExecutor) ReceivesSecret(n graph.NodeDefinition, variable string) bool {
+	if n.Type == "agent" {
+		return e.agents.AcceptsSecret(n, variable)
+	}
+	return n.Type == shellNodeType
+}
 
 // EnforcesLaunch declares that Shell nodes and test_command Gates get the run's
 // launcher rules (enforcedLaunch, auditedLaunch, gateLauncher; F3.9a T6a).

@@ -224,7 +224,8 @@ func attemptWillRetry(ctx context.Context, request nodeWork, work completedNode)
 		return work.err == nil && ctx.Err() == nil // attempt 1 follows a red baseline
 	}
 	return request.endsLoop != nil && work.check != nil && !work.checkInvalid &&
-		work.check.Verdict == events.CheckRed && !request.endsLoop(work.check) && ctx.Err() == nil
+		work.check.Verdict == events.CheckRed && brokenCheckReason(work.check) == "" &&
+		!request.endsLoop(work.check) && ctx.Err() == nil
 }
 
 func (m *runMachine) emitSecretScan(id string, check events.GateCheckPayload) {

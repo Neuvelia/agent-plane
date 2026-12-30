@@ -39,8 +39,8 @@ type recordingExecutor struct {
 	receivesGate bool
 }
 
-func (r *recordingExecutor) ReceivesSecrets(nodeType string) bool {
-	return nodeType == "shell" || (r.receivesGate && nodeType == "gate")
+func (r *recordingExecutor) ReceivesSecret(node graph.NodeDefinition, _ string) bool {
+	return node.Type == "shell" || (r.receivesGate && node.Type == "gate")
 }
 
 func (*recordingExecutor) ValidateNodeConfig(string, graph.NodeDefinition) error { return nil }

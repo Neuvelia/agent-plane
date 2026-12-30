@@ -2,12 +2,10 @@ package claudecode
 
 import (
 	"errors"
-	"os"
-	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // arguments is the exact argv of one invocation for the authentication mode;
@@ -61,50 +59,37 @@ const (
 )
 
 // authModeFor picks the mode from the names alone, before any value is read:
-// naming the account token selects accountTokenMode; naming it together with
-// the API key is refused, because which one the CLI would use is its own
-// precedence (an API key decides before a claude.ai login) and not visible in
-// the graph.
-func authModeFor(refs []string) (authMode, error) {
-	if !slices.Contains(refs, accountTokenName) {
+// the names of environment_refs and of secret_env (ADR-0099). Naming the
+// account token selects accountTokenMode; naming it together with the API key
+// is refused, because which one the CLI would use is its own precedence (an API
+// key decides before a claude.ai login) and not visible in the graph.
+func authModeFor(refs, secretNames []string) (authMode, error) {
+	names := slices.Concat(refs, secretNames)
+	if !slices.Contains(names, accountTokenName) {
 		return apiKeyMode, nil
 	}
-	if slices.Contains(refs, apiKeyName) {
-		return apiKeyMode, fail("environment", "environment_refs name both "+apiKeyName+" and "+accountTokenName+"; name exactly one: the API key or the Claude account token from `claude setup-token`", nil)
+	if !slices.Contains(names, apiKeyName) {
+		return accountTokenMode, nil
 	}
-	return accountTokenMode, nil
+	where := "environment_refs"
+	if len(secretNames) > 0 {
+		where = "environment_refs and secret_env"
+	}
+	return apiKeyMode, fail("environment", where+" name both "+apiKeyName+" and "+accountTokenName+"; name exactly one: the API key or the Claude account token from `claude setup-token`", nil)
 }
 
-var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// reservedEnvironment names are owned by the adapter; environment_refs may not
-// override them.
+// reservedEnvironment names are owned by the adapter; neither environment_refs
+// nor secret_env may override them.
 var reservedEnvironment = map[string]bool{
 	"HOME": true, "CLAUDE_CONFIG_DIR": true,
 	"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": true, "DISABLE_AUTOUPDATER": true,
 	"CLAUDE_CODE_DISABLE_CLAUDE_MDS": true,
 }
 
-// environment resolves environment_refs, the only caller-controlled source of
-// child variables.
-func environment(refs []string) ([]string, error) {
-	env := make([]string, 0, len(refs)+4)
-	seen := map[string]bool{}
-	for _, name := range refs {
-		if !envName.MatchString(name) || reservedEnvironment[name] {
-			return nil, fail("environment", "environment_refs must contain valid, non-reserved variable names", nil)
-		}
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		value, ok := os.LookupEnv(name)
-		if !ok || strings.ContainsRune(value, 0) {
-			return nil, fail("environment", "referenced environment variable is missing or invalid", nil)
-		}
-		env = append(env, name+"="+value)
-	}
-	return env, nil
+// environment builds the caller-controlled child variables: environment_refs
+// and the granted secret_env values.
+func environment(refs []string, granted secrets.Env) ([]string, error) {
+	return cliproc.Environment{Refs: refs, Secrets: granted, Reserved: reservedEnvironment}.Build(fail)
 }
 
 // privateVars are the variables the adapter points into its private HOME

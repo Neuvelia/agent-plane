@@ -180,3 +180,15 @@ func TestRunFieldsOutsideTheirFormatAreAbsent(t *testing.T) {
 		}
 	}
 }
+
+// The check_confinement row keeps its id and its reason in the export.
+//
+// roadmap: F3.9f-AC5
+func TestCheckConfinementRowPassesTheAllowlist(t *testing.T) {
+	for _, reason := range []string{"no_write_limit", "no_network_limit", "no_credential_limit", "localhost_unavailable"} {
+		in := Tool{ID: "check_confinement", Kind: "tool", Status: "error", Reason: reason}
+		if got := checkCapabilities(Capabilities{Tools: []Tool{in}}).Tools[0]; got != in {
+			t.Errorf("got %+v, want %+v", got, in)
+		}
+	}
+}

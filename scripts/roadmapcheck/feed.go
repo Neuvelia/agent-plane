@@ -1,12 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // The public feed (REL2, ADR-0031, ADR-0038) is the only interface to the
@@ -63,13 +65,26 @@ var publicStatus = map[string]string{
 	"deferred":    "deferred",
 }
 
+func checkPhaseMetadata(out *findings, location string, item phase) {
+	if item.ID < 0 || item.ID > 6 {
+		out.errorf(location, "id must be in 0-6")
+	}
+	for _, field := range []struct{ name, value string }{
+		{"name", item.Name}, {"goal", item.Goal}, {"release", item.Release},
+	} {
+		if strings.TrimSpace(field.value) == "" {
+			out.errorf(location, "%s must be a nonblank string", field.name)
+		}
+	}
+}
+
 // buildFeed publishes the roadmap entries only, in registry order. Derived
 // entries are slices of a roadmap entry and are not published, so an entry can
 // be done while one of its slices is open and the feed does not show it.
 // Enablers and future entries are not part of the roadmap and have no phase.
 func buildFeed(reg registry, phases phasesFile) (feed, error) {
 	ordered := slices.Clone(phases.Phases)
-	slices.SortFunc(ordered, func(a, b phase) int { return a.ID - b.ID })
+	slices.SortFunc(ordered, func(a, b phase) int { return cmp.Compare(a.ID, b.ID) })
 	items, err := feedItems(reg, ordered)
 	if err != nil {
 		return feed{}, err

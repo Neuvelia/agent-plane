@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
@@ -89,15 +90,10 @@ func checkSecretStatics(definition *graph.Definition, plan graph.SecretPlan, exe
 	var faults []secretFault
 	receiver, _ := executor.(SecretReceiver)
 	for _, id := range plan.NodeIDs() {
-		if receiver != nil && receiver.ReceivesSecrets(definition.Nodes[id].Type) {
-			continue
-		}
 		for _, grant := range plan.Grants[id] {
-			faults = append(faults, secretFault{
-				code: codeSecretDelivery, node: id, path: secretEnvPath(id),
-				message:    fmt.Sprintf("node %q is assigned secret %q but this runner cannot deliver secrets to a %s node", id, grant.Secret, definition.Nodes[id].Type),
-				suggestion: "remove secret_env from this node, or run it with an executor that delivers secrets",
-			})
+			if !delivers(receiver, definition.Nodes[id], grant.Variable) {
+				faults = append(faults, secretDeliveryFault(id, definition.Nodes[id].Type, grant))
+			}
 		}
 	}
 	if resolver == nil {
@@ -107,6 +103,36 @@ func checkSecretStatics(definition *graph.Definition, plan graph.SecretPlan, exe
 		}
 	}
 	return faults
+}
+
+// delivers reports whether variable reaches the node's process: for a tiered
+// loop, the process of at least one tier (ADR-0099).
+func delivers(receiver SecretReceiver, node graph.NodeDefinition, variable string) bool {
+	if receiver == nil {
+		return false
+	}
+	return slices.ContainsFunc(node.TierNodes(), func(view graph.NodeDefinition) bool {
+		return receiver.ReceivesSecret(view, variable)
+	})
+}
+
+// secretDeliveryFault names the node, the secret and, when it is shown safely,
+// the variable. The adapter is not named: it is author text of the graph.
+func secretDeliveryFault(id, nodeType string, grant graph.SecretGrant) secretFault {
+	fault := secretFault{
+		code: codeSecretDelivery, node: id, path: secretEnvPath(id),
+		message:    fmt.Sprintf("node %q is assigned secret %q but this runner cannot deliver secrets to a %s node", id, grant.Secret, nodeType),
+		suggestion: "remove secret_env from this node, or run it with an executor that delivers secrets",
+	}
+	if nodeType == nodeTypeAgent {
+		variable := "a variable"
+		if secrets.ValidEnvIdentifier(grant.Variable) {
+			variable = "variable " + grant.Variable
+		}
+		fault.message = fmt.Sprintf("node %q is assigned secret %q as %s, which no registered adapter of this node accepts", id, grant.Secret, variable)
+		fault.suggestion = "register the node's agent program for this run (for example --adapter claude --claude-bin ABSOLUTE_PATH) if it accepts this variable, or remove secret_env from this node; only the login variable of the node's own agent program can be assigned, and not every adapter accepts one"
+	}
+	return fault
 }
 
 // resolveSecrets reads each assigned secret once per reference and judges the

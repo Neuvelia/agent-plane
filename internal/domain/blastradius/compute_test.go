@@ -45,6 +45,8 @@ func TestBlastRadiusLevelTable(t *testing.T) {
 		{"L3 observed changes with no declared scope", withNode(func(n *Node) { n.AllowedPaths = nil; n.Evidence = observed("src/a.go") }), L3, CodeScopeUndeclared},
 		{"L3 shell observed changes without a scope check", Node{ID: "a", Kind: KindShell, Evidence: observed("x"), Permissions: fakePermissions()}, L3, CodeScopeUndeclared},
 		{"L3 shell secret_env", Node{ID: "a", Kind: KindShell, SecretEnv: []string{"TOKEN"}}, L3, CodeSecretAssigned},
+		// roadmap: F3.8-AC5
+		{"L3 agent secret_env", Node{ID: "a", Kind: KindAgent, SecretEnv: []string{"LOGIN_KEY"}}, L3, CodeSecretAssigned},
 		{"L3 agent environment_refs", withNode(func(n *Node) { n.EnvironmentRefs = []string{"OPENAI_API_KEY"} }), L3, CodeEnvironmentRef},
 		{"L3 F3.9 declares network", withNode(func(n *Node) { n.Permissions = &Permissions{Network: true} }), L3, CodePermissionDeclared},
 		{"L3 F3.9 declares secrets", withNode(func(n *Node) { n.Permissions = &Permissions{Secrets: true} }), L3, CodePermissionDeclared},

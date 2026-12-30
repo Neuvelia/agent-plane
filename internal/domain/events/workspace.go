@@ -55,9 +55,10 @@ const (
 )
 
 var (
-	workspaceSHA  = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
-	workspaceRef  = regexp.MustCompile(`^refs/tarmind/[A-Za-z0-9/_-]+$`)
-	workspaceErrC = regexp.MustCompile(`^[a-z][a-z_]{0,63}$`)
+	windowsDrivePath = regexp.MustCompile(`^[A-Za-z]:\\[^/]*$`)
+	workspaceSHA     = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+	workspaceRef     = regexp.MustCompile(`^refs/tarmind/[A-Za-z0-9/_-]+$`)
+	workspaceErrC    = regexp.MustCompile(`^[a-z][a-z_]{0,63}$`)
 )
 
 // WorkspacePreparedPayload records that an isolated worktree exists for a node run.
@@ -128,8 +129,9 @@ func validWorkspaceRef(s string) bool {
 	return len(s) <= MaxWorkspaceRefBytes && workspaceRef.MatchString(s) && !strings.Contains(s, "//")
 }
 
+// Event paths are lexical so logs remain readable across hosts (ADR-0082 §2a, ADR-0085).
 func validLocalDirectory(p string) bool {
-	return strings.HasPrefix(p, "/") && boundedPathText(p)
+	return boundedPathText(p) && (strings.HasPrefix(p, "/") || windowsDrivePath.MatchString(p))
 }
 
 func boundedPathText(p string) bool {

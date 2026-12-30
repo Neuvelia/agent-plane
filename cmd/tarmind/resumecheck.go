@@ -108,8 +108,6 @@ func wireResume(s store.Store, held *store.Reopening, loaded loadedResume, opts 
 	writer := held.DeferredWriter()
 	opts.Persist = writer.Append
 	opts.AcceptedValues = warningValues{values: writer, warnings: warnings}
-	if loaded.launch.manifest.KeepShellLogs {
-		opts.ShellLogs = newShellLogStore(s, warnings)
-	}
+	configureArtifacts(opts, s, artifactWarnings(loaded.launch.manifest.KeepShellLogs, warnings), artifactWarnings(loaded.launch.manifest.KeepCheckOutput, warnings))
 	return writer
 }
