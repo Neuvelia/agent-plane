@@ -134,6 +134,17 @@ of `go.mod` (the go command downloads it if needed), and the tool refuses anothe
 A tag is `v` and a semantic version: `v0.1.0-alpha.1`, `v1.0.0-rc.1`, `v1.0.0`. A part after `-` makes it
 a pre-release. Build metadata (`+...`) is refused.
 
+## Preview release notes
+
+`go run ./scripts/release notes TAG` lists the CLI archives, as the workflow does today.
+To preview desktop notes too, use `go run ./scripts/release notes TAG DIRECTORY` with all four
+CLI archives, two DMGs, two Debian packages and their combined `SHA256SUMS`. The command checks
+names and hashes before printing anything. It cannot verify provenance or publication. The desktop
+workflow is still pending (#612), and the AppImage is excluded under ADR-0098.
+
+When wiring up #612, run `scripts/release/smoke.sh` with the CLI-only `SHA256SUMS` before
+assembling the combined manifest. End every checksum line in both manifests with LF.
+
 ## What the release workflow does
 
 `.github/workflows/release.yml` runs only when a `v*` tag is pushed. **It has never run**: only a real tag starts it.
