@@ -1054,6 +1054,7 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/crash_test.go::TestStoredEventsEqualLiveEventsForAFinishedRun"
+          - "internal/store/snapshot_link_test.go::TestListRebuildsALinkedSnapshotFromTheLog"
     out_of_scope:
       - "A distributed event bus is not needed locally."
     decisions: ["ADR-0027"]
