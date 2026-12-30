@@ -5441,6 +5441,7 @@ features:
         evidence:
           - "desktop/test/package-config.test.ts::REL1-AC17"
           - "desktop/test/package-linux.test.ts::REL1-AC17"
+          - "desktop/e2e/package-rules.cjs::debViolations"
           - "desktop/test/package-mac.test.ts::REL1-AC17"
           - "desktop/e2e/mac-contents.cjs"
         note: "Linux half built locally on 2026-12-29 (amd64 native, arm64 cross-built, not run): make desktop-package-linux, version from TAG when set. macOS builds target Intel and Apple silicon. Both DMGs passed local checks with TAG=v0.1.0-alpha.1 on Apple silicon (Intel via Rosetta). No release run has built any package."
