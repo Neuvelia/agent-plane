@@ -1839,6 +1839,7 @@ features:
         text: "A secret value never appears in graph.yaml, events.jsonl, policy_evaluated, policy_violation evidence, the permissions report, API responses or the store directory (byte scan, shared with F3.8)."
         status: met
         evidence:
+          - "internal/domain/graph/policy_test.go::TestPolicyRejectsEmptyCommandPathComponentsWithoutQuotingValues"
           - "cmd/tarmind/policy_run_test.go::TestRunWithPolicyHoldsNoSecretValue"
           - "cmd/tarmind/policy_run_test.go::TestServeWithPolicyHoldsNoSecretValue"
           - "cmd/tarmind/policy_run_test.go::TestServeEnforcePreflightRefusalStartsNothingAndHoldsNoSecret"

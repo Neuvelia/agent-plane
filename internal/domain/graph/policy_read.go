@@ -233,17 +233,18 @@ func validPolicyCommand(name string) bool {
 }
 
 // validAbsoluteCommandPath accepts "/x/y" or "X:\x\y" (either separator)
-// without empty-root, UNC, stream, "." or ".." forms.
+// without empty segments, UNC, stream, "." or ".." forms.
 func validAbsoluteCommandPath(name string) bool {
 	rest, ok := strings.CutPrefix(name, "/")
 	if !ok {
 		rest, ok = cutDrivePrefix(name)
 	}
-	if !ok || rest == "" || strings.ContainsAny(rest[:1], `/\`) || strings.Contains(rest, ":") {
+	if !ok || strings.Contains(rest, ":") {
 		return false
 	}
-	for _, segment := range strings.FieldsFunc(rest, func(c rune) bool { return c == '/' || c == '\\' }) {
-		if segment == ".." || segment == "." {
+	// A repeated or trailing separator is an empty component, not a clean path.
+	for segment := range strings.SplitSeq(strings.ReplaceAll(rest, `\`, "/"), "/") {
+		if segment == "" || segment == ".." || segment == "." {
 			return false
 		}
 	}
