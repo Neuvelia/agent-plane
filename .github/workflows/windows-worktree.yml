@@ -64,6 +64,8 @@ jobs:
             TestPreflightComparesCanonicalWindowsPaths \
             TestDirectoryResolvesWindowsJunctionsBeforeCheckingBounds \
             TestCheckDirectoryRefusesWindowsJunctionReplacements \
+            TestWindowsSymlinkConfigUsesControlledGitAndBaseModes \
+            TestPreflightChecksSymlinkSupportOnlyOnWindows \
             TestJunctionInAWorktreeCannotStageOutsideFiles \
             TestStagedFilesBehindALinkedDirectoryAreRefused \
             TestSnapshotConvertsLineEndingsAsTheUsersGitDoes \

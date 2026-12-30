@@ -90,18 +90,8 @@ func PreflightAt(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA str
 // preflight takes HEAD as the base commit when baseSHA is empty. unusable
 // refuses a source by its contents or configuration.
 func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA string, unusable func(ctx context.Context, root string) error) (Source, error) {
-	root, err := gitstate.CanonicalWorkspace(ctx, sourceWorkspace)
+	root, err := preflightSourceRoot(ctx, sourceWorkspace)
 	if err != nil {
-		return Source{}, fail(CodeWorkspace, "source workspace must be the root of a non-bare Git worktree with a committed HEAD", err)
-	}
-	if canonpath.IsNetwork(root) {
-		return Source{}, fail(CodeWorkspace, "source workspace must be on a local drive, not a network share", nil)
-	}
-	version, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "--version")
-	if err != nil {
-		return Source{}, fail(CodeGitVersion, "cannot run git from PATH; Git 2.38 or newer is required", err)
-	}
-	if err := checkGitVersion(string(version.Stdout)); err != nil {
 		return Source{}, err
 	}
 	resolvedRoot, err := checkWorktreeRoot(root, worktreeRoot)
@@ -123,6 +113,9 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err := rejectLongPaths(ctx, root, sha, resolvedRoot); err != nil {
 		return Source{}, err
 	}
+	if err := checkBaseSymlinks(ctx, root, sha); err != nil {
+		return Source{}, err
+	}
 	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings}, nil
 }
 
@@ -142,6 +135,24 @@ func rejectUnusableSource(from string) func(ctx context.Context, root string) er
 		}
 		return rejectDirtyTracked(ctx, root, from)
 	}
+}
+
+func preflightSourceRoot(ctx context.Context, sourceWorkspace string) (string, error) {
+	root, err := gitstate.CanonicalWorkspace(ctx, sourceWorkspace)
+	if err != nil {
+		return "", fail(CodeWorkspace, "source workspace must be the root of a non-bare Git worktree with a committed HEAD", err)
+	}
+	if canonpath.IsNetwork(root) {
+		return "", fail(CodeWorkspace, "source workspace must be on a local drive, not a network share", nil)
+	}
+	version, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "--version")
+	if err != nil {
+		return "", fail(CodeGitVersion, "cannot run git from PATH; Git 2.38 or newer is required", err)
+	}
+	if err := checkGitVersion(string(version.Stdout)); err != nil {
+		return "", err
+	}
+	return root, nil
 }
 
 // baseCommit is recorded when that commit exists, else what HEAD points to.
