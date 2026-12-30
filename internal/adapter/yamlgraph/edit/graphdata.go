@@ -3,6 +3,7 @@ package edit
 import (
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -362,7 +363,7 @@ func (s *session) listTargets(base errorBaseline, from, pointer string) *QueryRe
 		return refused(CodeInvalidOp, fmt.Sprintf("%q is not a node output reference (NODE.outputs.PORT) or a graph input reference (inputs.NAME)", from))
 	}
 	var cands []candidate
-	for _, id := range sortedKeys(s.want.Nodes) {
+	for _, id := range offeredNodes(s.want) {
 		n := s.want.Nodes[id]
 		for _, port := range sortedKeys(n.Inputs) {
 			ref := id + ".inputs." + port
@@ -390,7 +391,7 @@ func (s *session) listSources(base errorBaseline, to, pointer string) *QueryResu
 		ref := graphInputRef(id)
 		cands = append(cands, candidate{ref: ref, port: graph.PortDefinition(in), from: ref, to: to, pointer: pointer})
 	}
-	for _, id := range sortedKeys(s.want.Nodes) {
+	for _, id := range offeredNodes(s.want) {
 		outs := s.want.Nodes[id].Outputs
 		for _, p := range sortedKeys(outs) {
 			ref := id + ".outputs." + p
@@ -398,6 +399,13 @@ func (s *session) listSources(base errorBaseline, to, pointer string) *QueryResu
 		}
 	}
 	return &QueryResult{OK: true, Options: s.judge(base, cands)}
+}
+
+// offeredNodes lists, sorted, the nodes whose ports a connection list offers. A
+// node ID over the length limit is left out: the graph cannot run until it is
+// renamed, and every port of the node would repeat it.
+func offeredNodes(def *graph.Definition) []string {
+	return slices.DeleteFunc(sortedKeys(def.Nodes), func(id string) bool { return len(id) > graph.MaxNodeIDLength })
 }
 
 // candidate is one counterpart port and the connection that would join it.

@@ -109,6 +109,37 @@ features:
           - "cmd/tarmind/validation_test.go::TestEdgeIntoAnInputTheTargetDoesNotReadWarns"
         issue: 180
         note: "From the scope of roadmap F0.2 (gap #180, owner decision Q17 in docs/roadmap/audit/AUDIT-2026-11-25.md). Edges to a human node and from its decision are approval dependencies (ADR-0017) and are not reported."
+      - id: F0.2-AC5
+        text: "A node id longer than 128 characters is a blocking diagnostic with its path and a suggestion, and other diagnostics do not repeat it whole."
+        status: met
+        evidence:
+          - "internal/domain/graph/shown_name_test.go::TestNodeIDLengthLimit"
+          - "internal/domain/graph/shown_name_test.go::TestLongNodeIDIsCarriedOnceHoweverMuchIsWrongWithTheNode"
+      - id: F0.2-AC6
+        text: "Diagnostics and configuration errors show a name longer than 128 characters shortened; shorter names are shown whole."
+        status: met
+        evidence:
+          - "internal/domain/graph/shown_name_test.go::TestShownName"
+          - "internal/domain/graph/shown_name_test.go::TestLongNamesAreShortenedInDiagnostics"
+          - "cmd/tarmind/long_node_id_test.go::TestNodeChecksShortenANodeIDOverTheLimit"
+          - "cmd/tarmind/long_names_test.go::TestCommandMessagesShortenLongNames"
+          - "cmd/tarmind/resume_stored_graph_test.go::TestResumeOfARunWhoseGraphIsNoLongerAcceptedNeedsANewRun"
+          - "internal/domain/graph/long_names_test.go::TestEveryRuleShortensLongNames"
+          - "internal/domain/graph/long_names_test.go::TestBindingDiagnosticsShortenLongNames"
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestRefusedOperationsShortenLongNames"
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestConnectionListsLeaveOutANodeIDOverTheLimit"
+          - "internal/gate/long_names_test.go::TestConfigErrorsShortenLongNames"
+          - "internal/agent/long_names_test.go::TestErrorsShortenLongNames"
+          - "internal/shell/long_names_test.go::TestErrorsShortenLongNames"
+          - "internal/runtime/long_names_test.go::TestPreflightDiagnosticsShortenALongGraphID"
+          - "internal/domain/resume/long_names_test.go::TestValueRefusalShortensALongPortName"
+      - id: F0.2-AC7
+        text: "The graph editor's add and rename and graph import refuse a node id longer than 128 characters; the editor can rename one that a file already has."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestAddAndRenameRefuseANodeIDOverTheLimit"
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestALongNodeIDCanBeRenamedAndItsDiagnosticHasALine"
+          - "internal/adapter/agentctl/import_test.go::TestANodeNameOverTheIDLimitIsRefused"
     out_of_scope:
       - "Autofix and intelligent LLM suggestions stay outside the phase."
     decisions: ["ADR-0002"]
@@ -542,6 +573,12 @@ features:
         evidence:
           - "internal/adapter/yamlgraph/edit/edit_test.go::TestPresentationOperations"
           - "internal/adapter/yamlgraph/version_test.go::TestSemanticVersionIgnoresPresentationAndMapInsertionOrder"
+      - id: F2.1-AC3
+        text: "The memory an edit needs grows with the size of the file, not with the number of keys times the length of their paths."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestEditingAllocatesInProportionToTheFile"
+          - "internal/adapter/yamlgraph/edit/long_names_test.go::TestBlankLinesFollowARenamedPath"
     out_of_scope:
       - "Advanced auto-layout and visual groups may be P1."
     decisions: ["ADR-0020", "ADR-0021", "ADR-0022"]

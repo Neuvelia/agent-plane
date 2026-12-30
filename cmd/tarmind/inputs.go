@@ -91,7 +91,7 @@ func parseInputs(def *graph.Definition, flags inputFlags) (map[string]graph.Valu
 			value, err = graph.NewArtifactRefValue(raw)
 		}
 		if err != nil {
-			diagnostics = append(diagnostics, graph.Diagnostic{Severity: graph.SeverityError, Code: "E_CLI_INPUT_VALUE_INVALID", Message: fmt.Sprintf("graph input %q requires a %s value: %v", key, declared.Type, err), GraphID: def.ID, Location: graph.DiagnosticLocation{Path: "inputs." + key}, Suggestion: "supply a value matching the declared graph input type"})
+			diagnostics = append(diagnostics, graph.Diagnostic{Severity: graph.SeverityError, Code: "E_CLI_INPUT_VALUE_INVALID", Message: fmt.Sprintf("graph input %q requires a %s value: %v", graph.ShownName(key), declared.Type, err), GraphID: graph.ShownName(def.ID), Location: graph.DiagnosticLocation{Path: graph.MemberPath("inputs", key)}, Suggestion: "supply a value matching the declared graph input type"})
 			continue
 		}
 		values[key] = value

@@ -87,7 +87,7 @@ func TestAdapterWithAnotherOptionIsRefused(t *testing.T) {
 // Diagnostics of the route hide the redactions of the run and of `serve`.
 func TestResumeAPIMasksItsDiagnostics(t *testing.T) {
 	const value = "diagnosed-value-77"
-	invalid := &invalidResumedGraph{[]graph.Diagnostic{{Message: "bad " + value, Suggestion: "drop " + value, Location: graph.DiagnosticLocation{NodeID: value}}}}
+	invalid := &invalidResumedGraph{diagnostics: []graph.Diagnostic{{Message: "bad " + value, Suggestion: "drop " + value, Location: graph.DiagnosticLocation{NodeID: value}}}}
 	loaded := loadedResume{graph: resumedGraph{def: &graph.Definition{}}, launch: restoredLaunch{redactions: []string{value}}}
 	var answer *api.StartError
 	if !errors.As(resumeRefusalOf(context.Background(), loaded, invalid), &answer) || answer.Status != http.StatusUnprocessableEntity {
