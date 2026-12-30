@@ -61,6 +61,8 @@ jobs:
             TestNewManagerRefusesAWindowsRootOfAnotherOwner \
             TestNewManagerRefusesAWindowsRootThatIsALinkOrAFile \
             TestPreflightRefusesATreeThatDoesNotFitBelowTheRoot \
+            TestRepresentableWindowsPaths \
+            TestPreflightChecksWindowsNamesInTheRecordedTree \
             TestShortDirectoryNameIsFixedLengthAndDependsOnBothIDs \
             TestCheckPathLengthCountsTheWholePathInUTF16Units \
             TestPreflightComparesCanonicalWindowsPaths \

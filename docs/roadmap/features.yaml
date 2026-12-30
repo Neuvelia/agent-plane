@@ -1006,6 +1006,8 @@ features:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
     evidence:
+      - "internal/worktree/representable_test.go::TestRepresentableWindowsPaths"
+      - "internal/worktree/representable_test.go::TestPreflightChecksWindowsNamesInTheRecordedTree"
       - "internal/worktree/preflight_test.go::TestPreflightChecksTheRecordedBaseBeforeDirtyStatus"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeRules"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeChecksUseExistingCanonicalAncestors"
