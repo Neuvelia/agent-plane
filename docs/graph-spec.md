@@ -814,8 +814,10 @@ that is removed when the node ends, and to `/dev/null`, `/dev/zero` and
 permission error, like any other failure of the command. This needs Linux 6.2 or
 newer with Landlock. A pattern that names one file, names a directory where a file
 is, or goes through a symbolic link, `isolation: worktree` on the
-Shell node and a loop with a `test_command` Gate are refused with
-`policy_unenforceable`. Reading, the network and file mode, owner, times
+Shell node are refused with
+`policy_unenforceable`. The `test_command` Gate of a loop is held to the same directories, with the patterns still
+anchored at the node's `cwd` (F3.9f); it gets its own temporary directory, with `GOCACHE` in it unless the check gives
+one. Reading, the network and file mode, owner, times
 and extended attributes are not limited, nor flags set as `chattr` does. The
 command can signal the user's other processes, the runner included, and can ask a
 service to write for it (tmux, Docker, the user's systemd). A bind mount or hard link
@@ -835,8 +837,10 @@ network namespaces (vsock), are not limited. The user and group IDs are unchange
 so files the step creates keep their owner. It runs without capabilities, so
 `sudo` and other setuid programs gain nothing, and it has no terminal. This needs
 Linux that lets an ordinary user create user and network namespaces; where it
-does not, as under some restrictions of distributions, the step is refused. A loop with a `test_command` Gate is refused with
-`policy_unenforceable`. `network: on` and audit mode take nothing away.
+does not, as under some restrictions of distributions, the step is refused. The `test_command` Gate of a loop runs
+without the network too, with a localhost of its own where the system allows one; where it does not, the run starts
+and says `localhost: unavailable` (F3.9f). A check that cannot be held at its start blocks the node
+(`policy_blocked`). `network: on` and audit mode take nothing away.
 
 **`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
 `config.policy.paths.write` (with `policy.defaults`), not `allowed_paths`; the
@@ -919,7 +923,8 @@ nodes:
   error that describes the shape only. A policy cannot grant secrets: a
   `secrets` key is unknown.
 - A node's `shell` and `commands` also govern the command of its loop's
-  `test_command` Gate (refused and `policy_blocked` in enforce, recorded in audit).
+  `test_command` Gate (refused and `policy_blocked` in enforce, recorded in audit). In enforce mode a Shell node's
+  `paths.write` and `network: off` hold that Gate as well (F3.9f).
   The Gate runs in the workspace the node wrote; see
   [F1.4b](features/F1.4b-test-command-loop-check.md) for what that means for the
   meaning of a green check.
