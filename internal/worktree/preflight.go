@@ -161,6 +161,9 @@ func baseCommit(ctx context.Context, root, recorded string) (string, error) {
 		if !hasCommit(ctx, root, recorded) {
 			return "", fail(CodeWorkspace, "the base commit of the run no longer exists in the source repository", nil)
 		}
+		if err := rejectRecordedSubmodules(ctx, root, recorded); err != nil {
+			return "", err
+		}
 		return recorded, nil
 	}
 	head, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "rev-parse", "--verify", "HEAD^{commit}")
@@ -262,6 +265,21 @@ func within(parent, child string) bool {
 		return true
 	}
 	return strings.HasPrefix(child, strings.TrimSuffix(parent, string(filepath.Separator))+string(filepath.Separator))
+}
+
+// On resume the current index need not describe the tree Create will check out.
+func rejectRecordedSubmodules(ctx context.Context, root, recorded string) error {
+	modes, err := gitstate.Run(ctx, root, gitstate.RunOptions{Timeout: preflightTimeout},
+		"ls-tree", "-r", "-z", "--format=%(objectmode)", recorded)
+	if err != nil {
+		return fail(CodeWorkspace, "cannot inspect the recorded base commit for submodules", err)
+	}
+	for mode := range strings.SplitSeq(string(modes.Stdout), "\x00") {
+		if mode == "160000" {
+			return fail(CodeSubmodule, "the recorded base commit contains submodules; workspace isolation does not support them", nil)
+		}
+	}
+	return nil
 }
 
 func rejectSubmodules(ctx context.Context, root string) error {
