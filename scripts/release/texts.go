@@ -2,8 +2,11 @@ package main
 
 import (
 	_ "embed" // the texts below
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -25,6 +28,7 @@ type textValues struct {
 	Prerelease bool
 	Archive    string
 	MacOS      bool
+	Installers []installer
 }
 
 func writeReadme(path string, release version, platform target) error {
@@ -41,4 +45,69 @@ func writeReadme(path string, release version, platform target) error {
 
 func writeNotes(out io.Writer, release version) error {
 	return notesTemplate.Execute(out, textValues{Version: release, Prerelease: release.prerelease()})
+}
+
+type installer struct {
+	Platform string
+	Name     string
+}
+
+func writeDesktopNotes(out io.Writer, release version, directory string) error {
+	installers := []installer{
+		{"Linux, x86-64", "tarmind-desktop-" + string(release) + "-linux-amd64.deb"},
+		{"Linux, ARM64", "tarmind-desktop-" + string(release) + "-linux-arm64.deb"},
+		{"macOS, Apple silicon", "Tarmind-" + string(release) + "-arm64.dmg"},
+		{"macOS, Intel", "Tarmind-" + string(release) + "-x64.dmg"},
+	}
+	var names []string
+	for _, file := range installers {
+		names = append(names, file.Name)
+	}
+	for _, platform := range targets {
+		names = append(names, platform.archiveName(release)+".tar.gz")
+	}
+	if err := verifyInventory(directory, names); err != nil {
+		return err
+	}
+	return notesTemplate.Execute(out, textValues{Version: release, Prerelease: release.prerelease(), Installers: installers})
+}
+
+// verifyInventory uses only the expected names when opening files. The combined
+// manifest may list platforms in any order, but each must occur exactly once.
+func verifyInventory(directory string, names []string) error {
+	manifestPath := filepath.Join(directory, "SHA256SUMS")
+	info, err := os.Lstat(manifestPath)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() > 4096 {
+		return fmt.Errorf("invalid SHA256SUMS for eight files")
+	}
+	manifest, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return err
+	}
+	var expected []string
+	for _, name := range names {
+		path := filepath.Join(directory, name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("expected a nonempty regular file: %s", name)
+		}
+		sum, _, err := checksum(path)
+		if err != nil {
+			return err
+		}
+		expected = append(expected, sum+"  "+name)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(manifest), "\n"), "\n")
+	slices.Sort(lines)
+	slices.Sort(expected)
+	if !slices.Equal(lines, expected) {
+		return fmt.Errorf("SHA256SUMS must match all CLI archives and desktop installers for this tag")
+	}
+	return nil
 }
