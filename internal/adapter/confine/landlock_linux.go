@@ -62,13 +62,34 @@ func Available() error {
 // landlockABI returns the kernel's Landlock version, at least MinimumABI.
 func landlockABI() (int, error) {
 	abi, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, 0, 0, unix.LANDLOCK_CREATE_RULESET_VERSION)
+	return usableABI(int(abi), errno)
+}
+
+// usableABI accepts what the kernel answered to the question for its version.
+func usableABI(abi int, errno unix.Errno) (int, error) {
 	if errno != 0 {
 		return 0, fmt.Errorf("the kernel offers no Landlock: %w", errno)
 	}
-	if int(abi) < MinimumABI {
+	if abi < MinimumABI {
 		return 0, fmt.Errorf("the kernel offers Landlock version %d, and version %d is needed", abi, MinimumABI)
 	}
-	return int(abi), nil
+	return abi, nil
+}
+
+// rights are what one ruleset restricts and what its rules give back.
+type rights struct{ handled, directory, device uint64 }
+
+// writeLimitRights are the rights of a write limit on a kernel of this version.
+func writeLimitRights(abi int) rights {
+	handled := handledRights(abi)
+	return rights{handled: handled, directory: directoryRights, device: deviceRights & handled}
+}
+
+// protectingReads adds reading file contents: it is restricted too, and granted
+// directories and devices give it back.
+func (r rights) protectingReads() rights {
+	const read = unix.LANDLOCK_ACCESS_FS_READ_FILE
+	return rights{handled: r.handled | read, directory: r.directory | read, device: r.device | read}
 }
 
 // restrictWrites denies the calling thread, and all it will start, every write
@@ -79,7 +100,22 @@ func restrictWrites(directories []int) error {
 	if err != nil {
 		return err
 	}
-	attributes := unix.LandlockRulesetAttr{Handled_access_fs: handledRights(abi)}
+	return applyRuleset(directories, writeLimitRights(abi), nil)
+}
+
+// restrictReadsAndWrites is restrictWrites that also denies reading file
+// contents below the places of the shield.
+func restrictReadsAndWrites(directories []int, s *shield) error {
+	abi, err := landlockABI()
+	if err != nil {
+		return err
+	}
+	return applyRuleset(directories, writeLimitRights(abi).protectingReads(), s)
+}
+
+// applyRuleset restricts the calling thread; s adds read rules when it is set.
+func applyRuleset(directories []int, allowed rights, s *shield) error {
+	attributes := unix.LandlockRulesetAttr{Handled_access_fs: allowed.handled}
 	// Only the first field: a kernel refuses a longer struct with bits it does not know.
 	ruleset, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attributes)), unsafe.Sizeof(attributes.Handled_access_fs), 0)
 	if errno != 0 {
@@ -87,12 +123,17 @@ func restrictWrites(directories []int) error {
 	}
 	defer func() { _ = unix.Close(int(ruleset)) }()
 	for _, directory := range directories {
-		if err := grant(int(ruleset), directory, directoryRights); err != nil {
+		if err := grant(int(ruleset), directory, allowed.directory); err != nil {
 			return err
 		}
 	}
-	if err := grantDevices(int(ruleset), deviceRights&handledRights(abi)); err != nil {
+	if err := grantDevices(int(ruleset), allowed.device); err != nil {
 		return err
+	}
+	if s != nil {
+		if err := s.allowReads(int(ruleset)); err != nil {
+			return fmt.Errorf("%s%w", statusCredentials, err)
+		}
 	}
 	if err := giveUpNewPrivileges(); err != nil {
 		return err
