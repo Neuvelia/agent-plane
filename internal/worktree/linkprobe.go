@@ -22,6 +22,18 @@ func (s Source) OpenManager(root string, current *Manager) (*Manager, error) {
 	if current == nil {
 		return newManager(root, probeLink)
 	}
+	// An earlier source may have opened this manager before the directory
+	// or its permissions changed. Never recreate a missing cached root.
+	if redirected(current.root) {
+		return nil, fail(CodeWorktreeRoot, "the worktree root was redirected", nil)
+	}
+	info, err := os.Lstat(current.root)
+	if err != nil {
+		return nil, fail(CodeWorktreeRoot, "cannot inspect the worktree root", err)
+	}
+	if err := verifyRoot(current.root, info); err != nil {
+		return nil, err
+	}
 	if err := probeLink(current.root); err != nil {
 		return nil, linkProbeError(err)
 	}

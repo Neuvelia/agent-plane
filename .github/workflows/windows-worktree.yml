@@ -74,6 +74,8 @@ jobs:
             TestLinkProbeRefusalCleansOnlyCreatedDirectories \
             TestLinkProbeCannotRemoveANonemptyDirectory \
             TestLinkProbeLeavesNoLink \
+            TestLinkProbeRefusesMissingCachedRoot \
+            TestLinkProbeRefusesRedirectedCachedRoot \
             TestJunctionInAWorktreeCannotStageOutsideFiles \
             TestStagedFilesBehindALinkedDirectoryAreRefused \
             TestSnapshotConvertsLineEndingsAsTheUsersGitDoes \

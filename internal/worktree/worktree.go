@@ -115,6 +115,10 @@ func ensureRoot(root string, create func(string) error) error {
 	case err != nil:
 		return fail(CodeWorktreeRoot, "cannot inspect the worktree root", err)
 	}
+	return verifyRoot(root, info)
+}
+
+func verifyRoot(root string, info os.FileInfo) error {
 	if canonpath.IsLink(info.Mode()) || !info.IsDir() {
 		return fail(CodeWorktreeRoot, "worktree root must be a real directory, not a symlink, junction or file", nil)
 	}

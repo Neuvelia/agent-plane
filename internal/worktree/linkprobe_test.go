@@ -73,3 +73,20 @@ func TestLinkProbeLeavesNoLink(t *testing.T) {
 		t.Fatalf("probe leaked: %v %v", entries, err)
 	}
 }
+
+// roadmap: F3.1-AC8
+func TestLinkProbeRefusesMissingCachedRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "wt")
+	manager, err := NewManager(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	_, err = (Source{needsLinkProbe: true}).OpenManager(root, manager)
+	wantCode(t, err, CodeWorktreeRoot)
+	if _, err := os.Lstat(root); !os.IsNotExist(err) {
+		t.Fatalf("expected missing root, got %v", err)
+	}
+}
