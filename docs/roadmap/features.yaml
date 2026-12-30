@@ -4293,41 +4293,77 @@ features:
     parent: F3.9
     phase: 3
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: workspace-manager
     spec: docs/features/F3.9f-check-confinement.md
-    depends_on: ["F1.4b"]
+    depends_on: ["F1.4b", "F3.9b"]
     acceptance:
       - id: F3.9f-AC1
         text: "With confinement: required the check cannot connect to the test's loopback listener; with none it can."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
       - id: F3.9f-AC2
-        text: "A write outside cwd fails and the file does not exist; writes to cwd and TMPDIR work."
+        text: "A write outside cwd fails and the file does not exist; writes to cwd and TMPDIR work, and TMPDIR is gone after the check."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
       - id: F3.9f-AC3
-        text: "Files on the credential list (for example HOME/.ssh, HOME/.netrc) are unreadable to the check and stay unchanged outside it."
+        text: "Files on the credential list (for example HOME/.ssh, HOME/.netrc), the target of a linked entry and a file replaced during the check are unreadable to the check and stay unchanged outside it."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/credentials_linux_test.go::TestEveryListedEntryIsUnreadableAndItsNeighboursAreNot"
+          - "internal/adapter/confine/credentials_linux_test.go::TestLinkedEntriesCoverTheirTargets"
+          - "internal/adapter/confine/credentials_linux_test.go::TestEntriesThatAppearOrAreReplacedAfterTheStart"
+          - "internal/adapter/confine/directories_linux_test.go::TestDirectoryThatOverlapsTheListStartsNothing"
+          - "internal/adapter/confine/mounts_layouts_linux_test.go::TestFurtherMountsOfAListedPlaceAreUnreadable"
+          - "internal/adapter/confine/mounts_layouts_linux_test.go::TestReadOnlySecondMountKeepsTheProfileAvailable"
       - id: F3.9f-AC4
-        text: "Missing user namespaces give E_CONFINEMENT_UNAVAILABLE in preflight and the command does not start."
+        text: "A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeStartsNoCommandAndWritesNothing"
       - id: F3.9f-AC5
-        text: "The capabilities report shows check_confinement as prevented after a selftest, or unenforceable with a reason."
+        text: "The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason."
         status: open
         evidence: []
       - id: F3.9f-AC6
-        text: "Graphs without confinement keep F1.4b behaviour and the semantic hash."
+        text: "Graphs without confinement keep F1.4b behaviour, events and the semantic hash, and start no probe."
+        status: open
+        evidence: []
+      - id: F3.9f-AC7
+        text: "In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held."
+        status: open
+        evidence: []
+      - id: F3.9f-AC8
+        text: "A start that cannot be confined never runs the command: E_CONFINEMENT_FAILED without a verdict or retry for required, policy_blocked for the policy."
+        status: open
+        evidence: []
+      - id: F3.9f-AC9
+        text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
+        status: open
+        evidence:
+          - "internal/adapter/confine/loopback_linux_test.go::TestLocalhostOfACommandIsItsOwn"
+          - "internal/adapter/confine/loopback_linux_test.go::TestWithheldCapabilityStartsTheCommandWithoutLocalhost"
+          - "internal/adapter/confine/loopback_linux_test.go::TestCheckProfileWithLocalhost"
+      - id: F3.9f-AC10
+        text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
+        status: open
+        evidence: []
+      - id: F3.9f-AC11
+        text: "A confined check that times out or is cancelled leaves no process and no private directory."
+        status: open
+        evidence: []
+      - id: F3.9f-AC12
+        text: "graph permissions, its API route and the run preflight agree on whether the check can be confined, and the desktop shows the engine's answer."
         status: open
         evidence: []
     out_of_scope:
       - "Configurable profiles, macOS and Windows, seccomp, resource limits, confinement of Shell and Agent producers (F3.9)."
-    decisions: ["ADR-0068"]
+    decisions: ["ADR-0068", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: [205]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); shares a helper with F3.9."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date is proposed; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8)."
   - id: F0.1a
     name: "Import agentctl YAML v1 graphs"
     kind: derived
@@ -5115,15 +5151,70 @@ features:
     kind: enabler
     phase: null
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: release
     spec: docs/features/REL2-public-roadmap-status.md
     depends_on: ["REL3"]
+    acceptance:
+      - id: REL2-AC1
+        text: "Running the generator twice yields identical bytes with no time or local path."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestFeedIsByteIdenticalAcrossRunsAndRepositoryLocations"
+      - id: REL2-AC2
+        text: "Each rejection case of requirement 4 has a test with the exact error text."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"
+          - "scripts/roadmapcheck/feed_test.go::TestFeedRefusesAStatusWithoutPublicWord"
+          - "scripts/roadmapcheck/feed_test.go::TestDivergedRequiresEveryCriterionLikeDone"
+      - id: REL2-AC3
+        text: "make check fails when the committed docs/roadmap.json is stale."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestStaleOrMissingFeedFailsVerification"
+          - "scripts/roadmapcheck/feed_test.go::TestCommittedFeedMatchesTheRegistry"
+      - id: REL2-AC4
+        text: "The feed holds only the allow-listed fields of the roadmap entries and phases."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestFeedPublishesOnlyAllowListedFieldsOfRoadmapEntries"
+      - id: REL2-AC5
+        text: "Statuses are mapped and phase states derived as in requirements 2 and 3."
+        status: met
+        evidence:
+          - "scripts/roadmapcheck/feed_test.go::TestEveryRegistryStatusHasItsOwnPublicWord"
+          - "scripts/roadmapcheck/feed_test.go::TestPhaseStateDerivation"
+      - id: REL2-AC6
+        text: "A human has once reviewed the phase states of current main against an independently written expectation."
+        status: open
+        evidence: []
+        note: "Needs the owner's review of docs/roadmap.json."
+      - id: REL2-AC7
+        text: "A status change merged to main produces a landing pull request with only the data file change within 10 minutes."
+        status: open
+        evidence: []
+        note: "Landing repository and sync workflows; not started."
+      - id: REL2-AC8
+        text: "The landing build renders the ledger count and progress bar from the data."
+        status: open
+        evidence: []
+        note: "Landing repository; not started."
+      - id: REL2-AC9
+        text: "The /roadmap/ page needs no script and passes the landing contrast and lint checks."
+        status: open
+        evidence: []
+        note: "Landing repository; not started."
+      - id: REL2-AC10
+        text: "The cross-repository credential is scoped to the landing repository and absent from logs."
+        status: open
+        evidence: []
+        note: "Sync workflows; not started. The pull model of spec open question 1 needs no cross-repository secret."
     out_of_scope: []
     decisions: ["ADR-0031", "ADR-0038"]
     divergences: []
     tasks: []
-    note: "The feed is to be generated from features.yaml (ADR-0038)."
+    note: "docs/roadmap.json is generated from the registry by scripts/roadmapcheck (spec requirements 1-5). Open: the landing repository, the sync workflows (requirements 6-8), and spec open question 3 (known limits)."
   - id: REL3
     name: "Roadmap tracking harness"
     kind: enabler

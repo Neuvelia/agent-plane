@@ -99,7 +99,7 @@ feature contract.
 | `F3.8-secrets-references.md` | Implemented for the `env` provider and Shell nodes (event schema 14; Linux only verified); Agent `secret_env`, keychain provider and F3.9 policy not included; 15 of 17 acceptance criteria ticked, two partly covered (7, 15), the enforce variant of 10 waits for F3.9; ADR-0029 accepted (shared with F3.9) |
 | `F3.9-execution-policy-v0.md` | In progress (F3.9a T1-T7 implemented): `policy_evaluated` and `policy_violation` (schema 14, widened in schema 24) are emitted; Shell `shell`/`commands` are enforced by the launcher, Shell writes are detected per node in audit, and a secret found in a workspace or a scan window that cannot be read blocks the node in enforce; ADR-0029 accepted (shared with F3.8; amended 2026-12-22 for secret violations), ADR-0086 accepted (schema 24, #448) |
 | `F3.3-resume-recovery.md` | In progress: `runs resume` and `POST /runs/{id}/resume` implemented (Linux and macOS, T0-T9), both roadmap criteria proven; open owner questions, among them when results of parallel nodes are recorded; ADR-0070 accepted 2026-12-21 (#207) |
-| `F3.9f-check-confinement.md` | Draft; ADR-0068 accepted 2026-12-21; fail-closed confinement for `test_command` checks, widens F3.9 v0 with credential masking (#205) |
+| `F3.9f-check-confinement.md` | Draft; ADR-0068 accepted 2026-12-21; fail-closed confinement for `test_command` checks, widens F3.9 v0 with credential masking (#205); plan revised 2026-12-30, ADR-0068 amendment proposed |
 | `F3.9c-requested-permissions-ui.md` | In progress: the read-only route (S1) is implemented; ADR-0039 accepted 2026-12-29; closes the permissions-UI gap of F2.2/F3.9 (#184) |
 | `F3.9d-blast-radius-v0.md` | Done: T1-T5 implemented (levels L1-L3 computed by the engine, `approval_requested.blast_radius` in event schema 20, shown in the approval panel and Inbox; reads the permissions and violations F3.9a records); ADR-0078 accepted (#187) |
 | `F3.1b-downstream-file-visibility.md` | Draft; ADR-0077 proposed; opt-in `workspace_view: integrated` gives downstream nodes the run base plus accepted upstream units; opt-in and no Human views proposed, owner to confirm; related to #189 (F3.1c) but does not depend on it |
@@ -112,7 +112,7 @@ feature contract.
 | Feature | Spec status |
 | --- | --- |
 | `REL1-release-engineering.md` | In progress: first step (local unsigned macOS arm64 `.dmg`, `make desktop-package`, #384); ADR-0030 accepted 2026-12-22; the rename to `tarmind` is done (ADR-0092); the rest of #503 is split into the CLI release (AC11-AC16) and the desktop packages (AC17-AC23, not started) |
-| `REL2-public-roadmap-status.md` | Draft; ADR-0031 (proposed) |
+| `REL2-public-roadmap-status.md` | In progress: `docs/roadmap.json` generated (requirements 1-5), landing side open; ADR-0031 (proposed) |
 
 ## Later phases
 

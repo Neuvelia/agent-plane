@@ -1,11 +1,11 @@
 // Command roadmapcheck validates the roadmap registry (docs/roadmap/features.yaml
-// and phases.yaml) against the repository and keeps docs/roadmap/STATUS.md in
-// sync with it (ADR-0038).
+// and phases.yaml) against the repository and keeps docs/roadmap/STATUS.md and
+// the public feed docs/roadmap.json in sync with it (ADR-0038, ADR-0031).
 //
 // Usage:
 //
-//	go run ./scripts/roadmapcheck          # validate; fail if STATUS.md is stale
-//	go run ./scripts/roadmapcheck -write   # validate and regenerate STATUS.md
+//	go run ./scripts/roadmapcheck          # validate; fail if a generated file is stale
+//	go run ./scripts/roadmapcheck -write   # validate and regenerate both files
 //	go run ./scripts/roadmapcheck -export DIR -revision REV
 //	                                       # also write dashboard JSON files to DIR
 //
@@ -21,7 +21,7 @@ import (
 )
 
 func main() {
-	write := flag.Bool("write", false, "regenerate docs/roadmap/STATUS.md")
+	write := flag.Bool("write", false, "regenerate docs/roadmap/STATUS.md and docs/roadmap.json")
 	root := flag.String("root", ".", "repository root")
 	exportDir := flag.String("export", "", "also write the dashboard JSON files to this directory")
 	revision := flag.String("revision", "", "revision label (for example a commit SHA) for the export meta")
@@ -50,7 +50,7 @@ const (
 	writeStatus
 )
 
-// run validates the registry, handles STATUS.md and reports findings. It
+// run validates the registry, handles the generated files and reports findings. It
 // returns true when at least one error was found.
 func run(root string, mode statusMode, out io.Writer) (bool, error) {
 	reg, phases, err := loadRegistry(root)
@@ -62,8 +62,15 @@ func run(root string, mode statusMode, out io.Writer) (bool, error) {
 	c.checkPhases(phases)
 	c.checkOrphanTags()
 	c.checkVerification(reg)
+	c.checkSpecFiles()
+	valid := c.out.errorCount() == 0
 	if err := syncStatus(c, root, renderStatus(reg, phases), mode); err != nil {
 		return false, err
+	}
+	if valid {
+		if err := syncFeed(c, root, reg, phases, mode); err != nil {
+			return false, err
+		}
 	}
 	if err := c.out.report(out); err != nil {
 		return false, err

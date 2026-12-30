@@ -374,7 +374,8 @@ describes the workflow. For every feature, fix or docs change:
   `[F1.7-AC1]` in a vitest name, a `// roadmap:` comment in the e2e script) and list
   them in the criterion's `evidence`.
 - After work, update criterion status/evidence, feature status, `divergences` and
-  `tasks`; run `make roadmap` and `make check`; commit `docs/roadmap/STATUS.md`.
+  `tasks`; run `make roadmap` and `make check`; commit `docs/roadmap/STATUS.md`
+  and the public feed `docs/roadmap.json` (feature names and phase goals are public).
 - Reference the feature ID in commits and pull requests (`[F1.7] ...`).
 - Reusable prompts for planning, implementation, fixes, docs, reviews, new specs and
   re-audits live in `prompts/` (`prompts/README.md`).
