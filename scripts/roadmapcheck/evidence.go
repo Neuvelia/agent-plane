@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -29,12 +30,27 @@ func splitEvidence(item string) (string, string) {
 	return path, name
 }
 
-func (c *checker) read(rel string) (string, bool) {
-	data, err := os.ReadFile(filepath.Join(c.root, rel))
-	if err != nil {
-		return "", false
+// Anchor both the type check and the read so a symlink in any component
+// cannot redirect the scanner outside this checkout.
+func (c *checker) read(rel string) (string, error) {
+	if !filepath.IsLocal(rel) {
+		return "", errors.New("expected a repository-relative path")
 	}
-	return string(data), true
+	root, err := os.OpenRoot(c.root)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	info, err := root.Stat(rel)
+	if err != nil {
+		return "", err
+	}
+	// Opening a FIFO for reading could block indefinitely.
+	if !info.Mode().IsRegular() {
+		return "", errors.New("expected a regular file")
+	}
+	data, err := root.ReadFile(rel)
+	return string(data), err
 }
 
 // checkEvidence verifies that each evidence file exists and that a named test
@@ -42,9 +58,13 @@ func (c *checker) read(rel string) (string, bool) {
 func (c *checker) checkEvidence(location string, items []string) {
 	for _, item := range items {
 		path, name := splitEvidence(item)
-		content, ok := c.read(path)
-		if !ok {
+		content, err := c.read(path)
+		if errors.Is(err, fs.ErrNotExist) {
 			c.out.errorf(location, "evidence file %s does not exist", path)
+			continue
+		}
+		if err != nil {
+			c.out.errorf(location, "cannot read evidence file %s: %v", path, err)
 			continue
 		}
 		if name != "" && !containsTest(path, content, name) {
@@ -80,7 +100,7 @@ func (c *checker) checkTagged(ac *criterion) {
 		if !isTestFile(path) {
 			continue
 		}
-		if content, ok := c.read(path); ok && contains(fileTags(content), ac.ID) {
+		if content, err := c.read(path); err == nil && contains(fileTags(content), ac.ID) {
 			return
 		}
 	}
@@ -106,7 +126,11 @@ func (c *checker) checkOrphanTags() {
 		c.out.errorf(".", "scan test files: %v", err)
 	}
 	for _, rel := range files {
-		content, _ := c.read(rel)
+		content, err := c.read(rel)
+		if err != nil {
+			c.out.errorf(rel, "cannot scan test file: %v", err)
+			continue
+		}
 		for _, tag := range fileTags(content) {
 			if !c.criteria[tag] {
 				c.out.warnf(rel, "tag %s names no criterion in %s", tag, featuresPath)
