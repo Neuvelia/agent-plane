@@ -1003,7 +1003,7 @@ features:
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings)."
+      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
