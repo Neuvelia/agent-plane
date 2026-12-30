@@ -58,7 +58,7 @@ func containsTest(path, content, name string) bool {
 		return contains(fileTags(content), name)
 	}
 	if strings.HasSuffix(path, ".go") {
-		return regexp.MustCompile(`(?m)^func ` + regexp.QuoteMeta(name) + `\(`).MatchString(content)
+		return hasGoTest(path, content, name)
 	}
 	return strings.Contains(content, name)
 }
