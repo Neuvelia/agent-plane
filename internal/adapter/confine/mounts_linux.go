@@ -126,8 +126,13 @@ func overlayLayers(options string) (layers []string, unknown bool) {
 			case part == "": // two colons stand before a layer that holds data only
 			case err != nil || !filepath.IsAbs(layer) || strings.Contains(layer, `\`):
 				unknown = true
-			default:
-				layers = append(layers, filepath.Clean(layer))
+			default: // written as it was given to mount, so links may be in it
+				resolved, err := resolveLinks(layer)
+				if err != nil {
+					unknown = true
+					continue
+				}
+				layers = append(layers, resolved)
 			}
 		}
 	}
