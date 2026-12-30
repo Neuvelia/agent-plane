@@ -9,7 +9,7 @@ route, so a connection, a name lookup or a datagram to any address leaves on
 that interface and is recorded, and none reaches a real network. Without root
 this needs unprivileged user namespaces; where the system restricts them, run
 it with sudo and it drops to the calling account for the command. Exit status:
-1 when a packet was recorded, else the command's.
+1 for an outside packet or incomplete capture, else the command's.
 """
 import ipaddress
 import os
@@ -21,6 +21,9 @@ import threading
 
 INNER = "--inner"
 PROBE_ADDRESS = "203.0.113.1"  # TEST-NET-3: nothing of the app uses it
+# Linux packet(7), default TPACKET_V1. Python does not expose both constants.
+SOL_PACKET, PACKET_STATISTICS = 263, 6
+DRAIN_SECONDS = 2
 ETH_P_ALL = 0x0003
 ETH_P_IP, ETH_P_IPV6 = 0x0800, 0x86DD
 # What the kernel itself sends when an interface comes up: neighbour discovery
@@ -78,10 +81,18 @@ class Capture:
         self.packets = []
         self.seen = 0
         self.stopping = threading.Event()
-        self.thread = threading.Thread(target=self.run)
+        self.failure = None
+        self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
 
     def run(self):
+        try:
+            self.receive()
+        except BaseException as error:
+            self.failure = error
+            self.stopping.set()
+
+    def receive(self):
         while True:
             try:
                 data, (interface, ethertype, *_) = self.socket.recvfrom(65535)
@@ -98,8 +109,24 @@ class Capture:
 
     def stop(self):
         self.stopping.set()
-        self.thread.join()
-        return self.packets
+        try:
+            # Drain queued traffic until the first idle read. Continuous traffic
+            # means we cannot certify a complete capture within the deadline.
+            self.thread.join(DRAIN_SECONDS)
+            if self.thread.is_alive():
+                sys.exit("netcapture: capture did not drain before the deadline")
+            if self.failure is not None:
+                sys.exit(f"netcapture: capture failed: {self.failure}")
+            try:
+                stats = self.socket.getsockopt(SOL_PACKET, PACKET_STATISTICS, 8)
+                _, dropped = struct.unpack("=II", stats)
+            except (OSError, struct.error) as error:
+                sys.exit(f"netcapture: cannot verify packet statistics: {error}")
+            if dropped:
+                sys.exit(f"netcapture: kernel dropped {dropped} packets")
+            return self.packets
+        finally:
+            self.socket.close()
 
 
 def probe(capture):
@@ -113,7 +140,6 @@ def probe(capture):
             break
         capture.stopping.wait(0.1)
     if not wanted():
-        capture.stop()
         sys.exit("netcapture: the probe connection was not recorded, so the capture proves nothing")
     capture.packets[:] = [p for p in capture.packets if p[1] != PROBE_ADDRESS]
 
@@ -128,10 +154,12 @@ def drop(uid, gid, under_sudo):
 def inner(uid, gid, under_sudo, command):
     make_network()
     capture = Capture()
-    probe(capture)
-    status = subprocess.run(drop(int(uid), int(gid), under_sudo == "sudo") + command).returncode
-    capture.stopping.wait(1)  # packets still on their way
-    packets = capture.stop()
+    try:
+        probe(capture)
+        status = subprocess.run(drop(int(uid), int(gid), under_sudo == "sudo") + command).returncode
+        capture.stopping.wait(1)  # packets still on their way
+    finally:
+        packets = capture.stop()
     for packet in sorted(set(packets)):
         print("netcapture: outside loopback: interface=%s address=%s %s port=%s" % packet)
     print(f"netcapture: {len(packets)} packets outside loopback, {capture.seen} seen, command exit {status}")
