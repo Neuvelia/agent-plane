@@ -74,15 +74,21 @@ func goCommentTags(content string) []string {
 		if !ok {
 			continue
 		}
-		for item := range strings.SplitSeq(list, ",") {
-			fields := strings.Fields(item)
-			if len(fields) == 0 || !criterionIDPattern.MatchString(fields[0]) {
-				break
-			}
-			tags = append(tags, fields[0])
-			if len(fields) > 1 {
-				break
-			}
+		tags = append(tags, goTagList(list)...)
+	}
+}
+
+func goTagList(list string) []string {
+	var tags []string
+	for item := range strings.SplitSeq(list, ",") {
+		fields := strings.Fields(item)
+		if len(fields) == 0 || !criterionIDPattern.MatchString(fields[0]) {
+			break
+		}
+		tags = append(tags, fields[0])
+		if len(fields) > 1 {
+			break
 		}
 	}
+	return tags
 }
