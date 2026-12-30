@@ -1472,12 +1472,38 @@ features:
         status: met
         evidence:
           - "internal/runtime/secret_preflight_test.go::TestPreflightSecretUnresolved"
+      - id: F3.8-AC3
+        text: "A valid secret_env on an Agent node passes validation, the name rules hold, and a graph without it keeps its hash."
+        status: open
+      - id: F3.8-AC4
+        text: "Only the CLI process of the assigned Agent node gets the value, under the mapped name; argv, stdin, probes, siblings and the loop's Gate do not."
+        status: open
+      - id: F3.8-AC5
+        text: "A variable the adapter does not accept, and any secret on a Codex node, stop the run before a secret is read, in every tier of a loop."
+        status: open
+      - id: F3.8-AC6
+        text: "The Claude login rules (one login name, the empty-token and project-settings guard) hold for a value from secret_env."
+        status: open
+      - id: F3.8-AC7
+        text: "No form of an Agent's secret is in events, the store, the export, CLI output or API responses when the agent repeats it in progress, outputs, errors or files."
+        status: open
+      - id: F3.8-AC8
+        text: "A secret an Agent wrote into a changed file is recorded in audit mode and blocks the node in enforce mode, in a shared workspace and in a worktree."
+        status: open
+      - id: F3.8-AC9
+        text: "An Agent output that holds the node's secret is not accepted and does not reach the next node; a clean output may feed another Agent."
+        status: open
+      - id: F3.8-AC10
+        text: "Every attempt gets the value, a resume resolves it again, and nothing about it is stored."
+        status: open
     out_of_scope:
       - "A central cloud secrets vault only in Team/Business."
-    decisions: ["ADR-0029"]
+    decisions: ["ADR-0029", "ADR-0099"]
     divergences:
       - text: "Only the env provider and Shell nodes; keychain and Agent secret_env deferred."
         adr: ADR-0029
+      - text: "Agent secret_env is designed, not implemented (F3.8-AC3 to F3.8-AC10); the Codex adapter waits for its spike."
+        adr: ADR-0099
     tasks: []
   - id: F3.9
     name: "Permissions / Execution Policy v0"
