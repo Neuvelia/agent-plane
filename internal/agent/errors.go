@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
@@ -44,9 +45,9 @@ func (e *ExecutionError) ProcessTermination() *proctree.Outcome {
 
 func (e *ExecutionError) Error() string {
 	if e.Cause == nil {
-		return fmt.Sprintf("agent node %q adapter %q: %s", e.NodeID, e.AdapterID, e.Kind)
+		return fmt.Sprintf("agent node %q adapter %q: %s", e.NodeID, graph.ShownName(string(e.AdapterID)), e.Kind)
 	}
-	return fmt.Sprintf("agent node %q adapter %q: %s: %v", e.NodeID, e.AdapterID, e.Kind, e.Cause)
+	return fmt.Sprintf("agent node %q adapter %q: %s: %v", e.NodeID, graph.ShownName(string(e.AdapterID)), e.Kind, e.Cause)
 }
 func (e *ExecutionError) Unwrap() error { return e.Cause }
 

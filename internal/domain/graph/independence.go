@@ -9,6 +9,8 @@ import "sort"
 // bindings stay inside its node. Edges whose references do not parse are
 // ignored; they are reported by Validate. The result is deterministic and
 // defined for invalid graphs too (a cycle simply makes its members dependent).
+// A node ID over MaxNodeIDLength is in no list: the graph cannot run until it
+// is renamed, and the lists would repeat it for every other node.
 func IndependentNodes(def *Definition) map[string][]string {
 	out := map[string][]string{}
 	if def == nil {
@@ -46,7 +48,7 @@ func IndependentNodes(def *Definition) map[string][]string {
 	for _, id := range ids {
 		list := []string{}
 		for _, other := range ids {
-			if other != id && !reach[id][other] && !reach[other][id] {
+			if other != id && len(other) <= MaxNodeIDLength && !reach[id][other] && !reach[other][id] {
 				list = append(list, other)
 			}
 		}

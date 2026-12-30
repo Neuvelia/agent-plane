@@ -177,27 +177,50 @@ func TestShellDecisionTable(t *testing.T) {
 }
 
 // The kernel holds exactly what a node requests only for directories of the
-// node's own cwd, and only when no test_command Gate runs beside it (ADR-0094).
+// node's own cwd (ADR-0094).
 func TestConfinableWrites(t *testing.T) {
-	loop := func(kind string) *graph.LoopDefinition {
-		return &graph.LoopDefinition{Gate: graph.LoopGateDefinition{Config: graph.NodeConfig{"kind": kind}}}
-	}
 	cases := map[string]struct {
 		rules []string
 		node  graph.NodeDefinition
 		want  bool
 	}{
-		"directories":          {[]string{"./", "src/"}, graph.NodeDefinition{}, true},
-		"nothing allowed":      {nil, graph.NodeDefinition{}, true},
-		"a single file":        {[]string{"src/", "notes.txt"}, graph.NodeDefinition{}, false},
-		"isolated worktree":    {[]string{"src/"}, graph.NodeDefinition{Config: graph.NodeConfig{"isolation": "worktree"}}, false},
-		"a read-only check":    {[]string{"src/"}, graph.NodeDefinition{Loop: loop("schema")}, true},
-		"a test_command check": {[]string{"src/"}, graph.NodeDefinition{Loop: loop("test_command")}, false},
+		"directories":       {[]string{"./", "src/"}, graph.NodeDefinition{}, true},
+		"nothing allowed":   {nil, graph.NodeDefinition{}, true},
+		"a single file":     {[]string{"src/", "notes.txt"}, graph.NodeDefinition{}, false},
+		"isolated worktree": {[]string{"src/"}, graph.NodeDefinition{Config: graph.NodeConfig{"isolation": "worktree"}}, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			if got := confinableWrites(tc.node, graph.PathSet{Declared: true, Rules: tc.rules}); got != tc.want {
 				t.Errorf("confinable = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// A test_command Gate runs a second command: a node's own command is held only
+// for a build that holds that one too.
+//
+// roadmap: F3.9f-AC7
+func TestCoveredByTheNodesOwnLimits(t *testing.T) {
+	loop := func(kind string) *graph.LoopDefinition {
+		return &graph.LoopDefinition{Gate: graph.LoopGateDefinition{Config: graph.NodeConfig{"kind": kind}}}
+	}
+	cases := map[string]struct {
+		node        graph.NodeDefinition
+		held, alone bool
+	}{
+		"plain":                {graph.NodeDefinition{}, true, true},
+		"a read-only check":    {graph.NodeDefinition{Loop: loop("schema")}, true, true},
+		"a test_command check": {graph.NodeDefinition{Loop: loop("test_command")}, true, false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := covered(tc.node, Mechanisms{ShellCheckConfinement: true}); got != tc.held {
+				t.Errorf("with the Gate held: %v, want %v", got, tc.held)
+			}
+			if got := covered(tc.node, Mechanisms{}); got != tc.alone {
+				t.Errorf("without: %v, want %v", got, tc.alone)
 			}
 		})
 	}
@@ -455,29 +478,5 @@ func TestAgentWorktreeWritesAreNeverAppliedBeforeIntegrationChecks(t *testing.T)
 	}
 	if p.State != events.PolicyStateUnenforceable || p.Applied {
 		t.Errorf("isolated agent paths_write = %+v, want unenforceable and not applied", p)
-	}
-}
-
-// Network off is held only when nothing the node runs from the graph is left
-// with the network: a test_command Gate would be (ADR-0096).
-func TestIsolatableNetwork(t *testing.T) {
-	loop := func(kind string) *graph.LoopDefinition {
-		return &graph.LoopDefinition{Gate: graph.LoopGateDefinition{Config: graph.NodeConfig{"kind": kind}}}
-	}
-	cases := map[string]struct {
-		node graph.NodeDefinition
-		want bool
-	}{
-		"plain":                {graph.NodeDefinition{}, true},
-		"isolated worktree":    {graph.NodeDefinition{Config: graph.NodeConfig{"isolation": "worktree"}}, true},
-		"a read-only check":    {graph.NodeDefinition{Loop: loop("schema")}, true},
-		"a test_command check": {graph.NodeDefinition{Loop: loop("test_command")}, false},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			if got := isolatable(tc.node); got != tc.want {
-				t.Errorf("isolatable = %v, want %v", got, tc.want)
-			}
-		})
 	}
 }

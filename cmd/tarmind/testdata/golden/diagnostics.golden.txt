@@ -97,6 +97,9 @@
 ## E_NODE_CONFIG_INVALID exit=3 stderr=""
 {"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_NODE_CONFIG_INVALID","message":"shell node \"a\": command must be a nonempty string","graph_id":"g","location":{"node_id":"a","path":"nodes.a.config"},"suggestion":"correct the configuration of node \"a\""}],"failure":null,"error":null}
 
+## E_NODE_ID_TOO_LONG exit=3 stderr=""
+{"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_NODE_ID_TOO_LONG","message":"node id \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...\" is longer than 128 characters","graph_id":"g","location":{"node_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","path":"nodes.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"suggestion":"use a node id of at most 128 characters and update the references to it"}],"failure":null,"error":null}
+
 ## E_NODE_TYPE_REQUIRED exit=3 stderr=""
 {"cli_schema_version":1,"command":"graph validate","status":"invalid","graph_id":"g","diagnostics":[{"severity":"error","code":"E_NODE_TYPE_REQUIRED","message":"node \"a\" is missing required type","graph_id":"g","location":{"node_id":"a","path":"nodes.a.type"},"suggestion":"set the node type"},{"severity":"warning","code":"W_DECLARED_OUTPUT_UNUSED","message":"output \"x\" on node \"a\" is not consumed","graph_id":"g","location":{"node_id":"a","path":"nodes.a.outputs.x"},"suggestion":"remove the output or bind it to an edge or graph output"}],"failure":null,"error":null}
 

@@ -53,7 +53,7 @@ func (e Executor) execute(ctx context.Context, nodeID string, node graph.NodeDef
 	}
 	adapter, ok := e.Adapters[cfg.adapter]
 	if !ok || adapter == nil || adapter.ID() != cfg.adapter {
-		return nil, &ExecutionError{NodeID: nodeID, AdapterID: cfg.adapter, Kind: ErrorUnavailable, Cause: e.unavailable(fmt.Sprintf("adapter %q is not registered in this runner", cfg.adapter), cfg.adapter)}
+		return nil, &ExecutionError{NodeID: nodeID, AdapterID: cfg.adapter, Kind: ErrorUnavailable, Cause: e.unavailable(fmt.Sprintf("adapter %q is not registered in this runner", graph.ShownName(string(cfg.adapter))), cfg.adapter)}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, &ExecutionError{NodeID: nodeID, AdapterID: cfg.adapter, Kind: ErrorExecution, Cause: err}

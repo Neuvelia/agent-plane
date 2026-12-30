@@ -101,12 +101,12 @@ func (v *definitionValidator) validateHumanOnReject(id string, value any, loc Di
 	}
 	exposed, consumers := v.decisionConsumers(id)
 	for _, target := range consumers {
-		v.error("E_HUMAN_REJECT_UNROUTED", fmt.Sprintf("on_reject: continue lets node %q run after a rejection: the decision may reach graph outputs only", target), loc,
-			"remove the edge from "+id+".outputs.decision to "+target+" and expose the decision as a graph output, or remove on_reject")
+		v.error("E_HUMAN_REJECT_UNROUTED", fmt.Sprintf("on_reject: continue lets node %q run after a rejection: the decision may reach graph outputs only", ShownName(target)), loc,
+			"remove the edge from "+ShownName(id)+".outputs.decision to "+ShownName(target)+" and expose the decision as a graph output, or remove on_reject")
 	}
 	if !exposed && len(consumers) == 0 {
 		v.error("E_HUMAN_REJECT_UNROUTED", "on_reject: continue needs the decision as a graph output: nothing records the verdict", loc,
-			"add a graph output from "+id+".outputs.decision, or remove on_reject")
+			"add a graph output from "+ShownName(id)+".outputs.decision, or remove on_reject")
 	}
 }
 

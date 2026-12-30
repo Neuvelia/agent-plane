@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/Neuvelia/tarmind/internal/app/permissions"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -21,20 +22,25 @@ import (
 type LaunchRules struct {
 	Shell    graph.Toggle
 	Commands graph.CommandSet
-	// Writes holds a Shell command to its paths.write directories. It is only
-	// ever enforced: audit mode reads the written files afterwards instead.
+	// Writes holds a Shell command, and its node's test_command Gate, to the
+	// paths.write directories. It is only ever enforced: audit mode reads the
+	// written files afterwards instead.
 	Writes graph.PathSet
 	// WritesRoot is the node's scope root as preflight resolved it. The launcher
 	// grants from it, so nothing that changes later can move the grant.
 	WritesRoot string
-	// Network, when off, starts a Shell command without a network. Like Writes it
+	// Network, when off, starts those commands without a network. Like Writes it
 	// is only ever enforced: audit mode sees no connection.
 	Network graph.Toggle
 }
 
+// Confines reports whether the rules ask the kernel to hold the command: its
+// writes or its network.
+func (r LaunchRules) Confines() bool { return r.Writes.Declared || r.Network == graph.ToggleOff }
+
 // restricts reports whether the rules can refuse a launch.
 func (r LaunchRules) restricts() bool {
-	return r.Shell == graph.ToggleOff || r.Commands.Declared || r.Writes.Declared || r.Network == graph.ToggleOff
+	return r.Shell == graph.ToggleOff || r.Commands.Declared || r.Confines()
 }
 
 // LaunchRestrictions is what a Shell or test_command Gate executor receives in
@@ -71,7 +77,8 @@ type LaunchEnforcer interface {
 
 // checkLaunchDelivery refuses an enforce-mode run whose executor cannot hand a
 // node's enforced launcher rules to the launcher of its command or of its
-// test_command Gate. Nodes are reported in ID order.
+// test_command Gate, or cannot confine that Gate. Nodes are reported in ID
+// order.
 func checkLaunchDelivery(definition *graph.Definition, plans map[string]LaunchRestrictions, executor Executor) error {
 	var faults []permissions.Fault
 	for _, id := range sortedDefinitionIDs(definition) {
@@ -83,6 +90,8 @@ func checkLaunchDelivery(definition *graph.Definition, plans map[string]LaunchRe
 			faults = append(faults, undeliverable(id, "config.policy", fmt.Sprintf("node %q: this runner cannot hand its policy to the launcher", id)))
 		} else if hasCommandGate(node) && !deliversLaunch(executor, nodeTypeGate) {
 			faults = append(faults, undeliverable(id, "loop.gate", fmt.Sprintf("node %q: this runner cannot hold the test_command Gate to shell and commands", id)))
+		} else if hasCommandGate(node) && plans[id].Enforce.Confines() && !confinesChecks(executor) {
+			faults = append(faults, undeliverable(id, "loop.gate", fmt.Sprintf("node %q: this runner cannot hold the test_command Gate to paths.write and network", id)))
 		}
 	}
 	if len(faults) > 0 {
@@ -95,6 +104,13 @@ func deliversLaunch(executor Executor, nodeType string) bool {
 	enforcer, declared := executor.(LaunchEnforcer)
 	_, observed := executor.(ObservedExecutor)
 	return declared && observed && enforcer.EnforcesLaunch(nodeType)
+}
+
+// confinesChecks reports whether executor states that it confines Gates.
+func confinesChecks(executor Executor) bool {
+	_, confines := executor.(CheckConfiner)
+	_, observed := executor.(ObservedExecutor)
+	return confines && observed
 }
 
 func undeliverable(id, path, message string) permissions.Fault {
@@ -198,12 +214,30 @@ func (m *runMachine) launchFor(id string, node graph.NodeDefinition, record func
 		return LaunchRestrictions{}
 	}
 	plan.Recorded = record
-	if m.isolation.ephemeral(id) && plan.Enforce.Writes.Declared {
-		// The command runs in its view: its writes are limited there, never in
-		// the source directory preflight resolved.
-		plan.Enforce.WritesRoot = configText(node.Config, "cwd")
+	if plan.Enforce.Writes.Declared {
+		plan.Enforce.WritesRoot = m.writesRootFor(id, node, plan.Enforce.WritesRoot)
 	}
 	return plan
+}
+
+// writesRootFor is where the paths.write patterns of one invocation start: the
+// root preflight resolved, or the same place of the worktree the command runs
+// in, never the source directory. A Gate that was moved without a proof that
+// says where has no root, so that its command is not started.
+func (m *runMachine) writesRootFor(id string, node graph.NodeDefinition, resolved string) string {
+	cwd := configText(node.Config, "cwd")
+	if m.isolation.ephemeral(id) { // the command runs in its view
+		return cwd
+	}
+	loop := m.definition.Nodes[id].Loop
+	if node.Type != nodeTypeGate || loop == nil || cwd == configText(loop.Gate.Config, "cwd") {
+		return resolved
+	}
+	proof, ok := m.golden[id]
+	if !ok || proof.writes == "" {
+		return ""
+	}
+	return filepath.Join(cwd, proof.writes)
 }
 
 // policyBlock is a node run that its policy blocked: the violation and the

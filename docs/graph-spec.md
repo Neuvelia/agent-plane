@@ -127,6 +127,7 @@ inputs do not need to declare an empty list.
 
 - key under `nodes`;
 - unique within the graph;
+- at most 128 characters (the identifier grammar is ASCII, so also bytes);
 - stable enough to appear in events and diagnostics;
 - must not depend on visual position.
 
@@ -136,6 +137,20 @@ Graph IDs, node IDs, graph input names, node input names, node output names,
 and graph output names must begin with a lowercase ASCII letter. Remaining
 characters may be lowercase ASCII letters, digits, hyphens, or underscores.
 Dots are not permitted because they delimit references.
+
+Only node IDs have a length limit. A longer one is the blocking diagnostic
+`E_NODE_ID_TOO_LONG`; it is the one diagnostic whose `node_id` and `path` carry
+the ID whole. The graph editor and `graph import` refuse such an ID.
+
+Diagnostics, configuration errors, refused editor operations and the text of a
+refused run or resume show a name
+longer than 128 characters, of any kind, as its first 64 followed by `...`; the
+`path` of a diagnostic stops at the collection that holds it. A `node_id` over
+the limit is left out of other diagnostics, and a longer graph ID is shortened
+in `graph_id`. Shorter names are shown whole. A node over the limit is in no list
+of independent nodes and in no list of connections. Parse errors have their own
+bounds, and the `node`, `edge` and `path` of a refused editor operation keep what
+the operation named.
 
 ### Reference grammar
 
@@ -822,8 +837,10 @@ that is removed when the node ends, and to `/dev/null`, `/dev/zero` and
 permission error, like any other failure of the command. This needs Linux 6.2 or
 newer with Landlock. A pattern that names one file, names a directory where a file
 is, or goes through a symbolic link, `isolation: worktree` on the
-Shell node and a loop with a `test_command` Gate are refused with
-`policy_unenforceable`. Reading, the network and file mode, owner, times
+Shell node are refused with
+`policy_unenforceable`. The `test_command` Gate of a loop is held to the same directories, with the patterns still
+anchored at the node's `cwd` (F3.9f); it gets its own temporary directory, with `GOCACHE` in it unless the check gives
+one. Reading, the network and file mode, owner, times
 and extended attributes are not limited, nor flags set as `chattr` does. The
 command can signal the user's other processes, the runner included, and can ask a
 service to write for it (tmux, Docker, the user's systemd). A bind mount or hard link
@@ -843,8 +860,10 @@ network namespaces (vsock), are not limited. The user and group IDs are unchange
 so files the step creates keep their owner. It runs without capabilities, so
 `sudo` and other setuid programs gain nothing, and it has no terminal. This needs
 Linux that lets an ordinary user create user and network namespaces; where it
-does not, as under some restrictions of distributions, the step is refused. A loop with a `test_command` Gate is refused with
-`policy_unenforceable`. `network: on` and audit mode take nothing away.
+does not, as under some restrictions of distributions, the step is refused. The `test_command` Gate of a loop runs
+without the network too, with a localhost of its own where the system allows one; where it does not, the run starts
+and says `localhost: unavailable` (F3.9f). A check that cannot be held at its start blocks the node
+(`policy_blocked`). `network: on` and audit mode take nothing away.
 
 **`paths.write` of an isolated Agent (F3.9a T7).** The patterns are
 `config.policy.paths.write` (with `policy.defaults`), not `allowed_paths`; the
@@ -927,7 +946,8 @@ nodes:
   error that describes the shape only. A policy cannot grant secrets: a
   `secrets` key is unknown.
 - A node's `shell` and `commands` also govern the command of its loop's
-  `test_command` Gate (refused and `policy_blocked` in enforce, recorded in audit).
+  `test_command` Gate (refused and `policy_blocked` in enforce, recorded in audit). In enforce mode a Shell node's
+  `paths.write` and `network: off` hold that Gate as well (F3.9f).
   The Gate runs in the workspace the node wrote; see
   [F1.4b](features/F1.4b-test-command-loop-check.md) for what that means for the
   meaning of a green check.
@@ -1251,11 +1271,16 @@ nodes:
   | --- | --- |
   | check exits 0 | attempt 1 starts |
   | check exits otherwise or cannot start | node `failed`, `failure_kind: check_unproven`, exit 4 |
+  | the node's policy refuses the check, or cannot hold it at its start | node `failed`, `failure_kind: policy_blocked`, exit 4, no `golden` result |
   | patch file missing, unreadable or not applicable | node `failed`, `failure_kind: golden_broken`, exit 4 |
 
   It needs Linux or macOS and a Git repository without submodules and filter drivers whose
-  `HEAD` contains the `cwd` of the check; otherwise the run fails preflight, with
-  `E_BASELINE_GOLDEN_NO_GIT` when there is no repository. `command` and `args` are not rewritten: use relative
+  `HEAD` contains the `cwd` of the check, and the `cwd` of a step whose `paths.write` is enforced, because
+  the patterns start there in the temporary worktree; otherwise the run fails preflight, with
+  `E_BASELINE_GOLDEN_NO_GIT` when there is no repository. With an enforced `paths.write`, a patch that
+  removes the step's `cwd`, or replaces it by a link, while the check's directory stays blocks the node
+  (`policy_blocked`, `paths_write`): the writable directories start there, so the check is not started.
+  `command` and `args` are not rewritten: use relative
   paths in them, because an absolute path leads to the source checkout. A relative `command` names a file of
   the temporary worktree, whose path differs in every run, so a `policy.commands` list cannot hold it and in
   `enforce` mode the proof is `policy_blocked`. With such a list, run the script through a listed interpreter:
@@ -1275,6 +1300,9 @@ nodes:
   kind `executor`), never a classification; `node_finished` then carries
   `E_BASELINE_CHECK_TIMEOUT`, `E_BASELINE_CHECK_SIGNAL` or `E_BASELINE_CHECK_ERROR`. A cancellation cancels the node. The
   producer starts in none of these cases.
+- With an enforced `paths.write`, a directory that a pattern names and that is missing is created before the
+  check starts, the baseline included. A check that only asks whether such a directory exists is therefore
+  green before the step, and the node ends `baseline_green`.
 - A check that runs a file the change adds must test for that file first and exit
   with 1, for example `test -f new_test.sh || exit 1`; otherwise it exits with 127 and
   is `check_broken`.
@@ -1297,7 +1325,7 @@ A loop without `baseline` keeps its semantic hash, behavior and events. Like
 Optional top-level `units: [a, b, c, d]` enrolls an unordered set of existing
 loop-enabled Agent or Shell node IDs (Shell since F3.1c, ADR-0041). UnitID equals NodeID. Reject null, empty lists,
 non-string/missing/unknown/duplicate/nonloop references and other node types before adapter
-detection. Unit IDs fit 256 UTF-8 bytes. Membership order never adds execution
+detection. Unit IDs are node IDs, so they have at most 128 characters. Membership order never adds execution
 ordering and is sorted only for semantic hashing. Absent membership preserves
 prior graph bytes/hashes and F1.6 scope behavior. Split opaque multi-item
 producers into static nodes to retry them separately; no dynamic fanout exists.

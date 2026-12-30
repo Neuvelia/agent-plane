@@ -10,14 +10,11 @@ import (
 
 	"github.com/Neuvelia/tarmind/internal/adapter/runexport"
 	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
+	"github.com/Neuvelia/tarmind/internal/api"
 	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 const runsExportName = "runs export"
-
-// errExportRunning is the refusal of a run that has not finished (F3.7
-// requirement 2): a live run has no stable summary to export.
-var errExportRunning = errors.New("run is still running; export after it finishes")
 
 // errOutputInStore refuses an --output inside the run store: the export is a
 // read and never writes into the store (F3.7 requirement 1).
@@ -47,7 +44,7 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 	if code != exitOK {
 		return code
 	}
-	doc, err := renderExport(req.format, exportInput(record, stderr))
+	doc, err := exportDocument(record, req.format, stderr)
 	if err != nil {
 		return commandError(runsExportName, "error", "internal", err, nil, false, stdout, stderr, exitInternal)
 	}
@@ -86,19 +83,47 @@ func parseExportArgs(args []string) (exportRequest, error) {
 	return req, nil
 }
 
-// readExportableRun reads the run and refuses one that is still being
-// written. A missing run or an unreadable log is exit 4, as for runs show.
+// readForExport reads a stored run and refuses one that is still being written
+// with api.ErrExportRunning. The command and GET /runs/{id}/export share it.
+func readForExport(runStore store.Store, runID string) (store.Record, error) {
+	record, err := runStore.Read(runID)
+	if errors.Is(err, store.ErrRunStarting) || (err == nil && record.Summary.Status == store.StatusRunning) {
+		return store.Record{}, api.ErrExportRunning
+	}
+	return record, err
+}
+
+// exportDocument renders a stored run; warnings receives what the document
+// cannot say about a graph snapshot that does not parse.
+func exportDocument(record store.Record, format string, warnings io.Writer) ([]byte, error) {
+	return renderExport(format, exportInput(record, warnings))
+}
+
+// exporter is the Server.Export seam of serve (F3.7c, ADR-0100).
+func exporter(runStore store.Store) api.ExportFunc {
+	return func(runID string, format api.ExportFormat) ([]byte, error) {
+		record, err := readForExport(runStore, runID)
+		if err != nil {
+			return nil, err
+		}
+		doc, err := exportDocument(record, string(format), io.Discard)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", api.ErrExportFailed, err)
+		}
+		return doc, nil
+	}
+}
+
+// readExportableRun reads the run for the command. A missing run or an
+// unreadable log is exit 4, as for runs show.
 func readExportableRun(req exportRequest, stdout, stderr io.Writer) (store.Record, int) {
-	record, err := store.Store{Dir: req.storeDir}.Read(req.runID)
-	if errors.Is(err, store.ErrRunStarting) {
-		return store.Record{}, commandError(runsExportName, "error", "usage", errExportRunning, nil, false, stdout, stderr, exitUsage)
+	record, err := readForExport(store.Store{Dir: req.storeDir}, req.runID)
+	if errors.Is(err, api.ErrExportRunning) {
+		return store.Record{}, commandError(runsExportName, "error", "usage", err, nil, false, stdout, stderr, exitUsage)
 	}
 	if err != nil {
 		err = explainUnknownRun(err, req.runID, req.storeDir)
 		return store.Record{}, commandError(runsExportName, "error", "input", err, nil, false, stdout, stderr, exitRun)
-	}
-	if record.Summary.Status == store.StatusRunning {
-		return store.Record{}, commandError(runsExportName, "error", "usage", errExportRunning, nil, false, stdout, stderr, exitUsage)
 	}
 	if record.Summary.Truncated {
 		if _, err := fmt.Fprintln(stderr, "warning: event log ends with an incomplete line; exporting the readable prefix"); err != nil {

@@ -22,7 +22,10 @@ func TestInstallPageNamesTheFilesThatAreBuilt(t *testing.T) {
 		}
 	}
 	release := string(testVersion)
-	want := map[string]bool{"Tarmind-" + release + "-arm64.dmg": true}
+	want := map[string]bool{}
+	for _, arch := range []string{"arm64", "x64"} {
+		want["Tarmind-"+release+"-"+arch+".dmg"] = true
+	}
 	for _, platform := range targets {
 		want[platform.archiveName(testVersion)+".tar.gz"] = true
 	}

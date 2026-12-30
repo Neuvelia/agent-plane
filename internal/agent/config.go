@@ -57,7 +57,7 @@ func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeCo
 	allowed := fields.AllowedKeys(ConfigFields(), node.Config)
 	for _, key := range keys {
 		if !allowed[key] {
-			return cfg, fmt.Errorf("unknown agent config field %q", key)
+			return cfg, fmt.Errorf("unknown agent config field %q", graph.ShownName(key))
 		}
 	}
 	adapter, ok := node.Config["adapter"].(string)
@@ -125,7 +125,7 @@ func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeCo
 		port := node.Outputs[name]
 		want, ok := portTypes[name]
 		if !ok {
-			return cfg, fmt.Errorf("unsupported agent output %q", name)
+			return cfg, fmt.Errorf("unsupported agent output %q", graph.ShownName(name))
 		}
 		if port.Type != want {
 			return cfg, fmt.Errorf("agent output %q must have type %s", name, want)

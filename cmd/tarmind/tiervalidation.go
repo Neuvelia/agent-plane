@@ -20,7 +20,7 @@ func tierAdapterDiagnostics(def *graph.Definition, ids []string) []graph.Diagnos
 	var out []graph.Diagnostic
 	for _, id := range ids {
 		loop := def.Nodes[id].Loop
-		if loop == nil || !graph.ValidIdentifier(id) {
+		if loop == nil || !locatable(id) {
 			continue
 		}
 		for i, tier := range loop.Tiers {
@@ -30,7 +30,7 @@ func tierAdapterDiagnostics(def *graph.Definition, ids []string) []graph.Diagnos
 			out = append(out, graph.Diagnostic{
 				Severity:   graph.SeverityError,
 				Code:       tierAdapterCode,
-				Message:    fmt.Sprintf("node %q tier %d names unknown adapter %q", id, i+1, tier.Adapter),
+				Message:    fmt.Sprintf("node %q tier %d names unknown adapter %q", id, i+1, graph.ShownName(tier.Adapter)),
 				GraphID:    shownGraphID(def.ID),
 				Location:   graph.DiagnosticLocation{NodeID: id, Path: fmt.Sprintf("nodes.%s.loop.tiers[%d].adapter", id, i)},
 				Suggestion: "use one of the adapters: " + table.ids(),

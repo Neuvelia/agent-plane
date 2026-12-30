@@ -220,6 +220,7 @@ node, so the run has to apply them to every command it starts from the graph for
 
 **Not covered.** `paths.write` and `network` of the Gate's process, and what it starts itself (F3.9f, ADR-0068).
 *Replaced in part by the amendment 2026-12-27 for `paths.write` of an isolated Agent node.*
+*For a Shell node's enforced `paths.write` and `network: off` the Gate's process is held by F3.9f T4.*
 
 ## Amendment 2026-12-26: the forms of a redacted value
 

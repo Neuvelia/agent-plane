@@ -47,11 +47,14 @@ type Prober interface {
 // integration refusal of an isolated Agent's out-of-scope change (owner
 // decision 2026-12-22 on PR #401, the same rule for Agent writes); F3.9b T8 sets
 // ShellWriteConfinement with the Landlock helper, and T9 sets
-// ShellNetworkIsolation with the start in new namespaces.
+// ShellNetworkIsolation with the start in new namespaces; F3.9f sets
+// ShellCheckConfinement, since its Gate holds a loop's test_command to the same
+// paths.write and network.
 type Mechanisms struct {
 	ShellLauncherChecks            bool
 	ShellWriteConfinement          bool
 	ShellNetworkIsolation          bool
+	ShellCheckConfinement          bool
 	AgentWorktreeIntegrationChecks bool
 }
 
@@ -208,7 +211,7 @@ type subject struct {
 	// exactly (confinableWrites).
 	confinable bool
 	// offline is true for a Shell node that asks for network: off and whose
-	// whole work that would cover (isolatable).
+	// whole work that would cover (covered).
 	offline   bool
 	facts     Facts
 	mechanism Mechanisms
@@ -239,20 +242,19 @@ func (s subject) state(permission string) string {
 	}
 }
 
-// isolatable reports whether taking the network from a Shell node's own command
-// covers all the node runs from the graph: a test_command Gate runs a second
-// command that nothing would isolate.
-func isolatable(node graph.NodeDefinition) bool {
-	return node.Loop == nil || node.Loop.Gate.Config["kind"] != "test_command"
+// covered reports whether holding a Shell node's own command covers all the node
+// runs from the graph: a test_command Gate runs a second command, which this
+// build may or may not hold as well.
+func covered(node graph.NodeDefinition, mechanisms Mechanisms) bool {
+	return mechanisms.ShellCheckConfinement || node.Loop == nil || node.Loop.Gate.Config["kind"] != "test_command"
 }
 
 // confinableWrites reports whether the kernel can hold exactly what a Shell node
 // requests (ADR-0094): every pattern names a directory, because a rule for one
-// file could not let the node create or replace it; the node works in its own
-// cwd, since the patterns of an isolated node start at its worktree; and no
-// test_command Gate runs a second command that nothing would confine.
+// file could not let the node create or replace it; and the node works in its
+// own cwd, since the patterns of an isolated node start at its worktree.
 func confinableWrites(node graph.NodeDefinition, writes graph.PathSet) bool {
-	if node.Config["isolation"] == "worktree" || !isolatable(node) {
+	if node.Config["isolation"] == "worktree" {
 		return false
 	}
 	for _, rule := range writes.Rules {

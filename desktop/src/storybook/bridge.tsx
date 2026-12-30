@@ -334,6 +334,7 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
       data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs, shellLogs: s.shellLogs, resumable: s.resumable }
       return { ok: true, settings: structuredClone(data.recording) }
     },
+    exportRun: async (runId, format) => ({ ok: true, name: `run-${runId}.${format}` }),
     readArtifact: async (runId, artifactId) => {
       const r = data.runs.find((x) => x.summary.run_id === runId)
       return structuredClone(r?.artifactReads?.[artifactId] ?? { state: 'unknown', status: 404 })

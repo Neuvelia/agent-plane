@@ -127,7 +127,7 @@ func TestBlastNodeReadsNamesNeverValues(t *testing.T) {
 // graph accepts: a long producer ID behind a Human node must not make the
 // recorded approval_requested invalid (appendEvent would panic).
 func TestBlastRadiusAcceptsAnyGraphNodeID(t *testing.T) {
-	long := "build" + strings.Repeat("x", 300)
+	long := "build" + strings.Repeat("x", graph.MaxNodeIDLength-len("build"))
 	d := definition(map[string]graph.NodeDefinition{
 		long:      {Type: "shell", Outputs: map[string]graph.PortDefinition{"text": {Type: graph.ValueTypeString, Required: true}}},
 		"approve": {Type: "human", Config: map[string]any{"prompt": "ship it?"}, Inputs: map[string]graph.PortDefinition{"text": {Type: graph.ValueTypeString, Required: true}}, Outputs: map[string]graph.PortDefinition{"decision": {Type: graph.ValueTypeString, Required: true}}},

@@ -1,6 +1,6 @@
 'use strict'
-// Desktop packages (REL1, ADR-0030, ADR-0098), all unsigned: a macOS arm64 .dmg
-// (`make desktop-package`, on an Apple silicon Mac) and Linux AppImage and .deb
+// Desktop packages (REL1, ADR-0030, ADR-0098), all unsigned: a macOS .dmg
+// (`make desktop-package`, on a Mac) and Linux AppImage and .deb
 // for amd64 and arm64 (`make desktop-package-linux ARCH=...`). make builds the
 // sidecar for the same target (CGO_ENABLED=0, -trimpath, stamped with the app's
 // version) into release-sidecar/tarmind, and it lands in <resources>/bin/tarmind,
@@ -53,7 +53,7 @@ module.exports = {
     onlyLoadAppFromAsar: true,
   },
   mac: {
-    target: [{ target: 'dmg', arch: ['arm64'] }],
+    target: [{ target: 'dmg', arch: ['x64', 'arm64'] }],
     category: 'public.app-category.developer-tools',
     icon: 'build/icon.icns',
     // Ad-hoc signature only ('-'): Apple silicon runs no unsigned code. No
