@@ -143,7 +143,7 @@ is not a sandbox: the granted process can read, transform or send its own secret
 every transformation. A Claude Code Agent node can be granted its login key with `secret_env`
 (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`), without `--redact-env`; no other Agent adapter accepts a secret
 yet, and such a run fails before it starts. An output of that node that holds the key is not accepted
-(`agent_output_holds_secret`). See `docs/features/F3.8-secrets-references.md`.
+(`agent_output_holds_secret`); a changed file stops the run only with `--policy-mode enforce`. See `docs/features/F3.8-secrets-references.md`.
 
 `--record-values` (off by default, on `run` and `serve`) adds one
 `value_recorded` event per supplied graph input and per accepted output port

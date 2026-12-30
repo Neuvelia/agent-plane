@@ -109,8 +109,10 @@ escaped; this case is not tested.
 ## Redaction forms
 
 Secret references and `--redact-env` values are redacted raw and, from 8 bytes up, in hex, percent-encoded,
-Base64, JSON-escaped, line-ending and per-line forms (ADR-0029). Redaction is best effort: other transformations
-are not recognized. The workspace scan looks for raw values in the content and names of changed files.
+Base64, JSON-escaped, line-ending and per-line forms (ADR-0029), also without surrounding white space when that
+leaves 8 bytes or more. Redaction is best effort: other transformations, such as an encoding wrapped over lines, are
+not recognized. The workspace scan looks for raw values in the content and names of changed files; only enforce mode
+stops a run for one.
 
 ## Future blast radius model
 
