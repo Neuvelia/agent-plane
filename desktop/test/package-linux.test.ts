@@ -1,5 +1,4 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -7,9 +6,9 @@ import { findViolations, maintainerScript, squashfsOffset } from '../e2e/package
 import afterPack from '../linux/afterPack.cjs'
 import { prepare } from '../linux/appimageTools.cjs'
 import { elfArch } from '../linux/elf.cjs'
+import { packAsar } from './packAsar'
 
 const repo = resolve(__dirname, '../..')
-const asar = createRequire(import.meta.url)('@electron/asar') as { createPackage(source: string, destination: string): Promise<void> }
 const X64 = 1
 const ARM64 = 3
 
@@ -133,7 +132,7 @@ describe('rules for a built package', () => {
     write(join(app, 'tarmind-desktop'), amd64, 0o755)
     write(join(app, 'resources', 'bin', 'tarmind'), amd64, 0o755)
     write(join(work, 'asar', 'package.json'), JSON.stringify({ version }))
-    await asar.createPackage(join(work, 'asar'), join(app, 'resources', 'app.asar'))
+    await packAsar(join(work, 'asar'), join(app, 'resources', 'app.asar'))
     chmodSync(join(app, 'resources', 'app.asar'), 0o644)
     write(join(root, 'usr/share/applications/tarmind-desktop.desktop'), '[Desktop Entry]\nExec=/opt/Tarmind/tarmind-desktop %U\n')
     write(join(control, 'control'), metadata)
