@@ -112,7 +112,7 @@ FR6 already accepted.
    link is `E_WORKSPACE_REPLACED`.
 5. **Cleanup** runs detached from cancellation, bounded by the worktree cleanup timeout. A failure changes no
    outcome, as in ADR-0024, and is reported in the run result.
-6. **Event (open).** Decision 6 and item 2 above ask for a golden Check Result in `baseline_check` with its
+6. **Event (settled on 2026-12-30).** Decision 6 and item 2 above ask for a golden Check Result in `baseline_check` with its
    own schema bump. It is not implemented: the trace shows a red `baseline_check` and the failure kind on
    `node_finished`. The number and the shape of the field need a decision (#204). (Settled by the amendment of
    2026-12-30.)
@@ -140,7 +140,8 @@ decision 6 was chosen.
    node's `node_finished` (or the policy events) says why.
 4. **Content.** The Check Result is redacted and bounded as the baseline's is. The `golden_broken` reason is
    `golden patch: ` and a fixed text that says why; the path of the patch stays in the run result only, and
-   no patch content or OS error is recorded.
+   the runner adds no patch content or OS error. The check runs on the patched files, so its own output, and
+   with it the evidence and the reason, may quote them, as the baseline's may quote the workspace.
 5. Execution, classifications, failure kinds and exit codes are unchanged, and a loop without
    `golden_patch` records the same payload as before.
 
