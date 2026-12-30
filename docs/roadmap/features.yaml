@@ -1932,7 +1932,7 @@ features:
         evidence:
           - "internal/agent/contract_test.go::TestMockAdapterContract"
           - "desktop/test/insight.test.ts::F3.10-AC1"
-        note: "Stays met although no adapter reports usage yet, so the UI shows it as unknown (2026-12-29, #495 D7 = A). Showing real usage belongs to F3.10-AC2 and F3.7-Q1."
+        note: "Stays met although no registered adapter reports usage yet, so the UI shows it as unknown (2026-12-29, #495 D7 = A). Showing real usage belongs to F3.10-AC2 and F3.7-Q1."
       - id: F3.10-AC2
         text: "The export contains usage metadata."
         status: open
@@ -1944,7 +1944,8 @@ features:
           - "cmd/tarmind/export_usage_test.go::TestRunsExportRejectedAttemptUsageNeverReachesTheExport"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportOfAFailedAgentNodeHasUnknownUsage"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportWithoutValueRecordingHasUnknownUsage"
-        note: "Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. No production adapter reports usage, so the evidence uses a test adapter; if any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first adapter that reports usage; docs/features/F3.7-export.md, ADR-0075."
+          - "internal/agent/model/export_test.go::TestModelUsageSurvivesStoredRunExport"
+        note: "Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. The private F1.6b model adapter reports usage in a stored run against a loopback test provider. No registered adapter reports usage. If any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first registered adapter that reports usage; docs/features/F3.7-export.md, ADR-0075."
     out_of_scope:
       - "Do not promise an identical cost model across providers."
     decisions: ["ADR-0009"]
