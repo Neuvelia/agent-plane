@@ -2,6 +2,7 @@ package worktree
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,6 +53,18 @@ func TestNewManagerRootPermissionsAndKind(t *testing.T) {
 	wantCode(t, func() error { _, err := NewManager("relative"); return err }(), CodeWorktreeRoot)
 }
 
+// Both quiet ref queries use status 1 for absence. A launch failure or
+// a fatal Git error cannot establish that the ref is absent.
+func requireAbsentGitRef(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	output, err := gitCommand(t, dir, args...).CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+		t.Fatalf("git %s: expected exit 1, got %v: %s", strings.Join(args, " "), err, output)
+	}
+}
+
+// roadmap: F3.1-AC1
 func TestCreateMakesDetachedLinkedWorktreeAtBase(t *testing.T) {
 	f := newFixture(t)
 	h, err := f.mgr.Create(context.Background(), f.pre, runID, nodeA)
@@ -67,9 +80,7 @@ func TestCreateMakesDetachedLinkedWorktreeAtBase(t *testing.T) {
 	if got := gitIn(t, h.Path(), "rev-parse", "HEAD"); got != f.pre.BaseSHA {
 		t.Fatalf("worktree HEAD %s != base %s", got, f.pre.BaseSHA)
 	}
-	if out, err := exec.Command("/usr/bin/git", "-C", h.Path(), "symbolic-ref", "-q", "HEAD").CombinedOutput(); err == nil {
-		t.Fatalf("HEAD must be detached, got %s", out)
-	}
+	requireAbsentGitRef(t, h.Path(), "symbolic-ref", "-q", "HEAD")
 	if b, _ := os.ReadFile(filepath.Join(h.Path(), "a.txt")); string(b) != "a\n" {
 		t.Fatalf("tracked content missing: %q", b)
 	}
@@ -239,9 +250,7 @@ func TestSnapshotRejectsNestedRepositoryAndBadRefs(t *testing.T) {
 	gitIn(t, nested, "commit", "-q", "-m", "inner")
 	_, err = f.mgr.Snapshot(context.Background(), h, ref)
 	wantCode(t, err, CodeNestedRepo)
-	if out, err := exec.Command("/usr/bin/git", "-C", f.src, "rev-parse", "--verify", "--quiet", ref).CombinedOutput(); err == nil {
-		t.Fatalf("a rejected snapshot must not create a ref: %s", out)
-	}
+	requireAbsentGitRef(t, f.src, "rev-parse", "--verify", "--quiet", ref)
 }
 
 func TestRemoveOnlyOwnLiveHandles(t *testing.T) {

@@ -939,6 +939,7 @@ features:
         status: met
         evidence:
           - "internal/runtime/isolation_git_test.go::TestIsolationParallelSameFileHasNoRace"
+          - "internal/worktree/manager_test.go::TestCreateMakesDetachedLinkedWorktreeAtBase"
       - id: F3.1-AC2
         text: "An attempt that was not accepted does not reach the main workspace."
         status: met
