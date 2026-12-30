@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { recordedConcurrency } from './concurrency'
 import type { CriticalPath } from './criticalPath'
+import { codeText } from './failureReason'
 import { formatDateTime, LOCALE, type MessageKey } from './i18n'
 import { useI18n } from './i18n'
 import { SafeText } from './safeText'
@@ -161,6 +162,10 @@ export function OutcomeCard({ run, onOpen }: { run: RunView; onOpen: (nodeId: st
               <Tag key={c}>{c}</Tag>
             ))}
           </span>
+          {f.diagnosticCodes.map((c) => {
+            const sentence = codeText(c)
+            return sentence && <span key={c} className="mu">{t(sentence)}</span>
+          })}
           {f.reason && <span className="mu"><SafeText text={t('outcome.reason', { reason: f.reason })} /></span>}
           {f.decision && (
             <span className="mu" data-testid={`outcome-decision-${f.nodeId}`}>
