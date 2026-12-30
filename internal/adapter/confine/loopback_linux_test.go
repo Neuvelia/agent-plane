@@ -5,10 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"net"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
@@ -163,6 +167,59 @@ func TestCapabilityLostAfterTheProbeStartsTheCommandWithoutLocalhost(t *testing.
 	}
 	requireOffline(t, seen)
 	requirePowerless(t, seen)
+}
+
+// A socket as a standard stream keeps reaching what it is connected to, so a
+// command with a localhost does not start with one either.
+func TestSocketAsAStandardStreamStartsNothingWithLocalhost(t *testing.T) {
+	requireLocalhost(t)
+	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours, theirs := os.NewFile(uintptr(pair[0]), "ours"), os.NewFile(uintptr(pair[1]), "theirs")
+	defer closeAll([]*os.File{ours, theirs})
+	var output bytes.Buffer
+	command := exec.Command("/bin/sh", "-c", "echo ran")
+	command.Env, command.Stdin, command.Stdout = []string{}, theirs, &output
+	start, err := Confine(command, Limits{Offline: true, Localhost: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = start.Close() }()
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	confined, err := start.Await()
+	if confined || err == nil || !strings.Contains(err.Error(), "standard stream 0 is a socket") {
+		t.Errorf("confined %v, await %v", confined, err)
+	}
+	if err := command.Wait(); err == nil || output.Len() != 0 {
+		t.Errorf("the command ran: %v, %q", err, output.String())
+	}
+}
+
+// Only the loopback may be up.
+func TestInterfaceBesideTheLoopbackIsRefused(t *testing.T) {
+	loopback := net.Interface{Name: "lo", Flags: net.FlagUp | net.FlagLoopback}
+	other := net.Interface{Name: "eth0", Flags: net.FlagUp}
+	down := net.Interface{Name: "tunl0"}
+	for name, c := range map[string]struct {
+		interfaces  []net.Interface
+		up, refused bool
+	}{
+		"nothing is up":         {[]net.Interface{{Name: "lo", Flags: net.FlagLoopback}, down}, false, false},
+		"the loopback":          {[]net.Interface{down, loopback}, true, false},
+		"another one":           {[]net.Interface{other}, false, true},
+		"another beside it":     {[]net.Interface{loopback, other}, false, true},
+		"another one before it": {[]net.Interface{other, loopback}, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if up, err := onlyLoopback(c.interfaces); up != c.up || (err != nil) != c.refused {
+				t.Errorf("up %v, err %v", up, err)
+			}
+		})
+	}
 }
 
 func TestLocalhostNeedsTheNetworkLimit(t *testing.T) {
