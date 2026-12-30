@@ -222,10 +222,13 @@ func TestRulesFollowNoLink(t *testing.T) {
 	put(t, filepath.Join(home, ".netrc"))
 	link(t, ".ssh", filepath.Join(home, "keys"))
 	link(t, ".netrc", filepath.Join(home, "login"))
-	link(t, ".ssh", filepath.Join(home, "snap")) // a link on the way to listed places
+	deep := put(t, filepath.Join(home, ".ssh", "deep", "key"))
+	link(t, ".ssh/deep", filepath.Join(home, "deep")) // to a part of a listed place
+	link(t, ".ssh", filepath.Join(home, "snap"))      // a link on the way to listed places
 	link(t, ".", filepath.Join(home, "self"))
 	link(t, home, filepath.Join(filepath.Dir(home), "home-again"))
 	requireReads(t, home, root, nil, []string{
+		deep, filepath.Join(home, "deep", "key"),
 		filepath.Join(home, ".ssh", "id_test"), filepath.Join(home, "keys", "id_test"), filepath.Join(home, "login"),
 		filepath.Join(home, "self", ".netrc"), filepath.Join(filepath.Dir(home), "home-again", ".ssh", "id_test"),
 	})
