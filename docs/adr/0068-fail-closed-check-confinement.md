@@ -164,8 +164,9 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
    - A rule belongs to a file, not to a path, and a file system can be mounted more than once (WSL2 with desktop support
      shows its disk a second time). So every other path the kernel's mount table gives for an entry counts as an entry,
      and nothing that is an entry, or on the way to one, gets a rule under another name. Where the table cannot be read
-     or does not tell the paths, the profile is unavailable. Mounts made after the start, and another file system that
-     shows the same files by itself, are not known.
+     or does not tell the paths of an entry, the profile is unavailable. Mounts made after the start, an overlay beside
+     `HOME` whose layers the table does not name by their present path, and another file system that shows the same files
+     by itself, are not known. Refusing every overlay of that kind would refuse ordinary container hosts.
    - A link that is an entry is followed; a link inside a listed directory is not. Following those was considered. They
      often lead to ordinary directories, such as a project, which would become unreadable or refuse a check there, so
      the limit is documented instead.
