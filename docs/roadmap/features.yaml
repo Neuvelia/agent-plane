@@ -4324,6 +4324,7 @@ features:
         status: open
         evidence:
           - "internal/worktree/directory_test.go::TestShellIsolationIsRefusedOutsideLinuxAndDarwin"
+          - "cmd/tarmind/isolation_platform_test.go::TestCLIShellIsolationRefusesUnsupportedPlatformBeforeRepositoryLookup"
         issue: 324
         note: "Open for Windows only (#324): the refusal is unit-tested, not run on Windows. No platform message existed, so a Shell gets its own. Linux and macOS are tested: CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)."
       - id: F3.1c-AC11
