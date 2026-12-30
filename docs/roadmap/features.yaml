@@ -5421,6 +5421,7 @@ features:
           - "desktop/test/package-config.test.ts::REL1-AC18"
           - "desktop/test/package-linux.test.ts::REL1-AC18"
           - "desktop/test/package-mac.test.ts::REL1-AC18"
+          - "desktop/e2e/mac-contents.cjs::checkBundlePaths"
           - "desktop/e2e/mac-contents.cjs"
         note: "desktop/e2e/package-contents.cjs lists and checks a built AppImage or .deb (license files, modes, owners, listed paths, reviewed scripts and AppArmor profile); it passed on the four Linux packages built locally. mac-contents.cjs passed on both DMGs and runs in advisory macOS CI. The AppImage runtime has no license notice: an AppImage is not published until it exists (ADR-0098). Owner, 2026-12-30: the first alpha publishes only the .deb, so no AppImage is published."
       - id: REL1-AC19
