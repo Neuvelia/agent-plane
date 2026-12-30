@@ -123,7 +123,7 @@ func checkReleaseDirectory(directory string, names []string) error {
 		return err
 	}
 	if !os.SameFile(info, original) {
-		return fmt.Errorf("use an unambiguous release directory path without ..")
+		return fmt.Errorf("use an unambiguous release directory path without parent directory references")
 	}
 	entries, err := os.ReadDir(directory)
 	if err != nil {
