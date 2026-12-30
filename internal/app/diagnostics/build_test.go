@@ -134,15 +134,23 @@ func TestBuildDropsWhatJSONCannotCarry(t *testing.T) {
 	}
 }
 
+// roadmap: F3.11-AC1
 func TestEngineVersionMustBeAVersionNumber(t *testing.T) {
 	for version, want := range map[string]string{
-		"0.0.0-dev":                            "0.0.0-dev",
-		"0.0.0":                                "0.0.0",
-		"1.2.3-alpha.4":                        "1.2.3-alpha.4",
-		"v1.2.3-rc.1":                          "v1.2.3-rc.1",
-		"v1.2.3+dirty":                         "v1.2.3+dirty",
-		"v0.0.0-20261229120000-0123456789ab":   "v0.0.0-20261229120000-0123456789ab",
-		"v1.2.4-0.20261229120000-0123456789ab": "v1.2.4-0.20261229120000-0123456789ab",
+		"1.2.3-beta.0+dirty":                      "1.2.3-beta.0+dirty",
+		"v1.2.3-rc.0.20261229120000-0123456789ab": "v1.2.3-rc.0.20261229120000-0123456789ab",
+		"1.2.3-alpha":                             unknown,
+		"1.2.3-beta+dirty":                        unknown,
+		"v1.2.3-rc":                               unknown,
+		"v1.2.3.0.20261229120000-0123456789ab":    unknown,
+		"v1.2.3-rc.1-20261229120000-0123456789ab": unknown,
+		"0.0.0-dev":                               "0.0.0-dev",
+		"0.0.0":                                   "0.0.0",
+		"1.2.3-alpha.4":                           "1.2.3-alpha.4",
+		"v1.2.3-rc.1":                             "v1.2.3-rc.1",
+		"v1.2.3+dirty":                            "v1.2.3+dirty",
+		"v0.0.0-20261229120000-0123456789ab":      "v0.0.0-20261229120000-0123456789ab",
+		"v1.2.4-0.20261229120000-0123456789ab":    "v1.2.4-0.20261229120000-0123456789ab",
 		"v1.2.3-rc.1.0.20261229120000-0123456789ab+dirty": "v1.2.3-rc.1.0.20261229120000-0123456789ab+dirty",
 		"":                unknown,
 		"my-host":         unknown,

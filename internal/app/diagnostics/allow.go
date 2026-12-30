@@ -13,6 +13,14 @@ import (
 // always present.
 const unknown = "unknown"
 
+// A Go pseudo-version after a prerelease uses .0. before the timestamp.
+// An ordinary prerelease must carry its own number (F3.11 requirement 2).
+const (
+	prereleaseLabel  = `(alpha|beta|rc)`
+	prereleaseNumber = `(\.[0-9]{1,6})`
+	pseudoVersion    = `(0\.|` + prereleaseLabel + prereleaseNumber + `?\.0\.)?[0-9]{14}-[0-9a-f]{12}`
+)
+
 var (
 	runIDPattern        = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	graphVersionPattern = regexp.MustCompile(`^sha256-v0:[0-9a-f]{64}$`)
@@ -21,7 +29,7 @@ var (
 	// project and the pseudo-versions of the Go command. The version is stamped at
 	// link time, so any other suffix could be a branch or host name.
 	buildVersionPattern = regexp.MustCompile(`^v?[0-9]{1,6}(\.[0-9]{1,6}){2}` +
-		`(-dev|(-(alpha|beta|rc)(\.[0-9]{1,6})?)?((-|-0\.|\.0\.)[0-9]{14}-[0-9a-f]{12})?)(\+dirty)?$`)
+		`(-(dev|` + prereleaseLabel + prereleaseNumber + `|` + pseudoVersion + `))?(\+dirty)?$`)
 	goVersionPattern = regexp.MustCompile(`^go[0-9]{1,3}(\.[0-9]{1,3}){0,2}((rc|beta)[0-9]{1,3})?`)
 	// toolVersionPattern keeps only the leading numbers of a version a tool
 	// printed: a suffix can be any text, such as a host name.
