@@ -1179,6 +1179,8 @@ loop:
 - `attempt_started` records the 1-based `tier`, its `adapter` and, on the first
   attempt of a later tier, `escalation_reason`: `tier_exhausted` or
   `identical_evidence` (event schema 22).
+- A finished stored run's `summary.json` names in `accepted_tiers` the tier that
+  accepted the result of each succeeded tiered node (F1.6b spec, slice 4).
 
 A loop without `tiers` keeps its semantic hash, behavior and events. The order of
 the tiers is semantic. The visual editor cannot edit tiers. Its targeted loop

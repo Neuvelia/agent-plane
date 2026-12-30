@@ -216,6 +216,13 @@ func decodeNextEvent(rec *Record, line []byte, finished bool) (events.Event, err
 // observe folds one accepted event into the summary and reports whether it was
 // the terminal run_finished event.
 func (s *Summary) observe(e events.Event) (terminal bool) {
+	s.observeTier(e)
+	return s.observeRun(e)
+}
+
+// observeRun is observe without the accepted tiers, whose node and attempt IDs
+// grow with the log. Inspect uses it because it keeps a bounded part of a log.
+func (s *Summary) observeRun(e events.Event) (terminal bool) {
 	if s.GraphID == "" {
 		s.GraphID, s.GraphVersion, s.StartedAt = e.GraphID, e.GraphVersion, e.Timestamp
 	}
