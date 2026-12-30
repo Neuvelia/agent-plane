@@ -349,6 +349,9 @@ func TestWatchShowsNoFormOfAnAgentKey(t *testing.T) {
 	if exit != 0 || !strings.Contains(out+errOut, "work text") {
 		t.Fatalf("exit=%d %s %s", exit, out, errOut)
 	}
+	if !strings.Contains(errOut, "only --redact-env and secret-reference values are masked\ntarmind: --keep-check-output") {
+		t.Errorf("the --record-diffs notice does not name both kinds of masked values: %s", errOut)
+	}
 	requireNoForm(t, map[string]string{"watch output": out, "watch stderr": errOut}, forms)
 }
 
