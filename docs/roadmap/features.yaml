@@ -1479,13 +1479,24 @@ features:
           - "internal/runtime/secret_preflight_test.go::TestPreflightSecretUnresolved"
       - id: F3.8-AC3
         text: "A valid secret_env on an Agent node passes validation, the name rules hold, and a graph without it keeps its hash."
-        status: open
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/agent_secrets_test.go::TestValidateAgentSecretEnvIsAccepted"
+          - "internal/adapter/yamlgraph/agent_secrets_test.go::TestValidateAgentSecretEnvKeepsTheNameRules"
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionUnchangedWhenLoopTiersAbsent"
+          - "cmd/tarmind/agent_secret_env_test.go::TestGraphValidateAcceptsAgentSecretEnv"
       - id: F3.8-AC4
         text: "Only the CLI process of the assigned Agent node gets the value, under the mapped name; argv, stdin, probes, siblings and the loop's Gate do not."
         status: open
       - id: F3.8-AC5
         text: "A variable the adapter does not accept, and any secret on a Codex node, stop the run before a secret is read, in every tier of a loop."
-        status: open
+        status: met
+        evidence:
+          - "internal/runtime/secret_agent_preflight_test.go::TestPreflightAgentVariableNotAccepted"
+          - "internal/runtime/secret_agent_preflight_test.go::TestPreflightAgentVariableAcceptedByOneTier"
+          - "cmd/tarmind/agent_secret_env_test.go::TestRunRefusesAnAgentSecretNoAdapterAccepts"
+          - "cmd/tarmind/agent_secret_env_test.go::TestAdapterSecretNamesAgreeWithTheTable"
+          - "internal/agent/secretenv_test.go::TestExecutorAcceptsSecretOnlyForTheNodesRegisteredAdapter"
       - id: F3.8-AC6
         text: "The Claude login rules (one login name, the empty-token and project-settings guard) hold for a value from secret_env."
         status: open
@@ -1507,7 +1518,7 @@ features:
     divergences:
       - text: "Only the env provider and Shell nodes; keychain and Agent secret_env deferred."
         adr: ADR-0029
-      - text: "Agent secret_env is designed, not implemented (F3.8-AC3 to F3.8-AC10); the Codex adapter waits for its spike."
+      - text: "Agent secret_env is in progress (F3.8-AC4 and F3.8-AC6 to F3.8-AC10 open); the Codex adapter waits for its spike."
         adr: ADR-0099
     tasks: []
   - id: F3.9

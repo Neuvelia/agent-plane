@@ -2,7 +2,7 @@
 
 **Status:** proposed
 **Date:** 2026-12-30
-**Feature:** F3.8 (`docs/features/F3.8-secrets-references.md`, section "Agent grants (planned)")
+**Feature:** F3.8 (`docs/features/F3.8-secrets-references.md`, section "Agent grants")
 **Amends, when accepted:** [ADR-0029](0029-secret-references-and-execution-policy.md) decision 2 (the Agent deferral)
 and its section "Secrets must not reach an Agent over data edges"
 **Related:** ADR-0051, ADR-0053 to ADR-0057 (login of each agent CLI), ADR-0058 (`environment_refs` must be
