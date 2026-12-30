@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { canOpen, listedNotice, logArtifactsOf, readNotice, stateOf, STATE_TAGS } from '../artifacts'
+import { canOpen, checkOutputArtifactsOf, listedNotice, logArtifactsOf, readNotice, stateOf, STATE_TAGS } from '../artifacts'
 import { useI18n } from '../i18n'
 import { SafeText } from '../safeText'
 import type { ArtifactRead, RunArtifact } from '../types'
@@ -37,6 +37,22 @@ export function FullLog({ runId, nodeId, attemptId, revision }: FullLogProps) {
   )
 }
 
+/**
+ * The stored output of a step's test command checks (F3.5a). Only a run started
+ * with --keep-check-output has any, so without one nothing is shown.
+ */
+export function CheckOutput({ runId, nodeId, attemptId, revision }: FullLogProps) {
+  const { t } = useI18n()
+  const load = useRunArtifacts(runId, revision)
+  const list = load.kind === 'ready' ? checkOutputArtifactsOf(load.list, nodeId, attemptId) : []
+  if (list.length === 0) return null
+  return (
+    <Section title={t('ri.checkOutput.title')} testId="check-output">
+      <ArtifactList list={list} runId={runId} />
+    </Section>
+  )
+}
+
 function ArtifactList({ list, runId }: { list: RunArtifact[]; runId: string }) {
   const { t } = useI18n()
   if (list.length === 0)
@@ -66,6 +82,7 @@ function ArtifactFacts({ artifact }: { artifact: RunArtifact }) {
         {t(tag.key)}
       </span>
       {artifact.truncated && <span className="ri-tag mu">{t('ri.fullLog.truncated', { count: artifact.omitted_bytes })}</span>}
+      {artifact.type === 'test_output' && !artifact.attempt_id && <span className="ri-tag mu">{t('ri.checkOutput.beforeAttempts')}</span>}
       {artifact.redactions_applied && <span className="ri-tag mu">{t('ri.fullLog.redacted')}</span>}
     </div>
   )

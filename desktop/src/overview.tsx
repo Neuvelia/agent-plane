@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
 import { recordedConcurrency } from './concurrency'
 import type { CriticalPath } from './criticalPath'
-import { codeText } from './failureReason'
 import { formatDateTime, LOCALE, type MessageKey } from './i18n'
 import { useI18n } from './i18n'
 import { SafeText } from './safeText'
 import { agentTime, formatDuration, runKpis } from './insight'
 import { filterCounts, filterUnavailable, NODE_FILTERS, type NodeFilter } from './nodeFilter'
+import { plainDiagnostic } from './diagnosticText'
 import { outcomeSummary } from './outcome'
 import type { RunView } from './reducer'
 import type { GraphSummary } from './types'
@@ -163,8 +163,8 @@ export function OutcomeCard({ run, onOpen }: { run: RunView; onOpen: (nodeId: st
             ))}
           </span>
           {f.diagnosticCodes.map((c) => {
-            const sentence = codeText(c)
-            return sentence && <span key={c} className="mu">{t(sentence)}</span>
+            const key = plainDiagnostic(c)
+            return key && <span className="mu" key={c}>{t(key)}</span>
           })}
           {f.reason && <span className="mu"><SafeText text={t('outcome.reason', { reason: f.reason })} /></span>}
           {f.decision && (

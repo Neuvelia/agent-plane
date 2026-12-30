@@ -42,6 +42,8 @@ Errors:
 
 - invalid schema, an unknown field, or a value outside a vocabulary;
 - a duplicate feature or criterion ID;
+- a phase without a unique integer ID from 0 to 6 or with a missing, blank or
+  non-string public field (`name`, `goal`, `release`);
 - an unknown dependency, or a dependency cycle;
 - `done` or `diverged` while a criterion is `open` or has no evidence, or with
   neither criteria nor feature evidence;
@@ -51,7 +53,8 @@ Errors:
   the checkout (see [the path tests](../../scripts/roadmapcheck/evidence_paths_test.go));
 - a `met` criterion whose evidence test files carry no tag for it;
 - a divergence without `adr`, `issue` or `deferred_to`;
-- a missing ADR or spec file;
+- a missing spec or an ADR reference without a readable regular file named
+  `docs/adr/NNNN-<slug>.md` in the checkout;
 - a spec that is not `docs/features/<id>-*.md` (a derived entry may use its
   parent's), or a spec file there whose ID is not registered;
 - a stale `STATUS.md` or `docs/roadmap.json` (the feed is written and compared
@@ -70,6 +73,8 @@ Warnings:
 
 CI runs the check through `scripts/check.sh` in the Go lane. Changes under
 `docs/roadmap/`, `docs/features/` or `docs/adr/` select that lane.
+
+Each registry file must contain exactly one YAML document, including when a second document would be empty.
 
 ## Registry schema (`features.yaml`)
 
@@ -122,7 +127,8 @@ with an issue. Every deferral names its target (`deferred_to`).
 
 **Tag the test that proves a criterion**:
 
-- Go: a comment directly above the test function.
+- Go: a line comment directly above the test function. String literals and
+  bracketed vitest IDs in Go files do not count.
 
   ```go
   // roadmap: F1.7-AC1, F1.7-AC2

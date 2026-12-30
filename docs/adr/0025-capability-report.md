@@ -8,6 +8,14 @@ unchanged.
 **Amended by:** [ADR-0092](0092-rename-to-tarmind.md) decision 7 (2026-12-29, #544): Electron main reads no
 environment variable for Codex; it passes `--codex-bin` only for a program chosen in Settings, Agents (F2.14).
 **Amended by:** [ADR-0064](0064-per-run-max-concurrency.md) (2026-12-03): `engine.max_concurrency` (additive within version 1).
+**Amended by:** [ADR-0068](0068-fail-closed-check-confinement.md), amendment of 2026-12-30 (F3.9f): the row
+`check_confinement`, last in `tools` (additive within version 1).
+**Amended 2026-12-30 (F3.9f):** on Linux, detection for that row starts the engine's own helper twice, for the profile
+and for the localhost. The profile probe makes a temporary directory, which it removes, and opens new files without a
+name in `HOME` and in the listed credential directories that exist, or on the way to one (F3.9f requirement 3). They
+never appear in a listing and are gone when the probe ends; no existing file is opened or changed, and a program that
+watches those directories is told that a file was opened. Nothing is left behind. Decision 5 ("writes nothing to the
+store or disk") is to be read with this.
 
 ## Context
 

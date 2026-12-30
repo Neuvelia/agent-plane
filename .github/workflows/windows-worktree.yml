@@ -62,6 +62,8 @@ jobs:
             TestShortDirectoryNameIsFixedLengthAndDependsOnBothIDs \
             TestCheckPathLengthCountsTheWholePathInUTF16Units \
             TestPreflightComparesCanonicalWindowsPaths \
+            TestDirectoryResolvesWindowsJunctionsBeforeCheckingBounds \
+            TestCheckDirectoryRefusesWindowsJunctionReplacements \
             TestJunctionInAWorktreeCannotStageOutsideFiles \
             TestStagedFilesBehindALinkedDirectoryAreRefused \
             TestSnapshotConvertsLineEndingsAsTheUsersGitDoes \

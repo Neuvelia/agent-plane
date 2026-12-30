@@ -40,6 +40,9 @@ type NodeReport struct {
 	// Warnings are audit-mode preflight findings that block nothing; absent
 	// when there is none, so a report without one is unchanged.
 	Warnings []Warning `json:"warnings,omitempty"`
+	// Check is what the node's test_command Gate is held to; absent for a node
+	// whose check nothing asks to confine (F3.9f requirement 12).
+	Check *Check `json:"check,omitempty"`
 	// secretsUnobserved is true for a node holding a secret whose workspace this
 	// machine cannot scan for it (F3.8 requirement 13). Only Admit reads it; it
 	// is not part of the report contract.

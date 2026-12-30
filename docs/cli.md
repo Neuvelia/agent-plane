@@ -166,6 +166,15 @@ at most 256 MiB; a cut is recorded as `truncated` with `omitted_bytes`. A failed
 write never changes the node's result: it is recorded as `failure: write_failed`
 and warned about on stderr. Artifacts are removed with their run by `runs prune`.
 
+`--keep-check-output` (off by default, on `run` and `serve`; `run` needs
+`--store-dir`, otherwise a usage error, exit 2) keeps the complete stdout and
+stderr of every `test_command` check of a loop attempt or baseline as
+`test_output` artifacts, stored, redacted and limited like Shell logs, with one
+per-run budget for both (ADR-0099, `docs/features/F3.5a-check-output-artifacts.md`).
+The golden patch proof is not kept, and the `diff` command Gate produces none.
+The verdict and its bounded evidence do not change. The desktop app has no switch
+for it yet.
+
 `--resumable` (off by default, on `run` and `serve`; `run` needs `--store-dir`,
 otherwise a usage error, exit 2) stores what a later resume of an interrupted run
 needs (F3.3, ADR-0070); `runs resume` (above) continues it. A hangup interrupts
@@ -253,7 +262,7 @@ not a SIGTERM.
 
 ## Other commands and flags
 
-- `graph permissions PATH` reports what each node requests and what this machine can enforce. It runs nothing.
+- `graph permissions PATH` reports what each node requests, what this machine can enforce and what a confined `test_command` is held to. It runs nothing from the graph.
 - `graph import --from agentctl-v1 SOURCE [--output FILE]` translates an agentctl v1 file into a graph and runs
   nothing. It writes no graph and exits 3 when a construct is unsupported; `--allow-weaker` accepts the listed
   weakened guarantees, and `--workdir DIR` resolves relative `cwd` values. See

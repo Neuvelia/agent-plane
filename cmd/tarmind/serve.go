@@ -49,6 +49,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	recordValues := fs.Bool("record-values", false, "record bounded, redacted graph input and accepted output values as events")
 	recordDiffs := fs.Bool("record-diffs", false, "record bounded, redacted per-attempt file diffs of Agent loop nodes as events")
 	keepShellLogs := fs.Bool("keep-shell-logs", false, "keep the complete, redacted stdout and stderr of Shell nodes as artifacts in the run store")
+	keepCheckOutput := fs.Bool("keep-check-output", false, "keep the complete, redacted stdout and stderr of test_command checks as artifacts in the run store")
 	resumable := fs.Bool("resumable", false, "store what a later resume needs: complete, unredacted graph input and accepted output values and the launch settings")
 	policyModeText := policyModeFlag(fs)
 	var redactEnv inputFlags
@@ -92,6 +93,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	stderr = &lockedWriter{w: stderr}
 	announceRecordDiffs(*recordDiffs, stderr)
 	announceKeepShellLogs(*keepShellLogs, stderr)
+	announceKeepCheckOutput(*keepCheckOutput, stderr)
 	announceResumable(*resumable, stderr)
 	runStore := store.Store{Dir: *dir}
 	if err := runStore.Check(); err != nil {
@@ -133,7 +135,7 @@ func serveCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		Escalate:           term.escalate,
 	}
 	// Start is set after the literal because it captures server.RegisteredRepositories.
-	config := serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: keepShellLogsWarnings(*keepShellLogs, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, server: server, policyMode: policyMode, warnings: stderr}
+	config := serveRunOptions{term: term, concurrency: *concurrency, redactions: redactions, recordValues: *recordValues, recordDiffs: *recordDiffs, keepShellLogs: artifactWarnings(*keepShellLogs, stderr), keepCheckOutput: artifactWarnings(*keepCheckOutput, stderr), resumable: resumableWarnings(*resumable, stderr), isolation: isolation, agents: *serveAgents, redactEnv: redactEnv, registered: server.RegisteredRepositories, server: server, policyMode: policyMode, warnings: stderr}
 	server.Start, server.Resume = starter(runStore, config), resumer(runStore, config)
 	server.Resumability = resumability(runStore)
 	if onServe != nil {
@@ -201,6 +203,8 @@ type serveRunOptions struct {
 	// keepShellLogs receives the warnings of lost Shell logs; nil means
 	// --keep-shell-logs is off (F3.5, ADR-0074).
 	keepShellLogs io.Writer
+	// keepCheckOutput is the same for --keep-check-output (F3.5a, ADR-0099).
+	keepCheckOutput io.Writer
 	// resumable receives the warnings of values that could not be stored; nil
 	// means --resumable is off (F3.3, ADR-0070).
 	resumable io.Writer
@@ -307,9 +311,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}
 		configureAttemptDiffs(config.recordDiffs, def, &opts)
-		if config.keepShellLogs != nil {
-			opts.ShellLogs = newShellLogStore(runStore, config.keepShellLogs)
-		}
+		configureArtifacts(&opts, runStore, config.keepShellLogs, config.keepCheckOutput)
 		// Before the first event: sink reads writer then.
 		record := recordProcesses(writer, config.warnings)
 		record.isolation(opts.Workspaces)
@@ -338,7 +340,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 // removes its duplicate agent CLI row. The same flags also register the adapter
 // for execution (ADR-0060), which this detector does not depend on.
 func capabilityDetector(bins adapterBins, table adapterTable) capability.Detector {
-	return capability.Detector{EngineVersion: version.String(), Agents: table.capabilityAgents(bins), CLIs: capability.AgentCLIs}
+	return capability.Detector{EngineVersion: version.String(), Agents: table.capabilityAgents(bins), CLIs: capability.AgentCLIs, CheckConfinement: confinedChecksProbe}
 }
 
 // serveCapabilityDetector is the detector `serve` uses: the composition above

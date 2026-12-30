@@ -122,7 +122,9 @@ it does not execute graphs or define event payloads.
   `value_ref` never names a file a crash can lose. `ReadValue` verifies the hash
   and reports missing or corrupt; it never repairs. `ReadManifest` checks form,
   version and run ID; the caller validates each setting like a flag. A new manifest
-  field needs a new `ManifestVersion`, because the reader refuses unknown fields.
+  field needs a new format version, because the reader refuses unknown fields.
+  A field that is off by default may be written only by the new format, so that
+  a run without it keeps the old one (`keep_check_output`, format 2, ADR-0099).
 - The owned-process record (ADR-0083) is a crash aid, never run state: derive no
   status from it. Only `Writer.RecordProcesses` creates one. A record without
   entries says that the run started nothing, so whoever switches it on passes it

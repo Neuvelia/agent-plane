@@ -21,6 +21,9 @@ type nodeExecutor struct {
 	policy proctree.Policy
 	// record is the owned-process record of the run; the zero value has none.
 	record processRecorders
+	// localhost answers for the machine whether a check gets a localhost; nil
+	// asks at every check.
+	localhost func(context.Context) error
 }
 
 func (e nodeExecutor) ExecuteNode(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value) (map[string]graph.Value, error) {
