@@ -125,3 +125,28 @@ describe('check_broken on an attempt (F1.4b)', () => {
     expect(html).not.toContain('no attempts left')
   })
 })
+
+// A resume reruns the baseline in a new node run; the interrupted run's attempts stay listed.
+describe('a broken baseline after a resume (F1.4b)', () => {
+  const cut = fixIssueFailed.slice(0, fixIssueFailed.findIndex((e) => e.type === 'attempt_finished') + 1)
+  const after = (offset: number, type: string, payload: Record<string, unknown>) => {
+    const from = cut.at(-1)!
+    return { ...from, type, payload, sequence: from.sequence + offset, node_id: 'implement', node_run_id: 'resumed-node-run', attempt_id: undefined }
+  }
+  const run = reduceAll([
+    ...cut,
+    after(1, 'run_resumed', { waiting: [] }),
+    after(2, 'node_started', {}),
+    after(3, 'baseline_check', { classification: 'check_broken', exit_code: 127, reason }),
+    after(4, 'node_finished', { status: 'failed', failure_kind: 'check_broken' }),
+    after(5, 'run_finished', { status: 'failed' }),
+  ])
+
+  it('[F1.4b-AC10] does not explain it with an attempt of the interrupted node run', () => {
+    expect(run.nodes.implement!.attempts).toHaveLength(1)
+    const shown = verdict(run, steps(run, fixIssueGraph), false)
+    expect(shown.title.key).toBe('ri.verdict.nodeFailed')
+    expect(shown.why?.key).toBe('ri.verdict.reason')
+    expect(shown.code).toBe('check_broken')
+  })
+})

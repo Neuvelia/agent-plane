@@ -147,7 +147,9 @@ function failedVerdict(run: RunView, list: readonly Step[]): Verdict {
   const failed = list.find((s) => s.status === 'failed')
   if (!failed) return { tone: 'bad', title: { key: 'ri.verdict.failed', params: {} } }
   const n = nodeView(run, failed.id)
-  const last = failed.attempts[failed.attempts.length - 1]
+  // Only the failing node run's attempts explain it: after a resume, a new node run can fail before
+  // any attempt (its baseline is checked again) while an older run's attempts are still listed.
+  const last = failed.attempts.filter((a) => a.nodeRunId === n.nodeRunId).pop()
   if (n.approval?.decision === 'rejected') return { tone: 'bad', title: { key: 'ri.verdict.rejected', params: { node: failed.id } }, why: n.approval.comment ? { key: 'ri.verdict.rejectedWhy', params: { comment: n.approval.comment } } : undefined }
   const check = checkOf(run, failed)
   if (failed.exhausted && last && check) {

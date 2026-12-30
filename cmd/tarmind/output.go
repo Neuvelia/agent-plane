@@ -56,7 +56,8 @@ type eventRenderer struct {
 	// line is printed.
 	forced map[string]time.Duration
 	// brokenExit holds, per node, the exit code 126 or 127 of an attempt's
-	// test_command check, until the node's terminal line is printed.
+	// test_command check. An entry is never removed; the node's terminal line
+	// names it only when the node failed as check_broken.
 	brokenExit map[string]int
 }
 
