@@ -110,9 +110,6 @@ func TestCapabilityRowReportAndPreflightAgreeOnAHeldCheck(t *testing.T) {
 
 // roadmap: F3.9f-AC12
 func TestPermissionsRouteShowsTheCheckAsTheCLIDoes(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX commands")
-	}
 	useStandIn(t)
 	s := startServe(t)
 	graph := confinedGraph(t, confinedNodeYAML("a", canonicalDir(t), "printf done"))
@@ -130,7 +127,7 @@ func TestPermissionsRouteShowsTheCheckAsTheCLIDoes(t *testing.T) {
 
 // roadmap: F3.9f-AC5
 func TestCapabilitiesRouteAsksTheSameMachine(t *testing.T) {
-	if runtime.GOOS != "linux" {
+	if runtime.GOOS != "linux" { // darwin is unix too
 		t.Skip("the row is probed on Linux only")
 	}
 	useStandIn(t)

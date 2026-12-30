@@ -224,7 +224,7 @@ func (d Detector) Detect(ctx context.Context) Report {
 		return Tool{ID: "docker", Kind: "tool", Status: StatusMissing}
 	})
 	if d.CheckConfinement != nil {
-		run(tail+2, checkConfinementID, "tool", func() Tool { return d.confinement(ctx, goos) })
+		run(tail+2, checkConfinementID, kindTool, func() Tool { return d.confinement(ctx, goos) })
 	}
 	for i, a := range agents {
 		if !posix(goos) {

@@ -6,7 +6,10 @@ import (
 	"slices"
 )
 
-const checkConfinementID = "check_confinement"
+const (
+	checkConfinementID = "check_confinement"
+	kindTool           = "tool"
+)
 
 // Confinement is what the probe of check confinement found (F3.9f).
 type Confinement struct {
@@ -23,7 +26,7 @@ var missingElements = []string{ReasonProbeFailed, ReasonNoWriteLimit, ReasonNoNe
 // confinement is the check_confinement row: available only after the probe
 // passed, within the probe's time limit.
 func (d Detector) confinement(ctx context.Context, goos string) Tool {
-	t := Tool{ID: checkConfinementID, Kind: "tool"}
+	t := Tool{ID: checkConfinementID, Kind: kindTool}
 	if goos != "linux" {
 		t.Status, t.Reason = StatusUnsupportedPlatform, ReasonPlatformNotSupported
 		return t
