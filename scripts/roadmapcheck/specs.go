@@ -22,7 +22,7 @@ func (c *checker) checkSpec(f *feature) {
 	name := path.Base(f.Spec)
 	match := specNamePattern.FindStringSubmatch(name)
 	if f.Spec != path.Join(specDir, name) || match == nil ||
-		(match[1] != f.ID && !(f.Kind == kindDerived && match[1] == f.Parent)) {
+		(match[1] != f.ID && (f.Kind != kindDerived || match[1] != f.Parent)) {
 		c.out.errorf(f.location(), "spec %s does not match the id: want %s/<id>-*.md (a derived entry may use its parent's id)", f.Spec, specDir)
 		return
 	}
