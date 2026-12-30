@@ -53,7 +53,7 @@ func (a adapter) Execute(ctx context.Context, input agent.AgentExecutionInput) (
 	}
 	result, err := Apply(input.Workspace, input.AllowedPaths, completion.Reply)
 	if err != nil {
-		return agent.AgentExecutionOutput{}, err
+		return agent.AgentExecutionOutput{}, editFailure(err)
 	}
 	return agent.AgentExecutionOutput{ChangedFiles: reportedFiles(result)}, nil
 }

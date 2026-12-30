@@ -4413,6 +4413,7 @@ features:
         status: open
         evidence:
           - "internal/agent/model/apply_test.go::TestRejectedReplyLeavesTheTreeUntouched"
+          - "internal/agent/model/edit_feedback_test.go::TestAdapterRejectsEditsWithBoundedFeedback"
       - id: F1.6b-AC4
         text: "A remote endpoint without data_egress: remote ends preflight with an error; the fake server receives no request."
         status: open
