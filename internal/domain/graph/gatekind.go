@@ -19,7 +19,7 @@ func (v *definitionValidator) validateLoopOnlyGateKinds() {
 			continue
 		}
 		v.error("E_GATE_KIND_LOOP_ONLY", "a test_command Gate is valid only as a loop's embedded Gate",
-			DiagnosticLocation{NodeID: id, Path: "nodes." + id + ".config.kind"},
+			DiagnosticLocation{NodeID: id, Path: mapPath("nodes", id) + ".config.kind"},
 			"move the check into loop.gate of the node that produces the change")
 	}
 }

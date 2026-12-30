@@ -134,9 +134,9 @@ func (p *BindingPlan) ValidateGraphInputs(values map[string]Value) ValidationRes
 		value, present := values[inputID]
 		path := mapPath("inputs", inputID)
 		if !present && input.Required {
-			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_INPUT_VALUE_MISSING", fmt.Sprintf("required graph input %q has no value", inputID), DiagnosticLocation{Path: path}, "supply the graph input value"))
+			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_INPUT_VALUE_MISSING", fmt.Sprintf("required graph input %q has no value", ShownName(inputID)), DiagnosticLocation{Path: path}, "supply the graph input value"))
 		} else if present && value.Type() != input.Type {
-			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_INPUT_VALUE_TYPE_MISMATCH", fmt.Sprintf("graph input %q expects %s but received %s", inputID, input.Type, value.Type()), DiagnosticLocation{Path: path}, "supply a value with the declared type"))
+			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_INPUT_VALUE_TYPE_MISMATCH", fmt.Sprintf("graph input %q expects %s but received %s", ShownName(inputID), input.Type, value.Type()), DiagnosticLocation{Path: path}, "supply a value with the declared type"))
 		}
 	}
 	diagnostics = append(diagnostics, p.unknownInputDiagnostics(values)...)
@@ -184,7 +184,7 @@ func (p *BindingPlan) ResolveNodeInputs(nodeID string, graphInputs map[string]Va
 	node, ok := p.nodes[nodeID]
 	if !ok {
 		path := mapPath("nodes", nodeID)
-		return nil, ValidationResult{Diagnostics: []Diagnostic{p.diagnostic("E_RESOLUTION_NODE_NOT_FOUND", fmt.Sprintf("node %q does not exist", nodeID), DiagnosticLocation{NodeID: nodeID, Path: path}, "resolve inputs for a declared node")}}
+		return nil, ValidationResult{Diagnostics: []Diagnostic{p.diagnostic("E_RESOLUTION_NODE_NOT_FOUND", fmt.Sprintf("node %q does not exist", ShownName(nodeID)), DiagnosticLocation{NodeID: nodeID, Path: path}, "resolve inputs for a declared node")}}
 	}
 	inputs := make(map[string]Value)
 	var diagnostics []Diagnostic
@@ -201,13 +201,13 @@ func (p *BindingPlan) ResolveNodeInputs(nodeID string, graphInputs map[string]Va
 			location.GraphInputBindingIndex = intPointer(binding.bindingIndex)
 			value, present = graphInputs[binding.graphInputID]
 			if !present && (input.Required || p.graphInputs[binding.graphInputID].Required) {
-				diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_INPUT_VALUE_MISSING", fmt.Sprintf("graph input %q has no value for node %q input %q", binding.graphInputID, nodeID, inputID), location, "supply the graph input value"))
+				diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_INPUT_VALUE_MISSING", fmt.Sprintf("graph input %q has no value for node %q input %q", ShownName(binding.graphInputID), ShownName(nodeID), ShownName(inputID)), location, "supply the graph input value"))
 			}
 		} else {
 			location.EdgeIndex = intPointer(binding.edgeIndex)
 			value, present = nodeOutputs[binding.sourceNodeID][binding.sourcePortID]
 			if !present {
-				diagnostics = append(diagnostics, p.diagnostic("E_BOUND_OUTPUT_VALUE_MISSING", fmt.Sprintf("node output %q has no value for node %q input %q", binding.sourceNodeID+".outputs."+binding.sourcePortID, nodeID, inputID), location, "provide the declared source output value"))
+				diagnostics = append(diagnostics, p.diagnostic("E_BOUND_OUTPUT_VALUE_MISSING", fmt.Sprintf("node output %q has no value for node %q input %q", ShownName(binding.sourceNodeID+".outputs."+binding.sourcePortID), ShownName(nodeID), ShownName(inputID)), location, "provide the declared source output value"))
 			}
 		}
 		if !present {
@@ -222,7 +222,7 @@ func (p *BindingPlan) ResolveNodeInputs(nodeID string, graphInputs map[string]Va
 			value = selected
 		}
 		if value.Type() != input.Type {
-			diagnostics = append(diagnostics, p.diagnostic("E_BOUND_VALUE_TYPE_MISMATCH", fmt.Sprintf("node %q input %q expects %s but received %s", nodeID, inputID, input.Type, value.Type()), location, "provide a value with the declared type"))
+			diagnostics = append(diagnostics, p.diagnostic("E_BOUND_VALUE_TYPE_MISMATCH", fmt.Sprintf("node %q input %q expects %s but received %s", ShownName(nodeID), ShownName(inputID), input.Type, value.Type()), location, "provide a value with the declared type"))
 			continue
 		}
 		inputs[inputID] = value.clone()
@@ -246,11 +246,11 @@ func (p *BindingPlan) ResolveGraphOutputs(nodeOutputs map[string]map[string]Valu
 		value, present := nodeOutputs[binding.sourceNodeID][binding.sourcePortID]
 		location := DiagnosticLocation{NodeID: binding.sourceNodeID, Path: mapPath("outputs", outputID) + ".from"}
 		if !present {
-			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_OUTPUT_VALUE_MISSING", fmt.Sprintf("graph output %q has no value from %q", outputID, binding.sourceNodeID+".outputs."+binding.sourcePortID), location, "provide the declared source output value"))
+			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_OUTPUT_VALUE_MISSING", fmt.Sprintf("graph output %q has no value from %q", ShownName(outputID), ShownName(binding.sourceNodeID+".outputs."+binding.sourcePortID)), location, "provide the declared source output value"))
 			continue
 		}
 		if value.Type() != binding.valueType {
-			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_OUTPUT_VALUE_TYPE_MISMATCH", fmt.Sprintf("graph output %q expects %s but received %s", outputID, binding.valueType, value.Type()), location, "provide a value with the declared type"))
+			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_OUTPUT_VALUE_TYPE_MISMATCH", fmt.Sprintf("graph output %q expects %s but received %s", ShownName(outputID), binding.valueType, value.Type()), location, "provide a value with the declared type"))
 			continue
 		}
 		outputs[outputID] = value.clone()

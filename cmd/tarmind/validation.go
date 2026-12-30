@@ -141,6 +141,7 @@ func alwaysReadInputs(descriptors []fields.Field) []string {
 // removing the edge without saying that the edge is also the dependency.
 func unusedEdgeInputSuggestion(inputID string, inputKeys, alwaysRead []string) string {
 	const dependency = "; removing the edge would also remove the node's dependency on its source"
+	inputID = graph.ShownName(inputID)
 	if len(inputKeys) > 0 {
 		return fmt.Sprintf("name input %q in config.%s so the node reads it%s", inputID, strings.Join(inputKeys, " or config."), dependency)
 	}
@@ -206,7 +207,7 @@ func unusedEdgeInputDiagnostic(graphID string, edge edgeInput, suggestion string
 	return graph.Diagnostic{
 		Severity:   graph.SeverityWarning,
 		Code:       edgeInputUnusedCode,
-		Message:    fmt.Sprintf("node %q does not use input %q, which edge %d delivers", edge.nodeID, edge.inputID, edge.index),
+		Message:    fmt.Sprintf("node %q does not use input %q, which edge %d delivers", graph.ShownName(edge.nodeID), graph.ShownName(edge.inputID), edge.index),
 		GraphID:    shownGraphID(graphID),
 		Location:   graph.DiagnosticLocation{EdgeIndex: &index, Path: fmt.Sprintf("edges[%d].to", edge.index)},
 		Suggestion: suggestion,
@@ -261,7 +262,7 @@ func nodeTypeDiagnostics(def *graph.Definition, ids []string) []graph.Diagnostic
 func unknownNodeTypeDiagnostic(graphID, nodeID, nodeType string, knownTypes []string) graph.Diagnostic {
 	shownType := graph.InvalidIdentifierText
 	if graph.ValidIdentifier(nodeType) {
-		shownType = fmt.Sprintf("%q", nodeType)
+		shownType = fmt.Sprintf("%q", graph.ShownName(nodeType))
 	}
 	diagnostic := graph.Diagnostic{
 		Severity:   graph.SeverityError,
@@ -272,10 +273,19 @@ func unknownNodeTypeDiagnostic(graphID, nodeID, nodeType string, knownTypes []st
 		Suggestion: "use one of the node types: " + strings.Join(knownTypes, ", "),
 	}
 	if graph.ValidIdentifier(nodeID) {
-		diagnostic.Message = fmt.Sprintf("node %q has unsupported type %s", nodeID, shownType)
+		diagnostic.Message = fmt.Sprintf("node %q has unsupported type %s", graph.ShownName(nodeID), shownType)
+	}
+	if locatable(nodeID) {
 		diagnostic.Location = graph.DiagnosticLocation{NodeID: nodeID, Path: "nodes." + nodeID + ".type"}
 	}
 	return diagnostic
+}
+
+// locatable reports whether a diagnostic may carry nodeID in its location: it
+// matches the identifier grammar and is within the length limit, which
+// graph.Validate reports otherwise.
+func locatable(nodeID string) bool {
+	return graph.ValidIdentifier(nodeID) && len(nodeID) <= graph.MaxNodeIDLength
 }
 
 // nodeConfigDiagnostic reports an executor's rejection of one node. Like the
@@ -292,8 +302,10 @@ func nodeConfigDiagnostic(graphID, nodeID, field string, err error) graph.Diagno
 	}
 	diagnostic.GraphID = shownGraphID(graphID)
 	if graph.ValidIdentifier(nodeID) {
+		diagnostic.Suggestion = fmt.Sprintf("correct the configuration of node %q", graph.ShownName(nodeID))
+	}
+	if locatable(nodeID) {
 		diagnostic.Location = graph.DiagnosticLocation{NodeID: nodeID, Path: "nodes." + nodeID + "." + field}
-		diagnostic.Suggestion = fmt.Sprintf("correct the configuration of node %q", nodeID)
 	}
 	return diagnostic
 }
@@ -305,7 +317,7 @@ func diagnosticsFor(def *graph.Definition) []graph.Diagnostic { return validateG
 // the identifier grammar (E_GRAPH_ID_INVALID reports it without the text).
 func shownGraphID(id string) string {
 	if graph.ValidIdentifier(id) {
-		return id
+		return graph.ShownName(id)
 	}
 	return ""
 }
@@ -313,7 +325,7 @@ func shownGraphID(id string) string {
 // graphIDText is shownGraphID for prose.
 func graphIDText(id string) string {
 	if graph.ValidIdentifier(id) {
-		return id
+		return graph.ShownName(id)
 	}
 	return graph.InvalidIdentifierText
 }

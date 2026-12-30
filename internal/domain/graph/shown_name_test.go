@@ -1,0 +1,144 @@
+package graph
+
+import (
+	"encoding/json"
+	"fmt"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+// longNodeGraph has one node with the given ID and many required inputs that
+// nothing provides, so each of them is one more diagnostic about that node.
+func longNodeGraph(id string, inputs int) *Definition {
+	ports := map[string]PortDefinition{}
+	for i := range inputs {
+		ports[fmt.Sprintf("in%d", i)] = PortDefinition{Type: ValueTypeString, Required: true}
+	}
+	return &Definition{
+		ID: "g", Inputs: map[string]InputDefinition{}, Edges: []EdgeDefinition{}, Outputs: map[string]OutputDefinition{},
+		Nodes: map[string]NodeDefinition{id: {Type: "shell", Inputs: ports}},
+	}
+}
+
+// roadmap: F0.2-AC5
+func TestNodeIDLengthLimit(t *testing.T) {
+	at := Validate(longNodeGraph(strings.Repeat("a", MaxNodeIDLength), 0))
+	if len(at.Diagnostics) != 0 {
+		t.Fatalf("an id at the limit: %+v", at.Diagnostics)
+	}
+
+	id := strings.Repeat("a", MaxNodeIDLength+1)
+	over := Validate(longNodeGraph(id, 0))
+	if len(over.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %+v", over.Diagnostics)
+	}
+	got := over.Diagnostics[0]
+	want := Diagnostic{
+		Severity: SeverityError, Code: "E_NODE_ID_TOO_LONG", GraphID: "g",
+		Message:    `node id "` + strings.Repeat("a", 64) + `..." is longer than 128 characters`,
+		Location:   DiagnosticLocation{NodeID: id, Path: "nodes." + id},
+		Suggestion: "use a node id of at most 128 characters and update the references to it",
+	}
+	if got != want {
+		t.Fatalf("diagnostic = %+v, want %+v", got, want)
+	}
+}
+
+// roadmap: F0.2-AC5
+func TestLongNodeIDIsCarriedOnceHoweverMuchIsWrongWithTheNode(t *testing.T) {
+	const size, inputs = 100_000, 500
+	id := strings.Repeat("a", size)
+	definition := longNodeGraph(id, inputs)
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	result := Validate(definition)
+	runtime.ReadMemStats(&after)
+
+	// Carrying the ID in every diagnostic would take size*inputs = 50 MB.
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 5_000_000 {
+		t.Errorf("Validate allocated %d bytes", allocated)
+	}
+	if len(result.Diagnostics) != inputs+1 {
+		t.Fatalf("diagnostics = %d, want %d", len(result.Diagnostics), inputs+1)
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit := 2*size + 1000*inputs; len(encoded) > limit {
+		t.Fatalf("output is %d bytes, want at most %d", len(encoded), limit)
+	}
+}
+
+// roadmap: F0.2-AC6
+func TestLongNamesAreShortenedInDiagnostics(t *testing.T) {
+	long := strings.Repeat("n", 5*MaxNodeIDLength)
+	text := PortDefinition{Type: ValueTypeString, Required: true}
+	shell := func(config NodeConfig) NodeDefinition {
+		return NodeDefinition{Type: "shell", Config: config, Inputs: map[string]PortDefinition{long: text}, Outputs: map[string]PortDefinition{long: text}}
+	}
+	ref := func(node, kind string) string { return node + "." + kind + "." + long }
+	definition := &Definition{
+		ID:     long,
+		Inputs: map[string]InputDefinition{long: {Type: ValueTypeNumber}},
+		Nodes: map[string]NodeDefinition{
+			"first": shell(NodeConfig{"secret_env": map[string]any{"TOKEN": "token"}}),
+			long:    shell(nil),
+			"ask":   {Type: "agent", Inputs: map[string]PortDefinition{long: text}},
+			"human": {Type: "human", Config: NodeConfig{"on_reject": "continue"}, Outputs: map[string]PortDefinition{"decision": text}},
+		},
+		Edges: []EdgeDefinition{
+			{From: NodeOutputReference(ref("first", "outputs")), To: NodeInputReference(ref(long, "inputs"))},
+			{From: NodeOutputReference(ref(long, "outputs")), To: NodeInputReference(ref("ask", "inputs"))},
+			{From: NodeOutputReference(ref(long, "outputs")), To: NodeInputReference(ref("first", "inputs"))},
+			{From: NodeOutputReference(ref("gone"+long, "outputs")), To: NodeInputReference(ref("first", "inputs"))},
+			{From: "human.outputs.decision", To: NodeInputReference(ref(long, "inputs"))},
+		},
+		GraphInputBindings: []GraphInputBindingDefinition{
+			{From: GraphInputReference("inputs." + long), To: NodeInputReference(ref(long, "inputs"))},
+			{From: GraphInputReference("inputs.x" + long), To: NodeInputReference(ref("first", "inputs") + "x")},
+		},
+		Outputs: map[string]OutputDefinition{long: {From: NodeOutputReference(ref(long, "outputs"))}},
+		Secrets: map[string]SecretDefinition{"token": {SecretRef: "env/TOKEN"}},
+		Policy:  PolicyConfig{"human_gate_at": "L2"},
+	}
+
+	result := Validate(definition)
+
+	codes := map[string]bool{}
+	for _, d := range result.Diagnostics {
+		codes[d.Code] = true
+		if d.Code == NodeIDTooLongCode {
+			continue
+		}
+		for _, carried := range []string{d.Message, d.Suggestion, d.GraphID, d.Location.Path, d.Location.NodeID} {
+			if strings.Contains(carried, strings.Repeat("n", MaxNodeIDLength+1)) {
+				t.Errorf("%s carries a long name whole: %.200q", d.Code, carried)
+			}
+		}
+	}
+	for _, code := range []string{"E_GRAPH_CYCLE", "E_SECRET_FLOWS_TO_AGENT", "E_HUMAN_REJECT_UNROUTED", "E_POLICY_HUMAN_GATE_MISSING", "E_EDGE_SOURCE_NODE_NOT_FOUND"} {
+		if !codes[code] {
+			t.Errorf("the graph no longer raises %s: %v", code, codes)
+		}
+	}
+}
+
+// roadmap: F0.2-AC6
+func TestShownName(t *testing.T) {
+	atLimit, over := strings.Repeat("a", MaxNodeIDLength), strings.Repeat("b", MaxNodeIDLength+1)
+	cut := strings.Repeat("b", 64) + "..."
+	for name, want := range map[string]string{
+		"plain":                     "plain",
+		atLimit:                     atLimit,
+		over:                        cut,
+		over + ".outputs.stdout":    cut + ".outputs.stdout",
+		atLimit + ".inputs." + over: atLimit + ".inputs." + cut,
+	} {
+		if got := ShownName(name); got != want {
+			t.Errorf("ShownName(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
