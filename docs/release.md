@@ -142,6 +142,9 @@ CLI archives, two DMGs, two Debian packages and their combined `SHA256SUMS`. The
 names and hashes before printing anything. It cannot verify provenance or publication. The desktop
 workflow is still pending (#612), and the AppImage is excluded under ADR-0098.
 
+When wiring up #612, run `scripts/release/smoke.sh` with the CLI-only `SHA256SUMS` before
+assembling the combined manifest. End every checksum line in both manifests with LF.
+
 ## What the release workflow does
 
 `.github/workflows/release.yml` runs only when a `v*` tag is pushed. **It has never run**: only a real tag starts it.

@@ -75,15 +75,7 @@ func writeDesktopNotes(out io.Writer, release version, directory string) error {
 // verifyInventory uses only the expected names when opening files. The combined
 // manifest may list platforms in any order, but each must occur exactly once.
 func verifyInventory(directory string, names []string) error {
-	manifestPath := filepath.Join(directory, "SHA256SUMS")
-	info, err := os.Lstat(manifestPath)
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() || info.Size() > 4096 {
-		return fmt.Errorf("invalid SHA256SUMS for eight files")
-	}
-	manifest, err := os.ReadFile(manifestPath)
+	manifest, err := readReleaseManifest(directory)
 	if err != nil {
 		return err
 	}
@@ -110,4 +102,16 @@ func verifyInventory(directory string, names []string) error {
 		return fmt.Errorf("SHA256SUMS must match all CLI archives and desktop installers for this tag")
 	}
 	return nil
+}
+
+func readReleaseManifest(directory string) ([]byte, error) {
+	manifestPath := filepath.Join(directory, "SHA256SUMS")
+	info, err := os.Lstat(manifestPath)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > 4096 {
+		return nil, fmt.Errorf("invalid SHA256SUMS for eight files")
+	}
+	return os.ReadFile(manifestPath)
 }
