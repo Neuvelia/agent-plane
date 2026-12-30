@@ -3918,13 +3918,15 @@ features:
         note: "W6 is met; this needs the real Codex CLI on a Windows host and the owner. The adapter guard is removed only after it."
       - id: F3.4a-AC9
         text: "F3.4 timeout criteria of layer P pass on Windows."
-        status: open
+        status: met
         evidence:
           - "internal/shell/executor_windows_test.go::TestExecuteDeadlineKillsGrandchildOnWindows"
           - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
           - "cmd/tarmind/exitcode_test.go::TestBuiltBinaryRunTimeoutExits124WithReason"
+          - "internal/proctree/grace_windows_test.go::TestWindowsCooperativeChildTerminatesGracefully"
+          - "internal/proctree/grace_windows_test.go::TestWindowsIgnoringChildIsForcedAfterGrace"
           - ".github/workflows/windows-timeouts.yml"
-        note: "The Windows process timeouts workflow checks Shell and fake Codex descendant cleanup, Job Object termination, leak reporting, in-process Gate cancellation and CLI exit 124. All 11 cases passed on windows-latest (Actions run 52764482054, commit 885bed74, 2026-12-30). AC9 remains open for a cooperative child reporting graceful termination on Windows. SIGTERM is Unix-only (layer C)."
+        note: "The Windows process timeouts workflow checks Shell and fake Codex descendant cleanup, Job Object termination, leak reporting, in-process Gate cancellation and CLI exit 124. All 13 cases including cooperative CTRL_BREAK termination and forced termination after the full grace passed on windows-latest (Actions run 52773798723, commit ec18fb02, 2026-12-30). SIGTERM is Unix-only (layer C)."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
