@@ -147,6 +147,7 @@ func TestFeedRefusesARoadmapEntryWhosePhaseIsNotListed(t *testing.T) {
 	}
 }
 
+// roadmap: REL2-AC2
 func TestDivergedRequiresEveryCriterionLikeDone(t *testing.T) {
 	cases := []struct {
 		name     string

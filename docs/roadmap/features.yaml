@@ -5129,6 +5129,7 @@ features:
         evidence:
           - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"
           - "scripts/roadmapcheck/feed_test.go::TestFeedRefusesAStatusWithoutPublicWord"
+          - "scripts/roadmapcheck/feed_test.go::TestDivergedRequiresEveryCriterionLikeDone"
       - id: REL2-AC3
         text: "make check fails when the committed docs/roadmap.json is stale."
         status: met
