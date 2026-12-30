@@ -39,6 +39,8 @@ func TestEnvironmentRefusesWithoutShowingValues(t *testing.T) {
 	t.Setenv("TARMIND_REF", fakeSecret)
 	for name, e := range map[string]Environment{
 		"reserved ref":    {Refs: []string{"HOME"}, Reserved: map[string]bool{"HOME": true}},
+		"owned ref":       {Refs: []string{"TARMIND_REF"}, ReservedPrefixes: []string{"TARMIND_"}},
+		"owned secret":    {Secrets: secretEnv("OWN_KEY"), ReservedPrefixes: []string{"OWN_"}},
 		"missing ref":     {Refs: []string{"TARMIND_ABSENT"}},
 		"reserved secret": {Secrets: secretEnv("HOME"), Reserved: map[string]bool{"HOME": true}},
 		"secret over ref": {Refs: []string{"TARMIND_REF"}, Secrets: secretEnv("TARMIND_REF")},
