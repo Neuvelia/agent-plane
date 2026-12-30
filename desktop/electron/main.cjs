@@ -7,6 +7,22 @@ const { claimSingleInstance } = require('./singleInstance.cjs')
 // (F2.5 requirement 10). Keep this above everything else in this file.
 if (!claimSingleInstance({ app, dialog, windows: () => BrowserWindow.getAllWindows(), platform: process.platform })) return
 
+// REL1 requirement 8 (#389): on Linux and Windows Chromium's spellchecker downloads
+// Hunspell dictionaries from redirector.gvt1.com for its languages. Every session
+// there gets no spellchecker and no languages (disabling alone still downloads);
+// macOS keeps the system spellchecker, which downloads nothing.
+if (process.platform !== 'darwin') {
+  app.on('session-created', (created) => {
+    created.setSpellCheckerEnabled(false)
+    created.setSpellCheckerLanguages([])
+  })
+}
+
+// Before any window and any engine (ADR-0098). It stays below the spellchecker
+// rule, which a refused start needs too: it reaches `ready` to show its error.
+const { refuseNoSandboxEnvironment } = require('./sandboxRefusal.cjs')
+if (refuseNoSandboxEnvironment({ app, dialog, env: process.env, argv: process.argv, log: console.error })) return
+
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -434,16 +450,6 @@ app.whenReady().then(() => {
   ready.catch((err) => reportEngineFailure(win, err))
   win = createWindow()
 })
-// REL1 requirement 8 (#389): on Linux and Windows Chromium's spellchecker downloads
-// Hunspell dictionaries from redirector.gvt1.com for its languages. Every session
-// there gets no spellchecker and no languages (disabling alone still downloads);
-// macOS keeps the system spellchecker, which downloads nothing.
-if (process.platform !== 'darwin') {
-  app.on('session-created', (created) => {
-    created.setSpellCheckerEnabled(false)
-    created.setSpellCheckerLanguages([])
-  })
-}
 app.on('window-all-closed', () => app.quit())
 // Only here is leaving certain: `before-quit` also runs for a quit the person
 // then cancels, and the engine must keep running for them.

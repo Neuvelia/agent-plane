@@ -18,10 +18,10 @@ export function locateSidecar(deps: {
   env: Record<string, string | undefined>
   exists: (p: string) => boolean
 }): SidecarResolution
-export function versionMismatch(input: { binary: string; expected: string; reported: string }): string | null
+export function versionMismatch(input: { binary: string; expected: string; reported: string; platform?: string }): string | null
 type ExecFileCallback = (err: Error | null, stdout: string | Buffer, stderr: string | Buffer) => void
 export function checkSidecarVersion(
   binary: string,
   expected: string,
-  deps?: { execFile?: (file: string, args: string[], options: object, callback: ExecFileCallback) => unknown },
+  deps?: { execFile?: (file: string, args: string[], options: object, callback: ExecFileCallback) => unknown; platform?: string },
 ): Promise<string | null>
