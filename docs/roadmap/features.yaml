@@ -5474,6 +5474,7 @@ features:
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
           - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
           - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
+          - "scripts/release/notes_availability_test.go::TestReleaseNotesAvailability"
           - "scripts/release/notes_test.go::TestDesktopNotesRequireVerifiedFiles"
           - "scripts/release/notes_test.go::TestDesktopNotesRefusePartialInventory"
           - "scripts/release/notes_verify_test.go::TestReleaseNotesVerificationLink"
