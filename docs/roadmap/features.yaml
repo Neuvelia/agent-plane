@@ -1599,6 +1599,8 @@ features:
           - "cmd/tarmind/secret_value_guard_test.go::TestGraphEmbeddingResolvedValueRejectedBeforeStoreCopy"
           - "cmd/tarmind/secret_value_guard_test.go::TestGraphWithoutTheResolvedValueRunsAndStoresNothingSecret"
           - "cmd/tarmind/secret_scan_test.go::TestRunEchoedSecretIsAbsentFromCLIOutputAndStore"
+          - "cmd/tarmind/secret_scan_test.go::TestRunMasksLowercasePercentEscapesInRecordedOutput"
+          - "internal/runtime/redaction_set_test.go::TestRedactionSetCoversHexAndPercentForms"
           - "cmd/tarmind/secret_json_output_test.go::TestASecretInAJSONOutputIsWithheldEverywhere"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportFileHoldsNoFormOfAShellSecret"

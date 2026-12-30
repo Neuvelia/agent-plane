@@ -81,18 +81,23 @@ func TestRedactionBase64AllAlignments(t *testing.T) {
 	}
 }
 
+// roadmap: F3.8-AC1
 func TestRedactionSetCoversHexAndPercentForms(t *testing.T) {
 	const value = "p@ss word/+9=Zq"
 	for name, form := range map[string]string{
-		"hex":   hex.EncodeToString([]byte(value)),
-		"HEX":   strings.ToUpper(hex.EncodeToString([]byte(value))),
-		"query": url.QueryEscape(value),
-		"path":  url.PathEscape(value),
+		"hex":             hex.EncodeToString([]byte(value)),
+		"HEX":             strings.ToUpper(hex.EncodeToString([]byte(value))),
+		"query":           url.QueryEscape(value),
+		"path":            url.PathEscape(value),
+		"lowercase query": "p%40ss+word%2f%2b9%3dZq",
+		"lowercase path":  "p@ss%20word%2f+9=Zq",
 	} {
 		redactor := mustRedactionSet(t, nil, resolvedSecret{name: "pw", value: value})
-		got := string(redactAll(redactor, []byte("x "+form+" y"), 0))
-		if strings.Contains(got, form) || !strings.HasPrefix(got, "x ") || !strings.HasSuffix(got, " y") || len(got) >= len(form)+4 {
-			t.Errorf("%s form %q survived: %q", name, form, got)
+		for cut := 0; cut < len(form)+4; cut++ {
+			got := string(redactAll(redactor.clone(), []byte("x "+form+" y"), cut))
+			if got != "x "+string(redactor.marker)+" y" {
+				t.Errorf("%s form was not fully masked at cut %d", name, cut)
+			}
 		}
 	}
 }
