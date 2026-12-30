@@ -57,6 +57,7 @@ var legacyLayers = map[string]layer{
 	"internal/api":               layerDelivery,
 	"internal/version":           layerNeutral,
 	"internal/gitlocate":         layerNeutral, // resolves the git executable; shared by adapters and runtime
+	"internal/yamlguard":         layerNeutral, // YAML text checks before the library; stdlib only, shared by the YAML adapters
 	"internal/canonpath":         layerNeutral, // canonical form of an existing path; shared by adapters and delivery
 	"internal/fields":            layerNeutral, // config field descriptors shared by domain, adapters and delivery
 	"internal/fields/fieldstest": layerNeutral,

@@ -5,7 +5,9 @@ There is no release yet: no tag and nothing to download. The requirements are in
 workflow works, and what is missing.
 
 The first release is `v0.1.0-alpha.1`, a pre-release, unsigned, and with the desktop packages for macOS and
-Linux (owner, #503). They do not exist yet, so do not publish a draft that has only the CLI.
+Linux (owner, #503). Of the Linux desktop packages the first alpha publishes only the `.deb`, no AppImage
+(owner, 2026-12-30). The desktop packages are not in the release workflow yet, so do not publish a draft that
+has only the CLI. Users are told how to install in [install.md](install.md).
 
 ## What can be done today
 
@@ -75,9 +77,8 @@ No package switches the sandbox off, and a packaged app (on Linux and on macOS) 
 start when the environment asks for no sandbox. A person who passes `--no-sandbox` turns it
 off.
 
-An AppImage is not published until the license notice of its runtime exists (ADR-0098). The
-owner chooses before the first alpha: add that notice, with the license texts, to the
-AppImage, or publish only the `.deb`.
+An AppImage is not published until the license notice of its runtime exists (ADR-0098). The first
+alpha publishes only the `.deb` (owner, 2026-12-30).
 
 After a change of dependencies, regenerate the third-party notices and commit the file:
 
@@ -141,12 +142,14 @@ refused. Nothing publishes.
 
 1. Choose a commit on `main` whose CI passed. The workflow does not repeat `make check`. Run `make vuln`
    on it.
-2. Update `CHANGELOG.md` before that commit, not after the tag.
+2. Update `CHANGELOG.md` before that commit, not after the tag. Check [install.md](install.md) against the
+   files the release will hold: its version, file names and "What has not been tried".
 3. `git tag -a v0.1.0-alpha.1 -m "Tarmind 0.1.0-alpha.1" COMMIT && git push origin v0.1.0-alpha.1`
 4. Wait for the workflow, open the draft, and download the files from it. Run `sha256sum -c SHA256SUMS` and
    `gh attestation verify FILE --repo Neuvelia/agent-plane
    --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml`, and compare with a local `make release-archives` of that commit.
-5. Edit the notes if needed and publish by hand.
+5. Edit the notes if needed and publish by hand. Then change the "nothing is published" sentences of
+   `install.md`, the README, `SECURITY.md` and `CHANGELOG.md`, and try the download links of `install.md`.
 
 For a trial of the workflow use a version you will not publish, such as `v0.0.1-rc.1`. The draft and the tag can be
 deleted afterwards. The attestation goes to a public transparency log and stays there.
@@ -166,8 +169,8 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
 - A first run of the release workflow (REL1-AC15).
 - Desktop packages in the release: macOS arm64 and amd64 `.dmg`, and the CI and release jobs for the Linux
   `AppImage` and `.deb`, which build and pass their checks locally on amd64 (REL1-AC17 to AC21).
-- A license notice for the AppImage runtime. An AppImage is not published until it exists; the owner's
-  choice is that notice with its license texts, or only the `.deb` in the first alpha (ADR-0098).
+- A license notice for the AppImage runtime. An AppImage is not published until it exists (ADR-0098); the
+  first alpha publishes only the `.deb`.
 - A `.dmg` built and started with the raised build tooling (REL1 spec, "Build tooling"). The advisory macOS job
   builds and checks one, but it is skipped for a draft pull request and does not turn a run red, so read its result.
 - The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
@@ -177,7 +180,8 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
   (with the font licenses) into the app's resources, and `electron-builder` keeps Electron's
   `LICENSE.electron.txt` and `LICENSES.chromium.html` there on macOS and beside the executable on Linux.
 - A packet capture in a CI or release run (REL1-AC20). `desktop/e2e/netcapture.py` was run locally on Linux.
-- Download and checksum instructions in the README.
+- A check of [install.md](install.md) against published files (REL1-AC23): its download links, attestation
+  command, `.deb` installation and macOS approval steps have not been tried on a release.
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.
 
 Publishing a release stays a manual step of a maintainer.

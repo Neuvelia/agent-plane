@@ -127,19 +127,25 @@ func restrictAccess(request launch, grants []int) error {
 // restrictFilesAndCredentials applies the write rules together with the read
 // rules that leave out the credential list, and proves both.
 func restrictFilesAndCredentials(grants []int, home string) error {
-	credentials := func(err error) error { return fmt.Errorf("%s%w", statusCredentials, err) }
 	s, err := newShield(home)
 	if err != nil {
-		return credentials(err)
+		return fmt.Errorf("%s%w", statusCredentials, err)
 	}
+	return s.hold(grants, closedFD)
+}
+
+// hold restricts the calling thread and proves it; closed is a directory without
+// a rule.
+func (s *shield) hold(grants []int, closed int) error {
+	credentials := func(err error) error { return fmt.Errorf("%s%w", statusCredentials, err) }
+	defer func() { closeAll(s.proofs) }()
 	if err := errors.Join(s.refuseDirectories(grants), s.prepareProof()); err != nil {
 		return credentials(err)
 	}
-	defer func() { _ = s.proof.Close() }()
 	if err := restrictReadsAndWrites(grants, s); err != nil {
 		return err
 	}
-	if err := verifyConfined(grants[0], closedFD); err != nil {
+	if err := verifyConfined(grants[0], closed); err != nil {
 		return err
 	}
 	if err := s.verify(grants[0]); err != nil {

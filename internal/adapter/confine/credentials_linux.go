@@ -15,9 +15,9 @@ import (
 // ADR-0068). Changing it amends that ADR.
 var credentialEntries = []string{
 	".ssh", ".gnupg", ".aws", ".azure", ".config/gcloud", ".kube", ".docker", ".netrc", ".npmrc", ".pypirc",
-	".git-credentials", ".config/gh", ".terraform.d", ".vault-token",
+	".git-credentials", ".config/git/credentials", ".config/gh", ".terraform.d", ".vault-token",
 	// Logins of AI agents.
-	".codex", ".claude", ".claude.json", ".gemini", ".grok", ".copilot", ".cursor", ".config/cursor",
+	".codex", ".claude", ".claude.json", ".claude.json.backup", ".gemini", ".grok", ".copilot", ".cursor", ".config/cursor",
 	".config/opencode", ".local/share/opencode",
 	// Browser profiles.
 	".mozilla", ".config/google-chrome", ".config/chromium", "snap/firefox/common/.mozilla", "snap/chromium/common/chromium",
@@ -38,15 +38,19 @@ type fileIdentity struct{ device, inode uint64 }
 // shield is the credential list of one HOME as it is at the start: the places
 // that get no read rule.
 type shield struct {
-	home       string // resolved
-	places     []place
-	identities map[fileIdentity]bool // of the places that exist
-	proof      *os.File              // an unnamed file in home, see verify
+	home   string // resolved
+	places []place
+	// identities are those of the places, and of the directories on the way to
+	// them, that exist: a rule for one of these files would open a place, by
+	// whatever name it is found.
+	identities map[fileIdentity]bool
+	proofs     []*os.File // unnamed files that must be unreadable, see verify
 }
 
 // newShield resolves home and every entry of the list. An entry counts whether
-// or not it exists, and one that is a symbolic link covers what it leads to.
-// No error quotes a path.
+// or not it exists, one that is a symbolic link covers what it leads to, and
+// every other path the mount table gives for a place is a place too. No error
+// quotes a path of HOME.
 func newShield(home string) (*shield, error) {
 	resolved, err := resolveHome(home)
 	if err != nil {
@@ -58,7 +62,14 @@ func newShield(home string) (*shield, error) {
 			return nil, err
 		}
 	}
-	return s, nil
+	table, err := readMountTable(mountTablePath)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.addOtherPaths(table); err != nil {
+		return nil, err
+	}
+	return s, s.identify()
 }
 
 func resolveHome(home string) (string, error) {
@@ -86,15 +97,6 @@ func (s *shield) add(entry string) error {
 		return fmt.Errorf("the credential location %s of HOME cannot be resolved: %w", entry, err)
 	}
 	s.places = append(s.places, place{own, entry})
-	var stat unix.Stat_t
-	exists := unix.Lstat(target, &stat) == nil
-	// A link to a harmless device holds no credential, and commands need it.
-	if exists && isHarmlessDevice(&stat) {
-		return nil
-	}
-	if exists {
-		s.identities[identityOf(&stat)] = true
-	}
 	if target != own {
 		s.places = append(s.places, place{target, entry})
 	}
@@ -173,17 +175,32 @@ func (s *shield) refuseDirectories(grants []int) error {
 	if err != nil {
 		return fmt.Errorf("find the command's directory: %w", err)
 	}
-	directories := []string{strings.TrimRight(string(buffer[:length]), "\x00")}
+	paths := []string{strings.TrimRight(string(buffer[:length]), "\x00")}
 	for _, fd := range grants {
 		path, err := readLink(fmt.Sprintf("/proc/self/fd/%d", fd))
 		if err != nil {
 			return fmt.Errorf("find a granted directory: %w", err)
 		}
-		directories = append(directories, path)
+		paths = append(paths, path)
 	}
-	for _, directory := range directories {
-		if err := s.refuseOverlap(directory); err != nil {
+	for _, path := range paths {
+		if err := s.refuseOverlap(path); err != nil {
 			return err
+		}
+	}
+	return s.refuseIdentities(grants)
+}
+
+// refuseIdentities refuses a granted directory that is a place of the list, or
+// on the way to one, by a path that is not known.
+func (s *shield) refuseIdentities(grants []int) error {
+	for _, fd := range grants {
+		var stat unix.Stat_t
+		if err := unix.Fstat(fd, &stat); err != nil {
+			return fmt.Errorf("look at a granted directory: %w", err)
+		}
+		if s.identities[identityOf(&stat)] {
+			return errors.New("a directory of the command is also a credential location of HOME, or on the way to one")
 		}
 	}
 	return nil

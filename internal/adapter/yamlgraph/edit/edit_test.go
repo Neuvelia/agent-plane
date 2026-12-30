@@ -480,6 +480,9 @@ func TestReadOnlyFiles(t *testing.T) {
 	if got := Inspect([]byte("schema_version: 0\nid: [")); fmt.Sprint(got) != "[parse_error]" {
 		t.Errorf("broken yaml reasons %v", got)
 	}
+	if got := Inspect([]byte("%TAG !e! x:\n---\na: &a 1\n")); fmt.Sprint(got) != "[parse_error]" {
+		t.Fatalf("a %%TAG directive is refused before the file is read: %v", got)
+	}
 	if got := Inspect([]byte("schema_version: 0\nid: x\nsurprise: 1\n")); fmt.Sprint(got) != "[parse_error]" {
 		t.Errorf("an unknown field is a parse error, got %v", got)
 	}

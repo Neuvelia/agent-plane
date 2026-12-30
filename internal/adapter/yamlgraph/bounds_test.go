@@ -152,3 +152,79 @@ func TestParseKeepsMergeKeys(t *testing.T) {
 		t.Fatalf("merged nodes = %+v %+v", a, b)
 	}
 }
+
+// times writes one mapping with n entries of the same key.
+func times(entry string, n int) string {
+	return "schema_version: 0\nmetadata:\n  m: {" + strings.Repeat(entry+", ", n) + "}\n"
+}
+
+// Up to the limit the decoder reports every pair of equal keys as before. Above
+// it the file is refused first, with one error on the line of the first repeat.
+//
+// roadmap: F0.1-AC1
+func TestParseBoundsRepeatedKeys(t *testing.T) {
+	const refused = "line 4: this key is already in the mapping, and keys are repeated too often to report each one (limit 100)"
+	spread := "schema_version: 0\nmetadata:\n  m:\n    ? k\n    : 1\n"
+	twoMappings := "schema_version: 0\nmetadata:\n  a: {" + strings.Repeat("k: 1, ", 11) + "}\n  b: {" + strings.Repeat("k: 1, ", 11) + "}\n"
+	for name, tc := range map[string]struct{ text, want string }{
+		"one repeated key":       {times("k: 1", 2), `line 3: mapping key "k" already defined at line 3`},
+		"at the limit":           {times("k: 1", 14), "91 errors:"},
+		"over the limit":         {spread + strings.Repeat("    ? k\n    : 1\n", 14), "line 6: this key is already"},
+		"quoted and plain":       {times(`1: 1, "1": 2`, 8), "keys are repeated too often"},
+		"tagged and plain":       {times(`k: 1, !t k: 2`, 8), "keys are repeated too often"},
+		"merge keys":             {times("<<: {}", 15), "keys are repeated too often"},
+		"aliases as keys":        {"schema_version: 0\nmetadata:\n  a: &a x\n  m: {" + strings.Repeat("*a : 1, ", 15) + "}\n", refused},
+		"lists as keys":          {times("? [x] : 1", 15), "keys are repeated too often"},
+		"through aliases":        {"schema_version: 0\nmetadata:\n  a: &a\n    {k: 1, k: 2}\n  l: [" + strings.Repeat("*a, ", 100) + "]\n", refused},
+		"over two mappings":      {twoMappings, "keys are repeated too often"},
+		"at the root":            {"schema_version: 0\n" + strings.Repeat("k: 1\n", 15), "line 3: this key is already"},
+		"an alias is not a text": {"schema_version: 0\nmetadata:\n  a: &a x\n  m: {" + strings.Repeat("? *a : 1, a: 1, ", 1) + "}\n", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := parseInTime(t, tc.text)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %.300v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// roadmap: F0.1-AC1
+func TestParseRefusesTagDirectives(t *testing.T) {
+	_, err := yamlgraph.Parse([]byte("%TAG !e! tag:example.com,2026:\n---\nschema_version: 0\n"))
+	want := "parse graph definition: line 1: %TAG directives are not accepted; remove the directive and write tags in full"
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// Both shapes are refused while the file is still small in memory. The sizes
+// are chosen so that a parser without the guard stays far below 1 GB.
+//
+// roadmap: F0.1-AC1
+func TestRefusingRepeatedKeysAndTagDirectivesCostsBoundedMemory(t *testing.T) {
+	directive := "%TAG !e! tag:" + strings.Repeat("a", 100_000) + "\n---\nschema_version: 0\n"
+	for name, text := range map[string]string{
+		"repeated key":                     times("k: 1", 1_000),
+		"tag directive":                    directive + "metadata: {l: [" + strings.Repeat("!e!b x, ", 1_000) + "]}\n",
+		"tag directive in second document": "schema_version: 0\n..." + "\n" + directive + "metadata: {l: [" + strings.Repeat("!e!b x, ", 1_000) + "]}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := []byte(text)
+			var err error
+			used := allocated(func() { _, err = yamlgraph.Parse(data) })
+			if err == nil {
+				t.Fatal("accepted")
+			}
+			if limit := int64(16 << 20); used > limit {
+				t.Errorf("refusing %d KB allocates %d MB", len(data)>>10, used>>20)
+			}
+		})
+	}
+}

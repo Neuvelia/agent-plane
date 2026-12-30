@@ -161,6 +161,14 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
    - Landlock has no rule that denies, so reading is granted entry by entry in each directory that leads to an entry.
      What appears directly in such a directory after the start is not readable; a file or directory that lay there at
      the start keeps its rule when another program renames it, also into a listed place.
+   - A rule belongs to a file, not to a path, and a file system can be mounted more than once (WSL2 with desktop support
+     shows its disk a second time). So every other path the kernel's mount table gives for an entry counts as an entry,
+     and nothing that is an entry, or on the way to one, gets a rule under another name. Where the table cannot be read
+     or does not tell the paths, the profile is unavailable. Mounts made after the start, and another file system that
+     shows the same files by itself, are not known.
+   - A link that is an entry is followed; a link inside a listed directory is not. Following those was considered. They
+     often lead to ordinary directories, such as a project, which would become unreadable or refuse a check there, so
+     the limit is documented instead.
 2. **A private localhost.** The helper brings up the loopback of the new network namespace before it gives up its
    capabilities; for that it is handed `CAP_NET_ADMIN` in that namespace, which a launch asks for only after a probe. Test suites commonly start a server and connect to it; without this they fail with "network is
    unreachable". No service of the machine is reachable through it. This applies to checks only: a Shell node's own
@@ -178,7 +186,8 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
    (`.codex`, `.claude`, `.claude.json`, `.gemini`, `.grok`, `.copilot`, `.cursor`, `.config/cursor`,
    `.config/opencode`, `.local/share/opencode`), browser profiles (`.mozilla`, `.config/google-chrome`,
    `.config/chromium`, `snap/firefox/common/.mozilla`, `snap/chromium/common/chromium`) and keyrings
-   (`.local/share/keyrings`, `.password-store`). The F3.9f spec holds the list.
+   (`.local/share/keyrings`, `.password-store`). Of the same categories, added in review: the other place of Git's
+   credential store (`.config/git/credentials`) and the backup of an agent's login (`.claude.json.backup`). The F3.9f spec holds the list.
 
 **Owner answers, 2026-12-30.** A machine without a private localhost runs the check and says so. The list includes the
 additions of item 7. No build cache is kept between attempts. Services behind socket files stay reachable in the first

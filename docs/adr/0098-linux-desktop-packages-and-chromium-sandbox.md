@@ -41,7 +41,8 @@ every AppImage.
    the person, who can also run or change any file of the app; a block would stop nobody
    and would take away the only way to run in some containers, and the start test reads
    the app through the debugging port, on loopback.
-8. An AppImage is not published until the license notice of its runtime exists.
+8. An AppImage is not published until the license notice of its runtime exists. The first
+   alpha publishes only the `.deb` for the Linux desktop app, no AppImage (owner, 2026-12-30).
 
 ## Alternatives considered
 
@@ -103,15 +104,16 @@ Cons:
 ### Negative / trade-offs
 
 - The AppImage does not start on Ubuntu 24.04 and on other systems that restrict
-  unprivileged user namespaces. The `.deb` does.
+  unprivileged user namespaces. The `.deb` does. While only the `.deb` is published, a
+  distribution that cannot install one has no published desktop app.
 - On a system that turns user namespaces off for ordinary users but not for root (a
   `kernel.unprivileged_userns_clone=0` setting), the installed `.deb` does not start either.
 - Building the AppImage calls an internal function of the pinned `electron-builder` to get
   its toolset; an upgrade may need a change (a test loads it).
 - The AppImage runtime (AppImage/type2-runtime 20251108) is third-party code inside the
   published file, and no notice of this repository covers it yet (REL1 requirement 1;
-  decision 8). Open owner choice: a notice with the license texts in the AppImage, or only
-  the `.deb` in the first alpha.
+  decision 8). The first alpha therefore publishes only the `.deb`; publishing an AppImage
+  later needs that notice with the license texts in it.
 - While the sandbox is off because a person asked, the window does not say so.
 - The arm64 packages were built and inspected, never started.
 

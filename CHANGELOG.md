@@ -5,6 +5,8 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- [docs/install.md](docs/install.md) says how to download, check and first start the files of the first
+  release. It was written before that release exists.
 - A `v*` tag builds CLI archives for Linux and macOS (amd64 and arm64) with checksums and a provenance
   attestation, and leaves them in a draft GitHub release. No tag exists yet.
 - `tarmind version` also prints the commit and the build date of a stamped build, on lines of their own after

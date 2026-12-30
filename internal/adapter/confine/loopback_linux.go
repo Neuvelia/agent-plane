@@ -98,6 +98,10 @@ func checkOnlyLoopback() (up bool, err error) {
 	if err != nil {
 		return false, fmt.Errorf("list the network interfaces: %w", err)
 	}
+	return onlyLoopback(interfaces)
+}
+
+func onlyLoopback(interfaces []net.Interface) (up bool, err error) {
 	for _, device := range interfaces {
 		if device.Flags&net.FlagUp == 0 {
 			continue
