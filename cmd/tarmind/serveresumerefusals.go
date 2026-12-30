@@ -137,6 +137,9 @@ func uncodedRefusal(ctx context.Context, loaded loadedResume, err error) error {
 		conflict.Code = usage.code
 	case errors.As(err, &invalid):
 		graphError.Diagnostics = maskedDiagnostics(ctx, loaded, invalid.diagnostics)
+		if invalid.stored { // no correction of the file lets this run go on
+			graphError.Code = resumeRefusedCode
+		}
 		return graphError
 	case errors.As(err, &secret):
 		return graphError

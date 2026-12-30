@@ -127,6 +127,7 @@ inputs do not need to declare an empty list.
 
 - key under `nodes`;
 - unique within the graph;
+- at most 128 characters (the identifier grammar is ASCII, so also bytes);
 - stable enough to appear in events and diagnostics;
 - must not depend on visual position.
 
@@ -136,6 +137,20 @@ Graph IDs, node IDs, graph input names, node input names, node output names,
 and graph output names must begin with a lowercase ASCII letter. Remaining
 characters may be lowercase ASCII letters, digits, hyphens, or underscores.
 Dots are not permitted because they delimit references.
+
+Only node IDs have a length limit. A longer one is the blocking diagnostic
+`E_NODE_ID_TOO_LONG`; it is the one diagnostic whose `node_id` and `path` carry
+the ID whole. The graph editor and `graph import` refuse such an ID.
+
+Diagnostics, configuration errors, refused editor operations and the text of a
+refused run or resume show a name
+longer than 128 characters, of any kind, as its first 64 followed by `...`; the
+`path` of a diagnostic stops at the collection that holds it. A `node_id` over
+the limit is left out of other diagnostics, and a longer graph ID is shortened
+in `graph_id`. Shorter names are shown whole. A node over the limit is in no list
+of independent nodes and in no list of connections. Parse errors have their own
+bounds, and the `node`, `edge` and `path` of a refused editor operation keep what
+the operation named.
 
 ### Reference grammar
 
@@ -1289,7 +1304,7 @@ A loop without `baseline` keeps its semantic hash, behavior and events. Like
 Optional top-level `units: [a, b, c, d]` enrolls an unordered set of existing
 loop-enabled Agent or Shell node IDs (Shell since F3.1c, ADR-0041). UnitID equals NodeID. Reject null, empty lists,
 non-string/missing/unknown/duplicate/nonloop references and other node types before adapter
-detection. Unit IDs fit 256 UTF-8 bytes. Membership order never adds execution
+detection. Unit IDs are node IDs, so they have at most 128 characters. Membership order never adds execution
 ordering and is sorted only for semantic hashing. Absent membership preserves
 prior graph bytes/hashes and F1.6 scope behavior. Split opaque multi-item
 producers into static nodes to retry them separately; no dynamic fanout exists.

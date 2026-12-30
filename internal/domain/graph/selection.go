@@ -97,9 +97,9 @@ func (p *BindingPlan) selectValue(binding resolvedBinding, source Value, target 
 
 func (b resolvedBinding) sourceDescription() string {
 	if b.graphInputID != "" {
-		return fmt.Sprintf("graph input %q", b.graphInputID)
+		return fmt.Sprintf("graph input %q", ShownName(b.graphInputID))
 	}
-	return fmt.Sprintf("node output %q", b.sourceNodeID+".outputs."+b.sourcePortID)
+	return fmt.Sprintf("node output %q", ShownName(b.sourceNodeID+".outputs."+b.sourcePortID))
 }
 
 // missDetail names where the pointer stopped and the JSON kind observed there.
