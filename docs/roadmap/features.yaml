@@ -4517,8 +4517,17 @@ features:
           - "internal/adapter/confine/profile_message_linux_test.go::TestProbeRefusalIsSaidWithoutTheExitStatus"
       - id: F3.9f-AC5
         text: "The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/capability/confinement_test.go::TestCheckConfinementRowSaysWhatTheProbeFound"
+          - "internal/capability/confinement_test.go::TestCheckConfinementIsNotProbedOffLinux"
+          - "internal/capability/confinement_test.go::TestCheckConfinementProbeHasATimeLimit"
+          - "internal/app/diagnostics/build_test.go::TestCheckConfinementRowPassesTheAllowlist"
+          - "cmd/tarmind/check_report_test.go::TestCapabilityRowReportAndPreflightAgree"
+          - "cmd/tarmind/check_report_test.go::TestCapabilityRowReportAndPreflightAgreeOnAHeldCheck"
+          - "cmd/tarmind/check_report_test.go::TestCapabilitiesRouteAsksTheSameMachine"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestCapabilityProbeOnThisKernel"
+          - "desktop/test/check-confinement.test.tsx"
       - id: F3.9f-AC6
         text: "Graphs without confinement keep F1.4b behaviour, events and the semantic hash, and start no probe."
         status: met
@@ -4589,8 +4598,17 @@ features:
           - "cmd/tarmind/check_confinement_linux_test.go::TestLocalhostProbeOfACheckEndsWithItsContext"
       - id: F3.9f-AC12
         text: "graph permissions, its API route and the run preflight agree on whether the check can be confined, and the desktop shows the engine's answer."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/check_report_test.go::TestCapabilityRowReportAndPreflightAgree"
+          - "cmd/tarmind/check_report_test.go::TestPermissionsRouteShowsTheCheckAsTheCLIDoes"
+          - "internal/runtime/check_report_test.go::TestPreviewAndRunRefuseTheSameCheckWithTheSameWords"
+          - "internal/runtime/check_report_test.go::TestReportSaysWhatAPolicyHoldsTheCheckTo"
+          - "internal/runtime/check_report_test.go::TestReportOfARequiredCheckNamesEveryLimit"
+          - "internal/runtime/check_report_test.go::TestCheckOfARefusedNodeIsNotSaidToBeHeld"
+          - "internal/runtime/check_report_test.go::TestPreviewThatWasCancelledIsNoAnswer"
+          - "internal/runtime/check_report_test.go::TestRunReportsWhatItsCheckIsHeldTo"
+          - "desktop/test/check-confinement.test.tsx"
     out_of_scope:
       - "Configurable profiles, macOS and Windows, seccomp, resource limits, confinement of Shell and Agent producers (F3.9)."
     decisions: ["ADR-0068", "ADR-0094", "ADR-0096"]

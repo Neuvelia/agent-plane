@@ -359,3 +359,14 @@ func TestLocalhostProbeOfACheckEndsWithItsContext(t *testing.T) {
 		}
 	}
 }
+
+// The capability row asks the kernel itself, as preflight does.
+//
+// roadmap: F3.9f-AC5
+func TestCapabilityProbeOnThisKernel(t *testing.T) {
+	requireConfinement(t)
+	found := confinedChecksProbe(context.Background())
+	if found.Missing != "" || found.Localhost != (confine.LocalhostAvailable(context.Background()) == nil) {
+		t.Fatalf("probe %+v", found)
+	}
+}

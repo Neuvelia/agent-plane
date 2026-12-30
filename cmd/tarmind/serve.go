@@ -340,7 +340,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 // removes its duplicate agent CLI row. The same flags also register the adapter
 // for execution (ADR-0060), which this detector does not depend on.
 func capabilityDetector(bins adapterBins, table adapterTable) capability.Detector {
-	return capability.Detector{EngineVersion: version.String(), Agents: table.capabilityAgents(bins), CLIs: capability.AgentCLIs}
+	return capability.Detector{EngineVersion: version.String(), Agents: table.capabilityAgents(bins), CLIs: capability.AgentCLIs, CheckConfinement: confinedChecksProbe}
 }
 
 // serveCapabilityDetector is the detector `serve` uses: the composition above

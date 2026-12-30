@@ -4,6 +4,7 @@ import { CONCURRENCY_ABOVE_LIMIT, concurrencyBounds, shownConcurrency } from './
 import { useI18n } from './i18n'
 import { PermissionsPanel } from './permissionsView'
 import { agentWorkspace, graphShape, hasPending, headline, inputFields, preflightChecks, tally, unlistedAgentNodes, type Check, type Tone } from './newRunModel'
+import { plainDiagnostic } from './diagnosticText'
 import { canStart, preflightState } from './preflight'
 import type { ChosenGraph, Diagnostic, RecentGraph } from './types'
 import { Icon } from './ui/icons'
@@ -225,9 +226,11 @@ function ConcurrencyStepper({ capabilities, concurrency, locked, onStep }: { cap
   )
 }
 
-function DiagnosticRow({ d }: { d: Diagnostic }) {
+/** One engine diagnostic in the preflight list. */
+export function DiagnosticRow({ d }: { d: Diagnostic }) {
   const { t } = useI18n()
   const word = d.severity === 'error' || d.severity === 'warning' ? t(`config.severity.${d.severity}`) : t('config.severity.info')
+  const plain = plainDiagnostic(d.code)
   return (
     <li className="nr-chk nr-diag" data-testid="diagnostic">
       <span className="nr-chk-glyph">
@@ -239,6 +242,7 @@ function DiagnosticRow({ d }: { d: Diagnostic }) {
           <span className="mono">{d.code}</span>
           {d.location?.node_id && <span className="tag">{d.location.node_id}</span>}
         </b>
+        {plain && <span className="nr-chk-d">{t(plain)}</span>}
         <span className="nr-chk-d">{d.message}</span>
         {d.suggestion && <span className="nr-chk-d">{d.suggestion}</span>}
       </div>
