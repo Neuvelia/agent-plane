@@ -120,10 +120,19 @@ type resumeUsageError struct {
 func (e *resumeUsageError) Error() string { return e.err.Error() }
 
 // invalidResumedGraph is a graph with the recorded version that does not
-// validate.
-type invalidResumedGraph struct{ diagnostics []graph.Diagnostic }
+// validate. stored says that it is the graph stored with the run, so that only a
+// new run helps.
+type invalidResumedGraph struct {
+	diagnostics []graph.Diagnostic
+	stored      bool
+}
 
-func (*invalidResumedGraph) Error() string { return "graph is invalid" }
+func (e *invalidResumedGraph) Error() string {
+	if e.stored {
+		return "the graph stored with the run is no longer valid; " + needsNewRun
+	}
+	return "graph is invalid"
+}
 
 type heldSecretError struct{}
 

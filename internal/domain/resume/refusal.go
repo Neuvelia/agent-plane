@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 // Code identifies why a run cannot be resumed.
@@ -130,7 +132,9 @@ func refuseUncertain(nodes []string, notes uncertainNotes) *Refusal {
 func refuseValues(code Code, what string, values []AffectedValue) *Refusal {
 	names := make([]string, 0, len(values))
 	for _, value := range values {
-		names = append(names, value.String())
+		// The text shortens a long port or input name; Values keeps it whole.
+		shown := AffectedValue{NodeID: value.NodeID, Port: graph.ShownName(value.Port), SHA256: value.SHA256}
+		names = append(names, shown.String())
 	}
 	return &Refusal{Code: code, Values: values, Detail: what + ": " + strings.Join(names, ", ")}
 }

@@ -306,7 +306,7 @@ func checkOutputs(node graph.NodeDefinition, cfg config) ([]string, error) {
 				return nil, errors.New("json output requires stdout_json: true")
 			}
 		default:
-			return nil, fmt.Errorf("unsupported shell output %q", name)
+			return nil, fmt.Errorf("unsupported shell output %q", graph.ShownName(name))
 		}
 	}
 	return names, nil

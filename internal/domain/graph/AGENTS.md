@@ -19,6 +19,7 @@ operations in the child package.
 | Compiled data dependencies and value resolution | `bindings.go`, `value.go` |
 | Distinct values read by a set of nodes and by the graph outputs (resume planner, F3.3) | `sources.go` |
 | Nodes with no data-dependency path to or from a node (inspector, F2.2) | `independence.go` |
+| Node ID length limit and shortening of long names in diagnostics (ADR-0001 amendment) | `shown_name.go`, `author_text.go` |
 | Execution-relevant graph fingerprint | `version.go` |
 | Fidelity-preserving editor operations | `edit/AGENTS.md`, `edit/doc.go` |
 
