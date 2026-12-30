@@ -10,7 +10,9 @@ decisions 1, 2, 3 and 6 left unstated, see "Amendment 2026-12-22" below. These a
 clarifications, not owner decisions, and none contradicts an accepted decision. An earlier draft of item 6 did
 (it made files left by the baseline a failure); it was withdrawn.
 **Amendment (2026-12-29, implementation of decision 4):** the golden proof, see "Amendment 2026-12-29" below;
-again implementation clarifications, not owner decisions. The golden part of decision 6 is still open.
+again implementation clarifications, not owner decisions.
+**Amendment (2026-12-30, implementation of the golden part of decision 6):** see "Amendment 2026-12-30" below;
+an implementation clarification like the others, not an owner decision.
 **Feature:** F1.4c (issue #204)
 **Extends:** ADR-0042 (test_command), ADR-0014 (loop); relies on ADR-0015 (acceptance only from a producer)
 
@@ -112,7 +114,35 @@ FR6 already accepted.
    outcome, as in ADR-0024, and is reported in the run result.
 6. **Event (open).** Decision 6 and item 2 above ask for a golden Check Result in `baseline_check` with its
    own schema bump. It is not implemented: the trace shows a red `baseline_check` and the failure kind on
-   `node_finished`. The number and the shape of the field need a decision (#204).
+   `node_finished`. The number and the shape of the field need a decision (#204). (Settled by the amendment of
+   2026-12-30.)
+
+## Amendment 2026-12-30 - the golden Check Result in `baseline_check`
+
+Item 6 above left the schema number and the field shape open. The smallest additive shape that satisfies
+decision 6 was chosen.
+
+1. **One event.** Decision 6 names one `baseline_check` that carries the baseline Check Result, the golden
+   Check Result if any, and the classification, so no second event type or second `baseline_check` is added.
+   The coordinator already appends it when the worker that ran both the baseline and the proof returns, which
+   is before the node's next or terminal event. The red baseline therefore stays in the trace when the proof
+   is cancelled or ends in an operational error. A runner process that dies during the proof records neither,
+   as it records none for a crash during the baseline: the node has no attempt, and a later run of it runs
+   both again.
+2. **Schema 28.** An optional `golden` object: `classification` (`green`, `check_unproven`, `golden_broken`),
+   and `exit_code`, `check` (the version-1 Check Result) and `reason` as in the baseline. The outer
+   `classification` and `reason` keep describing the baseline. `golden` is allowed only with `red`. `green`
+   has a check with exit 0 and no reason. `check_unproven` has a reason and a check with a non-zero exit, or
+   no check when it could not start. `golden_broken` has a reason and no check. A reader rejects `golden`
+   below schema 28; schema 23 to 27 logs stay readable.
+3. **No answer, no `golden`.** A timeout, a signal, a cancellation, a refused command, a replaced check
+   directory, a worktree that could not be created and a Git that could not run leave `golden` absent; the
+   node's `node_finished` (or the policy events) says why.
+4. **Content.** The Check Result is redacted and bounded as the baseline's is. The `golden_broken` reason is
+   `golden patch: ` and a fixed text that says why; the path of the patch stays in the run result only, and
+   no patch content or OS error is recorded.
+5. Execution, classifications, failure kinds and exit codes are unchanged, and a loop without
+   `golden_patch` records the same payload as before.
 
 ## Alternatives considered
 

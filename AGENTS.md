@@ -94,8 +94,8 @@ nodes as `attempt_diff` events (event schema 12, ADR-0026); F2.10 (ADR-0071) sho
 F1.4c (ADR-0067, event schema 23) adds opt-in `loop.baseline: {require: red}`: a loop's
 `test_command` check runs once before attempt 1, and a check that already passes or cannot run
 fails the node without starting the producer. An optional `golden_patch` must then turn the red check green in a
-temporary worktree at `HEAD` (Linux and macOS), else the node fails as `golden_broken` or `check_unproven`; the golden
-Check Result has no event field yet (#204).
+temporary worktree at `HEAD` (Linux and macOS), else the node fails as `golden_broken` or `check_unproven`; since
+event schema 28 `baseline_check` also holds the golden result.
 A Phase 2 vertical slice is also implemented (approval events: event schema 9): F1.6a adds the bounded
 loop to Shell nodes (ADR-0018), F2.10 adds the `human` node and local approval
 events (ADR-0017), F2.9 adds an opt-in JSONL run store with `runs list/show`, and

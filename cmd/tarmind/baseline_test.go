@@ -140,9 +140,11 @@ func TestCLIGoldenPatchExitCodeAndRunsShow(t *testing.T) {
 		exit                     int
 		shown                    string
 	}{
-		{"proven", "test -f done", goldenDone, "", exitOK, "fix baseline red\n"},
-		{"unproven", "exit 1", goldenDone, "check_unproven", exitRun, "  check_unproven: the golden patch does not turn the check green, so no attempt started\n"},
-		{"broken", "test -f done", "patch-content\n", "golden_broken", exitRun, "  golden_broken: the golden patch could not be read or applied, so no attempt started\n"},
+		{"proven", "test -f done", goldenDone, "", exitOK, "fix golden green\n"},
+		{"unproven", "exit 1", goldenDone, "check_unproven", exitRun, "fix golden check_unproven (the golden patch does not turn the check green: check exited 1)\n"},
+		{"unproven explained", "exit 1", goldenDone, "check_unproven", exitRun, "  check_unproven: the golden patch does not turn the check green, so no attempt started\n"},
+		{"broken", "test -f done", "patch-content\n", "golden_broken", exitRun, "fix golden golden_broken (golden patch: git could not apply the patch to the commit the node starts from)\n"},
+		{"broken explained", "test -f done", "patch-content\n", "golden_broken", exitRun, "  golden_broken: the golden patch could not be read or applied, so no attempt started\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source, root, store := scanRepo(t), filepath.Join(t.TempDir(), "worktrees"), t.TempDir()

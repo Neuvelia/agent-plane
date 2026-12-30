@@ -476,7 +476,9 @@ instead of failing on an unknown field.
 - **`baseline_check` (F1.4c, schema 23, ADR-0067).** The classification (`red`,
   `baseline_green`, `check_broken`), exit code, reason and bounded, redacted Check
   Result of the one check run before attempt 1 of a loop with `loop.baseline`. It
-  names the node run and no attempt. Readers reject it below 23.
+  names the node run and no attempt. Readers reject it below 23. From schema 28 it also holds the
+  optional `golden` result of a `golden_patch` proof (classification, exit code, reason and Check
+  Result, without the patch or its path); readers reject that below 28.
 - **`policy_violation` widened (F3.9a, schema 24, ADR-0086).** The permission value
   `secrets` (a secret found in a workspace, F3.9a T6b) and the reason `scan_unobserved`
   (a scan window that could not be read, #448). Readers reject either below 24.
