@@ -1027,6 +1027,7 @@ features:
     tasks: [189, 324, 404, 425, 434, 554]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
+    note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
     kind: roadmap
     phase: 3
     priority: P0

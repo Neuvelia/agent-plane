@@ -83,11 +83,43 @@ func TestListFiveThousandRunsMeetsTheBudget(t *testing.T) {
 }
 
 func BenchmarkList5000(b *testing.B) {
-	s := seedStore(b, seedRuns)
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		if _, err := s.List(); err != nil {
+	for _, test := range []struct {
+		name string
+		logs int
+	}{{"Snapshots", 0}, {"Logs", seedRuns}} {
+		b.Run(test.name, func(b *testing.B) {
+			store := seedStore(b, seedRuns)
+			benchmarkListing(b, store, test.logs) // warm caches before timing
+			b.ResetTimer()
+			for range b.N {
+				benchmarkListing(b, store, test.logs)
+			}
+		})
+	}
+}
+
+// List repairs missing snapshots. Remove them before each log measurement,
+// outside the timer, and include the actual cost of repair in the result.
+func benchmarkListing(b *testing.B, store Store, expectedLogs int) {
+	b.Helper()
+	b.StopTimer()
+	for index := range expectedLogs {
+		if err := os.Remove(snapshotPath(store, seededRunID(index))); err != nil {
 			b.Fatal(err)
+		}
+	}
+	parsed := 0
+	store.parsed = func(string) { parsed++ }
+	store.SnapshotWarn = func(id string, err error) { b.Fatalf("snapshot %s: %v", id, err) }
+	b.StartTimer()
+	runs, err := store.List()
+	b.StopTimer()
+	if err != nil || len(runs) != seedRuns || parsed != expectedLogs {
+		b.Fatalf("List: %v, %d runs, %d logs, want %d logs", err, len(runs), parsed, expectedLogs)
+	}
+	for _, run := range runs {
+		if run.Status != "succeeded" {
+			b.Fatalf("run %s: %s (%s)", run.RunID, run.Status, run.Error)
 		}
 	}
 }
