@@ -40,9 +40,8 @@ func probeNetwork(ctx context.Context, bound time.Duration, executable string, a
 	command.Args, command.Env = argv, []string{}
 	command.ExtraFiles, command.SysProcAttr = start.child, inOwnNamespaces(nil)
 	command.WaitDelay = time.Second
-	if err := command.Start(); err != nil {
-		return fmt.Errorf("start a process in its own namespaces: %w", err)
+	if err := runProbe(command, start); err != nil {
+		return fmt.Errorf("probe a process in its own namespaces: %w", err)
 	}
-	_, answer := start.Await()
-	return errors.Join(answer, command.Wait())
+	return nil
 }

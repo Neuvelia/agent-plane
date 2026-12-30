@@ -32,13 +32,31 @@ func inOwnNamespaces(attributes *syscall.SysProcAttr) *syscall.SysProcAttr {
 // could be rebuilt with: an open socket on a standard stream and the
 // capabilities the new user namespace gave.
 func goOffline() error {
-	if err := checkNoSockets(); err != nil {
-		return err
-	}
-	if err := checkNoInterface(); err != nil {
+	if err := proveOffline(); err != nil {
 		return err
 	}
 	return dropCapabilities()
+}
+
+// goOfflineWithLocalhost is goOffline for a command that gets a loopback of its
+// own: it is brought up while the capability is still there. up reports that it
+// is up; where the system refuses that, the command starts without it.
+func goOfflineWithLocalhost() (up bool, err error) {
+	if err := proveOffline(); err != nil {
+		return false, err
+	}
+	_ = raiseLoopback() // what came of it is read back below
+	if err := dropCapabilities(); err != nil {
+		return false, err
+	}
+	return checkOnlyLoopback()
+}
+
+func proveOffline() error {
+	if err := checkNoSockets(); err != nil {
+		return err
+	}
+	return checkNoInterface()
 }
 
 // checkNoSockets refuses a socket as a standard stream: it keeps reaching what
