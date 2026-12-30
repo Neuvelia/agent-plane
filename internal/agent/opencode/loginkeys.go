@@ -2,6 +2,9 @@ package opencode
 
 import "strings"
 
+// zhipuKey is the one variable of all four Z.AI and Zhipu AI providers.
+const zhipuKey = "ZHIPU_API_KEY"
+
 // documentedKeys lists the providers whose documented key variables differ from
 // the derived PROVIDER_API_KEY, or that get none from secret_env (ADR-0099).
 //
@@ -36,10 +39,10 @@ var documentedKeys = map[string][]string{
 	"moonshotai-cn":         {"MOONSHOT_API_KEY"},
 	"togetherai":            {"TOGETHER_API_KEY"},
 	"vercel":                {"AI_GATEWAY_API_KEY"},
-	"zai":                   {"ZHIPU_API_KEY"},
-	"zai-coding-plan":       {"ZHIPU_API_KEY"},
-	"zhipuai":               {"ZHIPU_API_KEY"},
-	"zhipuai-coding-plan":   {"ZHIPU_API_KEY"},
+	"zai":                   {zhipuKey},
+	"zai-coding-plan":       {zhipuKey},
+	"zhipuai":               {zhipuKey},
+	"zhipuai-coding-plan":   {zhipuKey},
 }
 
 // loginVariables are the variables that carry the key of model's provider, the
