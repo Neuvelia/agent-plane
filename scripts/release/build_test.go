@@ -141,7 +141,7 @@ func TestReleaseBuild(t *testing.T) {
 		}
 		compareDirectories(t, dist, again)
 	})
-	t.Run("smoke", func(t *testing.T) { runSmoke(t, dist, commit) })
+	t.Run("smoke", func(t *testing.T) { runSmoke(t, first, dist, commit) })
 }
 
 func checkFiles(t *testing.T, dist, report string) {
@@ -250,13 +250,13 @@ func compareDirectories(t *testing.T, first, second string) {
 }
 
 // runSmoke runs the script that release.yml runs on every platform, and shows
-// that it notices a wrong checksum, version and commit.
-func runSmoke(t *testing.T, dist, commit string) {
+// that it notices a wrong checksum, version, commit or date.
+func runSmoke(t *testing.T, source, dist, commit string) {
 	if !slices.Contains(targets, target{runtime.GOOS, runtime.GOARCH}) {
 		t.Skipf("no archive for %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
 	smoke := func(dist, tag, commit string) (string, error) {
-		output, err := exec.Command("bash", "smoke.sh", dist, tag, commit).CombinedOutput()
+		output, err := exec.Command("bash", filepath.Join(source, "scripts", "release", "smoke.sh"), dist, tag, commit).CombinedOutput()
 		return string(output), err
 	}
 	output, err := smoke(dist, testTag, commit)
@@ -268,6 +268,10 @@ func runSmoke(t *testing.T, dist, commit string) {
 	}
 	if output, err := smoke(dist, testTag, strings.Repeat("0", 40)); err == nil {
 		t.Errorf("another commit passed: %s", output)
+	}
+	wrongDate := exec.Command("bash", "smoke.sh", dist, testTag, commit, "2023-11-14T22:13:21Z")
+	if output, err := wrongDate.CombinedOutput(); err == nil || !bytes.Contains(output, []byte("smoke: version, commit and date")) {
+		t.Errorf("wrong date should fail the stamp check: %v: %s", err, output)
 	}
 	damaged := t.TempDir()
 	if err := os.CopyFS(damaged, os.DirFS(dist)); err != nil {

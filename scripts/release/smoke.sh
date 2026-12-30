@@ -2,13 +2,13 @@
 # Checks the release archive of this machine's platform as a user would: the
 # checksums, the contents, the version, and three commands (REL1, "Fifth step").
 #
-#   scripts/release/smoke.sh DIRECTORY TAG COMMIT
+#   scripts/release/smoke.sh DIRECTORY TAG COMMIT [UTC_DATE]
 #
 # DIRECTORY holds the archives and SHA256SUMS. It needs no Go.
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-  echo "usage: smoke.sh DIRECTORY TAG COMMIT" >&2
+if [[ $# -lt 3 || $# -gt 4 ]]; then
+  echo "usage: smoke.sh DIRECTORY TAG COMMIT [UTC_DATE]" >&2
   exit 2
 fi
 directory="$1"
@@ -82,11 +82,18 @@ expect() {
 expect "files in the archive" "$(cd "$work" && find . -type f | LC_ALL=C sort)" \
   "$(printf './%s\n' "$name/LICENSE" "$name/NOTICE" "$name/README" "$name/THIRD_PARTY_NOTICES" "$name/tarmind")"
 
+# Use the commit timestamp in UTC even for a tag pointing at a commit made
+# in another zone. Local verification of an exported build may supply the date.
+expected_date="${4-}"
+if [[ -z "$expected_date" ]]; then
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "smoke: expected a full commit ID" >&2; exit 1; }
+  expected_date="$(TZ=UTC git --no-replace-objects -C "$graphs" show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$commit")"
+fi
 tarmind="$work/$name/tarmind"
 cd "$work" # nothing below may depend on the repository
 reported="$("$tarmind" version)"
 printf '%s\n' "$reported"
-expect "version and commit" "$(sed -n 1,2p <<<"$reported")" "$version"$'\n'"commit: $commit"
+expect "version, commit and date" "$reported" "$version"$'\n'"commit: $commit"$'\n'"date: $expected_date"
 
 "$tarmind" graph validate "$graphs/smoke.yaml"
 output="$("$tarmind" run "$graphs/smoke.yaml")"
