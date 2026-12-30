@@ -13,13 +13,22 @@ import (
 	"time"
 )
 
-// The runner gets a private console even when CI has none. Its child inherits
-// that console and Start gives the child its own process group.
-//
 // roadmap: F3.4a-AC9
 func TestWindowsCooperativeChildTerminatesGracefully(t *testing.T) {
+	inPrivateConsole(t, checkConsoleTermination)
+}
+
+// roadmap: F3.4a-AC9
+func TestWindowsIgnoringChildIsForcedAfterGrace(t *testing.T) {
+	inPrivateConsole(t, checkForcedTermination)
+}
+
+// The runner gets a private console even when CI has none. Its child inherits
+// that console and Start gives the child its own process group.
+func inPrivateConsole(t *testing.T, check func(*testing.T)) {
+	t.Helper()
 	if args := helperArgs(); len(args) == 1 && args[0] == "console-runner" {
-		checkConsoleTermination(t)
+		check(t)
 		return
 	}
 	const createNewConsole = 0x00000010
@@ -56,4 +65,17 @@ func exitOnBreakMode([]string) {
 	<-interrupt
 	fmt.Println("received interrupt")
 	os.Exit(0)
+}
+
+func checkForcedTermination(t *testing.T) {
+	t.Helper()
+	// Longer than the 500 ms fallback when CTRL_BREAK cannot be sent.
+	const grace = time.Second
+	tree, reader := startHelper(t, "hold-deaf")
+	leader := processHandle(t, readReadyPID(t, reader))
+	out, err := tree.Terminate(t.Context(), Policy{Grace: grace})
+	if err != nil || out.Method != MethodForced || out.Leaked != 0 || out.Elapsed < grace {
+		t.Fatalf("Terminate = %+v, %v; want forced after %v without leaks", out, err, grace)
+	}
+	requireExited(t, "child ignoring CTRL_BREAK", leader, verifyBound)
 }
