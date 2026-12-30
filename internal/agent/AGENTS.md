@@ -12,7 +12,7 @@ behavior.
 | Adapter identity, capabilities, typed input/output and optional progress | `contract.go` |
 | Explicit adapter lookup, detection, dispatch and graph output conversion | `executor.go` |
 | Agent node config, task source, workspace and output-port validation | `config.go` |
-| `secret_env` on an Agent node: variable names, which adapter accepts them and which granted values an attempt delivers (`SecretAdapter`, ADR-0099) | `secretenv.go` |
+| `secret_env` on an Agent node: variable names, which adapter accepts them and which granted values an attempt delivers (`SecretAdapter`, ADR-0101) | `secretenv.go` |
 | Typed failure categories and safe diagnostic codes | `errors.go` |
 | Reusable conformance fixture, deterministic mock and the CLI adapters' owned-child cleanup check | `adaptertest/contract.go`, `adaptertest/mock.go`, `adaptertest/ownedchild_unix.go` |
 | Installed Codex process, Git evidence and progress translation | `codex/` |

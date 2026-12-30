@@ -51,7 +51,7 @@ type Adapter struct {
 // ID returns the logical adapter identifier used by graphs and the CLI.
 func (Adapter) ID() agent.AdapterID { return adapterID }
 
-// AcceptsSecret names the login variable secret_env may set (ADR-0099): the
+// AcceptsSecret names the login variable secret_env may set (ADR-0101): the
 // Cursor API key.
 func (Adapter) AcceptsSecret(variable string) bool {
 	return variable == loginKeyName

@@ -58,7 +58,7 @@ func TestRunWithoutTheAdapterFlagsNamesThem(t *testing.T) {
 }
 
 // The names an adapter accepts are exactly those of its row of the adapter
-// table, the Codex adapter accepts none (ADR-0099 decisions 1 and 7), and
+// table, the Codex adapter accepts none (ADR-0101 decisions 1 and 7), and
 // OpenCode, whose row lists none, follows the provider of its model.
 //
 // roadmap: F3.8-AC5

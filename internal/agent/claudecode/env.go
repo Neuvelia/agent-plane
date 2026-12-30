@@ -59,7 +59,7 @@ const (
 )
 
 // authModeFor picks the mode from the names alone, before any value is read:
-// the names of environment_refs and of secret_env (ADR-0099). Naming the
+// the names of environment_refs and of secret_env (ADR-0101). Naming the
 // account token selects accountTokenMode; naming it together with the API key
 // is refused, because which one the CLI would use is its own precedence (an API
 // key decides before a claude.ai login) and not visible in the graph.

@@ -13,7 +13,8 @@
 | --- | --- |
 {{range .Installers}}| {{.Platform}} | `{{.Name}}` |
 {{end}}
-{{end}}Check the file before you use it. In the directory with the download and `SHA256SUMS`:
+{{end}}[Check the checksum and provenance](https://github.com/Neuvelia/agent-plane/blob/v{{.Version}}/docs/install.md#check-the-download)
+before using the file. Run the command for your system in the directory with the download and `SHA256SUMS`.
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS        # Linux

@@ -106,7 +106,7 @@ func checkSecretStatics(definition *graph.Definition, plan graph.SecretPlan, exe
 }
 
 // delivers reports whether variable reaches the node's process: for a tiered
-// loop, the process of at least one tier (ADR-0099).
+// loop, the process of at least one tier (ADR-0101).
 func delivers(receiver SecretReceiver, node graph.NodeDefinition, variable string) bool {
 	if receiver == nil {
 		return false

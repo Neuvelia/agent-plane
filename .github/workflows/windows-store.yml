@@ -1,0 +1,66 @@
+name: Windows run store
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-store.yml'
+      - 'cmd/tarmind/**'
+      - 'internal/adapter/yamlgraph/**'
+      - 'internal/domain/**'
+      - 'internal/runtime/**'
+      - 'internal/shell/**'
+      - 'internal/proctree/**'
+      - 'internal/store/**'
+      - 'go.mod'
+      - 'go.sum'
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check the store suite and CLI crash recovery (F3.2)
+        run: |
+          set -euo pipefail
+          # The full package includes Unix-only cases. Require explicit passes
+          # for Windows durability, sharing, lock, retention and listing proofs.
+          require_passes() {
+            jq -se --args '
+              ($ARGS.positional - [.[] | select(.Action == "pass") | .Test]) as $missing |
+              if $missing == [] then true else error("Missing passes: " + ($missing | join(", "))) end
+            ' "$@" < results.jsonl
+          }
+          go test -count=1 -timeout=5m -json ./internal/store | tee results.jsonl
+          require_passes \
+            TestRoundTripPreservesEventsAndGraph \
+            TestInjectedFsyncFailureStopsTheRunAndLeavesAReadablePrefix \
+            TestASnapshotReaderOnWindowsOnlyDelaysTheReplace \
+            TestAReaderThatNeverLetsGoKeepsTheOldSnapshotAndLeavesNoTempFile \
+            TestWriterHoldsTheRunLockUntilClose \
+            TestRunLockIsReleasedWhenTheWriterIsAbandoned \
+            TestPruneHonoursMaxRunsMaxAgeAndMaxTotalBytesOnDisk \
+            TestPruneNeverRemovesALockedCorruptOrUnsupportedRun \
+            TestPruneReportsAndSkipsARunWhoseLogIsHeldOpen \
+            TestPruneRemovesARunOnceItsLogIsNoLongerHeldOpen \
+            TestListFiveThousandRunsMeetsTheBudget
+
+          crash=TestKillNineAfterNodeFinishedLeavesDurablePrefix
+          stream=TestNoStreamedNonProgressEventIsMissingFromDiskAfterKill
+          go test -count=1 -timeout=3m -json -run "^($crash|$stream)$" ./cmd/tarmind | tee results.jsonl
+          require_passes "$crash" "$stream"

@@ -12,7 +12,7 @@ import (
 // (shell, gate, human, agent) interrupts the propagation. An Agent's inputs are
 // rendered into a prompt sent to a remote model. An Agent that holds a secret
 // is not a source: the runtime accepts no output of it that holds the value
-// (requirement 22, ADR-0099). One diagnostic is reported per (source, agent)
+// (requirement 22, ADR-0101). One diagnostic is reported per (source, agent)
 // pair, with the shortest path (ties broken by edge order).
 //
 // Not covered, because they are not edges: a shared workspace (a Shell node

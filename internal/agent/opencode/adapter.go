@@ -55,7 +55,7 @@ type Adapter struct {
 // ID returns the logical adapter identifier used by graphs and the CLI.
 func (Adapter) ID() agent.AdapterID { return adapterID }
 
-// AcceptsSecret reports whether secret_env may set variable (ADR-0099): the key
+// AcceptsSecret reports whether secret_env may set variable (ADR-0101): the key
 // variable of the provider of Model, unless the adapter owns the name.
 func (a Adapter) AcceptsSecret(variable string) bool {
 	return variable != "" && variable == loginVariable(a.Model) && environmentRules().Settable(variable)

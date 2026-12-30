@@ -14,8 +14,7 @@ func redWithPath(path string) *events.GateCheckPayload {
 
 // The secret scan runs in the worker, before the coordinator decides on a
 // retry, so both must agree on every attempt and the worker must not move the
-// ladder. A granted node cannot have tiers yet (Agent secret_env is rejected),
-// so this is proven on the decision itself.
+// ladder. This is proven on the decision itself.
 func TestWorkerForecastsTheCoordinatorsRetryDecision(t *testing.T) {
 	tiers := []graph.LoopTier{{Adapter: "cheap", Attempts: 2}, {Adapter: "strong", Attempts: 3}}
 	for name, test := range map[string]struct {
