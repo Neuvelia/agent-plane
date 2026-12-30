@@ -6,6 +6,7 @@ import { useRunStream } from '../hooks'
 import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n'
 import { RunCancel, type RunCancelLook } from '../RunCancel'
+import { RunExport, exportBlock } from '../RunExport'
 import { RunResume } from '../RunResume'
 import { InspectorBody } from './Body'
 import { Check, Cross, Spinner } from './glyphs'
@@ -110,21 +111,26 @@ export function RunInspector({ runId, onBack, returnToSource, onRunAgain, onOpen
         <span className="ri-name">{run.graphId ?? t('ri.run')}</span>
         {!notFound && !unsupported && <CopyId id={runId} />}
       </nav>
-      {!notFound && !unsupported && (active ? (
-        <RunCancel runId={runId} run={run} look={CANCEL_LOOK} />
-      ) : (
+      {!notFound && !unsupported && (
         <div className="ri-actions">
-          <button type="button" className="btn hit" onClick={onOpenEditor} data-testid="run-open-editor">
-            {t('ri.openEditor')}
-          </button>
-          <button type="button" className="btn pr hit" onClick={onRunAgain} data-testid="run-again">
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M3 1.8v8.4L10 6z" fill="currentColor" />
-            </svg>
-            {t('ri.runAgain')}
-          </button>
+          <RunExport runId={runId} block={exportBlock(run, lost)} className="btn hit" />
+          {active ? (
+            <RunCancel runId={runId} run={run} look={CANCEL_LOOK} />
+          ) : (
+            <>
+              <button type="button" className="btn hit" onClick={onOpenEditor} data-testid="run-open-editor">
+                {t('ri.openEditor')}
+              </button>
+              <button type="button" className="btn pr hit" onClick={onRunAgain} data-testid="run-again">
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M3 1.8v8.4L10 6z" fill="currentColor" />
+                </svg>
+                {t('ri.runAgain')}
+              </button>
+            </>
+          )}
         </div>
-      ))}
+      )}
     </header>
   )
 

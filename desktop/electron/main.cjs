@@ -34,6 +34,7 @@ const { createRecents } = require('./recents.cjs')
 const { createRepositories } = require('./repositories.cjs')
 const { createRecordingSettings } = require('./recording.cjs')
 const { createArtifactReader } = require('./artifacts.cjs')
+const { createRunExporter } = require('./runExport.cjs')
 const { streamErrorReason } = require('./streamEnd.cjs')
 const { createLeaveGuard, revealWindow } = require('./leaveGuard.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
@@ -317,6 +318,19 @@ const artifacts = createArtifactReader({
   fetch: (url, init) => fetch(url, init),
 })
 ipcMain.handle('ap:readArtifact', (_e, runId, artifactId) => artifacts.read(runId, artifactId))
+// Run export (F3.7c, ADR-0100): the renderer names a run and a format; main reads
+// the bytes, asks for the file and writes it. The dialog is looked up at call
+// time so an end-to-end test can stub it.
+const runExporter = createRunExporter({
+  endpoint: async () => {
+    await ready
+    return api
+  },
+  fetch: (url, init) => fetch(url, init),
+  showSave: (options) => dialog.showSaveDialog(BrowserWindow.getFocusedWindow() ?? undefined, options),
+  storeDir,
+})
+ipcMain.handle('ap:exportRun', (_e, runId, format) => runExporter.save(runId, format))
 // Settings, Agents (F2.14): ids, names and booleans cross the bridge; a binary
 // path only enters from a native dialog (chosen, or found on PATH and confirmed,
 // ADR-0088) and no environment value leaves main.

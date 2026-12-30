@@ -269,7 +269,8 @@ not a SIGTERM.
 - `runs list` lists the stored runs, newest first. If a given `--store-dir` does not exist or is empty text, it warns on
   stderr (also with `--json`); the list is empty and the exit code stays 0.
 - `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
-  refused. See [F3.7](features/F3.7-export.md).
+  refused. `serve` offers the same bytes at `GET /runs/{id}/export?format=json|csv`, and the desktop run inspector
+  saves them with "Export…". See [F3.7](features/F3.7-export.md) and [F3.7c](features/F3.7c-run-export-api-and-desktop.md).
 - `diagnostics` writes one JSON report to attach to an issue (F3.11, ADR-0076): the engine and Go version, OS, the
   capability report, the self-check result, the health of the run store and its last 20 runs (ID, status, timings, graph
   version hash, failure kind and reason). It is built from an allowlist: no repository or graph names, paths, file or

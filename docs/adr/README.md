@@ -158,3 +158,4 @@ F3.1: [ADR-0095 - A command that lists and removes the worktrees and refs runs l
 F3.9b: [ADR-0096 - `network: off` starts a Shell step in its own namespaces](0096-network-off-starts-a-shell-step-in-its-own-namespaces.md) (proposed 2026-12-29; amends ADR-0029).
 F3.3a: [ADR-0097 - Resume in the desktop app](0097-resume-in-the-desktop-app.md) (proposed; amends ADR-0070 on the desktop control).
 REL1: [ADR-0098 - Linux desktop packages keep the Chromium sandbox](0098-linux-desktop-packages-and-chromium-sandbox.md) (proposed, #503).
+F3.7c: [ADR-0100 - Run export route and desktop save path](0100-run-export-route-and-desktop-save.md) (proposed).

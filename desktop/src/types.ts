@@ -193,6 +193,18 @@ export type ArtifactRead =
   | { state: 'available'; status: number; text: string; shownBytes: number; sizeBytes: number; truncated: boolean }
   | { state: 'missing' | 'corrupt' | 'unknown' | 'invalid' | 'unavailable'; status: number }
 
+/** A format of the run export (F3.7, export format v1). */
+export type ExportFormat = 'json' | 'csv'
+
+/**
+ * What `exportRun` returns (main, `electron/runExport.cjs`): the saved file's base
+ * name, a cancelled save dialog, or why nothing was saved. No message holds a path.
+ */
+export type RunExportResult =
+  | { ok: true; name: string }
+  | { ok: false; canceled: true }
+  | { ok: false; canceled?: false; code: string; message: string }
+
 export type RecordingSaveResult = { ok: true; settings: RecordingSettings } | { ok: false; code: 'invalid' | 'save_failed'; name?: string }
 
 /** Repository list (F2.13, ADR-0063). `unknown`: the engine has not answered; never shown as ready. */
@@ -321,6 +333,8 @@ declare global {
       recordingSettings: () => Promise<RecordingSettings>
       setRecordingSettings: (settings: RecordingPreference) => Promise<RecordingSaveResult>
       readArtifact: (runId: string, artifactId: string) => Promise<ArtifactRead>
+      /** Saves one run as export format v1 (F3.7c): main asks for the file and writes it. */
+      exportRun: (runId: string, format: ExportFormat) => Promise<RunExportResult>
       agentSettings: () => Promise<AgentSettings>
       chooseAgentBinary: (id: string) => Promise<AgentChangeResult>
       /** Main finds the agent on PATH, the person confirms it in a native dialog (ADR-0088). */
