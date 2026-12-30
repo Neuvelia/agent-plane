@@ -1,6 +1,8 @@
 package store
 
 import (
+	"context"
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -25,17 +27,25 @@ func (l *tierLog) add(node string, nodeRun events.NodeRunID, attempt events.Atte
 
 // attempt adds one attempt of node run node+"-1"; tier 0 is a loop without tiers.
 func (l *tierLog) attempt(node string, number, tier int, outcome string) *tierLog {
+	return l.attemptOf(node, events.NodeRunID(node+"-1"), number, tier, outcome)
+}
+
+func (l *tierLog) attemptOf(node string, nodeRun events.NodeRunID, number, tier int, outcome string) *tierLog {
 	start := events.AttemptStartedPayload{Number: number, MaxAttempts: 4, Tier: tier}
 	if tier > 0 {
 		start.Adapter = "codex"
 	}
-	id := events.AttemptID(node + "-a" + string(rune('0'+number)))
-	l.add(node, events.NodeRunID(node+"-1"), id, events.AttemptStarted, start)
-	return l.add(node, events.NodeRunID(node+"-1"), id, events.AttemptFinished, events.AttemptFinishedPayload{Outcome: outcome, CheckID: "c"})
+	id := events.AttemptID(string(nodeRun) + "-a" + string(rune('0'+number)))
+	l.add(node, nodeRun, id, events.AttemptStarted, start)
+	return l.add(node, nodeRun, id, events.AttemptFinished, events.AttemptFinishedPayload{Outcome: outcome, CheckID: "c"})
 }
 
 func (l *tierLog) end(node, status string) *tierLog {
-	return l.add(node, events.NodeRunID(node+"-1"), "", events.NodeFinished, events.NodeFinishedPayload{Status: status})
+	return l.endOf(node, events.NodeRunID(node+"-1"), status)
+}
+
+func (l *tierLog) endOf(node string, nodeRun events.NodeRunID, status string) *tierLog {
+	return l.add(node, nodeRun, "", events.NodeFinished, events.NodeFinishedPayload{Status: status})
 }
 
 func (l *tierLog) finish() []events.Event {
@@ -61,6 +71,13 @@ func TestAcceptedTierIsDerivedFromTheLog(t *testing.T) {
 		"green, node not ended": {
 			escalated(), nil,
 		},
+		"accepted outcome of another attempt": {
+			newTierLog().
+				add("work", "work-1", "a1", events.AttemptStarted, events.AttemptStartedPayload{Number: 1, MaxAttempts: 4, Tier: 1, Adapter: "codex"}).
+				add("work", "work-1", "a2", events.AttemptFinished, events.AttemptFinishedPayload{Outcome: "accepted", CheckID: "c"}).
+				end("work", "succeeded"),
+			nil,
+		},
 		"succeeded, attempt not accepted": {newTierLog().attempt("work", 1, 1, "execution_error").end("work", "succeeded"), nil},
 		"a later attempt replaces an accepted one": {
 			newTierLog().attempt("work", 1, 1, "accepted").attempt("work", 2, 2, "execution_error").end("work", "succeeded"), nil,
@@ -85,39 +102,25 @@ func TestAcceptedTierIsDerivedFromTheLog(t *testing.T) {
 	}
 }
 
-// A node run that was cut off after a green attempt is run again under a new
-// node run (F3.3); only the attempt of the node run that succeeded counts.
-func TestAcceptedTierFollowsTheNodeRunThatSucceeded(t *testing.T) {
+// A resume keeps a succeeded node and runs a cut-off one again under a new node
+// run (F3.3). Only the attempt of the node run that succeeded counts, also when
+// the earlier one had a green attempt.
+func TestReopenedWriterContinuesTheAcceptedTiers(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
-	l := newTierLog().attempt("kept", 1, 1, "rejected").attempt("kept", 2, 2, "accepted").end("kept", "succeeded").attempt("work", 1, 1, "accepted")
+	l := newTierLog().attempt("a", 1, 1, "rejected").attempt("a", 2, 2, "accepted").end("a", "succeeded").
+		attempt("b", 1, 1, "rejected").attempt("b", 2, 2, "accepted")
 	write(t, s, runA, l.events...)
 	w := proceed(t, s)
 	before := len(l.events)
-	l.add("", "", "", events.RunResumed, resumed(runA, 0).Payload)
-	l.add("work", "work-2", "", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded"})
+	l.add("", "", "", events.RunResumed, resumed(runA, 0).Payload).
+		attemptOf("b", "b-2", 1, 1, "accepted").endOf("b", "b-2", "succeeded")
 	appendAll(t, w, l.finish()[before:]...)
-	want := map[string]int{"kept": 2}
+	want := map[string]int{"a": 2, "b": 1}
 	if got := readSnapshot(t, s, runA).AcceptedTiers; !reflect.DeepEqual(got, want) {
 		t.Fatalf("live snapshot %v, want %v", got, want)
 	}
 	if rec, err := s.Read(runA); err != nil || !reflect.DeepEqual(rec.Summary.AcceptedTiers, want) {
 		t.Fatalf("log: %v %v", err, rec.Summary.AcceptedTiers)
-	}
-}
-
-// The attempt may be accepted before the interruption and its node closed after
-// it, so a reopened writer keeps what the earlier process recorded.
-func TestReopenedWriterContinuesTheAcceptedTiers(t *testing.T) {
-	s := Store{Dir: t.TempDir()}
-	l := newTierLog().attempt("a", 1, 1, "accepted").end("a", "succeeded").attempt("b", 1, 1, "rejected").attempt("b", 2, 2, "accepted")
-	write(t, s, runA, l.events...)
-	w := proceed(t, s)
-	before := len(l.events)
-	l.add("", "", "", events.RunResumed, resumed(runA, 0).Payload).end("b", "succeeded")
-	appendAll(t, w, l.finish()[before:]...)
-	want := map[string]int{"a": 1, "b": 2}
-	if got := readSnapshot(t, s, runA).AcceptedTiers; !reflect.DeepEqual(got, want) {
-		t.Fatalf("live snapshot %v, want %v", got, want)
 	}
 }
 
@@ -140,6 +143,10 @@ func TestRebuiltSnapshotHoldsTheSameAcceptedTiers(t *testing.T) {
 	if err != nil || len(*parsed) != 0 || !reflect.DeepEqual(trusted[0].AcceptedTiers, map[string]int{"work": 2}) {
 		t.Fatalf("%v parsed %v: %+v", err, *parsed, trusted)
 	}
+	// The whole summary, reduction state included: none of it outlives the run.
+	if rec, err := s.Read(runA); err != nil || !reflect.DeepEqual(rec.Summary, trusted[0]) {
+		t.Fatalf("%v log %+v, snapshot %+v", err, rec.Summary, trusted[0])
+	}
 }
 
 // A snapshot of an older build has no accepted_tiers. It is read as it is: no
@@ -151,5 +158,39 @@ func TestSnapshotWithoutAcceptedTiersGainsNone(t *testing.T) {
 	list, err := s.List()
 	if err != nil || len(list) != 1 || list[0].AcceptedTiers != nil {
 		t.Fatalf("%v %+v", err, list)
+	}
+}
+
+func TestInspectKeepsNoTierFacts(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	l := newTierLog().attempt("a", 1, 1, "accepted").end("a", "succeeded").attempt("b", 1, 1, "accepted")
+	write(t, s, runA, l.events...)
+	scan, err := s.scanPlain(context.Background(), runA)
+	if err != nil {
+		t.Fatalf("%v %+v", err, scan.summary)
+	}
+	if scan.summary.LastSequence != uint64(len(l.events)) || scan.summary.AcceptedTiers != nil || scan.summary.tierAttempts != nil {
+		t.Fatalf("Inspect kept tier facts: %+v", scan.summary)
+	}
+}
+
+// A reader accepts no snapshot over maxSnapshotBytes, so none is written: a
+// listing would otherwise write and sync it every time.
+func TestOversizedSnapshotIsNotWritten(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	node := strings.Repeat("n", maxSnapshotBytes)
+	write(t, s, runA, newTierLog().attempt(node, 1, 1, "accepted").end(node, "succeeded").finish()...)
+	parsed := parseCounter(&s)
+	for range 2 {
+		list, err := s.List()
+		if err != nil || len(list) != 1 || list[0].AcceptedTiers[node] != 1 {
+			t.Fatalf("%v, %d runs", err, len(list))
+		}
+		if _, err := os.Stat(snapshotPath(s, runA)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("an oversized snapshot was written: %v", err)
+		}
+	}
+	if len(*parsed) != 2 {
+		t.Fatalf("parsed %v", *parsed)
 	}
 }
