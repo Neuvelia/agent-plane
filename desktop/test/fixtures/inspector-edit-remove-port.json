@@ -549,6 +549,15 @@
          "required": true
         },
         {
+         "enum": [
+          "none",
+          "required"
+         ],
+         "id": "gate.config.test_command.confinement",
+         "key": "confinement",
+         "kind": "enum"
+        },
+        {
          "id": "gate.config.test_command.input",
          "input_required": true,
          "input_types": [

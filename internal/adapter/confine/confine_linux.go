@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -38,6 +39,13 @@ const selfExecutable = "/proc/self/exe"
 // namespace is up where the system allows it; Localhost of the Start tells
 // after Await, and a system that does not allow it is no error.
 func Confine(command *exec.Cmd, limits Limits) (*Start, error) {
+	return ConfineContext(context.Background(), command, limits)
+}
+
+// ConfineContext is Confine under ctx: the probe that Localhost asks for before
+// the start ends with it. A caller whose ctx ended must not start the command,
+// which would then have no localhost for that reason alone.
+func ConfineContext(ctx context.Context, command *exec.Cmd, limits Limits) (*Start, error) {
 	if limits.Writes == nil && !limits.Offline {
 		return nil, errors.New("nothing to hold the command to")
 	}
@@ -53,7 +61,7 @@ func Confine(command *exec.Cmd, limits Limits) (*Start, error) {
 		}
 	}
 	start := &Start{}
-	if err := start.prepare(command, limits); err != nil {
+	if err := start.prepare(ctx, command, limits); err != nil {
 		return nil, errors.Join(err, start.Close())
 	}
 	return start, nil
@@ -71,12 +79,12 @@ type Start struct {
 	child     []*os.File // the helper's descriptors, in order
 }
 
-func (s *Start) prepare(command *exec.Cmd, limits Limits) error {
+func (s *Start) prepare(ctx context.Context, command *exec.Cmd, limits Limits) error {
 	if err := s.openPipes(); err != nil {
 		return err
 	}
 	content := launch{Path: []byte(command.Path), Args: toBytes(command.Args), Offline: limits.Offline, Probe: s.probe}
-	content.Localhost = allowsLocalhost(limits)
+	content.Localhost = allowsLocalhost(ctx, limits)
 	if credentials := limits.Credentials; credentials != nil {
 		content.Credentials = &launchCredentials{Home: []byte(credentials.Home)}
 	}
@@ -86,7 +94,7 @@ func (s *Start) prepare(command *exec.Cmd, limits Limits) error {
 			return err
 		}
 		content.Grants = len(s.child) - (firstGrantFD - launchFD)
-		environment = withVariable(environment, "TMPDIR", filepath.Join(s.base, "scratch"))
+		environment = s.scratchVariables(environment, *writes)
 	}
 	content.Env = toBytes(environment)
 	request, err := json.Marshal(content)
@@ -105,10 +113,25 @@ func (s *Start) prepare(command *exec.Cmd, limits Limits) error {
 	return nil
 }
 
+// scratchVariables points the command's temporary files, and its build cache
+// when the limit asks for that, into the private directory.
+func (s *Start) scratchVariables(environment []string, writes WriteLimit) []string {
+	scratch := filepath.Join(s.base, "scratch")
+	environment = withVariable(environment, "TMPDIR", scratch)
+	if writes.BuildCache && !hasVariable(environment, "GOCACHE") {
+		environment = withVariable(environment, "GOCACHE", filepath.Join(scratch, "gocache"))
+	}
+	return environment
+}
+
+func hasVariable(environment []string, name string) bool {
+	return slices.ContainsFunc(environment, func(entry string) bool { return strings.HasPrefix(entry, name+"=") })
+}
+
 // allowsLocalhost asks the system, at this start, whether the command can have
 // a localhost of its own. It takes at most the probe's bound.
-func allowsLocalhost(limits Limits) bool {
-	return limits.Localhost && LocalhostAvailable(context.Background()) == nil
+func allowsLocalhost(ctx context.Context, limits Limits) bool {
+	return limits.Localhost && LocalhostAvailable(ctx) == nil
 }
 
 func (s *Start) openPipes() error {

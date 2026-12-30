@@ -75,10 +75,22 @@ func validateTestCommand(c config, n graph.NodeDefinition) error {
 	if c.SideEffects != SideEffectsNone && c.SideEffects != SideEffectsWorkspace {
 		return fmt.Errorf("test_command side_effects must be %s or %s", SideEffectsNone, SideEffectsWorkspace)
 	}
+	if err := validateConfinement(c, n); err != nil {
+		return err
+	}
 	if err := validateTestEnv(c); err != nil {
 		return err
 	}
 	return validateTestInput(c, n)
+}
+
+// validateConfinement accepts an absent confinement key, none and required.
+func validateConfinement(c config, n graph.NodeDefinition) error {
+	_, present := n.Config[graph.GateConfinementKey]
+	if present && c.Confinement != graph.ConfinementNone && c.Confinement != graph.ConfinementRequired {
+		return fmt.Errorf("test_command confinement must be %s or %s", graph.ConfinementNone, graph.ConfinementRequired)
+	}
+	return nil
 }
 
 func validateTestInput(c config, n graph.NodeDefinition) error {
@@ -181,13 +193,25 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 	cmd.Env = testEnvironment(c)
 	cmd.WaitDelay = time.Second
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	waitErr, err := runOwned(bounded, cmd, e.ownership(), "test command")
+	limits, err := e.confine(bounded, cmd, c, o.CheckRoot)
+	if err != nil {
+		return p, err
+	}
+	defer limits.close(stderr)
+	own := e.ownership()
+	own.started = limits.await
+	waitErr, err := runOwned(bounded, cmd, own, "test command")
+	err = limits.startFailure(err)
+	limits.close(stderr) // before the evidence ends: a failed cleanup is told there
 	out, outOmitted := stdout.Finish()
 	errs, errOmitted := stderr.Finish()
 	if err != nil {
 		if ctx.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded) {
 			return p, fmt.Errorf("test command exceeded %s: %w", bound, errors.Join(context.DeadlineExceeded, err))
 		}
+		return p, err
+	}
+	if err := limits.failure(); err != nil {
 		return p, err
 	}
 	exit, err := testExit(waitErr)
@@ -201,6 +225,7 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 		p.Verdict = "red"
 		p.Reason = fmt.Sprintf("command exited %d; declared side_effects: %s", exit, c.SideEffects)
 	}
+	p.Reason += limits.inForce()
 	return p, nil
 }
 

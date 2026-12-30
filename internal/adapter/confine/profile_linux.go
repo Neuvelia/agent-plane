@@ -37,7 +37,7 @@ func ProfileAvailable(ctx context.Context, home, directory string) (err error) {
 	}
 	start := &Start{probe: true}
 	defer func() { err = errors.Join(err, start.Close()) }()
-	if err := start.prepare(command, limits); err != nil {
+	if err := start.prepare(ctx, command, limits); err != nil {
 		return err
 	}
 	return runProbe(command, start)

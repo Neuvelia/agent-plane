@@ -72,6 +72,10 @@ type WriteLimit struct {
 	// Cwd is the command's directory as the preflight resolved it, when Root is
 	// another directory. Empty means Root.
 	Cwd string
+	// BuildCache points the build cache that needs a writable place (GOCACHE)
+	// into the private temporary directory, unless the command's environment
+	// names one (F3.9f requirement 5).
+	BuildCache bool
 }
 
 // CredentialLimit makes the files of the fixed credential list below a HOME

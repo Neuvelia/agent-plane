@@ -58,6 +58,8 @@ func (e *baselineError) DiagnosticCode() string { return e.code }
 func operationalBaseline(err error) *baselineError {
 	var signal interface{ CheckSignalled() bool }
 	switch {
+	case unconfinedStart(err): // the node's code says what failed, as for an attempt
+		return &baselineError{code: CodeConfinementFailed, err: err}
 	case errors.Is(err, context.DeadlineExceeded):
 		return &baselineError{code: events.CodeBaselineTimeout, err: err}
 	case errors.As(err, &signal) && signal.CheckSignalled():
