@@ -748,9 +748,14 @@ secrets:
   (empty, `=`, NUL or `TARMIND_ATTEMPT`), `E_SECRET_ENV_DUPLICATE`
   (case-insensitive), `E_SECRET_ENV_COLLISION` (the variable is also named by the
   node's `env`, `env_allowlist`, `input_env` or `environment_refs`, compared
-  case-insensitively), `E_SECRET_ENV_NODE_TYPE` (Gate, Human or a loop's embedded
-  Gate) and `E_SECRET_ENV_AGENT_UNSUPPORTED` (Agent nodes cannot take
-  `secret_env` until the Codex spike reports).
+  case-insensitively) and `E_SECRET_ENV_NODE_TYPE` (Gate, Human or a loop's embedded
+  Gate).
+- Shell and Agent nodes may have `secret_env` (ADR-0099). An Agent node's secret
+  can only be the login key of its own program, under a variable its adapter
+  accepts; no adapter accepts one yet. Which variables are accepted is not part
+  of graph validation: the run refuses any other before a secret is read
+  (`secret_delivery_unsupported`). In a loop with tiers each variable must be
+  accepted by at least one tier's adapter.
 - The editor does not change secrets: edit operations that would write or drop a
   `secret_env` binding are refused with `secrets_read_only` (ADR-0021 annotation).
   Declarations and bindings are edited as YAML text.
@@ -1051,7 +1056,7 @@ below. Only `verdict: {type: string}` may be declared as an output.
 | --- | --- |
 | `command` | `command: /usr/bin/diff`, canonical absolute `cwd`, `left_input` and `right_input` name required string ports containing relative file paths |
 | `json_predicate` | `input` names a required JSON object port; `field` is a nonempty list of literal object keys, `operator: eq` or `ne`, exactly one of `expected` scalar/null or `expected_json` containing a JSON scalar/null literal string |
-| `test_command` | Loop-embedded Gate only (F1.4b, ADR-0042): `command`, optional `args`, canonical absolute `cwd`, optional `env_allowlist`/`env`, required `side_effects` (`none` or `workspace_writes`, a declaration that is recorded but not enforced) and `input` naming a required string or JSON port, optional `confinement` (`none`, the default, or `required`). Exit 0 is green, any other exit red with bounded evidence; not read-only |
+| `test_command` | Loop-embedded Gate only (F1.4b, ADR-0042): `command`, optional `args`, canonical absolute `cwd`, optional `env_allowlist`/`env`, required `side_effects` (`none` or `workspace_writes`, a declaration that is recorded but not enforced) and `input` naming a required string or JSON port, optional `confinement` (`none`, the default, or `required`). Exit 0 is green, any other exit red with bounded evidence; exit 126 or 127 after an attempt ends the node as `check_broken` with no further attempt or tier; not read-only |
 | `reported_file_scope` | `input` names a required JSON array port of `{path, provenance?}` records, `allowed_paths` is an explicit list of exact file paths or directory prefixes ending in `/` |
 
 `confinement: required` (F3.9f, ADR-0068) runs the command held to fixed limits, on every run of the check: the
@@ -1190,6 +1195,9 @@ loop:
   - `test_command` compares the exit code and the bounded output. A command that
     prints nothing repeats whenever its exit code does.
   - `reported_file_scope` and `changed_files_scope` compare the out-of-scope paths.
+- A `test_command` check that exits 126 or 127 is not corrected and does not
+  escalate: the node fails as `check_broken` (exit 4), and no tier follows (ADR-0042,
+  amendment 2026-12-30). A test result must use another exit code.
 - The latest red Check Result is the next attempt's feedback, across tiers too.
 - When the last tier ends, by its budget or by repeated evidence, the node needs
   intervention (`E_LOOP_NEEDS_INTERVENTION`, exit 4).

@@ -11,7 +11,9 @@ import (
 
 type receivingShellRunner struct{ shellRunner }
 
-func (receivingShellRunner) ReceivesSecrets(nodeType string) bool { return nodeType == "shell" }
+func (receivingShellRunner) ReceivesSecret(node graph.NodeDefinition, _ string) bool {
+	return node.Type == "shell"
+}
 
 // The secret scan of a node with a view reads the files of that view, not
 // those of the source repository.

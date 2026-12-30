@@ -1,8 +1,8 @@
 package blastradius
 
 // StaticNode is what a graph file says about one node before anything runs
-// (F3.9d FR5). SecretEnv is a non-empty Shell secret_env; EnvironmentRefs is a
-// non-empty Agent environment_refs. No observed fact is an input.
+// (F3.9d FR5). SecretEnv is a non-empty Shell or Agent secret_env;
+// EnvironmentRefs is a non-empty Agent environment_refs. No observed fact is an input.
 type StaticNode struct {
 	Kind            Kind
 	SecretEnv       bool

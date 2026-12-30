@@ -37,7 +37,20 @@ fi
 name="tarmind-$version-$os-$arch"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-tar -xzf "$directory/$name.tar.gz" -C "$work"
+# Match writeArchive's exact order, including the directory and all five
+# regular files. Use -P only when listing, so leading slashes stay visible.
+# GNU tar and bsdtar agree on the first type character of a verbose listing.
+archive="$directory/$name.tar.gz"
+printf '%s\n' "$name/" "$name/tarmind" "$name/LICENSE" "$name/NOTICE" \
+  "$name/THIRD_PARTY_NOTICES" "$name/README" > "$work/paths"
+printf '%s\n' d - - - - - > "$work/types"
+if ! LC_ALL=C tar -tzPf "$archive" | cmp -s - "$work/paths" ||
+   ! LC_ALL=C tar -tvzPf "$archive" | cut -c1 | cmp -s - "$work/types"; then
+  echo "smoke: unexpected archive members in $name.tar.gz" >&2
+  exit 1
+fi
+rm "$work/paths" "$work/types"
+tar -xzf "$archive" -C "$work"
 
 expect() {
   if [[ "$2" != "$3" ]]; then

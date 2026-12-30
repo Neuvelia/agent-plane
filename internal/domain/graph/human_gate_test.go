@@ -55,6 +55,7 @@ func ungated(result ValidationResult) []string {
 func TestThresholdRequiresDownstreamHuman(t *testing.T) {
 	secretShell := gateNode("shell", NodeConfig{"command": "/bin/true", secretEnvKey: map[string]string{"T": "tok"}})
 	refAgent := gateNode("agent", NodeConfig{"task": "do it", "environment_refs": []any{"gh"}})
+	secretAgent := gateNode("agent", NodeConfig{"task": "do it", "secret_env": map[string]any{"LOGIN_KEY": "tok"}})
 	cases := []struct {
 		name      string
 		threshold string
@@ -74,6 +75,7 @@ func TestThresholdRequiresDownstreamHuman(t *testing.T) {
 		{"L3 plain producers are below", "L3", map[string]NodeDefinition{"a": agentGateNode(), "s": shellGateNode()}, nil, []string{}},
 		{"L3 secret_env shell without human", "L3", map[string]NodeDefinition{"s": secretShell}, nil, []string{"s"}},
 		{"L3 environment_refs agent without human", "L3", map[string]NodeDefinition{"a": refAgent}, nil, []string{"a"}},
+		{"L3 secret_env agent without human", "L3", map[string]NodeDefinition{"a": secretAgent}, nil, []string{"a"}}, // roadmap: F3.8-AC5
 		{"L3 secret_env shell into human", "L3", map[string]NodeDefinition{"s": secretShell, "h": humanGateNode()}, []EdgeDefinition{link("s", "h")}, []string{}},
 		{"cycle without human ends", "L2", map[string]NodeDefinition{"a": shellGateNode(), "b": shellGateNode()},
 			[]EdgeDefinition{link("a", "b"), link("b", "a")}, []string{"a", "b"}},

@@ -1523,12 +1523,49 @@ features:
         status: met
         evidence:
           - "internal/runtime/secret_preflight_test.go::TestPreflightSecretUnresolved"
+      - id: F3.8-AC3
+        text: "A valid secret_env on an Agent node passes validation, the name rules hold, and a graph without it keeps its hash."
+        status: met
+        evidence:
+          - "internal/adapter/yamlgraph/agent_secrets_test.go::TestValidateAgentSecretEnvIsAccepted"
+          - "internal/adapter/yamlgraph/agent_secrets_test.go::TestValidateAgentSecretEnvKeepsTheNameRules"
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionUnchangedWhenLoopTiersAbsent"
+          - "cmd/tarmind/agent_secret_env_test.go::TestGraphValidateAcceptsAgentSecretEnv"
+      - id: F3.8-AC4
+        text: "Only the CLI process of the assigned Agent node gets the value, under the mapped name; argv, stdin, probes, siblings and the loop's Gate do not."
+        status: open
+      - id: F3.8-AC5
+        text: "A variable that no registered adapter of the node accepts, and so any secret on a Codex node, stops the run before a secret is read. In a loop with tiers one accepting tier is enough."
+        status: met
+        evidence:
+          - "internal/runtime/secret_agent_preflight_test.go::TestPreflightAgentVariableNotAccepted"
+          - "internal/runtime/secret_agent_preflight_test.go::TestPreflightAgentVariableAcceptedByOneTier"
+          - "cmd/tarmind/agent_secret_env_test.go::TestRunRefusesAnAgentSecretNoAdapterAccepts"
+          - "cmd/tarmind/agent_secret_env_test.go::TestAdapterSecretNamesAgreeWithTheTable"
+          - "internal/agent/secretenv_test.go::TestExecutorAcceptsSecretOnlyForTheNodesRegisteredAdapter"
+      - id: F3.8-AC6
+        text: "The Claude login rules (one login name, the empty-token and project-settings guard) hold for a value from secret_env."
+        status: open
+      - id: F3.8-AC7
+        text: "No form of an Agent's secret is in events, the store, the export, CLI output or API responses when the agent repeats it in progress, outputs, errors or files."
+        status: open
+      - id: F3.8-AC8
+        text: "A secret an Agent wrote into a changed file is recorded in audit mode and blocks the node in enforce mode, in a shared workspace and in a worktree."
+        status: open
+      - id: F3.8-AC9
+        text: "An Agent output that holds the node's secret is not accepted and does not reach the next node; a clean output may feed another Agent."
+        status: open
+      - id: F3.8-AC10
+        text: "Every attempt gets the value, a resume resolves it again, and nothing about it is stored."
+        status: open
     out_of_scope:
       - "A central cloud secrets vault only in Team/Business."
-    decisions: ["ADR-0029"]
+    decisions: ["ADR-0029", "ADR-0099"]
     divergences:
       - text: "Only the env provider and Shell nodes; keychain and Agent secret_env deferred."
         adr: ADR-0029
+      - text: "Agent secret_env is in progress (F3.8-AC4 and F3.8-AC6 to F3.8-AC10 open); the Codex adapter waits for its spike."
+        adr: ADR-0099
     tasks: []
   - id: F3.9
     name: "Permissions / Execution Policy v0"
@@ -2404,12 +2441,26 @@ features:
         status: met
         evidence:
           - "internal/gate/fields_test.go::TestConfigFieldsEqualTheExecutorForEveryKind"
+      - id: F1.4b-AC10
+        text: "A test_command check that exits 126 or 127 after an attempt ends the node as check_broken with no further attempt or tier and nothing integrated; exit 1 stays red and correctable."
+        status: met
+        evidence:
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunEndsTheAgentLoopAtOnce"
+          - "internal/runtime/check_broken_test.go::TestCheckThatBreaksOnALaterAttemptEndsTheLoopThere"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunWinsOverAnExhaustedBudget"
+          - "internal/runtime/check_broken_test.go::TestExitOneStaysRedAndCorrectable"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunEndsTheShellLoopAtOnce"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunDoesNotEscalateTheTier"
+          - "internal/runtime/check_broken_test.go::TestIsolatedCheckThatCannotRunIntegratesOnlyTheSibling"
+          - "cmd/tarmind/test_gate_loop_test.go::TestTestCommandExit127InTheLoopIsCheckBroken"
+          - "desktop/test/baseline-check.test.tsx::[F1.4b-AC10] says the check could not run instead of an exhausted budget"
+          - "desktop/test/baseline-check.test.tsx::[F1.4b-AC10] shows the feedback as not sent"
     out_of_scope:
       - "Sandbox, parsing of test results, a standalone test_command Gate."
-    decisions: ["ADR-0037", "ADR-0042", "ADR-0044"]
+    decisions: ["ADR-0037", "ADR-0042", "ADR-0044", "ADR-0067"]
     divergences: []
     tasks: [183]
-    note: "ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044)."
+    note: "ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044). AC10: exit 126 or 127 in the loop is check_broken (owner decision 2026-12-21 in F1.4c, ADR-0042 amendment 2026-12-30), no schema change."
   - id: F1.2b
     name: "Adapter Claude Code"
     kind: derived
@@ -5184,6 +5235,7 @@ features:
         text: "make release-archives builds one .tar.gz each for linux and darwin on amd64 and arm64, holding exactly tarmind, LICENSE, NOTICE, THIRD_PARTY_NOTICES and README; the binary is static on Linux, built for its target, and prints the tag's version, the commit and its date; SHA256SUMS covers every archive and sha256sum -c accepts it."
         status: met
         evidence:
+          - "scripts/release/smoke_archive_test.go::TestSmokeRejectsUnexpectedArchiveMembers"
           - "scripts/release/build_test.go::TestReleaseBuild"
         note: "The test builds all four archives and runs scripts/release/smoke.sh on the one of its own platform. The others are inspected, not run; release.yml runs them on four runners, which needs a tag (REL1-AC15)."
       - id: REL1-AC13

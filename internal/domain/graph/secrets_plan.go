@@ -20,11 +20,11 @@ type SecretPlan struct {
 	// Refs maps a declared secret name to its parsed reference.
 	Refs map[string]secrets.Ref
 	// Grants maps a node ID to its assignments, sorted by variable name. Only
-	// Shell nodes appear: other node types never receive secrets.
+	// Shell and Agent nodes appear: other node types never receive secrets.
 	Grants map[string][]SecretGrant
 }
 
-// PlanSecrets lists the references and the Shell assignments of a definition.
+// PlanSecrets lists the references and the node assignments of a definition.
 // It reads secret_env through the same helpers as the validator, so there is
 // one description of its shape; entries the validator would reject are skipped.
 func PlanSecrets(definition *Definition) SecretPlan {
@@ -46,7 +46,7 @@ func PlanSecrets(definition *Definition) SecretPlan {
 }
 
 func nodeGrants(node NodeDefinition, refs map[string]secrets.Ref) []SecretGrant {
-	if node.Type != "shell" {
+	if !receivesSecrets(node) {
 		return nil
 	}
 	entries, ok := configStringMap(node.Config[secretEnvKey])
