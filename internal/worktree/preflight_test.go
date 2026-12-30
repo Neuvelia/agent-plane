@@ -92,6 +92,23 @@ func TestPreflightRejectsSubmodules(t *testing.T) {
 	wantCode(t, err, CodeSubmodule)
 }
 
+// roadmap: F3.1-AC8
+func TestPreflightRejectsSubmodulesInRecordedBase(t *testing.T) {
+	source := newSource(t)
+	head := gitIn(t, source, "rev-parse", "HEAD")
+	gitIn(t, source, "update-index", "--add", "--cacheinfo", "160000,"+head+",vendor/lib")
+	tree := gitIn(t, source, "write-tree")
+	gitIn(t, source, "reset", "--mixed", "HEAD")
+	base := gitIn(t, source, "commit-tree", tree, "-m", "recorded gitlink")
+	root := filepath.Join(filepath.Dir(source), "wt")
+
+	_, err := PreflightAt(t.Context(), source, root, base)
+	wantCode(t, err, CodeSubmodule)
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("preflight must leave the worktree root absent, got %v", err)
+	}
+}
+
 func TestPreflightRejectsBareMissingHeadAndNonRootWorkspaces(t *testing.T) {
 	dir := canonical(t, t.TempDir())
 	root := filepath.Join(dir, "wt")

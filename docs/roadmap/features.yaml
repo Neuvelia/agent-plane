@@ -1002,6 +1002,7 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/worktrees_unix_test.go::TestWorktreesIsNotOfferedOnWindows"
+          - "internal/worktree/preflight_test.go::TestPreflightRejectsSubmodulesInRecordedBase"
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
