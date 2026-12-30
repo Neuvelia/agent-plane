@@ -36,45 +36,63 @@ func (kernelConfiner) Confine(command *exec.Cmd, confinement shell.Confinement) 
 }
 
 // checkConfiner gives a test_command Gate the confinement of confinement:
-// required (F3.9f).
+// required and of the node's enforced policy (F3.9f).
 type checkConfiner struct{}
 
 // Confine implements gate.Confiner.
-func (checkConfiner) Confine(ctx context.Context, command *exec.Cmd, root string) (gate.ConfinedStart, error) {
-	start, err := confine.WithContext(ctx, command, checkLimits(root))
+func (checkConfiner) Confine(ctx context.Context, command *exec.Cmd, limits gate.Limits) (gate.ConfinedStart, error) {
+	start, err := confine.WithContext(ctx, command, checkLimits(limits))
 	if err != nil {
 		return nil, err // never a typed nil in the interface
 	}
 	return start, nil
 }
 
-// checkLimits is the fixed profile of a confined check (F3.9f requirement 2).
-func checkLimits(root string) confine.Limits {
-	return confine.Limits{
-		Writes:      &confine.WriteLimit{Root: root, Directories: []string{"."}, BuildCache: true},
-		Credentials: &confine.CredentialLimit{Home: os.Getenv("HOME")},
-		Offline:     true,
-		Localhost:   true,
+// checkLimits maps what a check is held to onto the launcher (F3.9f
+// requirements 2, 5 and 6).
+func checkLimits(limits gate.Limits) confine.Limits {
+	held := confine.Limits{Offline: limits.NoNetwork, Localhost: limits.NoNetwork}
+	if writes := limits.Writes; writes != nil {
+		held.Writes = &confine.WriteLimit{Root: writes.Root, Directories: writes.Directories, BuildCache: true}
+		if writes.Root != limits.Cwd {
+			held.Writes.Cwd = limits.Cwd
+		}
 	}
+	if limits.Credentials {
+		held.Credentials = &confine.CredentialLimit{Home: os.Getenv("HOME")}
+	}
+	return held
 }
 
-// PreflightCheckConfinement implements runtime.CheckConfiner. A cwd that does
-// not exist yet is probed without a directory and held against the credential
-// list when the check starts.
-func (nodeExecutor) PreflightCheckConfinement(ctx context.Context, cwd string) (runtime.CheckConfinement, error) {
-	root, err := hostprobe.Roots{}.Resolve(cwd)
+// PreflightCheckConfinement implements runtime.CheckConfiner. The whole profile
+// is probed for a check with confinement: required; a cwd that does not exist
+// yet is probed without a directory and held against the credential list when
+// the check starts.
+func (nodeExecutor) PreflightCheckConfinement(ctx context.Context, ask runtime.CheckAsk) (runtime.CheckConfinement, error) {
+	root, err := hostprobe.Roots{}.Resolve(ask.Cwd)
 	if err != nil {
 		return runtime.CheckConfinement{}, errors.New("its cwd cannot be resolved")
 	}
+	if ask.Required {
+		if err := probeProfile(ctx, root); err != nil {
+			return runtime.CheckConfinement{}, err
+		}
+	}
+	localhost := !ask.NoNetwork || confine.LocalhostAvailable(ctx) == nil
+	return runtime.CheckConfinement{Root: root, Localhost: localhost}, nil
+}
+
+// probeProfile asks whether a check in root can be held to the whole profile.
+func probeProfile(ctx context.Context, root string) error {
 	directory := root
 	if info, err := os.Stat(directory); err != nil || !info.IsDir() {
 		directory = ""
 	}
 	if err := confine.ProfileAvailable(ctx, os.Getenv("HOME"), directory); err != nil {
 		// A diagnostic is one line; the launcher joins a refusal and its exit.
-		return runtime.CheckConfinement{}, errors.New(strings.ReplaceAll(missingElement(ctx, err).Error(), "\n", "; "))
+		return errors.New(strings.ReplaceAll(missingElement(ctx, err).Error(), "\n", "; "))
 	}
-	return runtime.CheckConfinement{Root: root, Localhost: confine.LocalhostAvailable(ctx) == nil}, nil
+	return nil
 }
 
 // missingElement names the element of the profile this machine lacks.
