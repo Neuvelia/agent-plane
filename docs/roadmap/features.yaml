@@ -1555,7 +1555,19 @@ features:
         status: open
       - id: F3.8-AC9
         text: "An Agent output that holds the node's secret is not accepted and does not reach the next node; a clean output may feed another Agent."
-        status: open
+        status: met
+        evidence:
+          - "internal/runtime/secret_output_test.go::TestAgentOutputHoldingItsSecretIsNotAccepted"
+          - "internal/runtime/secret_output_test.go::TestAgentOutputIsSearchedOutsideTheSelectedMember"
+          - "internal/runtime/secret_output_test.go::TestAgentOutputHitInTheFirstAttemptIsNotRetried"
+          - "internal/runtime/secret_output_test.go::TestAgentOutputHitInTheLastAttemptFailsForTheSecret"
+          - "internal/runtime/secret_output_test.go::TestAgentOutputIsSearchedForEveryGrantOfATieredLoop"
+          - "internal/runtime/secret_output_test.go::TestCleanAgentOutputReachesTheNextAgent"
+          - "internal/adapter/yamlgraph/agent_secrets_test.go::TestValidateAgentWithASecretMayFeedAnAgent"
+          - "internal/adapter/yamlgraph/agent_secrets_test.go::TestValidateShellWithASecretFeedsNoAgentThroughAnAgent"
+          - "cmd/tarmind/agent_secret_output_unix_test.go::TestAnAgentOutputWithItsKeyDoesNotReachTheNextAgent"
+          - "cmd/tarmind/agent_secret_output_unix_test.go::TestAnIsolatedAgentWithItsKeyInItsOutputIsNotIntegrated"
+          - "cmd/tarmind/agent_secret_output_unix_test.go::TestServeReturnsNoKeyOfARefusedAgentOutput"
       - id: F3.8-AC10
         text: "Every attempt gets the value, a resume resolves it again, and nothing about it is stored."
         status: open
@@ -1565,7 +1577,7 @@ features:
     divergences:
       - text: "Only the env provider and Shell nodes; keychain and Agent secret_env deferred."
         adr: ADR-0029
-      - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3, AC5 and AC6 are met, and AC4 and AC7 stay open with partial evidence); only the Claude adapter accepts a secret, and the Codex adapter waits for its spike."
+      - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3, AC5, AC6 and AC9 are met, and AC4 and AC7 stay open with partial evidence); only the Claude adapter accepts a secret, and the Codex adapter waits for its spike."
         adr: ADR-0099
     tasks: []
   - id: F3.9
