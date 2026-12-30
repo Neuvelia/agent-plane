@@ -10,12 +10,12 @@
 
 const path = require('node:path')
 
-// One name for both Linux formats, with the architecture names of the CLI
-// archives. The Makefile sets TARMIND_ARCH to the one architecture it builds.
 // Where Debian keeps the copyright of a package: the repository's NOTICE, which
 // names the license; its full text and the third parties' are in the app.
 const debCopyright = `${path.join(__dirname, '..', 'NOTICE')}=/usr/share/doc/tarmind-desktop/copyright`
 
+// One name for both Linux formats, with the architecture names of the CLI
+// archives. The Makefile sets TARMIND_ARCH to the one architecture it builds.
 const linuxArtifactName = 'tarmind-desktop-${version}-linux-${env.TARMIND_ARCH}.${ext}'
 
 module.exports = {
