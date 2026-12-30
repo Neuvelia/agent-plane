@@ -28,6 +28,10 @@ func tableOf(t *testing.T, content string) (mountTable, error) {
 func TestOtherPathsOfAPlaceFollowFromTheMountTable(t *testing.T) {
 	const key = "/home/u/.ssh"
 	layers := t.TempDir() // the layers of an overlay have to exist
+	linked := filepath.Join(t.TempDir(), "linked")
+	if err := os.Symlink("/home", linked); err != nil {
+		t.Fatal(err)
+	}
 	for name, c := range map[string]struct {
 		table string
 		want  []string // beside the place itself
@@ -69,6 +73,9 @@ func TestOtherPathsOfAPlaceFollowFromTheMountTable(t *testing.T) {
 		},
 		"an overlay made over HOME": {
 			line("8:1", "/", "/", "ext4", "rw") + line("0:50", "/", "/merged", "overlay", "ro,lowerdir=/home:/usr"), []string{"/merged/u/.ssh"},
+		},
+		"an overlay made over a link to HOME's parent": {
+			line("8:1", "/", "/", "ext4", "rw") + line("0:50", "/", "/merged", "overlay", "ro,lowerdir="+linked+":/usr"), []string{"/merged/u/.ssh"},
 		},
 		"other systems whose layers are not known": {
 			line("8:1", "/", "/", "ext4", "rw") + line("0:50", "/", "/c", "overlay", "rw,lowerdir=l/A:l/B"), nil,

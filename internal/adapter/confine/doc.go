@@ -44,8 +44,9 @@
 // overlay included, and no rule is made for a file or directory that is a listed
 // place, or on the way to one, whatever it is called. Where the table cannot be
 // read or does not tell the paths, nothing starts. Not known are mounts made
-// after the start, and another file system that shows the same files by itself (a
-// network share mounted a second time as its own file system, FUSE).
+// after the start, an overlay beside HOME whose layers the table does not name by
+// their present path, and another file system that shows the same files by itself
+// (a network share mounted a second time as its own file system, FUSE).
 //
 // A symbolic link that is an entry of the list is followed; one that lies inside
 // a listed directory is not. What it leads to is covered only where it lies in a
