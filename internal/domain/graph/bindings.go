@@ -170,6 +170,9 @@ func (p *BindingPlan) declaredInputList() string {
 	if len(ids) == 0 {
 		return "none"
 	}
+	for i, id := range ids {
+		ids[i] = ShownName(id)
+	}
 	return strings.Join(ids, ", ")
 }
 
@@ -244,7 +247,7 @@ func (p *BindingPlan) ResolveGraphOutputs(nodeOutputs map[string]map[string]Valu
 	for _, outputID := range sortedKeys(p.graphOutputs) {
 		binding := p.graphOutputs[outputID]
 		value, present := nodeOutputs[binding.sourceNodeID][binding.sourcePortID]
-		location := DiagnosticLocation{NodeID: binding.sourceNodeID, Path: mapPath("outputs", outputID) + ".from"}
+		location := DiagnosticLocation{NodeID: binding.sourceNodeID, Path: fieldPath("outputs", outputID, "from")}
 		if !present {
 			diagnostics = append(diagnostics, p.diagnostic("E_GRAPH_OUTPUT_VALUE_MISSING", fmt.Sprintf("graph output %q has no value from %q", ShownName(outputID), ShownName(binding.sourceNodeID+".outputs."+binding.sourcePortID)), location, "provide the declared source output value"))
 			continue
@@ -262,7 +265,7 @@ func (p *BindingPlan) ResolveGraphOutputs(nodeOutputs map[string]map[string]Valu
 }
 
 func (p *BindingPlan) diagnostic(code, message string, location DiagnosticLocation, suggestion string) Diagnostic {
-	return Diagnostic{Severity: SeverityError, Code: code, Message: message, GraphID: p.graphID, Location: location, Suggestion: suggestion}
+	return Diagnostic{Severity: SeverityError, Code: code, Message: message, GraphID: ShownName(p.graphID), Location: safeLocation(location), Suggestion: suggestion}
 }
 
 func nilBindingPlanResult() ValidationResult {

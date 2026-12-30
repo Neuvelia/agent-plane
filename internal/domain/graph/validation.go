@@ -562,10 +562,6 @@ func (v *definitionValidator) validateUnits() {
 	}
 	for i, id := range v.definition.Units {
 		n, ok := v.definition.Nodes[id]
-		if len(id) > 256 {
-			v.error("E_UNIT_INVALID", "enrolled unit/node ID exceeds 256 UTF-8 bytes", DiagnosticLocation{NodeID: id, Path: fmt.Sprintf("units[%d]", i)}, "use an enrolled node ID of at most 256 UTF-8 bytes")
-			continue
-		}
 		if id == "" || !ok || seen[id] || !LoopProducer(n.Type) || n.Loop == nil {
 			v.error("E_UNIT_INVALID", fmt.Sprintf("unit %s must uniquely reference an existing loop Agent or loop Shell node", quotedKey(id)), DiagnosticLocation{NodeID: id, Path: fmt.Sprintf("units[%d]", i)}, "use each loop Agent or loop Shell node ID at most once")
 		}

@@ -32,7 +32,7 @@ func (v *definitionValidator) validateHumanNodes() {
 		if n.Type != nodeTypeHuman {
 			continue
 		}
-		loc := DiagnosticLocation{NodeID: id, Path: mapPath("nodes", id)}
+		loc := DiagnosticLocation{NodeID: id, Path: "nodes." + id}
 		fail := func(message, hint string) {
 			v.error("E_HUMAN_INVALID", message, loc, hint)
 		}

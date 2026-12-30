@@ -82,14 +82,16 @@ func TestLongNamesAreShortenedInDiagnostics(t *testing.T) {
 	ref := func(node, kind string) string { return node + "." + kind + "." + long }
 	definition := &Definition{
 		ID:     long,
-		Inputs: map[string]InputDefinition{long: {Type: ValueTypeNumber}},
+		Inputs: map[string]InputDefinition{long: {Type: ValueTypeNumber}, "y" + long: {Type: ValueTypeString}},
 		Nodes: map[string]NodeDefinition{
 			"first": shell(NodeConfig{"secret_env": map[string]any{"TOKEN": "token"}}),
 			long:    shell(nil),
+			"count": {Type: "shell", Inputs: map[string]PortDefinition{long: {Type: ValueTypeNumber}}},
 			"ask":   {Type: "agent", Inputs: map[string]PortDefinition{long: text}},
 			"human": {Type: "human", Config: NodeConfig{"on_reject": "continue"}, Outputs: map[string]PortDefinition{"decision": text}},
 		},
 		Edges: []EdgeDefinition{
+			{From: NodeOutputReference(ref("first", "outputs")), To: NodeInputReference("count.inputs." + long)},
 			{From: NodeOutputReference(ref("first", "outputs")), To: NodeInputReference(ref(long, "inputs"))},
 			{From: NodeOutputReference(ref(long, "outputs")), To: NodeInputReference(ref("ask", "inputs"))},
 			{From: NodeOutputReference(ref(long, "outputs")), To: NodeInputReference(ref("first", "inputs"))},
@@ -119,10 +121,54 @@ func TestLongNamesAreShortenedInDiagnostics(t *testing.T) {
 			}
 		}
 	}
-	for _, code := range []string{"E_GRAPH_CYCLE", "E_SECRET_FLOWS_TO_AGENT", "E_HUMAN_REJECT_UNROUTED", "E_POLICY_HUMAN_GATE_MISSING", "E_EDGE_SOURCE_NODE_NOT_FOUND"} {
+	for _, code := range []string{"E_BINDING_TYPE_MISMATCH", "E_GRAPH_CYCLE", "E_SECRET_FLOWS_TO_AGENT", "E_HUMAN_REJECT_UNROUTED", "E_POLICY_HUMAN_GATE_MISSING", "E_EDGE_SOURCE_NODE_NOT_FOUND"} {
 		if !codes[code] {
 			t.Errorf("the graph no longer raises %s: %v", code, codes)
 		}
+	}
+}
+
+// An ID outside the grammar is never carried whole, also when it is long: the
+// length rule adds nothing to what the grammar rule reports.
+//
+// roadmap: F0.2-AC6
+func TestAnInvalidLongNodeIDIsNotCarried(t *testing.T) {
+	result := Validate(longNodeGraph("A"+strings.Repeat("a", MaxNodeIDLength), 0))
+	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != "E_IDENTIFIER_INVALID" {
+		t.Fatalf("diagnostics = %.500v", result.Diagnostics)
+	}
+	if got := result.Diagnostics[0].Location; got != (DiagnosticLocation{Path: "nodes"}) {
+		t.Fatalf("location = %.500v", got)
+	}
+}
+
+// Paths built once per binding or Gate input do not copy the node ID each time.
+//
+// roadmap: F0.2-AC5
+func TestLoopRulesCarryALongNodeIDOnce(t *testing.T) {
+	const size, inputs = 100_000, 500
+	id := strings.Repeat("a", size)
+	definition := longNodeGraph(id, 0)
+	node := definition.Nodes[id]
+	gate := LoopGateDefinition{Config: NodeConfig{"kind": "test_command"}, Inputs: map[string]PortDefinition{}}
+	loop := &LoopDefinition{Baseline: &LoopBaseline{Require: BaselineRequireRed}}
+	node.Outputs = map[string]PortDefinition{"out": {Type: ValueTypeString}}
+	for i := range inputs {
+		name := fmt.Sprintf("in%d", i)
+		gate.Inputs[name] = PortDefinition{Type: ValueTypeString, Required: true}
+		loop.Bindings = append(loop.Bindings, LoopBinding{From: "candidate.outputs.out", To: "gate.inputs." + name}, LoopBinding{From: "nowhere", To: "gate.inputs." + name})
+	}
+	loop.Gate, node.Loop = gate, loop
+	definition.Nodes[id] = node
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	Validate(definition)
+	runtime.ReadMemStats(&after)
+
+	// One copy of the ID per binding would take over 100 MB.
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 10_000_000 {
+		t.Errorf("Validate allocated %d bytes", allocated)
 	}
 }
 
