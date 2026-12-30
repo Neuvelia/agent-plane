@@ -129,11 +129,11 @@ func (e Executor) command(ctx context.Context, c config, in map[string]graph.Val
 func openOperands(c config, in map[string]graph.Value) (left, right *os.File, err error) {
 	l, ok := in[c.Left].AsString()
 	if !ok {
-		return nil, nil, fmt.Errorf("input %q must resolve to a string path", c.Left)
+		return nil, nil, fmt.Errorf("input %q must resolve to a string path", graph.ShownName(c.Left))
 	}
 	r, ok := in[c.Right].AsString()
 	if !ok {
-		return nil, nil, fmt.Errorf("input %q must resolve to a string path", c.Right)
+		return nil, nil, fmt.Errorf("input %q must resolve to a string path", graph.ShownName(c.Right))
 	}
 	left, err = openCompared(c.Cwd, l)
 	if err != nil {
