@@ -12,15 +12,24 @@ import (
 )
 
 // prepareInterruptible puts command in its own process group, so a
-// CTRL_BREAK event can target it alone, and skips when the test process has
-// no console to send the event from.
+// CTRL_BREAK event can target it alone, and supplies a console on headless CI.
 func prepareInterruptible(t *testing.T, command *exec.Cmd) {
 	t.Helper()
 	if !hasConsole() {
-		if os.Getenv("CI") != "" {
-			t.Fatal("no console attached on CI: the F3.4a-AC3 evidence did not run")
+		if os.Getenv("CI") == "" {
+			t.Skip("no console attached: GenerateConsoleCtrlEvent needs one")
 		}
-		t.Skip("no console attached: GenerateConsoleCtrlEvent needs one")
+		// CI may run as a service. The CLI inherits this console, while
+		// CREATE_NEW_PROCESS_GROUP keeps the interrupt targeted at the CLI.
+		kernel := windows.NewLazySystemDLL("kernel32.dll")
+		if ok, _, err := kernel.NewProc("AllocConsole").Call(); ok == 0 {
+			t.Fatalf("allocate console for Ctrl+Break: %v", err)
+		}
+		t.Cleanup(func() {
+			if ok, _, err := kernel.NewProc("FreeConsole").Call(); ok == 0 {
+				t.Errorf("release test console: %v", err)
+			}
+		})
 	}
 	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP}
 }
