@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/confine"
@@ -34,9 +35,13 @@ func useStandIn(t *testing.T) *standIn {
 	t.Helper()
 	testenv.RequireExecutable(t, "/bin/sh")
 	m, old := &standIn{}, checkHost
+	// Independent nodes can record observations concurrently. Tests read them after the run.
+	var observations sync.Mutex
 	t.Cleanup(func() { checkHost = old })
 	checkHost = checkMachine{
 		profile: func(_ context.Context, _, directory string) error {
+			observations.Lock()
+			defer observations.Unlock()
 			m.probed = append(m.probed, directory)
 			return nil
 		},
@@ -45,6 +50,8 @@ func useStandIn(t *testing.T) *standIn {
 		localhost: func(context.Context) error { return errors.New("none") },
 		start: func(ctx context.Context, _ *exec.Cmd, limits confine.Limits) (gate.ConfinedStart, error) {
 			_, limited := ctx.Deadline()
+			observations.Lock()
+			defer observations.Unlock()
 			m.roots, m.deadline = append(m.roots, limits.Writes.Root), append(m.deadline, limited)
 			return unheld{}, nil
 		},
