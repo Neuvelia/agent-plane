@@ -205,7 +205,7 @@ func TestPreviewOutOfTimeSaysNoCheckIsHeld(t *testing.T) {
 	}
 	for _, node := range report.Nodes {
 		check := node.Check
-		if check == nil || check.Held || check.Localhost != "" || check.Code != "W_CONFINEMENT_NOT_CHECKED" || check.Message == "" || !check.Network {
+		if check == nil || check.Held || check.Localhost != "" || !check.NotChecked || check.Code != "" || check.Message == "" || !check.Network {
 			t.Fatalf("node %s: check %+v", node.ID, check)
 		}
 	}

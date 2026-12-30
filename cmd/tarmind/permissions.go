@@ -218,4 +218,7 @@ func renderCheck(out *strings.Builder, check permissions.Check) {
 	if check.Code != "" {
 		fmt.Fprintf(out, "  check        %s: %s\n", check.Code, check.Message)
 	}
+	if check.NotChecked {
+		fmt.Fprintf(out, "  check        not checked: %s\n", check.Message)
+	}
 }

@@ -31,9 +31,6 @@ const (
 
 	codeConfinementUnavailable = "E_CONFINEMENT_UNAVAILABLE"
 	codeNoLocalhost            = "W_CONFINEMENT_LOCALHOST"
-	// codeNotChecked marks a check of a preview that the machine was not asked
-	// about within the preview's time limit. It is no finding of a run.
-	codeNotChecked = "W_CONFINEMENT_NOT_CHECKED"
 )
 
 // CheckAsk is what one check asks to be held to.
@@ -206,7 +203,7 @@ func previewCheck(probes context.Context, executor Executor, asked nodeCheck, re
 	}
 	if probes.Err() != nil {
 		check := asked.unheld()
-		check.Code, check.Message = codeNotChecked, fmt.Sprintf("node %q: this computer was not asked about its check in time", asked.node)
+		check.NotChecked, check.Message = true, fmt.Sprintf("node %q: this computer was not asked about its check in time", asked.node)
 		return check, nil
 	}
 	check := asked.report(answer, err)

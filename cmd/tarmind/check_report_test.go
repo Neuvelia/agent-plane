@@ -201,3 +201,15 @@ func TestPreviewAsksAboutALocalhostOnceAndWithinALimit(t *testing.T) {
 		t.Fatalf("a run asked %d times, exit %d: %s %s", asked, code, stdout, stderr)
 	}
 }
+
+// The text report says that a check was not asked about, and never that it is held.
+//
+// roadmap: F3.9f-AC12
+func TestTextSaysThatACheckWasNotAskedAbout(t *testing.T) {
+	var out strings.Builder
+	renderCheck(&out, permissions.Check{Required: true, Network: true, NotChecked: true, Message: "no answer in time"})
+	want := "  check        confinement: required [network]  held=false\n  check        not checked: no answer in time\n"
+	if out.String() != want {
+		t.Fatalf("text %q", out.String())
+	}
+}

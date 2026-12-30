@@ -1,5 +1,5 @@
 import type { MessageKey } from './i18n'
-import { NOT_CHECKED, NOT_DECLARED, type CheckConfinement, type Permission } from './permissionsModel'
+import { NOT_DECLARED, type CheckConfinement, type Permission } from './permissionsModel'
 
 // F3.9c: the closed vocabulary of the permissions report in plain words. A value
 // this build does not know is shown as received. A state says what this computer
@@ -95,7 +95,7 @@ export interface CheckWords {
 
 function checkState(c: CheckConfinement): MessageKey {
   if (c.held) return 'permissions.check.held'
-  if (c.code === NOT_CHECKED) return 'permissions.check.notChecked'
+  if (c.not_checked) return 'permissions.check.notChecked'
   return c.code ? 'permissions.check.unavailable' : 'permissions.check.refused'
 }
 

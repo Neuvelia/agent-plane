@@ -12,9 +12,6 @@ export interface Permission {
   applied: boolean
 }
 
-/** The code of a check the engine had no answer about in time; it is held by nobody's word. */
-export const NOT_CHECKED = 'W_CONFINEMENT_NOT_CHECKED'
-
 /** What the step's test command is held to (F3.9f requirement 12). */
 export interface CheckConfinement {
   required: boolean
@@ -25,6 +22,7 @@ export interface CheckConfinement {
   localhost?: string
   code?: string
   message?: string
+  not_checked?: boolean
 }
 
 export interface NodePermissions {

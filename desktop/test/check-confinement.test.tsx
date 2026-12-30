@@ -42,7 +42,7 @@ describe('[F3.9f-AC12] the protected test command in the permissions report', ()
     expect(missing).toMatchObject({ state: 'permissions.check.unavailable', limits: ['permissions.check.network', 'permissions.check.writes', 'permissions.check.credentials'] })
     expect(missing.note).toBeUndefined()
     expect(checkLines(check({ held: false, localhost: undefined })).state).toBe('permissions.check.refused')
-    expect(checkLines(check({ held: false, localhost: undefined, code: 'W_CONFINEMENT_NOT_CHECKED' })).state).toBe('permissions.check.notChecked')
+    expect(checkLines(check({ held: false, localhost: undefined, not_checked: true })).state).toBe('permissions.check.notChecked')
   })
 
   it('shows each limit as an item of a list, apart from the sentences before it', () => {
