@@ -443,8 +443,12 @@ Node.js 22.
 
 `desktop/test/tooling-versions.test.ts` keeps the lock file at or above the fixed versions without the
 network. `make vuln` runs `govulncheck` 1.11.0 and `npm audit --audit-level=high`; with Go 1.26.12,
-`govulncheck` found nothing for Linux and macOS. Running it in CI needs a change under
-`.github/workflows`, so REL1-AC22 stays open.
+`govulncheck` found nothing for Linux and macOS.
+
+Since 2026-12-30 the `known vulnerabilities` job of `ci.yml` runs `make vuln` on pushes to `main`, on manual
+runs and on pull requests that change Go sources, `go.mod`, `go.sum`, the desktop `package.json` or lock file,
+`Makefile` or `.github/`. It has no schedule and `release.yml` does not run it.
+`internal/archtest` checks the job and the paths that select it.
 
 ### Linux packages (task 5 and, for Linux, tasks 2, 3 and 6; 2026-12-29)
 

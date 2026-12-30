@@ -97,7 +97,8 @@ make vuln
 
 It runs `govulncheck`, at the version pinned in the `Makefile`, for Linux and macOS with the Go release of
 `go.mod`, and then `npm audit --audit-level=high` on the desktop lock file. It needs the network: module
-names go to `vuln.go.dev` and the locked package list to the npm registry. `make check` does not run it.
+names go to `vuln.go.dev` and the locked package list to the npm registry. `make check` does not run it; the
+`known vulnerabilities` job of `.github/workflows/ci.yml` does.
 
 The `overrides` in `desktop/package.json` raise packages that `electron-builder` locks below a fixed version
 ([REL1](features/REL1-release-engineering.md), "Build tooling"). After an `electron-builder` upgrade, remove
@@ -141,7 +142,7 @@ refused. Nothing publishes.
 ## Cut a release
 
 1. Choose a commit on `main` whose CI passed. The workflow does not repeat `make check`. Run `make vuln`
-   on it.
+   on it: an advisory can be newer than the CI run.
 2. Update `CHANGELOG.md` before that commit, not after the tag. Check [install.md](install.md) against the
    files the release will hold: its version, file names and "What has not been tried".
 3. `git tag -a v0.1.0-alpha.1 -m "Tarmind 0.1.0-alpha.1" COMMIT && git push origin v0.1.0-alpha.1`
@@ -173,7 +174,6 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
   first alpha publishes only the `.deb`.
 - A `.dmg` built and started with the raised build tooling (REL1 spec, "Build tooling"). The advisory macOS job
   builds and checks one, but it is skipped for a draft pull request and does not turn a run red, so read its result.
-- The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
 - Developer ID signing and notarization.
 - A check of the license files in a built macOS package (REL1-AC18); the Linux packages have one
   (`desktop/e2e/package-contents.cjs`). The configuration puts `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`
