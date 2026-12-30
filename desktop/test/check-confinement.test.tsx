@@ -28,10 +28,27 @@ const panel = (view: PermissionsReady) => renderToStaticMarkup(<PermissionsPanel
 
 describe('[F3.9f-AC12] the protected test command in the permissions report', () => {
   it('words the engine’s typed answer and nothing else', () => {
-    expect(checkLines(check())).toEqual(['permissions.check.required', 'permissions.check.held', 'permissions.check.network', 'permissions.check.writes', 'permissions.check.credentials', 'permissions.check.localhostPrivate', 'permissions.note.network'])
-    expect(checkLines(check({ required: false, credentials: false, writes: true, localhost: 'unavailable' }))).toEqual(['permissions.check.policy', 'permissions.check.held', 'permissions.check.network', 'permissions.check.writesPolicy', 'diagnostic.W_CONFINEMENT_LOCALHOST', 'permissions.note.network'])
-    expect(checkLines(check({ held: false, localhost: undefined, code: 'E_CONFINEMENT_UNAVAILABLE', message: 'localhost: private' }))).toEqual(['permissions.check.required', 'permissions.check.unavailable', 'permissions.check.network', 'permissions.check.writes', 'permissions.check.credentials'])
-    expect(checkLines(check({ held: false, localhost: undefined }))[1]).toBe('permissions.check.refused')
+    expect(checkLines(check())).toEqual({
+      asked: 'permissions.check.required',
+      state: 'permissions.check.held',
+      limits: ['permissions.check.network', 'permissions.check.writes', 'permissions.check.credentials', 'permissions.check.localhostPrivate'],
+      note: 'permissions.note.network',
+    })
+    expect(checkLines(check({ required: false, credentials: false, localhost: 'unavailable' }))).toMatchObject({
+      asked: 'permissions.check.policy',
+      limits: ['permissions.check.network', 'permissions.check.writesPolicy', 'diagnostic.W_CONFINEMENT_LOCALHOST'],
+    })
+    const missing = checkLines(check({ held: false, localhost: undefined, code: 'E_CONFINEMENT_UNAVAILABLE', message: 'localhost: private' }))
+    expect(missing).toMatchObject({ state: 'permissions.check.unavailable', limits: ['permissions.check.network', 'permissions.check.writes', 'permissions.check.credentials'] })
+    expect(missing.note).toBeUndefined()
+    expect(checkLines(check({ held: false, localhost: undefined })).state).toBe('permissions.check.refused')
+    expect(checkLines(check({ held: false, localhost: undefined, code: 'W_CONFINEMENT_NOT_CHECKED' })).state).toBe('permissions.check.notChecked')
+  })
+
+  it('shows each limit as an item of a list, apart from the sentences before it', () => {
+    const html = panel(ready(check()))
+    for (const key of ['permissions.check.network', 'permissions.check.writes', 'permissions.check.credentials'] as const) expect(html).toContain(`<li>${en[key]}</li>`)
+    expect(html).toContain(`<p>${en['permissions.check.required']}</p><p>${en['permissions.check.held']}</p><ul>`)
   })
 
   it('counts a protected check as a limit, so that the graph is not said to set none', () => {
@@ -96,6 +113,8 @@ describe('[F3.9f-AC5] the check_confinement row', () => {
     expect(html).toContain(en['cap.tool.check_confinement'])
     expect(html).toContain('data-status="error"')
     expect(html).toContain(en['cap.status.error'])
+    expect(html).toContain('class="st-pill bad" data-testid="protected-checks-status"')
+    expect(engine([tool('available')])).toContain('class="st-pill ok" data-testid="protected-checks-status"')
     expect(engine([])).not.toContain('settings-protected-checks')
     expect(engine([tool('available')], true)).not.toContain('settings-protected-checks')
   })

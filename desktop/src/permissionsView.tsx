@@ -57,17 +57,21 @@ function PermissionRow({ permission: p, nodeType, mode, source }: { permission: 
   )
 }
 
-/** What the step's test command is held to. */
+/** What the step's test command is held to: who asks, where it stands, one line per limit. */
 function StepCheck({ check }: { check: CheckConfinement }) {
   const { t } = useI18n()
+  const { asked, state, limits, note } = checkLines(check)
   return (
-    <div className="perm-note" data-testid="permission-check" data-held={check.held}>
+    <div className="perm-check" data-testid="permission-check" data-held={check.held}>
       <b>{t('permissions.check.title')}</b>
-      {checkLines(check).map((key) => (
-        <span className="perm-meta" key={key}>
-          {t(key)}
-        </span>
-      ))}
+      <p>{t(asked)}</p>
+      <p>{t(state)}</p>
+      <ul>
+        {limits.map((key) => (
+          <li key={key}>{t(key)}</li>
+        ))}
+      </ul>
+      {note && <p className="perm-meta">{t(note)}</p>}
     </div>
   )
 }
