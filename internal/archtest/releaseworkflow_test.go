@@ -119,8 +119,16 @@ jobs:
     steps:
       - uses: actions/download-artifact
         with: {name: release, path: release}
-      - uses: actions/attest
+      - id: provenance
+        uses: actions/attest
         with: {subject-path: release/files/*}
+      - name: Verify the generated provenance for every release file
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: sha256:e7e7bba07b864a0693e0ad4e897729fd1d4a98375a435c89acf2c708dc8320b7
   release:
     name: create the draft
     needs: [build, attest]
@@ -163,7 +171,7 @@ func TestWriteJobsAndSmokeTestArePinned(t *testing.T) {
 }
 
 // unpin drops the commit of every action, which actionpins_test.go holds, and
-// replaces the draft script by its hash.
+// replaces the verification and draft scripts by their hashes.
 func unpin(jobs map[string]any) {
 	for _, job := range jobs {
 		fields, _ := job.(map[string]any)
@@ -173,7 +181,7 @@ func unpin(jobs map[string]any) {
 			if uses, ok := step["uses"].(string); ok {
 				step["uses"], _, _ = strings.Cut(uses, "@")
 			}
-			if step["id"] == "draft" {
+			if step["id"] == "draft" || step["id"] == "verify" {
 				step["run"] = fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(fmt.Sprint(step["run"]))))
 			}
 		}
@@ -341,12 +349,15 @@ func TestReleaseScriptsTakeNoExpressions(t *testing.T) {
 	}
 }
 
-// draftScript returns the only step of the workflow that calls `gh`.
+// draftScript allows only the pinned provenance verification to use gh outside the draft.
 func draftScript(t *testing.T) string {
 	t.Helper()
 	var scripts []string
 	for name, job := range readWorkflow(t, releaseWorkflow).Jobs {
 		for _, step := range job.Steps {
+			if name == "attest" && step.ID == "verify" {
+				continue
+			}
 			if strings.Contains(step.Run, "gh ") {
 				if name != "release" || step.ID != "draft" {
 					t.Errorf("job %s calls gh outside the draft step", name)

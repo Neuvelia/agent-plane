@@ -163,6 +163,10 @@ assembling the combined manifest. End every checksum line in both manifests with
 4. `release` creates a **draft** GitHub release with the archives, `SHA256SUMS` and the notes from
    `scripts/release/notes.tmpl`. A version with a pre-release part is marked as a pre-release.
 
+Before the draft, `attest` runs `gh attestation verify` for each archive and `SHA256SUMS` against
+the generated bundle, requiring this repository, workflow, tag ref and source commit. The downloaded
+files still need the independent check below.
+
 Any failure stops the run before a draft exists. If an upload fails, the draft is deleted. A run that is
 cancelled, times out or loses its runner during the upload can leave a partial draft: delete it (see "Undo a
 draft") before the next run, which refuses a second release for the tag. A second release for a tag is

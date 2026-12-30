@@ -5422,6 +5422,9 @@ features:
         text: "A pushed tag has produced a draft release with the archives, SHA256SUMS and a provenance attestation that gh attestation verify accepts, with the smoke test green on linux and macOS, amd64 and arm64."
         status: open
         issue: 503
+        evidence:
+          - "internal/archtest/release_attestation_test.go::TestReleaseChecksEveryAttestedFile"
+        note: "The verification script runs against a stand-in for gh in tests. A real tag, draft and downloaded files are still needed."
       - id: REL1-AC16
         text: "A shipped npm package, Go module or font without an accepted license fails a test, shown with a fixture, and THIRD_PARTY_NOTICES holds the full text of the Apache License 2.0."
         status: met
