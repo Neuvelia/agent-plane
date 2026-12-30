@@ -1048,6 +1048,9 @@ features:
         text: "Killing the process in the middle of a run does not remove the history of earlier steps."
         status: met
         evidence:
+          - "internal/store/prune_recovery_test.go::TestPruneRechecksTheLogBeforeDeletingRecoveryHistory"
+          - "internal/store/prune_recovery_test.go::TestPruneRefusesForeignNamesInAPlan"
+          - "cmd/tarmind/prune_test.go::TestRunsPrunePreservesDamagedHistoryDespiteAMatchingSnapshot"
           - "cmd/tarmind/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
           - ".github/workflows/windows-store.yml"
       - id: F3.2-AC2
