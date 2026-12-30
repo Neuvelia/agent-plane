@@ -65,6 +65,9 @@ tarmind version
 - A baseline that stops a loop before attempt 1 leaves the node `failed`, with
   failure kind `baseline_green` or `check_broken`; a golden proof that fails
   after a red baseline leaves it `golden_broken` or `check_unproven` (ADR-0067).
+- A `test_command` check that exits 126 or 127 after an attempt also leaves the
+  node `failed`, with failure kind `check_broken`, without further attempts (ADR-0042,
+  amendment 2026-12-30).
 - `queued` does not exist until a feature adds queued runs through an ADR.
 
 ### 2.2 Derived statuses (computed by readers, never written as events)

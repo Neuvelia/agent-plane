@@ -55,10 +55,14 @@ type eventRenderer struct {
 	// request to a forced kill (process_terminated), until the node's terminal
 	// line is printed.
 	forced map[string]time.Duration
+	// brokenExit holds, per node, the exit code 126 or 127 of an attempt's
+	// test_command check. An entry is never removed; the node's terminal line
+	// names it only when the node failed as check_broken.
+	brokenExit map[string]int
 }
 
 func newEventRenderer(stdout, stderr io.Writer, live bool) *eventRenderer {
-	return &eventRenderer{stdout: stdout, stderr: stderr, live: live, pending: make(map[logKey]string), forced: make(map[string]time.Duration)}
+	return &eventRenderer{stdout: stdout, stderr: stderr, live: live, pending: make(map[logKey]string), forced: make(map[string]time.Duration), brokenExit: make(map[string]int)}
 }
 
 // Live delivery is a prefix of the retained stream. Replay restores the
@@ -187,6 +191,7 @@ func (r *eventRenderer) Event(event events.Event) error {
 		}
 	case events.GateCheck:
 		p := event.Payload.(events.GateCheckPayload)
+		r.trackBrokenCheck(event, p)
 		if _, err := fmt.Fprintf(r.stderr, "%s gate %s: %s (%s)\n", event.NodeID, p.CheckID, p.Verdict, p.Reason); err != nil {
 			return err
 		}
@@ -257,6 +262,11 @@ func (r *eventRenderer) nodeFinished(node string, p events.NodeFinishedPayload) 
 			return err
 		}
 	}
+	if exit, ok := r.brokenExit[node]; ok && run.FailureKind(p.FailureKind) == run.FailureCheckBroken {
+		if _, err := fmt.Fprintf(r.stderr, "  %s: the check exited %d, so it could not run and no further attempt started; a check that runs a file the change adds must test for it first\n", p.FailureKind, exit); err != nil {
+			return err
+		}
+	}
 	for _, code := range p.DiagnosticCodes {
 		explanation, ok := baselineErrors[code]
 		if !ok {
@@ -267,6 +277,17 @@ func (r *eventRenderer) nodeFinished(node string, p events.NodeFinishedPayload) 
 		}
 	}
 	return nil
+}
+
+// trackBrokenCheck remembers an attempt's test_command check that exited 126
+// or 127. A baseline's check_broken has its reason on its own line.
+func (r *eventRenderer) trackBrokenCheck(event events.Event, p events.GateCheckPayload) {
+	if event.AttemptID == "" || p.Kind != events.CheckTestCommand || len(p.Evidence) != 1 || p.Evidence[0].ExitCode == nil {
+		return
+	}
+	if exit := *p.Evidence[0].ExitCode; events.ClassifyBaseline(exit) == events.BaselineCheckBroken {
+		r.brokenExit[event.NodeID] = exit
+	}
 }
 
 // checkEvidence prints one line per evidence item of a Check Result.
