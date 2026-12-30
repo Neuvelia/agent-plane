@@ -108,6 +108,9 @@ func requirePowerless(t *testing.T, seen view) {
 	if seen.NoNewPrivs != "1" {
 		t.Errorf("NoNewPrivs = %q", seen.NoNewPrivs)
 	}
+	if _, tried := seen.Refused["mount"]; !tried {
+		t.Error("the step did not try to mount")
+	}
 	for action, refused := range seen.Refused {
 		if !refused {
 			t.Errorf("the step could %s", action)
@@ -143,6 +146,11 @@ func TestCommandWithoutNetworkReachesNoListener(t *testing.T) {
 	requireNetworkNamespaces(t)
 	environment := listeners(t)
 	free, _ := lookWith(t, t.TempDir(), Limits{}, environment)
+	// Checked here as well as by TestControlRunLeavesNoMount, which only goes
+	// red as root: an ordinary user is refused the mount.
+	if _, tried := free.Refused["mount"]; tried {
+		t.Error("the control run tried to mount")
+	}
 	for _, name := range []string{"tcp", "abstract", "socket"} {
 		if !free.Reached[name] {
 			t.Fatalf("the control run does not reach %s: %+v", name, free)
