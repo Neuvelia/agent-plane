@@ -6,8 +6,12 @@
 lands before F3.9 it creates the shared helper with exactly the F3.9 FR13/FR14 semantics and F3.9 extends it;
 `required` is not made the default for Agent-producer loops now (decided after one release of real use,
 through a new ADR); no structured `confinement` field on `gate_check` now (waits for F3.9 `policy_evaluated`).
+The owner ticked the same answers on #205, which names this record by its first number, 0049: D1 = A (the read
+masking is accepted), D2 = A (the launcher that lands first is reused), D3 = A (a default is decided later).
+**Amendment 2026-12-30** (section below, **proposed**): how the list is made unreadable, a private localhost, and the
+execution policy as a second way in. Decision 2 and the capability wording of decision 5 change when it is accepted.
 **Feature:** F3.9f (issue #205)
-**Amends:** ADR-0029 / F3.9 v0 scope (adds read masking of a fixed credential list); ADR-0042 (an opt-in confined mode)
+**Amends:** ADR-0029 / F3.9 v0 scope (adds read masking of a fixed credential list); ADR-0042 (an opt-in confined mode); with the amendment, ADR-0094 decision 2 and ADR-0096 decisions 1 and 8 for a loop's `test_command` Gate
 
 ## Context
 
@@ -134,3 +138,81 @@ confined checks gains a suffix.
 F3.9f acceptance criteria on a Linux runner with user namespaces, and a
 recorded run on a distribution where they are restricted, showing the
 fail-closed preflight error.
+
+## Amendment 2026-12-30: one mechanism for reading, a private localhost, and the policy entry
+
+**Status of this amendment:** proposed.
+
+**Why.** F3.9b built the launcher (ADR-0094, ADR-0096), so D2 is settled: this feature extends it. Experiments on
+Linux 6.6 with Landlock version 3 showed that three parts of the decision need a change before they are built.
+
+**Change.**
+
+1. **Landlock instead of a mount namespace for the credential list (replaces part of decision 2).** The ruleset that
+   limits writes also handles reading file contents, and grants it everywhere except below the listed entries.
+   - A mount needs a capability inside the user namespace. Ubuntu 24.04 is documented to withhold capabilities
+     there, so by default the profile would be unavailable on it. Landlock needs none.
+   - A file mask ends when another program replaces the file by renaming, as many tools do when they save. In the
+     experiment the check then read the new content. With the Landlock rule it stayed refused.
+   - The result differs in one way: the check gets "permission denied" instead of an empty directory or file, and can
+     still see the names.
+   - An entry counts whether or not it exists, and a linked entry covers its target too. A check whose `cwd` contains
+     or lies below an entry is refused.
+   - Landlock has no rule that denies, so reading is granted entry by entry in each directory that leads to an entry.
+     What appears directly in such a directory after the start is not readable; a file or directory that lay there at
+     the start keeps its rule when another program renames it, also into a listed place.
+   - A rule belongs to a file, not to a path, and a file system can be mounted more than once (WSL2 with desktop support
+     shows its disk a second time). So every other path the kernel's mount table gives for an entry counts as an entry,
+     and nothing that is an entry, or on the way to one, gets a rule under another name. Where the table cannot be read
+     or does not tell the paths of an entry, the profile is unavailable. Mounts made after the start, an overlay beside
+     `HOME` whose layers the table does not name by their present path, and another file system that shows the same files
+     by itself, are not known. Refusing every overlay of that kind would refuse ordinary container hosts.
+   - A link that is an entry is followed; a link inside a listed directory is not. Following those was considered. They
+     often lead to ordinary directories, such as a project, which would become unreadable or refuse a check there, so
+     the limit is documented instead.
+2. **A private localhost.** The helper brings up the loopback of the new network namespace before it gives up its
+   capabilities; for that it is handed `CAP_NET_ADMIN` in that namespace, which a launch asks for only after a probe. Test suites commonly start a server and connect to it; without this they fail with "network is
+   unreachable". No service of the machine is reachable through it. This applies to checks only: a Shell node's own
+   command keeps ADR-0096 decision 1. Where the capability is withheld the run starts without a localhost and says so.
+3. **The execution policy as a second way in.** In enforce mode the applied `paths.write` and `network: off` of a
+   Shell producer also hold its `test_command` Gate, so such a loop is no longer `unenforceable` (ADR-0094 decision 2,
+   ADR-0096 decision 8). `confinement: required` works in every policy mode and for Agent producers. With both, both
+   hold.
+4. **Failure codes.** `required` gives `E_CONFINEMENT_UNAVAILABLE` in preflight and `E_CONFINEMENT_FAILED` at the
+   start. The policy entry keeps `policy_unenforceable` and `policy_blocked`. A machine without a private localhost
+   gives the preflight warning `W_CONFINEMENT_LOCALHOST`.
+5. **Environment.** The runner sets `TMPDIR` and, unless the check gives one, `GOCACHE`, both in the private directory.
+6. **Capability report (rewords decision 5).** The report has a closed set of statuses, so `check_confinement` is
+   `available` after a passing probe. `prevented` and `unenforceable` stay the words of the permissions report.
+7. **Additions to the list (owner, 2026-12-30).** Beside the 14 entries: the logins of the supported agents
+   (`.codex`, `.claude`, `.claude.json`, `.gemini`, `.grok`, `.copilot`, `.cursor`, `.config/cursor`,
+   `.config/opencode`, `.local/share/opencode`), browser profiles (`.mozilla`, `.config/google-chrome`,
+   `.config/chromium`, `snap/firefox/common/.mozilla`, `snap/chromium/common/chromium`) and keyrings
+   (`.local/share/keyrings`, `.password-store`). Of the same categories, added in review: the other place of Git's
+   credential store (`.config/git/credentials`) and the backup of an agent's login (`.claude.json.backup`). The F3.9f spec holds the list.
+
+**Owner answers, 2026-12-30.** A machine without a private localhost runs the check and says so. The list includes the
+additions of item 7. No build cache is kept between attempts. Services behind socket files stay reachable in the first
+version, documented. The amendment stays proposed until the change that carries it is merged.
+
+**Alternatives considered.**
+
+- *A mount namespace as decided.* The check sees an empty place, which some tools handle better. Rejected for the two
+  reasons in item 1.
+- *Both, chosen by machine.* Two behaviours of one key, and twice the tests.
+- *Refuse a machine without a private localhost.* Simpler to explain. It would refuse the profile on a default
+  Ubuntu 24.04, also for checks that need no localhost. The owner chose to run and say so.
+- *Set `XDG_CACHE_HOME` instead of `GOCACHE`.* More general, but it also hides caches that a check needs to read, such
+  as installed test browsers.
+
+**Consequences.**
+
+- One mechanism holds reading and writing, and nothing is mounted.
+- `/dev/shm` cannot be written, so locks of Python's `multiprocessing` fail, as ADR-0094 says for Shell steps.
+- A Go check compiles into an empty cache each time: 4.4 s on 32 cores and 9.4 s on 2 for a small module.
+- Services behind a socket file stay reachable, as in ADR-0096.
+- No event, graph schema version or stored data changes.
+
+**Evidence.** Measured with a prototype of the launcher outside the repository. The behaviour of Ubuntu 24.04 is taken
+from its documentation and from the skipped tests of ADR-0096, not measured; a run without the capabilities gave the
+expected result here. T2 and T6 of the F3.9f plan measure it.

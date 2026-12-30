@@ -9,6 +9,9 @@ const path = require('node:path')
 const VERSION_TIMEOUT_MS = 10_000
 const VERSION_MAX_BYTES = 4096
 
+// The make target that builds this platform's package.
+const packageTarget = (platform) => (platform === 'linux' ? '"make desktop-package-linux"' : '"make desktop-package"')
+
 function binaryName(platform) {
   return platform === 'win32' ? 'tarmind.exe' : 'tarmind'
 }
@@ -38,7 +41,7 @@ function resolvePackagedSidecar({ platform, resourcesPath }, exists) {
   return {
     path: binary,
     source: 'resources',
-    error: `the engine bundled with this app is missing at ${binary}. The package is incomplete: rebuild it with "make desktop-package" or install the app again.`,
+    error: `the engine bundled with this app is missing at ${binary}. The package is incomplete: rebuild it with ${packageTarget(platform)} or install the app again.`,
   }
 }
 
@@ -49,9 +52,9 @@ function locateSidecar({ packaged, resourcesPath, platform, repoRoot, env, exist
 }
 
 /** The error for an engine version other than the app's, or null when they are equal. */
-function versionMismatch({ binary, expected, reported }) {
+function versionMismatch({ binary, expected, reported, platform = process.platform }) {
   if (reported === expected) return null
-  return `the engine at ${binary} reports version ${reported}, but this app is version ${expected}. The app starts only the engine built with it: rebuild the package with "make desktop-package" (it stamps the engine with the app's version) or install the app again.`
+  return `the engine at ${binary} reports version ${reported}, but this app is version ${expected}. The app starts only the engine built with it: rebuild the package with ${packageTarget(platform)} (it stamps the engine with the app's version) or install the app again.`
 }
 
 /**
@@ -68,7 +71,7 @@ function checkSidecarVersion(binary, expected, deps = {}) {
       execFile(binary, ['version'], { env: {}, timeout: VERSION_TIMEOUT_MS, maxBuffer: VERSION_MAX_BYTES, windowsHide: true }, (err, stdout) => {
         if (err) return resolve(unreadable(err.message))
         const reported = String(stdout).split('\n')[0].trim()
-        resolve(reported ? versionMismatch({ binary, expected, reported }) : unreadable('empty output'))
+        resolve(reported ? versionMismatch({ binary, expected, reported, platform: deps.platform }) : unreadable('empty output'))
       })
     } catch (err) {
       resolve(unreadable(err.message))

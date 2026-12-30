@@ -543,11 +543,15 @@ function summarize(event: ApEvent): EventSummary | null {
       row.detail = str(p.verdict) || undefined
       if (p.verdict === 'red') row.kind = 'failed'
       break
-    case 'baseline_check':
-      // F1.4c: the check before attempt 1. Every classification but red stops the node.
-      row.detail = str(p.classification) || undefined
-      if (p.classification !== 'red') row.kind = 'failed'
+    case 'baseline_check': {
+      // F1.4c: the check before attempt 1. Every classification but red stops the
+      // node, and so does a golden proof that is not green.
+      const golden = readBaselineCheck(p)?.golden?.classification
+      const failedProof = golden && golden !== 'green' ? golden : undefined
+      row.detail = failedProof ?? (str(p.classification) || undefined)
+      if (p.classification !== 'red' || failedProof) row.kind = 'failed'
       break
+    }
     case 'attempt_started':
       row.detail = `attempt ${num(p.number)}/${num(p.max_attempts)}`
       if (num(p.number) > 1) row.kind = 'retried'

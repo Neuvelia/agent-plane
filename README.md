@@ -11,6 +11,9 @@ approval steps. It is not an agent framework: it starts agents that you have ins
 
 Tarmind is in development and has no release yet. It needs no account and no cloud service.
 
+**Installing a release:** [which file, the checksum check and the first start](docs/install.md). Until the
+first release is on the releases page, [build from source](#install).
+
 ## What you need
 
 - Git, to get the source. Version 2.38 or newer if you use `isolation: worktree`.
@@ -165,6 +168,24 @@ agent environment names its own environment lacks.
 `launchctl setenv` or a terminal start stay as overrides, since the app's own
 environment wins; Settings → Agents shows why a name reads not set. Limits: macOS arm64 only, no published
 downloads, no auto-update (the app makes no update request).
+
+## Build the desktop app for Linux (AppImage, .deb)
+
+No Linux package is published yet. On Linux, with Go, Node.js 24 and the repository checked
+out, build your own unsigned ones:
+
+```bash
+make desktop-package-linux ARCH=amd64   # or arm64
+sudo apt install ./desktop/release/tarmind-desktop-0.0.0-linux-amd64.deb
+```
+
+The `.AppImage` in the same folder runs without installation where unprivileged user
+namespaces are allowed. Ubuntu 24.04 restricts them, so use the `.deb` there. The arm64
+packages were built and inspected, but never started.
+
+No package switches the Chromium sandbox off, and a packaged app refuses to start when the
+environment asks for no sandbox. If you pass `--no-sandbox` yourself, you turn the sandbox off;
+do not do that. More in [docs/release.md](docs/release.md).
 
 ## Command reference
 

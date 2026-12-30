@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -115,8 +116,9 @@ func (s *batchState) intervention(id string) error {
 }
 
 // redFingerprint hashes the reason and the bounded, redacted evidence of a red
-// check; empty without one (ADR-0066 decision 3, amended). Duration and check
-// identity do not tell two failures apart.
+// check; empty without one (ADR-0066 decision 3, amended). Duration, check
+// identity and a failed removal of a private directory (F3.9f) do not tell two
+// failures apart.
 func redFingerprint(check *events.GateCheckPayload) string {
 	if check == nil {
 		return ""
@@ -124,7 +126,7 @@ func redFingerprint(check *events.GateCheckPayload) string {
 	encoded, err := json.Marshal(struct {
 		Reason   string
 		Evidence []events.GateEvidence
-	}{check.Reason, check.Evidence})
+	}{strings.TrimSuffix(check.Reason, CheckCleanupNote), check.Evidence})
 	if err != nil {
 		return "" // unreadable evidence never equals another attempt's
 	}

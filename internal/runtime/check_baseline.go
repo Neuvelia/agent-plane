@@ -32,6 +32,18 @@ type baselineOutcome struct {
 	leftover *run.RetainedWorkspace
 }
 
+// prove adds the golden proof to the recorded baseline. A proof that the event
+// cannot hold is dropped, so the observed red baseline stays in the trace.
+func (o *baselineOutcome) prove(golden *events.GoldenResult) error {
+	fact := o.fact.Clone()
+	fact.Golden = golden
+	proven, err := validBaseline(fact)
+	if err == nil {
+		o.fact = proven
+	}
+	return err
+}
+
 // baselineStop ends a node whose baseline or golden proof shows that no attempt
 // can help.
 // It has no cause: a start failure's own error would show a path or OS text.
@@ -58,6 +70,8 @@ func (e *baselineError) DiagnosticCode() string { return e.code }
 func operationalBaseline(err error) *baselineError {
 	var signal interface{ CheckSignalled() bool }
 	switch {
+	case unconfinedStart(err): // the node's code says what failed, as for an attempt
+		return &baselineError{code: CodeConfinementFailed, err: err}
 	case errors.Is(err, context.DeadlineExceeded):
 		return &baselineError{code: events.CodeBaselineTimeout, err: err}
 	case errors.As(err, &signal) && signal.CheckSignalled():

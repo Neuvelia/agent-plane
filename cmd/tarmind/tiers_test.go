@@ -235,3 +235,32 @@ func TestServeRefusalNamesANodeOnceWhenSeveralTierAdaptersFail(t *testing.T) {
 		}
 	}
 }
+
+// summary.json names the tier that accepted each node (F1.6b Observability). A
+// rebuild from the log gives the same file, and `runs list --json` keeps its shape.
+func TestCLISummaryNamesTheAcceptedTier(t *testing.T) {
+	f := newTierFixture(t, "green")
+	dir := filepath.Join(t.TempDir(), "runs")
+	code, starts, out := f.runJSON(t, f.graph(t, 3, ""), append(f.flags(), "--store-dir", dir)...)
+	if code != exitOK || len(starts) != 3 || starts[2].Tier != 2 {
+		t.Fatalf("code=%d %+v %s", code, starts, out)
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, "*", "summary.json"))
+	if err != nil || len(matches) != 1 {
+		t.Fatalf("%v %v", err, matches)
+	}
+	live, err := os.ReadFile(matches[0])
+	if err != nil || !strings.Contains(string(live), `"accepted_tiers":{"work":2}`) {
+		t.Fatalf("%v %s", err, live)
+	}
+	if err := os.Remove(matches[0]); err != nil {
+		t.Fatal(err)
+	}
+	var listOut, errout bytes.Buffer
+	if code := runCommand(context.Background(), []string{"runs", "list", "--json", "--store-dir", dir}, &listOut, &errout); code != exitOK || strings.Contains(listOut.String(), "accepted_tiers") {
+		t.Fatalf("code=%d %s %s", code, &listOut, &errout)
+	}
+	if rebuilt, err := os.ReadFile(matches[0]); err != nil || string(rebuilt) != string(live) {
+		t.Fatalf("%v rebuilt %s, live %s", err, rebuilt, live)
+	}
+}

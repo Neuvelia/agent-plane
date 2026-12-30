@@ -677,6 +677,10 @@ version uses a `sha256-v0:` prefix so a future algorithm can be distinguished.
   itself, values nest at most 200 deep (counted through aliases), and aliases add
   at most 100,000 values (plus one per input byte) and about 8 MB of text. A
   document over a limit is a parse error that names the line (ADR-0001 amendments).
+- Equal keys of one mapping are errors. A file with more than 100 pairs of them,
+  counted at every use of a mapping through an alias, is refused with one error on
+  the line of the first repeated key.
+- `%TAG` directives are refused; tags are written in full.
 - `schema_version` is required, must be a YAML integer, and schemas 0 and 1
   are supported. Any other version is rejected with the unsupported-version
   error, which is also how an older build rejects a v1 graph.
@@ -1027,8 +1031,18 @@ below. Only `verdict: {type: string}` may be declared as an output.
 | --- | --- |
 | `command` | `command: /usr/bin/diff`, canonical absolute `cwd`, `left_input` and `right_input` name required string ports containing relative file paths |
 | `json_predicate` | `input` names a required JSON object port; `field` is a nonempty list of literal object keys, `operator: eq` or `ne`, exactly one of `expected` scalar/null or `expected_json` containing a JSON scalar/null literal string |
-| `test_command` | Loop-embedded Gate only (F1.4b, ADR-0042): `command`, optional `args`, canonical absolute `cwd`, optional `env_allowlist`/`env`, required `side_effects` (`none` or `workspace_writes`, a declaration that is recorded but not enforced) and `input` naming a required string or JSON port. Exit 0 is green, any other exit red with bounded evidence; not read-only |
+| `test_command` | Loop-embedded Gate only (F1.4b, ADR-0042): `command`, optional `args`, canonical absolute `cwd`, optional `env_allowlist`/`env`, required `side_effects` (`none` or `workspace_writes`, a declaration that is recorded but not enforced) and `input` naming a required string or JSON port, optional `confinement` (`none`, the default, or `required`). Exit 0 is green, any other exit red with bounded evidence; not read-only |
 | `reported_file_scope` | `input` names a required JSON array port of `{path, provenance?}` records, `allowed_paths` is an explicit list of exact file paths or directory prefixes ending in `/` |
+
+`confinement: required` (F3.9f, ADR-0068) runs the command held to fixed limits, on every run of the check: the
+baseline, the golden proof, every attempt and a resumed run. On Linux it has no network but, where the machine allows
+it, a localhost of its own (where it does not, preflight warns with `W_CONFINEMENT_LOCALHOST`); it writes only below its `cwd` (the same place of its worktree) and a private temporary
+directory that `TMPDIR` names and that also holds `GOCACHE` unless the check gives one; and it cannot read the files
+of a fixed list of credential locations below `HOME`. Where the limits cannot be applied, preflight fails with
+`E_CONFINEMENT_UNAVAILABLE` and nothing starts; a start that cannot be confined fails the node with
+`E_CONFINEMENT_FAILED`, without a verdict or a further attempt. The Check Result reason ends with the limits in force.
+It is not a sandbox; the [feature spec](features/F3.9f-check-confinement.md) lists what it does not protect. The key
+enters the semantic hash only when present.
 
 Numeric equality is mathematical without float rounding (1 equals 1.0,
 numbers differ from strings). For decimal/exponent values or integers beyond
@@ -1165,6 +1179,8 @@ loop:
 - `attempt_started` records the 1-based `tier`, its `adapter` and, on the first
   attempt of a later tier, `escalation_reason`: `tier_exhausted` or
   `identical_evidence` (event schema 22).
+- A finished stored run's `summary.json` names in `accepted_tiers` the tier that
+  accepted the result of each succeeded tiered node (F1.6b spec, slice 4).
 
 A loop without `tiers` keeps its semantic hash, behavior and events. The order of
 the tiers is semantic. The visual editor cannot edit tiers. Its targeted loop
@@ -1236,7 +1252,8 @@ nodes:
   the temporary worktree, whose path differs in every run, so a `policy.commands` list cannot hold it and in
   `enforce` mode the proof is `policy_blocked`. With such a list, run the script through a listed interpreter:
   `command: /bin/sh`, `args: [./check.sh]`. The proof has no event
-  of its own yet; `node_finished` carries the failure kind.
+  of its own: since event schema 28 `baseline_check` holds its `golden` result, and `node_finished`
+  carries the failure kind.
 - The baseline is not an attempt and does not use `max_attempts` or a tier. The run
   records one `baseline_check` event (event schema 23) without an attempt ID:
 

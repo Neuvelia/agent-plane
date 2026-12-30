@@ -66,6 +66,10 @@ type ExecutionObservation struct {
 	// Launch holds the launcher restrictions of a Shell node run or of a loop's
 	// test_command Gate (F3.9a T6a). It is empty for every other invocation.
 	Launch LaunchRestrictions
+	// CheckRoot is, for a loop Gate with confinement: required that runs in the
+	// directory its graph names, that directory as preflight resolved it
+	// (F3.9f). Empty means the Gate's own cwd, which must then hold no link.
+	CheckRoot string
 }
 type ObservedExecutor interface {
 	ExecuteNodeObserved(context.Context, string, graph.NodeDefinition, map[string]graph.Value, ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error)
@@ -143,6 +147,11 @@ type Options struct {
 	// version (graph.Encoder). It is required: the runtime has no serialization
 	// format of its own, and the composition root supplies the YAML adapter.
 	GraphVersion graph.Encoder
+	// PreflightWarnings receives, as the last preflight step before
+	// run_started, what preflight found that does not stop the run (F3.9f
+	// requirement 4). Nil shows nothing; an error stops the run before it
+	// starts.
+	PreflightWarnings func([]graph.Diagnostic) error
 	// Clock stamps events. Required: the engine never reads the wall clock.
 	Clock trace.Clock
 	// IDs generates run, node-run and attempt identifiers. Required.
@@ -229,8 +238,10 @@ type runMachine struct {
 	views      map[string]builtView
 	// abandoned are the worktrees still on disk that belong to no node run of
 	// worktrees: of node runs given up by a resume, and of golden proofs.
-	abandoned  []run.RetainedWorkspace
-	golden     map[string]goldenProof
+	abandoned []run.RetainedWorkspace
+	golden    map[string]goldenProof
+	// checkRoots holds the resolved cwd of each confined test_command Gate.
+	checkRoots map[string]string
 	tipRef     string
 	tipCommit  string
 	definition *graph.Definition
@@ -321,7 +332,7 @@ func Run(ctx context.Context, definition *graph.Definition, inputs map[string]gr
 		return run.Result{}, err
 	}
 	defer prepared.diffs.close() // every exit path, including a panic, removes scratch
-	if err := prepared.policy.announce(options.Policy.Report); err != nil {
+	if err := prepared.announce(options); err != nil {
 		return run.Result{}, err
 	}
 	// The run deadline and a cancel handle cancel a derived run context with a
@@ -802,7 +813,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 		}
 		if hasObserved {
 			call(func() execOutcome {
-				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation)})
+				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation), CheckRoot: m.checkRootFor(id, node)})
 				return execOutcome{outputs: o, evidence: ev, err: e}
 			})
 		} else {

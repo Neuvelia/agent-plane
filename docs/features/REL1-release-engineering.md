@@ -1,6 +1,6 @@
 # REL1 - Release engineering (alpha binaries and desktop installers)
 
-**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (#503) implemented, actions pinned by commit (#501); the CLI release (fifth step, #503) implemented but not yet run by a real tag; the desktop packages (sixth step) remain
+**Status:** in progress: first step (local unsigned macOS arm64 `.dmg`, #384), the public documents (#502) and the commit and date in `version` (#503) implemented, actions pinned by commit (#501); the CLI release (fifth step, #503) implemented but not yet run by a real tag; of the desktop packages (sixth step) the Linux AppImage and `.deb` build locally, unpublished; macOS amd64 and the CI and release jobs remain
 **Priority:** P0 for the first public preview (not a roadmap F-ID; see "Roadmap placement")
 **Target phase:** between v0.3 (Local IDE) and v0.4 (Local Production Ready)
 
@@ -87,6 +87,8 @@ installer is published, and public copy must not claim Windows support.
 - **macOS signing (#503 D2 = A).** The first alpha is unsigned (ad-hoc signature only), with
   the documented Gatekeeper steps, as ADR-0030 says.
 - **Version (#503 D3 = A).** The first tag is `v0.1.0-alpha.1`, marked as a pre-release.
+- **Linux desktop formats (2026-12-30).** The first alpha publishes only the `.deb` for the Linux desktop
+  app, no AppImage (ADR-0098). The AppImage is still built and checked locally.
 - **Visibility (#501 D1 = B).** The repository stays public. Requirement 1 used to forbid
   that before the license files exist; it now restricts published artifacts only.
 
@@ -399,6 +401,17 @@ Tasks, in this order; each can be its own pull request:
 7. Desktop jobs in `release.yml`: `SHA256SUMS`, attestation and draft cover all files (AC21).
 8. README install section and the notes for AppImage and Gatekeeper (AC23), then the tag.
 
+### Instructions for users (task 8, 2026-12-30)
+
+[docs/install.md](../install.md), linked from the top of the README, says which file is for which computer
+and how to download, check, install and first start it, where data is stored, what has not been tried and
+where to report. It is written for `v0.1.0-alpha.1` before that release exists and says so. With only the
+`.deb` published for Linux it has no AppImage steps. Two tests keep it honest: its file names are the ones
+the builds give, and the example graph it has a person write (the archives hold none) runs.
+
+REL1-AC23 stays open until the files are published and the page's download, attestation and install steps
+have been tried on them.
+
 ### Build tooling (task 1, 2026-12-29)
 
 `npm audit` reported one high advisory (`tar`) and eight moderate findings (`glob`, `minimatch`, `semver`
@@ -432,6 +445,76 @@ Node.js 22.
 network. `make vuln` runs `govulncheck` 1.11.0 and `npm audit --audit-level=high`; with Go 1.26.12,
 `govulncheck` found nothing for Linux and macOS. Running it in CI needs a change under
 `.github/workflows`, so REL1-AC22 stays open.
+
+### Linux packages (task 5 and, for Linux, tasks 2, 3 and 6; 2026-12-29)
+
+`make desktop-package-linux ARCH=amd64` (or `arm64`) builds
+`desktop/release/tarmind-desktop-<version>-linux-<arch>.AppImage` and `.deb`, unsigned; nothing
+is published. It runs on Linux and cross-builds. ADR-0098 (proposed) records the sandbox
+decisions.
+
+- **Version.** With `TAG=v0.1.0-alpha.1` the app, its engine and the file names have that
+  version (the tag is checked like a CLI release's); without it they have the version of
+  `desktop/package.json`, `0.0.0`. `make desktop-package` takes it the same way. The `.deb`
+  writes a pre-release as `0.1.0~alpha.1`, so it sorts before `0.1.0`.
+- **Content.** Both formats hold Electron, `app.asar`, the sidecar in `resources/bin`, this
+  repository's three license files in `resources/` and Electron's two beside the executable.
+  The executable is `tarmind-desktop`, so it does not take the place of the CLI `tarmind`.
+  The `.deb` installs to `/opt/Tarmind`, recommends Git and carries `NOTICE` as
+  `/usr/share/doc/tarmind-desktop/copyright`. Every packaged file has mode 0644 or 0755,
+  whatever the umask of the checkout was.
+- **Sandbox.** No package passes a switch that weakens the Chromium sandbox, and a packaged
+  app (every platform) refuses to start when the environment asks for no sandbox: main shows
+  an error and exits with code 1 before any window or engine. A person who passes
+  `--no-sandbox` turns the sandbox off; the app blocks neither that switch nor
+  `--remote-debugging-port`. Where the system does not allow the sandbox, the app stops. On Ubuntu 24.04 the installed `.deb`
+  has an AppArmor profile for it; the AppImage does not start there, and the answer is the
+  `.deb`.
+- **Maintainer scripts** (they run as root): electron-builder's own, read on 2026-12-29 and
+  pinned by hash. `postinst` links `/usr/bin/tarmind-desktop` (update-alternatives), makes
+  `chrome-sandbox` setuid root only when root cannot create a user namespace (else mode
+  0755), refreshes the desktop and MIME databases and, with AppArmor, installs and loads
+  `/etc/apparmor.d/tarmind-desktop` (unconfined plus `userns`). `postrm` removes the link and
+  the profile. If loading the profile fails, `postinst` ends with that status and `dpkg`
+  reports a failed installation.
+- **Checks of a built package.** `node e2e/package-contents.cjs FILE...` (in `desktop/`)
+  lists the content and refuses a missing or changed license file, a binary of another
+  architecture, a file or directory that is setuid, setgid or writable by group or everyone,
+  a file, directory or link that the check does not name, in a `.deb` an entry that does not
+  belong to root, another AppArmor profile, another launcher or maintainer script, a sandbox
+  switch and another version. A new file of an Electron upgrade has to be named first. `xvfb-run -a node e2e/package-smoke.cjs FILE` starts
+  the app from the unpacked package and checks the engine (the bundled one, one listener on
+  loopback, the app's version), that `TARMIND_BIN` is ignored, the renderer's seccomp filter
+  and that quitting leaves no process. It then starts the app with an environment that asks for
+  no sandbox and checks that no window, renderer or engine appears. `sh e2e/without-userns.sh APP` checks that the app
+  stops where no user namespace can be created. `python3 -I e2e/netcapture.py -- COMMAND`
+  runs the command in a network namespace with a dummy default route and fails on any
+  packet to anything but loopback.
+
+**What a build downloads.** Nothing else is fetched; `ELECTRON_MIRROR` and
+`ELECTRON_BUILDER_BINARIES_MIRROR` change where from, and are not set by the make target.
+
+| Download | From | Checked against |
+| --- | --- | --- |
+| npm packages of `desktop/package-lock.json` (`npm ci --ignore-scripts`) | npm registry | the lock file's `sha512` |
+| Go modules of `go.mod` | the Go module proxy | `go.sum` |
+| `electron-v45.8.2-linux-{x64,arm64}.zip` | GitHub releases of `electron/electron` | the release's `SHASUMS256.txt` (`@electron/get`) |
+| `appimage-tools-runtime-20251108.tar.gz` (`appimage@1.0.3`) | GitHub releases of `electron-userland/electron-builder-binaries` | SHA-256 in `electron-builder`'s source |
+| `fpm-1.17.0-ruby-3.4.3-linux-{amd64,arm64v8}.7z` (`fpm@2.1.4`, for the build host) | the same | the same |
+| `7zip-linux-{x64,arm64}.tar.gz` (`7zip@1.0.0`, for the build host) | the same | the same |
+
+The `.tar.gz` of the AppImage toolset holds four links `linux/<arch>/lib/libopenjp2.so` to a
+link, which the unpacking of `electron-builder` leaves out with a warning it does not show
+(`node-tar` 8.1.12, and 7.5.24 too). The build does not use them; the other entries of the
+three toolsets unpack as listed.
+
+**AppImage and publishing.** An AppImage is not published until the license notice of its
+runtime exists (ADR-0098). The first alpha publishes only the `.deb` (owner, 2026-12-30).
+
+**Not done.** The arm64 packages were built and inspected, but never started. No package has run on another distribution than Ubuntu 24.04 under
+WSL2 (which does not restrict user namespaces) or on a real desktop session; the `.deb` has
+not been installed, so its scripts have not run. The CI and release jobs need a change under
+`.github/workflows`. The AppImage runtime has no license notice yet (ADR-0098).
 
 ## Left for later
 

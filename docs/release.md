@@ -5,7 +5,9 @@ There is no release yet: no tag and nothing to download. The requirements are in
 workflow works, and what is missing.
 
 The first release is `v0.1.0-alpha.1`, a pre-release, unsigned, and with the desktop packages for macOS and
-Linux (owner, #503). They do not exist yet, so do not publish a draft that has only the CLI.
+Linux (owner, #503). Of the Linux desktop packages the first alpha publishes only the `.deb`, no AppImage
+(owner, 2026-12-30). The desktop packages are not in the release workflow yet, so do not publish a draft that
+has only the CLI. Users are told how to install in [install.md](install.md).
 
 ## What can be done today
 
@@ -48,6 +50,35 @@ make desktop-package     # desktop/release/Tarmind-<version>-arm64.dmg
 
 The version is the `version` field of `desktop/package.json`. The advisory CI job
 `desktop package (macos-arm64)` builds and checks the same package and uploads nothing.
+
+On Linux, build the unsigned desktop packages (AppImage and `.deb`), for the machine's
+architecture or the other one:
+
+```bash
+make desktop-package-linux ARCH=amd64    # or arm64; TAG=v0.1.0-alpha.1 sets the version
+cd desktop
+node e2e/package-contents.cjs release/*.deb release/*.AppImage
+xvfb-run -a node e2e/package-smoke.cjs release/tarmind-desktop-0.0.0-linux-amd64.deb
+```
+
+The first build downloads Electron and electron-builder's packaging tools from GitHub; the
+list and how each is checked are in
+[REL1](features/REL1-release-engineering.md), "Linux packages". The checks need `dpkg-deb`,
+`unsquashfs` and `xvfb-run`. The packages are in `desktop/release/`; nothing is uploaded.
+The amd64 packages pass these checks locally. The arm64 packages were built and inspected, but
+never started.
+
+The AppImage needs `fusermount` to mount itself (or `--appimage-extract-and-run`). On a system
+that restricts unprivileged user namespaces, such as Ubuntu 24.04, the AppImage stops at
+start because it cannot make its sandbox: use the `.deb`, which installs an AppArmor profile
+for the app. Do not turn the sandbox or the restriction off.
+
+No package switches the sandbox off, and a packaged app (on Linux and on macOS) refuses to
+start when the environment asks for no sandbox. A person who passes `--no-sandbox` turns it
+off.
+
+An AppImage is not published until the license notice of its runtime exists (ADR-0098). The first
+alpha publishes only the `.deb` (owner, 2026-12-30).
 
 After a change of dependencies, regenerate the third-party notices and commit the file:
 
@@ -111,12 +142,14 @@ refused. Nothing publishes.
 
 1. Choose a commit on `main` whose CI passed. The workflow does not repeat `make check`. Run `make vuln`
    on it.
-2. Update `CHANGELOG.md` before that commit, not after the tag.
+2. Update `CHANGELOG.md` before that commit, not after the tag. Check [install.md](install.md) against the
+   files the release will hold: its version, file names and "What has not been tried".
 3. `git tag -a v0.1.0-alpha.1 -m "Tarmind 0.1.0-alpha.1" COMMIT && git push origin v0.1.0-alpha.1`
 4. Wait for the workflow, open the draft, and download the files from it. Run `sha256sum -c SHA256SUMS` and
    `gh attestation verify FILE --repo Neuvelia/agent-plane
    --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml`, and compare with a local `make release-archives` of that commit.
-5. Edit the notes if needed and publish by hand.
+5. Edit the notes if needed and publish by hand. Then change the "nothing is published" sentences of
+   `install.md`, the README, `SECURITY.md` and `CHANGELOG.md`, and try the download links of `install.md`.
 
 For a trial of the workflow use a version you will not publish, such as `v0.0.1-rc.1`. The draft and the tag can be
 deleted afterwards. The attestation goes to a public transparency log and stays there.
@@ -134,18 +167,21 @@ Do this only before publishing. After that, never move or reuse a tag: fix the p
 ## What is missing
 
 - A first run of the release workflow (REL1-AC15).
-- Desktop packages in the release: macOS arm64 and amd64 `.dmg`, Linux `AppImage` and `.deb`, with their smoke
-  tests (REL1-AC17 to AC21).
+- Desktop packages in the release: macOS arm64 and amd64 `.dmg`, and the CI and release jobs for the Linux
+  `AppImage` and `.deb`, which build and pass their checks locally on amd64 (REL1-AC17 to AC21).
+- A license notice for the AppImage runtime. An AppImage is not published until it exists (ADR-0098); the
+  first alpha publishes only the `.deb`.
 - A `.dmg` built and started with the raised build tooling (REL1 spec, "Build tooling"). The advisory macOS job
   builds and checks one, but it is skipped for a draft pull request and does not turn a run red, so read its result.
 - The Go vulnerability check in CI (REL1-AC22). Until then run `make vuln` before a release.
 - Developer ID signing and notarization.
-- A check of the license files in a built desktop package (REL1-AC18). The configuration puts `LICENSE`, `NOTICE`
-  and `THIRD_PARTY_NOTICES` (with the font licenses) into the app's resources. `electron-builder` keeps
-  Electron's `LICENSE.electron.txt` and `LICENSES.chromium.html` there on macOS and beside the executable on
-  Linux; no built package was inspected.
-- A packet capture or proxy log in the release smoke test (requirement 8).
-- Download and checksum instructions in the README.
+- A check of the license files in a built macOS package (REL1-AC18); the Linux packages have one
+  (`desktop/e2e/package-contents.cjs`). The configuration puts `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`
+  (with the font licenses) into the app's resources, and `electron-builder` keeps Electron's
+  `LICENSE.electron.txt` and `LICENSES.chromium.html` there on macOS and beside the executable on Linux.
+- A packet capture in a CI or release run (REL1-AC20). `desktop/e2e/netcapture.py` was run locally on Linux.
+- A check of [install.md](install.md) against published files (REL1-AC23): its download links, attestation
+  command, `.deb` installation and macOS approval steps have not been tried on a release.
 - A Contributor License Agreement with its check, and `docs/provider-terms.md`.
 
 Publishing a release stays a manual step of a maintainer.

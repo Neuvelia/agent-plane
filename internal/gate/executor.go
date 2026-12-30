@@ -32,6 +32,9 @@ type Executor struct {
 	// Launcher holds a test_command to the run's launcher rules (F3.9a). Without
 	// it a command under enforced or recorded rules is not started.
 	Launcher Launcher
+	// Confiner holds a test_command with confinement: required to its profile
+	// (F3.9f). Without it such a command is not started.
+	Confiner Confiner
 	// Recorder gives the owned-process record of the check command of the node
 	// nodeID (ADR-0083); nil records nothing.
 	Recorder func(nodeID string) proctree.Recorder

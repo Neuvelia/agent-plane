@@ -31,6 +31,38 @@ describe('baseline_check in the run view (F1.4c)', () => {
   })
 })
 
+describe('the golden proof in baseline_check (F1.4c, schema 28)', () => {
+  const unproven = { classification: 'check_unproven', exit_code: 3, reason: 'the golden patch does not turn the check green: check exited 3' }
+  const withGolden = (golden: unknown) => reduceAll(withBaseline(fixIssueFailed, { classification: 'red', exit_code: 1, golden }))
+
+  it('[F1.4c-AC4] shows a proof that stopped the step, in the log and the inspector', () => {
+    const run = withGolden(unproven)
+    expect(run.nodes.implement!.baseline!.golden).toEqual({ classification: 'check_unproven', exitCode: 3, reason: unproven.reason })
+    expect(run.tail.find((row) => row.type === 'baseline_check')).toMatchObject({ detail: 'check_unproven', kind: 'failed' })
+    const html = stepMarkup(run, fixIssueGraph, 'implement').match(section)![0]
+    for (const text of ['failed before any change', 'did not pass with the golden patch', 'Exit code 3', unproven.reason]) expect(html).toContain(text)
+  })
+
+  it('keeps a proven check a red baseline that is no failure', () => {
+    const run = withGolden({ classification: 'green', exit_code: 0 })
+    const row = run.tail.find((r) => r.type === 'baseline_check')!
+    expect(row.detail).toBe('red')
+    expect(row.kind).toBeUndefined()
+    expect(stepMarkup(run, fixIssueGraph, 'implement')).toContain('With the golden patch the check passed')
+  })
+
+  it('says why a patch could not be used, with no exit code of its own', () => {
+    const run = withGolden({ classification: 'golden_broken', reason: 'golden patch: git could not apply it' })
+    expect(run.nodes.implement!.baseline!.golden).toEqual({ classification: 'golden_broken', reason: 'golden patch: git could not apply it' })
+  })
+
+  it('drops a golden result outside the closed set, as a log of schema 27 has none', () => {
+    for (const golden of [undefined, null, 'green', { classification: 'proven' }]) {
+      expect(readBaselineCheck({ classification: 'red', golden })).toEqual({ classification: 'red' })
+    }
+  })
+})
+
 describe('baseline_check in the run inspector (F1.4c)', () => {
   it('shows classification, exit code and reason', () => {
     const broken = reduceAll(fixIssueBaselineBroken)

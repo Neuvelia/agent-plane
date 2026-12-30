@@ -51,7 +51,9 @@ a plain build. The package configuration is `electron-builder.cjs`
 (`electron-builder` is a pinned development-only dependency, ADR-0030;
 `test/package-config.test.ts`). It also sets Electron fuses: the packaged binary
 is not a Node interpreter, takes no `NODE_OPTIONS` or `--inspect` switch and loads
-code from `app.asar` only (ADR-0030).
+code from `app.asar` only (ADR-0030). A packaged app also refuses to start when the
+environment asks for no sandbox (`electron/sandboxRefusal.cjs`, ADR-0098,
+`test/sandbox-refusal.test.ts`); a checkout is not affected.
 
 Platforms:
 
