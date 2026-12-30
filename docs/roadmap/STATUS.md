@@ -238,17 +238,9 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.6b-AC5 | A secret in the scope files with a remote endpoint stops the node before the request; the value does not reach events. |  |  |
 | F1.6b-AC6 | Usage from the provider is recorded per attempt; missing usage is not recorded as zero. |  |  |
 | F1.6b-AC7 | A URL with credentials, the API key, the prompt and file contents do not appear in events or summary.json. |  |  |
-| F3.9f-AC1 | With confinement: required the check cannot connect to the test's loopback listener; with none it can. |  |  |
-| F3.9f-AC2 | A write outside cwd fails and the file does not exist; writes to cwd and TMPDIR work, and TMPDIR is gone after the check. |  |  |
-| F3.9f-AC3 | Files on the credential list (for example HOME/.ssh, HOME/.netrc), the target of a linked entry and a file replaced during the check are unreadable to the check and stay unchanged outside it. |  |  |
-| F3.9f-AC4 | A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts. |  |  |
 | F3.9f-AC5 | The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason. |  |  |
-| F3.9f-AC6 | Graphs without confinement keep F1.4b behaviour, events and the semantic hash, and start no probe. |  |  |
 | F3.9f-AC7 | In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held. |  |  |
 | F3.9f-AC8 | A start that cannot be confined never runs the command: E_CONFINEMENT_FAILED without a verdict or retry for required, policy_blocked for the policy. |  |  |
-| F3.9f-AC9 | A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable. |  |  |
-| F3.9f-AC10 | The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree. |  |  |
-| F3.9f-AC11 | A confined check that times out or is cancelled leaves no process and no private directory. |  |  |
 | F3.9f-AC12 | graph permissions, its API route and the run preflight agree on whether the check can be confined, and the desktop shows the engine's answer. |  |  |
 | F2.14a-AC9 | Manual macOS check by the owner, with the app started from the Dock or Finder: the key only in ~/.zshrc reads set and a Claude Code run succeeds; with launchctl setenv to another value as well, the launchctl value is the one the agent receives; with a ~/.zshrc that hangs or exits non-zero, the name reads not set with the reason and the app still starts. | #385 |  |
 | REL1-AC15 | A pushed tag has produced a draft release with the archives, SHA256SUMS and a provenance attestation that gh attestation verify accepts, with the smoke test green on linux and macOS, amd64 and arm64. | #503 |  |

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/runtime"
 	"io"
 	"strings"
 	"time"
@@ -235,9 +236,10 @@ func (r *eventRenderer) Event(event events.Event) error {
 
 // baselineErrors explains the codes of a baseline that has no baseline_check.
 var baselineErrors = map[string]string{
-	events.CodeBaselineTimeout: "the check before attempt 1 exceeded its time limit",
-	events.CodeBaselineSignal:  "the check before attempt 1 was ended by a signal",
-	events.CodeBaselineError:   "the check before attempt 1 gave no usable result",
+	events.CodeBaselineTimeout:    "the check before attempt 1 exceeded its time limit",
+	events.CodeBaselineSignal:     "the check before attempt 1 was ended by a signal",
+	events.CodeBaselineError:      "the check before attempt 1 gave no usable result",
+	runtime.CodeConfinementFailed: "the check could not be held to confinement: required, so it gave no result",
 }
 
 // goldenFailures explains the failure kinds of a golden proof.

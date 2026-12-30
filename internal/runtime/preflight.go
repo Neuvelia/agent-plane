@@ -27,8 +27,10 @@ type runPreparation struct {
 	policy    policyPreparation
 	isolation isolationPlan
 	golden    map[string]goldenProof
-	diffs     *diffRecorder
-	limit     int
+	// checks is what preflight established for the confined test_command Gates.
+	checks checkConfinements
+	diffs  *diffRecorder
+	limit  int
 	// runCtx is the run context and cancelRun cancels it with a typed cause
 	// (runContext); both are set by Run before the run is initialized.
 	runCtx    context.Context
@@ -153,7 +155,8 @@ func checkRequest(ctx context.Context, request preflightRequest) error {
 }
 
 // checkNodes validates what the nodes of the graph ask of the run: unit scopes,
-// loops, isolation, golden proofs and human decisions, in that order.
+// loops, isolation, golden proofs, confined checks and human decisions, in that
+// order.
 func (p *runPreparation) checkNodes(ctx context.Context, request preflightRequest) error {
 	definition, options := request.definition, request.options
 	var err error
@@ -170,6 +173,10 @@ func (p *runPreparation) checkNodes(ctx context.Context, request preflightReques
 		return err
 	}
 	p.golden, err = preflightGolden(ctx, running, options, p.isolation)
+	if err != nil {
+		return err
+	}
+	p.checks, err = preflightCheckConfinement(ctx, running, request.executor)
 	if err != nil {
 		return err
 	}
@@ -297,6 +304,7 @@ func (machine *runMachine) configure(definition *graph.Definition, options Optio
 	machine.redaction = prepared.redactionTemplate
 	machine.scanner = options.WorkspaceScanner
 	machine.golden = prepared.golden
+	machine.checkRoots = prepared.checks.roots
 }
 
 // enroll registers the units, identifies the workspaces and derives the node

@@ -179,7 +179,8 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
    ADR-0096 decision 8). `confinement: required` works in every policy mode and for Agent producers. With both, both
    hold.
 4. **Failure codes.** `required` gives `E_CONFINEMENT_UNAVAILABLE` in preflight and `E_CONFINEMENT_FAILED` at the
-   start. The policy entry keeps `policy_unenforceable` and `policy_blocked`.
+   start. The policy entry keeps `policy_unenforceable` and `policy_blocked`. A machine without a private localhost
+   gives the preflight warning `W_CONFINEMENT_LOCALHOST`.
 5. **Environment.** The runner sets `TMPDIR` and, unless the check gives one, `GOCACHE`, both in the private directory.
 6. **Capability report (rewords decision 5).** The report has a closed set of statuses, so `check_confinement` is
    `available` after a passing probe. `prevented` and `unenforceable` stay the words of the permissions report.
