@@ -2,6 +2,8 @@ package yamlgraph
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 
@@ -35,18 +37,42 @@ func checkTimeouts(data []byte) error {
 		return nil
 	}
 	for i := 0; i+1 < len(nodes.Content); i += 2 {
-		id := nodes.Content[i].Value
-		// An id outside the grammar may be a pasted secret and is not echoed
-		// (F3.8 criterion 18); the path is then the nodes collection.
-		path := "nodes"
-		if graph.ValidIdentifier(id) {
-			path = "nodes." + id + ".timeout_seconds"
+		key := nodes.Content[i]
+		if key.ShortTag() == "!!merge" {
+			return checkMergedTimeouts(nodes, data)
 		}
-		if err := checkTimeoutScalar(field(nodes.Content[i+1], "timeout_seconds"), path); err != nil {
+		if err := checkNodeTimeout(key.Value, nodes.Content[i+1]); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Let the decoder apply merge precedence to the node IDs while preserving
+// each effective node's raw scalar tags. Decoding straight to *int would
+// silently discard null or truncate a fractional timeout.
+func checkMergedTimeouts(nodes *yaml.Node, data []byte) error {
+	var effective map[string]yaml.Node
+	if err := nodes.Decode(&effective); err != nil {
+		return fmt.Errorf("parse graph definition: %w", explainDecodeError(data, err))
+	}
+	for _, id := range slices.Sorted(maps.Keys(effective)) {
+		node := effective[id]
+		if err := checkNodeTimeout(id, &node); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkNodeTimeout(id string, node *yaml.Node) error {
+	// An id outside the grammar may be a pasted secret and is not echoed
+	// (F3.8 criterion 18); the path is then the nodes collection.
+	path := "nodes"
+	if graph.ValidIdentifier(id) {
+		path = "nodes." + id + ".timeout_seconds"
+	}
+	return checkTimeoutScalar(field(node, "timeout_seconds"), path)
 }
 
 func checkTimeoutScalar(value *yaml.Node, path string) error {

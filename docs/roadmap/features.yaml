@@ -1293,6 +1293,7 @@ features:
         status: met
         evidence:
           - "internal/runtime/timeout_test.go::TestNodeDeadlineFailsOnlyThatNodeWithTimeoutReason"
+          - "internal/adapter/yamlgraph/limits_test.go::TestMergedNodeTimeoutMustBeAnInteger"
           - "internal/runtime/timeout_test.go::TestRunDeadlineCancelsWithRunTimeoutReason"
           - "internal/runtime/timeout_test.go::TestAbandonedExecutorUnderRunTimeoutIsCancelledAndRecordedAsAbandoned"
           - "internal/runtime/cancel_abandon_test.go::TestAbandonedExecutorUnderTypedRunCancelIsCancelledAndRecordedAsAbandoned"
