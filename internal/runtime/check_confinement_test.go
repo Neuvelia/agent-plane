@@ -26,16 +26,19 @@ type confining struct {
 	missing   error
 	localhost bool
 	root      string // the resolved directory it answers with
-	startErr  error  // every start of a check fails with it
+	startErr  error  // a start of a check fails with it
+	failFrom  int    // the first start that does, counted from 1; zero is every
 	asked     []string
+	asks      []runtime.CheckAsk
 	roots     []string // of each start
+	limits    []gate.Limits
 }
 
-func (c *confining) PreflightCheckConfinement(_ context.Context, cwd string) (runtime.CheckConfinement, error) {
-	c.asked = append(c.asked, cwd)
+func (c *confining) PreflightCheckConfinement(_ context.Context, ask runtime.CheckAsk) (runtime.CheckConfinement, error) {
+	c.asked, c.asks = append(c.asked, ask.Cwd), append(c.asks, ask)
 	root := c.root
 	if root == "" {
-		root = cwd
+		root = ask.Cwd
 	}
 	return runtime.CheckConfinement{Root: root, Localhost: c.localhost}, c.missing
 }
@@ -47,8 +50,11 @@ func (c *confining) ExecuteNodeObserved(ctx context.Context, id string, n graph.
 	return c.composition.ExecuteNodeObserved(ctx, id, n, in, o)
 }
 
-func (c *confining) Confine(_ context.Context, _ *exec.Cmd, root string) (gate.ConfinedStart, error) {
-	c.roots = append(c.roots, root)
+func (c *confining) Confine(_ context.Context, _ *exec.Cmd, limits gate.Limits) (gate.ConfinedStart, error) {
+	c.roots, c.limits = append(c.roots, limits.Cwd), append(c.limits, limits)
+	if len(c.limits) < c.failFrom {
+		return unrestricted{}, nil
+	}
 	return unrestricted{}, c.startErr
 }
 
@@ -257,7 +263,7 @@ type cancelling struct {
 	cancel context.CancelFunc
 }
 
-func (c cancelling) PreflightCheckConfinement(context.Context, string) (runtime.CheckConfinement, error) {
+func (c cancelling) PreflightCheckConfinement(context.Context, runtime.CheckAsk) (runtime.CheckConfinement, error) {
 	c.cancel()
 	return runtime.CheckConfinement{}, errors.New("the probe was ended")
 }

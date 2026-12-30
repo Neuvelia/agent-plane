@@ -109,8 +109,10 @@ func permissionsPreview(server graph.PolicyMode, checks gitChecks) api.Permissio
 // (F3.9a T7; owner decision 2026-12-22 on PR #401). ShellWriteConfinement and
 // ShellNetworkIsolation are set because nodeExecutor gives the Shell launcher
 // the helper that main answers (F3.9b T8, ADR-0094; T9, ADR-0096).
+// ShellCheckConfinement is set because nodeExecutor gives a test_command Gate
+// checkConfiner (F3.9f).
 func builtMechanisms() permissions.Mechanisms {
-	return permissions.Mechanisms{ShellLauncherChecks: true, AgentWorktreeIntegrationChecks: true, ShellWriteConfinement: true, ShellNetworkIsolation: true}
+	return permissions.Mechanisms{ShellLauncherChecks: true, AgentWorktreeIntegrationChecks: true, ShellWriteConfinement: true, ShellNetworkIsolation: true, ShellCheckConfinement: true}
 }
 
 // policyModeFlag registers --policy-mode (F3.9 requirement 4): the runner's

@@ -95,22 +95,6 @@ func TestNetworkNamespaceBlocksLoopbackConnect(t *testing.T) {
 	}
 }
 
-// A check that runs a command of the graph would keep the network, so such a
-// step is refused before anything runs.
-//
-// roadmap: F3.9-AC15
-func TestEnforceRefusesNetworkOffBesideATestCommandCheck(t *testing.T) {
-	marker := filepath.Join(t.TempDir(), "checked")
-	text := strings.Replace(launchGateGraphText(t.TempDir(), marker, false), "{commands: [/bin/echo]}", "{network: off}", 1)
-	code, _, stderr := invoke(t, context.Background(), "run", writeGraph(t, text), "--policy-mode", "enforce", "--input", "task=x")
-	if code != exitGraph || !strings.Contains(stderr, "policy_unenforceable") {
-		t.Fatalf("exit = %d: %s", code, stderr)
-	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Error("the check ran")
-	}
-}
-
 // A loop producer in its own worktree runs without network like any other
 // Shell step, in each attempt.
 func TestLoopStepInAWorktreeRunsWithoutNetwork(t *testing.T) {

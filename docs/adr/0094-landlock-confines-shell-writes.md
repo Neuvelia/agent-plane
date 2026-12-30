@@ -25,7 +25,8 @@ Requirement 13 left open what "held" means for a pattern that names one file, fo
      the file would not let the node create or replace it. This replaces "enforced at its parent directory" in
      requirement 13;
    - the node has `isolation: worktree`: its patterns start at a worktree that exists only once the node runs;
-   - its loop has a `test_command` Gate, whose process nothing confines yet (F3.9f);
+   - its loop has a `test_command` Gate, whose process nothing confines yet (F3.9f). Changed by F3.9f T4: the Gate is
+     held to the same directories, so this no longer refuses the node (ADR-0068, amendment 2026-12-30, item 3);
    - a pattern names a directory and a file has that name (`build/**` where `build` is a file);
    - a pattern goes through a symbolic link, also one that stays inside the `cwd`: the launcher follows none;
    - the kernel has no Landlock, or one older than version 3 (Linux 6.2), which cannot refuse to truncate a file.

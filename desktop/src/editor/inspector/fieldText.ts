@@ -76,7 +76,7 @@ const en: Record<string, FieldText> = {
   'gate.config.test_command.env_name': { label: 'Variable name', help: 'An environment variable name: no "=" and not TARMIND_ATTEMPT.' },
   'gate.config.test_command.env': { label: 'Variables', help: 'Explicit environment variables for the command.' },
   'gate.config.test_command.side_effects': { label: 'Side effects', help: 'Your declaration, recorded in the check result and not enforced: none, or workspace_writes.' },
-  'gate.config.test_command.confinement': { label: 'Confinement', help: 'required runs the command without the network, writing only below its working directory and a temporary directory, and unable to read a fixed list of credential files; where that cannot be done, the run does not start. It needs Linux and is not a sandbox. none or unset confines nothing.' },
+  'gate.config.test_command.confinement': { label: 'Confinement', help: 'required runs the command without the network, writing only below its working directory and a temporary directory, and unable to read a fixed list of credential files; where that cannot be done, the run does not start. It needs Linux and is not a sandbox. none or unset adds no limit of its own; an enforced policy of a Shell step also holds its check.' },
   'gate.config.test_command.input': { label: 'Input', help: 'A required string or JSON input that orders the check after the candidate.' },
   'human.config.prompt': { label: 'Prompt', help: 'What the person is asked (at most 1024 bytes).' },
   'human.config.context_inputs': { label: 'Context inputs', help: 'Declared string inputs shown to the person with the prompt (at most 8).' },

@@ -879,7 +879,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.12-graph-templates.md
     depends_on: ["F2.1", "F2.4"]
@@ -898,7 +898,11 @@ features:
           - "desktop/test/templates.test.tsx::F2.12-AC2"
       - id: F2.12-AC3
         text: "The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows)."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/templates_test.go::TestWindowsTemplatesRunUnedited"
+          - ".github/workflows/windows-templates.yml"
+        note: "Both unchanged graphs passed on windows-latest at 5db45a83 (Actions run 52764195198, 2026-12-30)."
       - id: F2.12-AC4
         text: "Built-in graphs with an agent name no product; the adapter is a value to fill in."
         status: met
@@ -937,12 +941,15 @@ features:
         status: met
         evidence:
           - "internal/runtime/isolation_git_test.go::TestIsolationParallelSameFileHasNoRace"
+          - "internal/worktree/manager_test.go::TestCreateMakesDetachedLinkedWorktreeAtBase"
       - id: F3.1-AC2
         text: "An attempt that was not accepted does not reach the main workspace."
         status: met
         evidence:
+          - "internal/runtime/isolation_git_test.go::TestIsolationRealConflictKeepsTipAndRetainsTheWorktree"
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
           - "internal/runtime/isolation_replaced_test.go::TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory"
+          - "internal/worktree/integrate_test.go::TestIntegrateRejectsBadInput"
       - id: F3.1-AC3
         text: "`runs worktrees` lists the worktrees and refs of runs with a state and a reason, and changes nothing unless `--remove` is given."
         status: met
@@ -1001,7 +1008,7 @@ features:
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings)."
+      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
@@ -1777,7 +1784,6 @@ features:
         status: open
         evidence:
           - "cmd/tarmind/policy_netns_linux_test.go::TestNetworkNamespaceBlocksLoopbackConnect"
-          - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceRefusesNetworkOffBesideATestCommandCheck"
           - "cmd/tarmind/policy_netns_linux_test.go::TestEnforceWithoutNamespacesFailsPreflight"
           - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkReachesNoListener"
           - "internal/adapter/confine/namespaces_linux_test.go::TestCommandWithoutNetworkKeepsItsIdentityAndHasNoPower"
@@ -2465,12 +2471,26 @@ features:
         status: met
         evidence:
           - "internal/gate/fields_test.go::TestConfigFieldsEqualTheExecutorForEveryKind"
+      - id: F1.4b-AC10
+        text: "A test_command check that exits 126 or 127 after an attempt ends the node as check_broken with no further attempt or tier and nothing integrated; exit 1 stays red and correctable."
+        status: met
+        evidence:
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunEndsTheAgentLoopAtOnce"
+          - "internal/runtime/check_broken_test.go::TestCheckThatBreaksOnALaterAttemptEndsTheLoopThere"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunWinsOverAnExhaustedBudget"
+          - "internal/runtime/check_broken_test.go::TestExitOneStaysRedAndCorrectable"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunEndsTheShellLoopAtOnce"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunDoesNotEscalateTheTier"
+          - "internal/runtime/check_broken_test.go::TestIsolatedCheckThatCannotRunIntegratesOnlyTheSibling"
+          - "cmd/tarmind/test_gate_loop_test.go::TestTestCommandExit127InTheLoopIsCheckBroken"
+          - "desktop/test/baseline-check.test.tsx::[F1.4b-AC10] says the check could not run instead of an exhausted budget"
+          - "desktop/test/baseline-check.test.tsx::[F1.4b-AC10] shows the feedback as not sent"
     out_of_scope:
       - "Sandbox, parsing of test results, a standalone test_command Gate."
-    decisions: ["ADR-0037", "ADR-0042", "ADR-0044"]
+    decisions: ["ADR-0037", "ADR-0042", "ADR-0044", "ADR-0067"]
     divergences: []
     tasks: [183]
-    note: "ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044)."
+    note: "ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044). AC10: exit 126 or 127 in the loop is check_broken (owner decision 2026-12-21 in F1.4c, ADR-0042 amendment 2026-12-30), no schema change."
   - id: F1.2b
     name: "Adapter Claude Code"
     kind: derived
@@ -3921,8 +3941,12 @@ features:
       - id: F3.4a-AC9
         text: "F3.4 timeout criteria of layer P pass on Windows."
         status: open
-        evidence: []
-        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM cannot be sent to a process on Windows (Go raises it only on console close, logoff and shutdown), so the layer is not complete."
+        evidence:
+          - "internal/shell/executor_windows_test.go::TestExecuteDeadlineKillsGrandchildOnWindows"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
+          - "cmd/tarmind/exitcode_test.go::TestBuiltBinaryRunTimeoutExits124WithReason"
+          - ".github/workflows/windows-timeouts.yml"
+        note: "The Windows process timeouts workflow checks Shell and fake Codex descendant cleanup, Job Object termination, leak reporting, in-process Gate cancellation and CLI exit 124. All 11 cases passed on windows-latest (Actions run 52764482054, commit 885bed74, 2026-12-30). AC9 remains open for a cooperative child reporting graceful termination on Windows. SIGTERM is Unix-only (layer C)."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
@@ -4452,12 +4476,26 @@ features:
           - "internal/gate/confinement_test.go::TestCheckWithoutConfinementAsksForNone"
       - id: F3.9f-AC7
         text: "In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/check_policy_linux_test.go::TestShellLoopCheckIsHeldToItsPolicy"
+          - "cmd/tarmind/check_policy_linux_test.go::TestCheckOfAStepInAWorktreeRunsWithoutNetwork"
+          - "cmd/tarmind/check_confinement_other_test.go::TestShellLoopUnderAPolicyIsRefusedOnThisPlatform"
+          - "internal/runtime/check_policy_test.go::TestEnforcedPolicyHoldsTheCheckAndAuditHoldsNothing"
+          - "internal/runtime/check_policy_test.go::TestPolicyThatTheCheckCannotBeHeldToStartsNothing"
+          - "internal/runtime/check_policy_test.go::TestBuildThatDoesNotHoldTheCheckRefusesEachPermission"
+          - "internal/gate/confinement_policy_test.go::TestLimitsOfARequiredCheckUnderAPolicyAreTheNarrowerOnes"
+          - "internal/app/permissions/permissions_test.go::TestCoveredByTheNodesOwnLimits"
       - id: F3.9f-AC8
         text: "A start that cannot be confined never runs the command: E_CONFINEMENT_FAILED without a verdict or retry for required, policy_blocked for the policy."
-        status: open
+        status: met
         evidence:
+          - "internal/gate/confinement_policy_test.go::TestCheckThePolicyCannotHoldIsRefused"
+          - "internal/gate/confinement_directory_test.go::TestCheckInADirectoryTheUserCannotEnterDoesNotStart"
+          - "internal/runtime/check_policy_test.go::TestCheckThatCannotBeHeldToThePolicyBlocksTheNode"
+          - "internal/runtime/check_policy_test.go::TestBaselineThatCannotBeHeldToThePolicyBlocksBeforeTheProducer"
+          - "internal/runtime/check_policy_test.go::TestGoldenProofThatCannotBeHeldBlocksTheNode"
+          - "cmd/tarmind/check_policy_linux_test.go::TestCheckThatCannotBeHeldBlocksTheShellLoop"
           - "internal/gate/confinement_test.go::TestCheckThatCannotBeConfinedGivesNoVerdict"
           - "internal/gate/confinement_test.go::TestCommandThatIsNotThereStaysAStartFailure"
           - "internal/runtime/check_confinement_test.go::TestUnconfinedStartEndsTheNodeWithoutASecondAttempt"
@@ -4466,6 +4504,7 @@ features:
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
         status: met
         evidence:
+          - "internal/runtime/check_policy_test.go::TestMissingLocalhostOfAPolicyWarnsForTheNetworkOnly"
           - "internal/adapter/confine/loopback_linux_test.go::TestLocalhostOfACommandIsItsOwn"
           - "internal/adapter/confine/loopback_linux_test.go::TestWithheldCapabilityStartsTheCommandWithoutLocalhost"
           - "internal/adapter/confine/loopback_linux_test.go::TestCheckProfileWithLocalhost"
@@ -4479,6 +4518,10 @@ features:
         text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
         status: met
         evidence:
+          - "internal/runtime/check_policy_test.go::TestGoldenProofHoldsTheCheckToItsOwnWorktree"
+          - "internal/runtime/check_policy_internal_test.go::TestMovedCheckWithoutAProofHasNoWriteRoot"
+          - "cmd/tarmind/check_policy_linux_test.go::TestGoldenProofOfAShellLoopWritesInItsOwnWorktree"
+          - "cmd/tarmind/check_policy_linux_test.go::TestResumedRunHoldsItsCheckToThePolicy"
           - "internal/runtime/check_confinement_test.go::TestBaselineAndGoldenProofAreConfinedEachInItsDirectory"
           - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
@@ -5342,6 +5385,8 @@ features:
         text: "Each rejection case of requirement 4 has a test with the exact error text."
         status: met
         evidence:
+          - "scripts/roadmapcheck/specs_test.go::TestSpecRequiresRegularMarkdownFile"
+          - "scripts/roadmapcheck/specs_test.go::TestSpecScanTreatsRootLiterally"
           - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"
           - "scripts/roadmapcheck/feed_test.go::TestFeedRefusesAStatusWithoutPublicWord"
           - "scripts/roadmapcheck/feed_test.go::TestDivergedRequiresEveryCriterionLikeDone"
@@ -5365,7 +5410,8 @@ features:
       - id: REL2-AC6
         text: "A human has once reviewed the phase states of current main against an independently written expectation."
         status: open
-        evidence: []
+        evidence:
+          - "scripts/roadmapcheck/phase_states_test.go::TestRealFeedMatchesExpectedPhaseStates"
         note: "Needs the owner's review of docs/roadmap.json."
       - id: REL2-AC7
         text: "A status change merged to main produces a landing pull request with only the data file change within 10 minutes."
@@ -5400,6 +5446,9 @@ features:
     status: in_progress
     owner_package: release
     depends_on: []
+    evidence:
+      - "scripts/roadmapcheck/go_evidence_test.go::TestNamedGoEvidenceRequiresATestDeclaration"
+      - "scripts/roadmapcheck/go_evidence_test.go::TestCommentedGoTestFailsRegistryCheck"
     out_of_scope: []
     decisions: ["ADR-0038"]
     divergences: []

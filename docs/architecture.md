@@ -398,7 +398,9 @@ instead of failing on an unknown field.
     repositories with the same name apart.
   - Collection is best effort and bounded at 2 seconds before `run_started`.
 - **Gate check kind `test_command` (F1.4b, ADR-0042).** Valid only in a loop.
-  Graph validation and the Gate executor both refuse it standalone.
+  Graph validation and the Gate executor both refuse it standalone. Exit 126 or
+  127 after an attempt fails the node as `check_broken` with no further attempt
+  (ADR-0042, amendment 2026-12-30).
 - **`executor_abandoned` (F3.4).** Emitted when an executor ignored a typed
   cancellation past the abandon bound. It precedes the node's terminal event.
   Schema 17 (ADR-0061) allows every cancel reason; schema 15 allowed only the

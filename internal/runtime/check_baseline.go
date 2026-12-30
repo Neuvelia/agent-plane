@@ -44,15 +44,15 @@ func (o *baselineOutcome) prove(golden *events.GoldenResult) error {
 	return err
 }
 
-// baselineStop ends a node whose baseline or golden proof shows that no attempt
-// can help.
+// checkStop ends a node whose check shows that no attempt can help: its
+// baseline, its golden proof, or a broken check of an attempt.
 // It has no cause: a start failure's own error would show a path or OS text.
-type baselineStop struct {
+type checkStop struct {
 	kind   run.FailureKind
 	reason string
 }
 
-func (e *baselineStop) Error() string { return e.reason }
+func (e *checkStop) Error() string { return e.reason }
 
 // baselineError is a baseline without a classification. Its code goes into
 // node_finished, because no baseline_check says what happened.
@@ -111,7 +111,7 @@ func (m *runMachine) runBaseline(ctx context.Context, e Executor, request nodeWo
 		return work
 	}
 	if gate.blocked != nil { // the Gate's command never ran: there is nothing to classify
-		work.blocked, work.err = gate.blocked, gate.blocked.cause()
+		work.blocked, work.err = gate.blocked, gate.err // the refusal says why
 		return work
 	}
 	work.loopBaseline.fact, work.err = classifyBaseline(gate)
@@ -146,7 +146,7 @@ func baselineInputs(loop *graph.LoopDefinition, in map[string]graph.Value) (map[
 }
 
 // classifyBaseline maps the Gate's result to its fact. The error is nil only for
-// red, a *baselineStop for a classification that stops the node, and the Gate's
+// red, a *checkStop for a classification that stops the node, and the Gate's
 // operational error with a code, without a fact, for a timeout, a signal or an
 // inconsistent observation.
 func classifyBaseline(gate completedNode) (*events.BaselineCheckPayload, error) {
@@ -174,7 +174,7 @@ func stoppedBaseline(fact events.BaselineCheckPayload) (*events.BaselineCheckPay
 	if err != nil {
 		return nil, err
 	}
-	return recorded, &baselineStop{kind: run.FailureKind(fact.Classification), reason: fact.Reason}
+	return recorded, &checkStop{kind: run.FailureKind(fact.Classification), reason: fact.Reason}
 }
 
 func validBaseline(fact events.BaselineCheckPayload) (*events.BaselineCheckPayload, error) {
@@ -251,7 +251,7 @@ func (m *runMachine) acceptBaseline(ctx context.Context, work completedNode) boo
 }
 
 func baselineFailureKind(work completedNode) run.FailureKind {
-	var stop *baselineStop
+	var stop *checkStop
 	switch {
 	case work.blocked != nil: // a workspace check wins, as for an attempt
 		return run.FailurePolicyBlocked
