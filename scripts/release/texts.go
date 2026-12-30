@@ -22,6 +22,7 @@ var (
 
 type textValues struct {
 	Version    version
+	Tag        string
 	Prerelease bool
 	Archive    string
 	MacOS      bool
@@ -40,5 +41,5 @@ func writeReadme(path string, release version, platform target) error {
 }
 
 func writeNotes(out io.Writer, release version) error {
-	return notesTemplate.Execute(out, textValues{Version: release, Prerelease: release.prerelease()})
+	return notesTemplate.Execute(out, textValues{Version: release, Tag: "v" + string(release), Prerelease: release.prerelease()})
 }

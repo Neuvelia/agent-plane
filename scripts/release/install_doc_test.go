@@ -21,16 +21,9 @@ func TestInstallPageNamesTheFilesThatAreBuilt(t *testing.T) {
 			t.Errorf("electron-builder.cjs no longer names a package %s", template)
 		}
 	}
-	release := string(testVersion)
 	want := map[string]bool{}
-	for _, arch := range []string{"arm64", "x64"} {
-		want["Tarmind-"+release+"-"+arch+".dmg"] = true
-	}
-	for _, platform := range targets {
-		want[platform.archiveName(testVersion)+".tar.gz"] = true
-	}
-	for _, arch := range []string{"amd64", "arm64"} {
-		want["tarmind-desktop-"+release+"-linux-"+arch+".deb"] = true
+	for _, name := range releaseAssetNames(testVersion) {
+		want[name] = true
 	}
 	files := regexp.MustCompile(`(?i)tarmind[a-z0-9._-]*\.(tar\.gz|deb|dmg|appimage)`)
 	named := map[string]bool{}

@@ -2,12 +2,18 @@
 
 {{end}}## Download
 
-| Platform | File |
-| --- | --- |
-| Linux, x86-64 | `tarmind-{{.Version}}-linux-amd64.tar.gz` |
-| Linux, ARM64 | `tarmind-{{.Version}}-linux-arm64.tar.gz` |
-| macOS, Apple silicon | `tarmind-{{.Version}}-darwin-arm64.tar.gz` |
-| macOS, Intel | `tarmind-{{.Version}}-darwin-amd64.tar.gz` |
+Choose the files for your computer. The command line tool is a `.tar.gz` archive. The desktop app is a
+`.dmg` on macOS and a `.deb` on Linux; there is no AppImage. Both are optional and independent.
+
+| Platform | Command line tool | Desktop app |
+| --- | --- | --- |
+| Linux, x86-64 | `tarmind-{{.Version}}-linux-amd64.tar.gz` | `tarmind-desktop-{{.Version}}-linux-amd64.deb` |
+| Linux, ARM64 | `tarmind-{{.Version}}-linux-arm64.tar.gz` | `tarmind-desktop-{{.Version}}-linux-arm64.deb` |
+| macOS, Apple silicon | `tarmind-{{.Version}}-darwin-arm64.tar.gz` | `Tarmind-{{.Version}}-arm64.dmg` |
+| macOS, Intel | `tarmind-{{.Version}}-darwin-amd64.tar.gz` | `Tarmind-{{.Version}}-x64.dmg` |
+
+Which file, how to install it and how to start the desktop app for the first time:
+[install guide for this version](https://github.com/Neuvelia/agent-plane/blob/{{.Tag}}/docs/install.md).
 
 Check the file before you use it. In the directory with the download and `SHA256SUMS`:
 
@@ -22,13 +28,14 @@ With the GitHub CLI you can also check that this repository's release workflow b
 gh attestation verify FILE --repo Neuvelia/agent-plane --signer-workflow Neuvelia/agent-plane/.github/workflows/release.yml
 ```
 
-Unpack it and run `./tarmind version`. The `README` in the archive has the first steps.
+Unpack an archive and run `./tarmind version`; the `README` in it has the first steps. For the desktop app
+follow the install guide above.
 
 ## Limits
 
 - Tarmind is not a sandbox. Commands and agents run with your user rights.
 - The files are not signed with a Developer ID and not notarized. macOS blocks a copy downloaded with a
-  browser until you approve it; the `README` in the archive says how, for this one file.
+  browser until you approve it; the install guide and the `README` in the archive say how, for this one file.
 - Steps share one workspace unless a step with a correction loop opts in to `isolation: worktree`
   (Linux and macOS; not a sandbox).
 - An interrupted run can be resumed only if it was stored for that: start it with `--resumable`, or turn on
