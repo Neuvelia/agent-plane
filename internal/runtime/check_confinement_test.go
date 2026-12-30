@@ -250,3 +250,27 @@ func TestBaselineAndGoldenProofAreConfinedEachInItsDirectory(t *testing.T) {
 		t.Fatalf("baseline, golden proof and attempt started in %v", executor.roots)
 	}
 }
+
+// cancelling is a runner whose run is cancelled while preflight asks.
+type cancelling struct {
+	*confining
+	cancel context.CancelFunc
+}
+
+func (c cancelling) PreflightCheckConfinement(context.Context, string) (runtime.CheckConfinement, error) {
+	c.cancel()
+	return runtime.CheckConfinement{}, errors.New("the probe was ended")
+}
+
+// A cancel during the probe is the run's cancel, not a machine that cannot hold
+// the check.
+func TestCancelDuringTheProbeIsNoUnavailableProfile(t *testing.T) {
+	a := newLoopAdapter()
+	d, executor, _ := confinedAgent(t, a)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	result, err := runtime.Run(ctx, d, map[string]graph.Value{"task": graph.NewStringValue("fix it")}, cancelling{executor, cancel}, loopOptions())
+	if err != nil || result.State != run.RunCancelled || len(a.calls) != 0 {
+		t.Fatalf("err %v, state %s, %d attempts", err, result.State, len(a.calls))
+	}
+}

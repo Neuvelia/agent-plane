@@ -41,7 +41,22 @@ type checkConfiner struct{}
 
 // Confine implements gate.Confiner.
 func (checkConfiner) Confine(ctx context.Context, command *exec.Cmd, root string) (gate.ConfinedStart, error) {
-	start, err := confine.WithContext(ctx, command, checkLimits(root))
+	return checkHost.start(ctx, command, checkLimits(root))
+}
+
+// checkMachine is what confined checks ask of this machine.
+type checkMachine struct {
+	profile   func(ctx context.Context, home, directory string) error
+	localhost func(context.Context) error
+	start     func(context.Context, *exec.Cmd, confine.Limits) (gate.ConfinedStart, error)
+}
+
+// checkHost is the kernel. Tests replace it, as onServe, to prove what is wired
+// to it also where no check can be confined.
+var checkHost = checkMachine{profile: confine.ProfileAvailable, localhost: confine.LocalhostAvailable, start: startCheck}
+
+func startCheck(ctx context.Context, command *exec.Cmd, limits confine.Limits) (gate.ConfinedStart, error) {
+	start, err := confine.WithContext(ctx, command, limits)
 	if err != nil {
 		return nil, err // never a typed nil in the interface
 	}
@@ -70,11 +85,11 @@ func (nodeExecutor) PreflightCheckConfinement(ctx context.Context, cwd string) (
 	if info, err := os.Stat(directory); err != nil || !info.IsDir() {
 		directory = ""
 	}
-	if err := confine.ProfileAvailable(ctx, os.Getenv("HOME"), directory); err != nil {
+	if err := checkHost.profile(ctx, os.Getenv("HOME"), directory); err != nil {
 		// A diagnostic is one line; the launcher joins a refusal and its exit.
 		return runtime.CheckConfinement{}, errors.New(strings.ReplaceAll(missingElement(ctx, err).Error(), "\n", "; "))
 	}
-	return runtime.CheckConfinement{Root: root, Localhost: confine.LocalhostAvailable(ctx) == nil}, nil
+	return runtime.CheckConfinement{Root: root, Localhost: checkHost.localhost(ctx) == nil}, nil
 }
 
 // missingElement names the element of the profile this machine lacks.
