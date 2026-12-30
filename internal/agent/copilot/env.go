@@ -72,7 +72,7 @@ func environment(refs []string, granted secrets.Env) ([]string, error) {
 
 // oneToken refuses, for a node with a token from secret_env, naming both token
 // variables: which one the CLI would use is its own precedence and not visible
-// in the graph (ADR-0099). environment_refs alone keep their meaning.
+// in the graph (ADR-0101). environment_refs alone keep their meaning.
 func oneToken(refs, secretNames []string) error {
 	names := slices.Concat(refs, secretNames)
 	if len(secretNames) == 0 || !slices.Contains(names, tokenName) || !slices.Contains(names, fallbackTokenName) {

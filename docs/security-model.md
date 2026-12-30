@@ -41,7 +41,7 @@ Shell nodes are implemented (F3.8, ADR-0029): values are resolved once per run, 
 node through its environment and redacted from events and output. This limits who receives a value and detects
 leaks afterwards; it does not protect a value from the process it was granted to. The `local`
 (keychain) provider is not implemented. An Agent node can be granted its own login key only, with an adapter that
-accepts one (ADR-0099). The execution policy (F3.9a) refuses some launches and changes, listed in
+accepts one (ADR-0101). The execution policy (F3.9a) refuses some launches and changes, listed in
 `docs/graph-spec.md`; it is not a sandbox either.
 
 A node's `shell` and `commands` policy governs the command the runner starts for it, including its loop's

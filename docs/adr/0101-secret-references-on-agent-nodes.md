@@ -1,7 +1,8 @@
-# ADR-0099 - Secret references on Agent nodes
+# ADR-0101 - Secret references on Agent nodes
 
 **Status:** proposed
 **Date:** 2026-12-30
+**Number:** first written as ADR-0099; renumbered because F3.5a also took 0099.
 **Feature:** F3.8 (`docs/features/F3.8-secrets-references.md`, section "Agent grants")
 **Amends, when accepted:** [ADR-0029](0029-secret-references-and-execution-policy.md) decision 2 (the Agent deferral)
 and its section "Secrets must not reach an Agent over data edges"

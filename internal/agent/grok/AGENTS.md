@@ -63,7 +63,7 @@ for details it confirmed.
   symlink-resolved paths, so stray host files above the temp root are ignored. `GROK.md` and other context files are untrusted
   context, never configuration.
 - The child environment is only `environment_refs` values, a granted
-  `secret_env` value (ADR-0099), the private `HOME` and the
+  `secret_env` value (ADR-0101), the private `HOME` and the
   `compatibilitySwitches` set to `false` (vendor-documented Claude/Cursor
   scanners). Neither source may name `HOME`, `GROK_HOME`, `GROK_CONFIG_DIR` or a
   switch. `AcceptsSecret` allows only `XAI_API_KEY`; a detection probe never gets

@@ -1663,12 +1663,12 @@ features:
         status: open
     out_of_scope:
       - "A central cloud secrets vault only in Team/Business."
-    decisions: ["ADR-0029", "ADR-0099"]
+    decisions: ["ADR-0029", "ADR-0101"]
     divergences:
       - text: "Only the env provider; the keychain provider is deferred."
         adr: ADR-0029
       - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3 to AC6 and AC9 are met, and AC7 stays open with partial evidence); the Codex adapter accepts no secret until its spike."
-        adr: ADR-0099
+        adr: ADR-0101
     tasks: []
   - id: F3.9
     name: "Permissions / Execution Policy v0"

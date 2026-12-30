@@ -65,7 +65,7 @@ it only for details it confirmed.
   `AGENTS.md` are untrusted context, never configuration. The file list is
   provisional until the spike.
 - The child environment is only `environment_refs` values, a granted
-  `secret_env` value (ADR-0099) and the private `HOME` and `CURSOR_CONFIG_DIR`.
+  `secret_env` value (ADR-0101) and the private `HOME` and `CURSOR_CONFIG_DIR`.
   Neither source may name those. `AcceptsSecret` allows only `CURSOR_API_KEY`; a
   detection probe never gets it. Auth is `CURSOR_API_KEY` through `secret_env`,
   which is redacted automatically, or through `environment_refs`, which is not,
