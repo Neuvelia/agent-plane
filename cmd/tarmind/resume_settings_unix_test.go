@@ -87,13 +87,15 @@ outputs: {}
 	}
 }
 
-const appendingCodex = `#!/bin/sh
+const resumeCodexPrologue = `#!/bin/sh
 case "$*" in
  *--version*) echo 'codex-cli 0.163.0-alpha.10.2';exit;;
  *--help*) echo '--no-daemon --ask-for-approval --sandbox --ignore-user-config --ephemeral --json --color --cd --output-schema --output-last-message';exit;;
 esac
 while [ $# -gt 0 ];do case "$1" in --cd) shift;work=$1;; --output-last-message) shift;result=$1;; esac;shift;done
-cat >/dev/null
+`
+
+const appendingCodex = resumeCodexPrologue + `cat >/dev/null
 printf 'line\n' >>"$work/notes.txt"
 printf '{"summary":"done","artifacts":[]}' >"$result"
 `
