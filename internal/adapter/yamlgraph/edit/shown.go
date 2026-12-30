@@ -15,7 +15,7 @@ func shortenNames(text string) string { return longRun.ReplaceAllStringFunc(text
 // shortenError shortens the names in what a refused operation says. Node, Edge
 // and Path keep what the operation named.
 func shortenError(err *Error) *Error {
-	err.Message, err.Suggestion = shortenNames(err.Message), shortenNames(err.Suggestion)
+	err.Message = shortenNames(err.Message)
 	return err
 }
 

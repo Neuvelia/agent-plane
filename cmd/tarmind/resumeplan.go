@@ -97,10 +97,10 @@ func readResumedGraph(ctx context.Context, launch restoredLaunch, recorded strin
 	}
 	validation := validateForRun(def)
 	if validation.HasErrors() {
-		return read, &invalidResumedGraph{validation.Diagnostics}
+		return read, &invalidResumedGraph{diagnostics: validation.Diagnostics}
 	}
 	if _, compiled := graph.CompileBindings(def); !compiled.Valid() {
-		return read, &invalidResumedGraph{compiled.Diagnostics}
+		return read, &invalidResumedGraph{diagnostics: compiled.Diagnostics}
 	}
 	read.diagnostics = validation.Diagnostics
 	return read, nil
@@ -155,7 +155,18 @@ func checkStoredGraph(snapshot []byte, recorded string) (resumedGraph, error) {
 			diagnostics[i].Suggestion = needsNewRun
 		}
 	}
-	return resumedGraph{def: def, bytes: snapshot, version: version}, &invalidResumedGraph{diagnostics}
+	return resumedGraph{def: def, bytes: snapshot, version: version}, &invalidResumedGraph{diagnostics: diagnostics, stored: true}
+}
+
+// withoutHeldSecret replaces the refusal of a graph that does not validate when
+// the graph holds a configured secret: its diagnostics could quote the value,
+// also in part.
+func (g resumedGraph) withoutHeldSecret(err error, redactions []string) error {
+	var invalid *invalidResumedGraph
+	if errors.As(err, &invalid) && graphHoldsSecret(g.def, g.bytes, redactions) {
+		return &heldSecretError{}
+	}
+	return err
 }
 
 // checkSecrets applies the two checks of `run` that compare the graph with the

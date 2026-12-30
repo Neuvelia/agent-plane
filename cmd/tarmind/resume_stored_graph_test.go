@@ -2,12 +2,15 @@ package main
 
 import (
 	"errors"
+	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 func graphVersionOf(t *testing.T, source string) string {
@@ -23,23 +26,30 @@ func graphVersionOf(t *testing.T, source string) string {
 	return version
 }
 
+// longNodeRun is a cut run whose stored graph and log name node c id. rename
+// does the same to a graph file.
+func longNodeRun(t *testing.T, nodeID string) (s store.Store, work, runID string, rename func(string) string) {
+	t.Helper()
+	s, work, runID = cutRun(t)
+	rename = func(source string) string { return strings.Replace(source, "\n  c:\n", "\n  "+nodeID+":\n", 1) }
+	var recorded, renamed string
+	rewrite(t, filepath.Join(s.Dir, runID, "graph.yaml"), func(source string) string {
+		recorded, renamed = graphVersionOf(t, source), graphVersionOf(t, rename(source))
+		return rename(source)
+	})
+	rewrite(t, filepath.Join(s.Dir, runID, "events.jsonl"), func(log string) string {
+		return strings.ReplaceAll(strings.ReplaceAll(log, recorded, renamed), `"node_id":"c"`, `"node_id":"`+nodeID+`"`)
+	})
+	return s, work, runID, rename
+}
+
 // A run whose own graph is no longer accepted is told to start anew: first
 // with the file as it was, then also after the file was corrected.
 //
 // roadmap: F0.2-AC6
 func TestResumeOfARunWhoseGraphIsNoLongerAcceptedNeedsANewRun(t *testing.T) {
-	s, work, id := cutRun(t)
-	graphPath, snapshot := filepath.Join(work, "graph.yaml"), filepath.Join(s.Dir, id, "graph.yaml")
-	long := strings.Repeat("c", graph.MaxNodeIDLength+1)
-	rename := func(source string) string { return strings.Replace(source, "\n  c:\n", "\n  "+long+":\n", 1) }
-	var recorded, renamed string
-	rewrite(t, snapshot, func(source string) string {
-		recorded, renamed = graphVersionOf(t, source), graphVersionOf(t, rename(source))
-		return rename(source)
-	})
-	rewrite(t, filepath.Join(s.Dir, id, "events.jsonl"), func(log string) string {
-		return strings.ReplaceAll(strings.ReplaceAll(log, recorded, renamed), `"node_id":"c"`, `"node_id":"`+long+`"`)
-	})
+	s, work, id, rename := longNodeRun(t, strings.Repeat("c", graph.MaxNodeIDLength+1))
+	graphPath := filepath.Join(work, "graph.yaml")
 
 	for name, change := range map[string]func(string) string{"as recorded": rename, "file corrected": func(source string) string { return source }} {
 		original := ""
@@ -49,6 +59,49 @@ func TestResumeOfARunWhoseGraphIsNoLongerAcceptedNeedsANewRun(t *testing.T) {
 			t.Errorf("%s: code=%d stdout=%s stderr=%s", name, code, out, errout)
 		}
 		rewrite(t, graphPath, func(string) string { return original })
+	}
+}
+
+// The route says the same in its message, under the code whose text in the
+// desktop does not advise to try again.
+//
+// roadmap: F0.2-AC6
+func TestResumeAPISaysThatTheRunNeedsANewStart(t *testing.T) {
+	s, work, id, rename := longNodeRun(t, strings.Repeat("c", graph.MaxNodeIDLength+1))
+	rewrite(t, filepath.Join(work, "graph.yaml"), rename)
+	answer := postResume(t, serveStore(t, s), id, `{}`)
+	if answer.status != http.StatusUnprocessableEntity || !strings.Contains(answer.body, `"resume_refused"`) || !strings.Contains(answer.body, needsNewRun) {
+		t.Fatalf("%d %s", answer.status, answer.body)
+	}
+}
+
+// A refused graph that holds a configured secret is refused for that, since its
+// diagnostics could show the value or, where a name is shortened, its start.
+func TestRefusedGraphThatHoldsASecretShowsNothingOfIt(t *testing.T) {
+	const value = "held-value-0123456789"
+	for name, snapshot := range map[string]func(string) string{
+		"stored graph": func(source string) string { return source },
+		"graph file":   func(string) string { return "{" }, // so that only the file is judged
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, work, id, rename := longNodeRun(t, strings.Repeat("a", 55)+value+strings.Repeat("a", graph.MaxNodeIDLength))
+			rewrite(t, filepath.Join(work, "graph.yaml"), rename)
+			rewrite(t, filepath.Join(s.Dir, id, "graph.yaml"), snapshot)
+			rewrite(t, filepath.Join(s.Dir, id, "resume.json"), func(manifest string) string {
+				return regexp.MustCompile(`"redact_env":\s*(null|\[\s*\])`).ReplaceAllString(manifest, `"redact_env":["AP_STORED_SECRET"]`)
+			})
+			t.Setenv("AP_STORED_SECRET", value)
+			code, out, errout := resumeCLI(t, s, id, "--json")
+			answer := postResume(t, serveStore(t, s), id, `{}`)
+			if code != exitGraph || answer.status != http.StatusUnprocessableEntity {
+				t.Fatalf("code=%d status=%d", code, answer.status)
+			}
+			for _, text := range []string{out + errout, answer.body} {
+				if !strings.Contains(text, "redact-env secret") || strings.Contains(text, "held-") {
+					t.Errorf("%s", text)
+				}
+			}
+		})
 	}
 }
 

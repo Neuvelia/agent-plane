@@ -97,9 +97,10 @@ func (l *loadedResume) load(ctx context.Context, host resumeHost, s store.Store,
 	leave, l.entered = host.enter(l.launch.manifest.WorkspacePath)
 	recorded := l.log[0].GraphVersion
 	if l.graph, err = checkStoredGraph(record.Graph, recorded); err != nil {
-		return leave, err
+		return leave, l.graph.withoutHeldSecret(err, l.launch.redactions)
 	}
 	l.graph, err = readResumedGraph(ctx, l.launch, recorded)
+	err = l.graph.withoutHeldSecret(err, l.launch.redactions)
 	if err == nil && l.graph.version == recorded {
 		err = checkSnapshot(record.Graph, recorded)
 	}
