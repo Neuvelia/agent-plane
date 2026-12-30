@@ -11,6 +11,9 @@ approval steps. It is not an agent framework: it starts agents that you have ins
 
 Tarmind is in development and has no release yet. It needs no account and no cloud service.
 
+**Installing a release:** [which file, the checksum check and the first start](docs/install.md). Until the
+first release is on the releases page, [build from source](#install).
+
 ## What you need
 
 - Git, to get the source. Version 2.38 or newer if you use `isolation: worktree`.
