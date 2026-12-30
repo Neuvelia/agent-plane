@@ -4330,6 +4330,8 @@ features:
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunWhoseCheckCannotBeConfinedDoesNotStart"
           - "cmd/tarmind/check_confinement_other_test.go::TestConfinedCheckIsRefusedOnThisPlatform"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunnerTemporaryDirectoryInsideTheCheckIsRefusedInPreflight"
+          - "internal/runtime/check_cleanup_internal_test.go::TestConfinerThatIsNotObservedCannotConfine"
+          - "internal/adapter/confine/profile_message_linux_test.go::TestProbeRefusalIsSaidWithoutTheExitStatus"
       - id: F3.9f-AC5
         text: "The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason."
         status: open
@@ -4361,6 +4363,9 @@ features:
           - "internal/adapter/confine/loopback_linux_test.go::TestCheckProfileWithLocalhost"
           - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckReachesAServerItStarted"
           - "internal/runtime/check_confinement_test.go::TestMissingLocalhostWarnsBeforeTheRunStarts"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestRunSaysThatItsCheckHasNoLocalhost"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestServeSaysThatItsCheckHasNoLocalhost"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
           - "internal/gate/confinement_test.go::TestReasonOfAConfinedCheckNamesItsLimits"
       - id: F3.9f-AC10
         text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
@@ -4370,13 +4375,16 @@ features:
           - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestResumedRunConfinesItsCheck"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
       - id: F3.9f-AC11
-        text: "A confined check that times out or is cancelled leaves no process and no private directory."
+        text: "A confined check that times out or is cancelled has its process group ended and its private directory removed."
         status: met
         evidence:
           - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckThatIsStoppedLeavesNothing"
           - "internal/gate/confinement_test.go::TestWaitForTheHelperEndsWithTheCheck"
           - "internal/adapter/confine/context_linux_test.go::TestLocalhostProbeEndsWithItsContext"
+          - "internal/gate/confinement_test.go::TestConfinerGetsTheContextOfTheCheck"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestLocalhostProbeOfACheckEndsWithItsContext"
       - id: F3.9f-AC12
         text: "graph permissions, its API route and the run preflight agree on whether the check can be confined, and the desktop shows the engine's answer."
         status: open

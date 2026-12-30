@@ -1036,7 +1036,7 @@ below. Only `verdict: {type: string}` may be declared as an output.
 
 `confinement: required` (F3.9f, ADR-0068) runs the command held to fixed limits, on every run of the check: the
 baseline, the golden proof, every attempt and a resumed run. On Linux it has no network but, where the machine allows
-it, a localhost of its own; it writes only below its `cwd` (the same place of its worktree) and a private temporary
+it, a localhost of its own (where it does not, preflight warns with `W_CONFINEMENT_LOCALHOST`); it writes only below its `cwd` (the same place of its worktree) and a private temporary
 directory that `TMPDIR` names and that also holds `GOCACHE` unless the check gives one; and it cannot read the files
 of a fixed list of credential locations below `HOME`. Where the limits cannot be applied, preflight fails with
 `E_CONFINEMENT_UNAVAILABLE` and nothing starts; a start that cannot be confined fails the node with
