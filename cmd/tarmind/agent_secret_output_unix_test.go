@@ -98,7 +98,8 @@ func chainRunStored(t *testing.T, first, config string, looped bool, flags ...st
 		config += "      allowed_paths: [out]\n"
 	}
 	args := []string{"run", planChain(t, workspace, first, config, loop), "--adapter", "claude",
-		"--claude-bin", answeringClaude(t, records), "--json", "--record-values", "--record-diffs", "--resumable", "--store-dir", store}
+		"--claude-bin", answeringClaude(t, records), "--json", "--record-values", "--record-diffs", "--resumable", "--store-dir", store,
+		"--worktree-root", filepath.Join(t.TempDir(), "worktrees")}
 	exit, out, errOut := cli(t, append(args, flags...)...)
 	return exit, out + errOut + storeText(t, store), records, store
 }

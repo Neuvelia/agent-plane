@@ -96,6 +96,9 @@ type leakRun struct {
 	// recorded, so that a scan of an empty record cannot pass.
 	succeeds bool
 	records  []string
+	// scope replaces the test_command Gate with a changed_files_scope Gate,
+	// whose evidence lists file names, and runs the agent in a worktree.
+	scope bool
 }
 
 var refusedOutput = []string{`"diagnostic_codes":["agent_output_holds_secret"]`}
@@ -105,6 +108,7 @@ func leakRuns() map[string]leakRun {
 		`"type":"artifact_recorded"`, `"type":"value_recorded"`, `secret_found_in_workspace`, `"type":"policy_violation"`}
 	return map[string]leakRun{
 		"progress, files and a check": {task: "TALK", key: "plain", succeeds: true, records: everywhere},
+		"scope gate in a worktree":    {task: "TALK", key: "plain", scope: true, records: []string{`"check_id":"scope"`, `"path":"oos-`, `"type":"attempt_diff"`}},
 		"other spellings":             {task: "TALK", key: "punctuated", succeeds: true, records: everywhere},
 		"summary":                     {task: "SUMMARY", key: "punctuated", records: refusedOutput},
 		"encoded summary":             {task: "ENCODED", key: "plain", records: refusedOutput},
@@ -119,8 +123,9 @@ func leakRuns() map[string]leakRun {
 
 // leakGraph is a loop of one agent with a key, allowed to write below out. Its
 // test_command Gate prints what the agent wrote and is red once.
-func leakGraph(t *testing.T, c loginCase, workspace, task string) string {
+func leakGraph(t *testing.T, c loginCase, workspace string, run leakRun) string {
 	t.Helper()
+	task := run.task
 	marker := filepath.Join(t.TempDir(), "gate.ran")
 	gate := fmt.Sprintf("/bin/cat out/* oos-* 2>/dev/null; /bin/ls . out 2>/dev/null; [ -e %q ] || { : >%q; exit 1; }", marker, marker)
 	outputs := "      summary: {type: string, required: true}\n"
@@ -130,11 +135,17 @@ func leakGraph(t *testing.T, c loginCase, workspace, task string) string {
 	case "CHANGED":
 		outputs += "      changed_files: {type: json, required: true}\n"
 	}
+	check := fmt.Sprintf("{check_id: files, kind: test_command, input: candidate, command: /bin/sh, args: [\"-c\", %q], cwd: %q, side_effects: none}", gate, workspace)
+	isolation := ""
+	if run.scope {
+		check = fmt.Sprintf("{check_id: scope, kind: changed_files_scope, input: candidate, mode: deny, workspace: %q, allowed_paths: [out]}", workspace)
+		isolation = "      isolation: worktree\n"
+	}
 	text := "schema_version: 0\nid: leaks\nunits: [work]\ninputs: {}\nsecrets:\n  login: {secret_ref: env/TARMIND_TEST_LOGIN}\nnodes:\n" +
-		fmt.Sprintf("  work:\n    type: agent\n    config:\n      adapter: %s\n      workspace: %q\n      task: %s\n      secret_env: {%s: login}\n      allowed_paths: [out]\n      policy: {paths: {write: [out]}}\n", c.adapter, workspace, task, c.variable) +
+		fmt.Sprintf("  work:\n    type: agent\n    config:\n      adapter: %s\n      workspace: %q\n      task: %s\n      secret_env: {%s: login}\n      allowed_paths: [out]\n      policy: {paths: {write: [out]}}\n", c.adapter, workspace, task, c.variable) + isolation +
 		"    outputs:\n" + outputs +
 		"    loop:\n      max_attempts: 2\n      gate:\n        inputs:\n          candidate: {type: string, required: true}\n" +
-		fmt.Sprintf("        config: {check_id: files, kind: test_command, input: candidate, command: /bin/sh, args: [\"-c\", %q], cwd: %q, side_effects: none}\n", gate, workspace) +
+		"        config: " + check + "\n" +
 		"      bindings:\n        - {from: candidate.outputs.summary, to: gate.inputs.candidate}\n" +
 		"edges: []\noutputs:\n  said: {from: work.outputs.summary}\n"
 	path := filepath.Join(t.TempDir(), "graph.yaml")
@@ -164,7 +175,24 @@ func leakSetup(t *testing.T, c loginCase, run leakRun) (workspace, graphPath, bi
 	if c.adapter == "claude" {
 		toolNames = "yes"
 	}
-	return workspace, leakGraph(t, c, workspace, run.task), leakAgent(t, c, records, toolNames), key
+	return workspace, leakGraph(t, c, workspace, run), leakAgent(t, c, records, toolNames), key
+}
+
+// requireStored is requireRecorded for the event logs that the scan reads, so
+// that a scan that read nothing cannot pass.
+func requireStored(t *testing.T, run leakRun, surfaces map[string]string) {
+	t.Helper()
+	var logs strings.Builder
+	for where, text := range surfaces {
+		if strings.HasSuffix(where, "events.jsonl") {
+			logs.WriteString(text)
+		}
+	}
+	for _, want := range run.records {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("the scanned event log has no %s", want)
+		}
+	}
 }
 
 // storeSurfaces is every file of the store, by its name below the store and by
@@ -213,11 +241,15 @@ func requireLeakFreeCLIRun(t *testing.T, c loginCase, run leakRun) {
 	_, graphPath, binary, key := leakSetup(t, c, run)
 	store := t.TempDir()
 	args := append([]string{"run", graphPath, "--adapter", c.adapter, "--" + c.adapter + "-bin", binary, "--json", "--store-dir", store}, leakFlags...)
+	if run.scope {
+		args = append(args, "--worktree-root", filepath.Join(t.TempDir(), "worktrees"))
+	}
 	exit, out, errOut := cli(t, args...)
 	requireRecorded(t, run, exit, out+errOut)
 	_, after, _ := strings.Cut(out, `"run_id":"`)
 	id, _, _ := strings.Cut(after, `"`)
 	surfaces := storeSurfaces(t, store)
+	requireStored(t, run, surfaces)
 	surfaces["run output"], surfaces["run stderr"] = out, errOut
 	for _, command := range [][]string{{"runs", "list"}, {"runs", "show", id}, {"runs", "export", id, "--format", "json"}, {"runs", "export", id, "--format", "csv"}} {
 		code, shown, complaint := cli(t, append(command, "--store-dir", store)...)
@@ -309,7 +341,9 @@ func TestServeShowsNoFormOfAnAgentKey(t *testing.T) {
 						t.Errorf("the responses have no %s", want)
 					}
 				}
-				for where, text := range storeSurfaces(t, s.dir) {
+				stored := storeSurfaces(t, s.dir)
+				requireStored(t, run, stored)
+				for where, text := range stored {
 					surfaces[where] = text
 				}
 				surfaces["serve output"] = fmt.Sprintf("%d %s %s", exit, <-s.rest, s.stderr.String())
