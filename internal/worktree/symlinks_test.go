@@ -22,7 +22,7 @@ func TestWindowsSymlinkConfigUsesControlledGitAndBaseModes(t *testing.T) {
 	source := newSource(t)
 	base := linkedBase(t, source)
 	config := filepath.Join(t.TempDir(), "config")
-	writeFile(t, config, "[core]\n\tsymlinks = true\n")
+	writeFile(t, config, "[core]\n\tsymlinks = false\n")
 	t.Setenv("GIT_CONFIG_GLOBAL", config)
 	gitIn(t, source, "config", "core.symlinks", "false")
 	if err := checkWindowsSymlinks(t.Context(), source, gitIn(t, source, "rev-parse", "HEAD")); err != nil {
@@ -30,7 +30,11 @@ func TestWindowsSymlinkConfigUsesControlledGitAndBaseModes(t *testing.T) {
 	}
 	wantCode(t, checkWindowsSymlinks(t.Context(), source, base), CodeSymlinksUnsupported)
 	gitIn(t, source, "config", "--unset-all", "core.symlinks")
-	wantCode(t, checkWindowsSymlinks(t.Context(), source, base), CodeSymlinksUnsupported)
+	if err := checkWindowsSymlinks(t.Context(), source, base); err != nil {
+		t.Fatalf("unset core.symlinks should use Git's default: %v", err)
+	}
+	gitIn(t, source, "config", "core.symlinks", "invalid")
+	wantCode(t, requireSymlinkConfig(t.Context(), source), CodeWorkspace)
 	gitIn(t, source, "config", "core.symlinks", "yes")
 	if err := checkWindowsSymlinks(t.Context(), source, base); err != nil {
 		t.Fatal(err)

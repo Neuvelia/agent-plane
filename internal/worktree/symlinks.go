@@ -34,15 +34,15 @@ func checkWindowsSymlinks(ctx context.Context, root, commit string) error {
 	return nil
 }
 
-// requireSymlinkConfig reads only the settings checkout would see. Never
+// requireSymlinkConfig uses Git’s checkout default of true for an unset key. Never
 // force the key or create a probe link during read-only preflight (ADR-0082 §5).
 func requireSymlinkConfig(ctx context.Context, root string) error {
-	setting, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "config", "--type=bool", "--get", "core.symlinks")
-	if err != nil && !isGitExit(err, 1) {
+	setting, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "config", "--type=bool", "--default=true", "--get", "core.symlinks")
+	if err != nil {
 		return fail(CodeWorkspace, "cannot read the repository's core.symlinks setting", err)
 	}
 	if strings.TrimSpace(string(setting.Stdout)) != "true" {
-		return fail(CodeSymlinksUnsupported, "the base commit contains symbolic links; use a checkout with link support and core.symlinks=true or disable isolation", err)
+		return fail(CodeSymlinksUnsupported, "the base commit contains symbolic links; use a checkout with link support and core.symlinks=true or disable isolation", nil)
 	}
 	return nil
 }
