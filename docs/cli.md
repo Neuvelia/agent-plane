@@ -250,7 +250,7 @@ not a SIGTERM.
 
 ## Other commands and flags
 
-- `graph permissions PATH` reports what each node requests and what this machine can enforce. It runs nothing.
+- `graph permissions PATH` reports what each node requests, what this machine can enforce and what a confined `test_command` is held to. It runs nothing from the graph.
 - `graph import --from agentctl-v1 SOURCE [--output FILE]` translates an agentctl v1 file into a graph and runs
   nothing. It writes no graph and exits 3 when a construct is unsupported; `--allow-weaker` accepts the listed
   weakened guarantees, and `--workdir DIR` resolves relative `cwd` values. See
