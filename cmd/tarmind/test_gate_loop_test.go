@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -50,6 +52,9 @@ func TestGateLoopHelper(_ *testing.T) {
 		_, _ = os.Stdout.WriteString("1 passed")
 	case "crash":
 		os.Exit(7)
+	case "missing":
+		_, _ = os.Stderr.WriteString("sh: pytest: not found")
+		os.Exit(127)
 	case "none":
 		// the downstream node only has to run
 	default:
@@ -176,6 +181,40 @@ func TestTestCommandThatCannotStartIsAnErrorNotARedVerdict(t *testing.T) {
 	}
 	if len(gateChecks(doc.Events)) != 0 {
 		t.Fatal("a runner that cannot start must not produce a verdict")
+	}
+}
+
+// roadmap: F1.4b-AC10
+func TestTestCommandExit127InTheLoopIsCheckBroken(t *testing.T) {
+	store := t.TempDir()
+	source := testGateLoopGraph(t, "produce", os.Args[0], 3)
+	source = strings.Replace(source, `"--", "check",`, `"--", "missing",`, 1)
+	var stdout, stderr bytes.Buffer
+	code := runCommand(context.Background(), []string{"run", graphFile(t, source), "--json", "--store-dir", store}, &stdout, &stderr)
+	var doc struct {
+		RunID   string `json:"run_id"`
+		Failure struct {
+			Kind string `json:"kind"`
+		} `json:"failure"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("%v: %s %s", err, &stdout, &stderr)
+	}
+	if code != exitRun || doc.Failure.Kind != "check_broken" {
+		t.Fatalf("code=%d kind=%q\n%s", code, doc.Failure.Kind, &stderr)
+	}
+	var shown, showErr bytes.Buffer
+	if code := runCommand(context.Background(), []string{"runs", "show", doc.RunID, "--store-dir", store}, &shown, &showErr); code != exitOK {
+		t.Fatalf("runs show exit %d: %s", code, &showErr)
+	}
+	output := shown.String() + showErr.String()
+	for _, want := range []string{"producer gate unit-tests: red", "sh: pytest: not found", "execution_error", "check_broken: the check exited 127, so it could not run and no further attempt started"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("runs show lacks %q:\n%s", want, output)
+		}
+	}
+	if strings.Contains(output, "attempt 2/3") {
+		t.Errorf("a second attempt started:\n%s", output)
 	}
 }
 

@@ -1010,7 +1010,7 @@ features:
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution."
+      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. W-T5 adds .github/workflows/windows-worktree.yml for native checks of worktree prerequisites."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
@@ -2461,12 +2461,26 @@ features:
         status: met
         evidence:
           - "internal/gate/fields_test.go::TestConfigFieldsEqualTheExecutorForEveryKind"
+      - id: F1.4b-AC10
+        text: "A test_command check that exits 126 or 127 after an attempt ends the node as check_broken with no further attempt or tier and nothing integrated; exit 1 stays red and correctable."
+        status: met
+        evidence:
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunEndsTheAgentLoopAtOnce"
+          - "internal/runtime/check_broken_test.go::TestCheckThatBreaksOnALaterAttemptEndsTheLoopThere"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunWinsOverAnExhaustedBudget"
+          - "internal/runtime/check_broken_test.go::TestExitOneStaysRedAndCorrectable"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunEndsTheShellLoopAtOnce"
+          - "internal/runtime/check_broken_test.go::TestCheckThatCannotRunDoesNotEscalateTheTier"
+          - "internal/runtime/check_broken_test.go::TestIsolatedCheckThatCannotRunIntegratesOnlyTheSibling"
+          - "cmd/tarmind/test_gate_loop_test.go::TestTestCommandExit127InTheLoopIsCheckBroken"
+          - "desktop/test/baseline-check.test.tsx::[F1.4b-AC10] says the check could not run instead of an exhausted budget"
+          - "desktop/test/baseline-check.test.tsx::[F1.4b-AC10] shows the feedback as not sent"
     out_of_scope:
       - "Sandbox, parsing of test results, a standalone test_command Gate."
-    decisions: ["ADR-0037", "ADR-0042", "ADR-0044"]
+    decisions: ["ADR-0037", "ADR-0042", "ADR-0044", "ADR-0067"]
     divergences: []
     tasks: [183]
-    note: "ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044)."
+    note: "ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044). AC10: exit 126 or 127 in the loop is check_broken (owner decision 2026-12-21 in F1.4c, ADR-0042 amendment 2026-12-30), no schema change."
   - id: F1.2b
     name: "Adapter Claude Code"
     kind: derived
@@ -5241,7 +5255,9 @@ features:
         text: "make release-archives builds one .tar.gz each for linux and darwin on amd64 and arm64, holding exactly tarmind, LICENSE, NOTICE, THIRD_PARTY_NOTICES and README; the binary is static on Linux, built for its target, and prints the tag's version, the commit and its date; SHA256SUMS covers every archive and sha256sum -c accepts it."
         status: met
         evidence:
+          - "scripts/release/smoke_archive_test.go::TestSmokeRejectsUnexpectedArchiveMembers"
           - "scripts/release/build_test.go::TestReleaseBuild"
+          - "scripts/release/smoke_checksum_test.go::TestSmokeRequiresHostChecksum"
         note: "The test builds all four archives and runs scripts/release/smoke.sh on the one of its own platform. The others are inspected, not run; release.yml runs them on four runners, which needs a tag (REL1-AC15)."
       - id: REL1-AC13
         text: "Building one commit in two different directories gives byte-identical archives and SHA256SUMS; a changed work tree is refused, and files that Git does not show as changed do not reach the archives."

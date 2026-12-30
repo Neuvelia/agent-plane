@@ -186,7 +186,8 @@ Cons:
 - Amends ADR-0042 semantics inside the loop.
 
 Accepted by the owner (2026-12-21) as a follow-up amendment to ADR-0042,
-kept out of this decision so that F1.4c stays additive.
+kept out of this decision so that F1.4c stays additive. That amendment is in ADR-0042
+(2026-12-30, F1.4b).
 
 ## Consequences
 

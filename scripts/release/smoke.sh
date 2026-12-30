@@ -32,12 +32,46 @@ if command -v sha256sum >/dev/null; then
 else
   verify=(shasum -a 256)
 fi
-(cd "$directory" && "${verify[@]}" -c SHA256SUMS)
-
 name="tarmind-$version-$os-$arch"
+
+# Check only canonical release basenames before opening any listed file.
+# Recreate the manifest byte for byte: both checksum tools tolerate junk in -c mode.
+rebuild_manifest() {
+  local line file seen=" "
+  [[ "$version" =~ ^[0-9A-Za-z.-]+$ ]] || return 1
+  while IFS= read -r line; do
+    file="${line:66}"
+    case "$file" in
+      "tarmind-$version-linux-amd64.tar.gz" | "tarmind-$version-linux-arm64.tar.gz" | \
+      "tarmind-$version-darwin-amd64.tar.gz" | "tarmind-$version-darwin-arm64.tar.gz") ;;
+      *) return 1 ;;
+    esac
+    [[ "$seen" != *" $file "* && -f "$file" && ! -L "$file" ]] || return 1
+    seen+="$file "
+    "${verify[@]}" "$file" || return 1
+  done < SHA256SUMS
+  [[ "$seen" == *" $name.tar.gz "* ]]
+}
+if ! (cd "$directory" && [[ -f SHA256SUMS && ! -L SHA256SUMS ]] && rebuild_manifest | cmp -s - SHA256SUMS); then
+  echo "smoke: invalid SHA256SUMS or checksum mismatch (expected $name.tar.gz)" >&2
+  exit 1
+fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-tar -xzf "$directory/$name.tar.gz" -C "$work"
+# Match writeArchive's exact order, including the directory and all five
+# regular files. Use -P only when listing, so leading slashes stay visible.
+# GNU tar and bsdtar agree on the first type character of a verbose listing.
+archive="$directory/$name.tar.gz"
+printf '%s\n' "$name/" "$name/tarmind" "$name/LICENSE" "$name/NOTICE" \
+  "$name/THIRD_PARTY_NOTICES" "$name/README" > "$work/paths"
+printf '%s\n' d - - - - - > "$work/types"
+if ! LC_ALL=C tar -tzPf "$archive" | cmp -s - "$work/paths" ||
+   ! LC_ALL=C tar -tvzPf "$archive" | cut -c1 | cmp -s - "$work/types"; then
+  echo "smoke: unexpected archive members in $name.tar.gz" >&2
+  exit 1
+fi
+rm "$work/paths" "$work/types"
+tar -xzf "$archive" -C "$work"
 
 expect() {
   if [[ "$2" != "$3" ]]; then
