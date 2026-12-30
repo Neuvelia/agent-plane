@@ -5235,6 +5235,7 @@ features:
         evidence:
           - "scripts/release/smoke_archive_test.go::TestSmokeRejectsUnexpectedArchiveMembers"
           - "scripts/release/build_test.go::TestReleaseBuild"
+          - "scripts/release/smoke_checksum_test.go::TestSmokeRequiresHostChecksum"
         note: "The test builds all four archives and runs scripts/release/smoke.sh on the one of its own platform. The others are inspected, not run; release.yml runs them on four runners, which needs a tag (REL1-AC15)."
       - id: REL1-AC13
         text: "Building one commit in two different directories gives byte-identical archives and SHA256SUMS; a changed work tree is refused, and files that Git does not show as changed do not reach the archives."
