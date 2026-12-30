@@ -30,8 +30,11 @@ const (
 // starts, so a status that holds only statusConfined means a started command.
 const (
 	statusConfined = "confined\n"
-	statusExec     = "exec: "
-	statusNetwork  = "network: " // starts a refusal of the network limit
+	// statusLocalhost stands before statusConfined when the command got a
+	// localhost of its own.
+	statusLocalhost = "localhost\n"
+	statusExec      = "exec: "
+	statusNetwork   = "network: " // starts a refusal of the network limit
 	// statusCredentials starts a refusal of the credential limit.
 	statusCredentials = "credentials: "
 	maxStatus         = 4096
@@ -48,6 +51,9 @@ type launch struct {
 	// Offline says that the helper was started in its own namespaces and has to
 	// prove it and give up its capabilities there.
 	Offline bool `json:"offline,omitempty"`
+	// Localhost asks for the loopback of the new namespace to be brought up,
+	// where the system allows it.
+	Localhost bool `json:"localhost,omitempty"`
 	// Credentials asks for the credential list of a HOME to be unreadable.
 	Credentials *launchCredentials `json:"credentials,omitempty"`
 	// Probe asks for the proof alone: there is no command.
@@ -77,7 +83,7 @@ func toStrings(texts [][]byte) []string {
 func (l launch) validate() error {
 	command := filepath.IsAbs(string(l.Path)) && len(l.Args) > 0
 	limited := l.Grants > 0 || l.Offline
-	if l.Grants < 0 || !limited || l.Credentials != nil && l.Grants == 0 || !command && !l.Probe || l.Probe && !l.Offline {
+	if l.Grants < 0 || !limited || l.Localhost && !l.Offline || l.Credentials != nil && l.Grants == 0 || !command && !l.Probe || l.Probe && !l.Offline {
 		return errors.New("incomplete launch request")
 	}
 	return nil

@@ -4333,7 +4333,10 @@ features:
       - id: F3.9f-AC9
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
         status: open
-        evidence: []
+        evidence:
+          - "internal/adapter/confine/loopback_linux_test.go::TestLocalhostOfACommandIsItsOwn"
+          - "internal/adapter/confine/loopback_linux_test.go::TestWithheldCapabilityStartsTheCommandWithoutLocalhost"
+          - "internal/adapter/confine/loopback_linux_test.go::TestCheckProfileWithLocalhost"
       - id: F3.9f-AC10
         text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
         status: open

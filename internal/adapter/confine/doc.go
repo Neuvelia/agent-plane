@@ -16,6 +16,11 @@
 // Landlock version 5 the kernel refuses commands to devices, so the command
 // cannot type into the user's shell.
 //
+// A check may ask for a localhost of its own beside the network limit: the
+// loopback of the new namespace is brought up, so it reaches what it started
+// itself and no service of the machine. A system that withholds the capability
+// for that starts the command without it.
+//
 // The network limit starts the helper in new user and network namespaces, under
 // the user's own user and group IDs. No network interface is up there, so IP
 // (loopback included) and abstract Unix sockets reach nothing. The helper gives
@@ -54,6 +59,9 @@ type Limits struct {
 	Credentials *CredentialLimit
 	// Offline takes the network away.
 	Offline bool
+	// Localhost gives a command without a network the loopback of its own
+	// namespace, where the system allows it. It needs Offline.
+	Localhost bool
 }
 
 // WriteLimit names the directories a command may write to: Directories are

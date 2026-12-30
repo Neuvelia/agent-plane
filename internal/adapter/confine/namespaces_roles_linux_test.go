@@ -9,10 +9,12 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -23,6 +25,12 @@ const (
 	roleNested    = "nested"    // the same from namespaces the step made itself
 	roleRunner    = "runner"    // runs a step without network, inside a namespace
 	roleExhausted = "exhausted" // a runner on a machine that lets it make no namespace
+	// Runners of a step that asks for a localhost: root of a namespace, and on
+	// systems that refuse the capability, or its use.
+	roleLocalRunner  = "local-runner"
+	roleNoCapability = "no-capability"
+	roleNoUse        = "no-use"
+	roleUseLost      = "use-lost" // the capability works for the probe alone
 )
 
 // The addresses the step is asked to reach, all opened by the test.
@@ -40,6 +48,8 @@ type view struct {
 	NoNewPrivs    string
 	// Refused holds the privileged actions that did not work.
 	Refused map[string]bool
+	// Up holds the network interfaces that are up.
+	Up []string
 }
 
 func look() view {
@@ -56,6 +66,14 @@ func look() view {
 			_ = connection.Close()
 		}
 		seen.Reached[name] = err == nil
+	}
+	seen.Reached["own"] = servesItself("tcp4", "127.0.0.1:0")
+	seen.Reached["own6"] = servesItself("tcp6", "[::1]:0")
+	interfaces, _ := net.Interfaces()
+	for _, device := range interfaces {
+		if device.Flags&net.FlagUp != 0 {
+			seen.Up = append(seen.Up, device.Name)
+		}
 	}
 	status, _ := os.ReadFile("/proc/self/status")
 	for line := range strings.Lines(string(status)) {
@@ -75,6 +93,20 @@ func look() view {
 	_, err = os.Readlink(runner + "/fd/0")
 	seen.Refused["open the runner's files"] = err != nil
 	return seen
+}
+
+// servesItself starts a server and connects to it, as a test suite does.
+func servesItself(network, address string) bool {
+	listener, err := net.Listen(network, address)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = listener.Close() }()
+	connection, err := net.DialTimeout(network, listener.Addr().String(), 5*time.Second)
+	if err != nil {
+		return false
+	}
+	return connection.Close() == nil
 }
 
 func bringLoopbackUp() error {
@@ -118,6 +150,14 @@ func playNetworkRole(role string) {
 		err = runOffline(os.Environ()[1:], os.Stdout)
 	case roleExhausted:
 		err = runExhausted()
+	case roleLocalRunner:
+		err = runLocal(os.Environ()[1:], true)
+	case roleNoCapability:
+		err = errors.Join(refuseSystemCall(unix.SYS_PRCTL, unix.PR_CAP_AMBIENT, unix.PR_CAP_AMBIENT_RAISE), runLocal(os.Environ()[1:], false))
+	case roleNoUse:
+		err = errors.Join(refuseSystemCall(unix.SYS_IOCTL, -1, unix.SIOCSIFFLAGS), runLocal(os.Environ()[1:], false))
+	case roleUseLost:
+		err = runLosingUse(os.Environ()[1:])
 	default:
 		return
 	}
@@ -163,6 +203,78 @@ func runExhausted() error {
 	defer func() { _ = start.Close() }()
 	if command.Start() == nil {
 		return errors.New("the command started")
+	}
+	return nil
+}
+
+// runLocal runs the look role without a network and with a localhost asked for,
+// writes what it reports, and checks that the probe and the launch say want.
+func runLocal(environment []string, want bool) error {
+	if got := LocalhostAvailable(context.Background()) == nil; got != want {
+		return fmt.Errorf("the probe says %v", got)
+	}
+	return launchLocal(environment, want, func() error { return nil })
+}
+
+// runLosingUse lets the probe of the launch pass and refuses the use of the
+// capability from then on.
+func runLosingUse(environment []string) error {
+	return launchLocal(environment, false, func() error {
+		return refuseSystemCall(unix.SYS_IOCTL, -1, unix.SIOCSIFFLAGS)
+	})
+}
+
+// launchLocal does what between says after the launch is prepared and before it
+// starts.
+func launchLocal(environment []string, want bool, between func() error) error {
+	command := exec.Command(selfExecutable)
+	command.Env = append([]string{roleVariable + "=" + roleLook}, environment...)
+	command.Stdout, command.Stderr = os.Stdout, os.Stderr
+	start, err := Confine(command, Limits{Offline: true, Localhost: true})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = start.Close() }()
+	if err := errors.Join(between(), command.Start()); err != nil {
+		return err
+	}
+	_, answer := start.Await()
+	if err := errors.Join(answer, command.Wait()); err != nil {
+		return err
+	}
+	if start.Localhost() != want {
+		return fmt.Errorf("the launch says %v", start.Localhost())
+	}
+	return nil
+}
+
+// refuseSystemCall makes one system call fail with "operation not permitted"
+// for this process and everything it starts, as a system that withholds a
+// capability does. first is -1 for any first argument.
+func refuseSystemCall(number, first, second int) error {
+	const (
+		load  = unix.BPF_LD | unix.BPF_W | unix.BPF_ABS
+		equal = unix.BPF_JMP | unix.BPF_JEQ | unix.BPF_K
+		leave = unix.BPF_RET | unix.BPF_K
+	)
+	// The offsets are those of seccomp_data: the number, then the arguments.
+	filter := []unix.SockFilter{{Code: load, K: 0}, {Code: equal, K: uint32(number), Jf: 5}}
+	if first >= 0 {
+		filter = append(filter, unix.SockFilter{Code: load, K: 16}, unix.SockFilter{Code: equal, K: uint32(first), Jf: 3})
+	} else {
+		filter[1].Jf = 3
+	}
+	filter = append(filter,
+		unix.SockFilter{Code: load, K: 24}, unix.SockFilter{Code: equal, K: uint32(second), Jf: 1},
+		unix.SockFilter{Code: leave, K: unix.SECCOMP_RET_ERRNO | uint32(unix.EPERM)},
+		unix.SockFilter{Code: leave, K: unix.SECCOMP_RET_ALLOW})
+	program := unix.SockFprog{Len: uint16(len(filter)), Filter: &filter[0]}
+	runtime.LockOSThread()
+	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
+		return err
+	}
+	if _, _, errno := unix.Syscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, unix.SECCOMP_FILTER_FLAG_TSYNC, uintptr(unsafe.Pointer(&program))); errno != 0 {
+		return fmt.Errorf("install the filter: %w", errno)
 	}
 	return nil
 }

@@ -28,6 +28,13 @@ func ProfileAvailable(context.Context, string, string) error { return errUnsuppo
 // NetworkAvailable reports that this platform cannot take the network away.
 func NetworkAvailable(context.Context) error { return errUnsupported }
 
+// LocalhostAvailable reports that this platform gives no command a localhost of
+// its own.
+func LocalhostAvailable(context.Context) error { return errUnsupported }
+
+// Localhost reports that no command got one.
+func (*Start) Localhost() bool { return false }
+
 // Await reports that nothing was confined.
 func (*Start) Await() (confined bool, err error) { return false, errUnsupported }
 

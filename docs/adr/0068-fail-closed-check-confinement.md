@@ -162,7 +162,7 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
      What appears directly in such a directory after the start is not readable; a file or directory that lay there at
      the start keeps its rule when another program renames it, also into a listed place.
 2. **A private localhost.** The helper brings up the loopback of the new network namespace before it gives up its
-   capabilities. Test suites commonly start a server and connect to it; without this they fail with "network is
+   capabilities; for that it is handed `CAP_NET_ADMIN` in that namespace, which a launch asks for only after a probe. Test suites commonly start a server and connect to it; without this they fail with "network is
    unreachable". No service of the machine is reachable through it. This applies to checks only: a Shell node's own
    command keeps ADR-0096 decision 1. Where the capability is withheld the run starts without a localhost and says so.
 3. **The execution policy as a second way in.** In enforce mode the applied `paths.write` and `network: off` of a

@@ -62,10 +62,15 @@ func becomeCommand(status *os.File) error {
 		return err
 	}
 	_ = input.Close()
-	if err := restrict(request); err != nil {
+	localhost, err := restrict(request)
+	if err != nil {
 		return err
 	}
-	if _, err := status.WriteString(statusConfined); err != nil {
+	answer := statusConfined
+	if localhost {
+		answer = statusLocalhost + answer
+	}
+	if _, err := status.WriteString(answer); err != nil {
 		return err
 	}
 	if request.Probe {
@@ -78,24 +83,35 @@ func becomeCommand(status *os.File) error {
 // restrict applies and proves every limit of request to the calling thread,
 // which it locks: the limits hold for this thread and what it executes. The
 // namespaces exist already, since this process was started in them; then the
-// capabilities it has there are given up, and the write rules come last.
-func restrict(request launch) error {
+// capabilities it has there are given up, and the file rules come last. It
+// reports whether the command gets a localhost of its own.
+func restrict(request launch) (localhost bool, err error) {
 	var grants []int
 	if request.Grants > 0 {
-		var err error
 		if grants, err = inheritedDirectories(request.Grants); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if err := errors.Join(checkStandardStreams(), detachTerminal()); err != nil {
-		return err
+		return false, err
 	}
 	runtime.LockOSThread()
 	if request.Offline {
-		if err := goOffline(); err != nil {
-			return fmt.Errorf("%s%w", statusNetwork, err)
+		if localhost, err = isolate(request.Localhost); err != nil {
+			return false, fmt.Errorf("%s%w", statusNetwork, err)
 		}
 	}
+	return localhost, restrictAccess(request, grants)
+}
+
+func isolate(localhost bool) (up bool, err error) {
+	if localhost {
+		return goOfflineWithLocalhost()
+	}
+	return false, goOffline()
+}
+
+func restrictAccess(request launch, grants []int) error {
 	if request.Grants == 0 {
 		return errors.Join(giveUpNewPrivileges(), verifyNoNewPrivileges())
 	}

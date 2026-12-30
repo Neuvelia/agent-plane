@@ -2,6 +2,7 @@ package confine
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,10 +34,15 @@ const selfExecutable = "/proc/self/exe"
 // refuses the start when it cannot.
 //
 // Offline starts it in new user and network namespaces, where it has no
-// network interface and no capability.
+// network interface and no capability. With Localhost the loopback of that
+// namespace is up where the system allows it; Localhost of the Start tells
+// after Await, and a system that does not allow it is no error.
 func Confine(command *exec.Cmd, limits Limits) (*Start, error) {
 	if limits.Writes == nil && !limits.Offline {
 		return nil, errors.New("nothing to hold the command to")
+	}
+	if limits.Localhost && !limits.Offline {
+		return nil, errors.New("a localhost of its own is for a command without a network")
 	}
 	if limits.Credentials != nil && limits.Writes == nil {
 		return nil, errors.New("a credential limit needs a write limit")
@@ -55,12 +61,14 @@ func Confine(command *exec.Cmd, limits Limits) (*Start, error) {
 
 // Start owns what one confined start needs beside the process.
 type Start struct {
-	probe   bool       // the helper proves the limits and ends
-	base    string     // private temporary directory: scratch and closed
-	request []byte     // what the helper reads
-	launch  *os.File   // runner's end of the launch pipe
-	status  *os.File   // runner's end of the status pipe
-	child   []*os.File // the helper's descriptors, in order
+	probe   bool     // the helper proves the limits and ends
+	base    string   // private temporary directory: scratch and closed
+	request []byte   // what the helper reads
+	launch  *os.File // runner's end of the launch pipe
+	status  *os.File // runner's end of the status pipe
+	// localhost says that the command got a localhost of its own.
+	localhost bool
+	child     []*os.File // the helper's descriptors, in order
 }
 
 func (s *Start) prepare(command *exec.Cmd, limits Limits) error {
@@ -68,6 +76,7 @@ func (s *Start) prepare(command *exec.Cmd, limits Limits) error {
 		return err
 	}
 	content := launch{Path: []byte(command.Path), Args: toBytes(command.Args), Offline: limits.Offline, Probe: s.probe}
+	content.Localhost = allowsLocalhost(limits)
 	if credentials := limits.Credentials; credentials != nil {
 		content.Credentials = &launchCredentials{Home: []byte(credentials.Home)}
 	}
@@ -90,7 +99,16 @@ func (s *Start) prepare(command *exec.Cmd, limits Limits) error {
 	if limits.Offline {
 		command.SysProcAttr = inOwnNamespaces(command.SysProcAttr)
 	}
+	if content.Localhost {
+		command.SysProcAttr = withLoopbackPower(command.SysProcAttr)
+	}
 	return nil
+}
+
+// allowsLocalhost asks the system, at this start, whether the command can have
+// a localhost of its own. It takes at most the probe's bound.
+func allowsLocalhost(limits Limits) bool {
+	return limits.Localhost && LocalhostAvailable(context.Background()) == nil
 }
 
 func (s *Start) openPipes() error {
@@ -284,7 +302,10 @@ func (s *Start) Await() (confined bool, err error) {
 	if len(status) == 0 && writeErr != nil {
 		return false, fmt.Errorf("the confinement helper took no launch request: %w", writeErr)
 	}
-	return parseStatus(string(status))
+	rest, localhost := strings.CutPrefix(string(status), statusLocalhost)
+	confined, err = parseStatus(rest)
+	s.localhost = localhost && confined
+	return confined, err
 }
 
 // Close releases what is still open and removes the scratch directory. What
