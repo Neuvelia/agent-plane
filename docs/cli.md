@@ -140,23 +140,8 @@ starts, fails the run before any event when it is unset or empty, passes the val
 environment, and redacts it (and its hex, percent-encoded, Base64, JSON-escaped, line-ending and per-line forms) from events and output. A scan of the
 changed files of a granted node records whether the value was written into their names or content; it only reports. This
 is not a sandbox: the granted process can read, transform or send its own secret, and redaction does not catch
-every transformation. An Agent node can be granted the login key of its own CLI with `secret_env`, without
-`--redact-env`: `claude` takes `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, `cursor-agent` `CURSOR_API_KEY`,
-`gemini` `GEMINI_API_KEY`, `grok` `XAI_API_KEY`, `copilot` `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`, and `opencode` only
-the key variable of the provider of `--opencode-model` (the part before the first `/`). `codex` takes none. Any other
-variable fails the run before it starts; the refusal does not list the accepted name.
-
-The `opencode` variable is the provider name in upper case, `-` as `_`, plus `_API_KEY` (`openrouter/...` takes
-`OPENROUTER_API_KEY`). The exceptions: `google` takes `GOOGLE_GENERATIVE_AI_API_KEY`;
-`alibaba` and `alibaba-cn` `DASHSCOPE_API_KEY`; `amazon-bedrock` `AWS_BEARER_TOKEN_BEDROCK`;
-`cloudflare-ai-gateway` `CLOUDFLARE_API_TOKEN`; `cloudflare-workers-ai` `CLOUDFLARE_API_KEY`; `fireworks-ai`
-`FIREWORKS_API_KEY`; `huggingface` `HF_TOKEN`; `minimax-cn` and `minimax-coding-plan` `MINIMAX_API_KEY`;
-`moonshotai` and `moonshotai-cn` `MOONSHOT_API_KEY`; `togetherai` `TOGETHER_API_KEY`; `vercel` `AI_GATEWAY_API_KEY`;
-`zai`, `zai-coding-plan`, `zhipuai` and `zhipuai-coding-plan` `ZHIPU_API_KEY`. `github-copilot`, `google-vertex`,
-`cursor`, `gemini`, `codex`, names the adapter reserves (`OPENCODE_*`, `XDG_*`) and a run without a model take none.
-
-An output of an Agent node that holds its key is not accepted (`agent_output_holds_secret`); a changed file stops
-the run only with `--policy-mode enforce`. See `docs/features/F3.8-secrets-references.md`.
+every transformation. An Agent node can be granted the login key of its own program: see
+[Give an agent its key](#give-an-agent-its-key).
 
 `--record-values` (off by default, on `run` and `serve`) adds one
 `value_recorded` event per supplied graph input and per accepted output port
@@ -317,6 +302,80 @@ not a SIGTERM.
 - `runs prune [--dry-run]` removes finished runs beyond the store's retention. Retention is off until you add, by
   hand, `"retention": {"max_runs": 0, "max_age_days": 0, "max_total_bytes": 0}` to `store.json` in the store
   directory (0 means no limit). Unfinished runs are never removed, and Git worktrees and refs are not touched.
+
+## Give an agent its key
+
+The graph names the environment variable that holds the key; it never holds the key.
+[`examples/agent-login-key.yaml`](examples/agent-login-key.yaml) is a complete graph:
+
+```yaml
+secrets:
+  login: {secret_ref: env/TARMIND_AGENT_KEY} # a variable of the runner, under any name
+nodes:
+  edit:
+    type: agent
+    config:
+      adapter: claude
+      secret_env: {ANTHROPIC_API_KEY: login} # the variable the CLI reads
+```
+
+Set the variable in the environment that starts `tarmind` and run the graph as usual. In a terminal on Linux or
+macOS, these two lines read the value without showing it or keeping it in the shell history:
+
+```sh
+read -rs TARMIND_AGENT_KEY
+export TARMIND_AGENT_KEY
+```
+
+The key needs no `--redact-env`. Each adapter takes only its own login variable:
+
+| `--adapter` | Variable in `secret_env` |
+| --- | --- |
+| `claude` | `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, one of them |
+| `cursor-agent` | `CURSOR_API_KEY` |
+| `gemini` | `GEMINI_API_KEY` |
+| `grok` | `XAI_API_KEY` |
+| `copilot` | `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`, one of them |
+| `opencode` | the key variable of the provider of `--opencode-model`, below |
+| `codex` | none; it uses its own sign-in |
+
+Any other variable stops the run before a secret is read. The `opencode` variable is the provider name (the part of
+the model before the first `/`) in upper case, `-` as `_`, plus `_API_KEY` (`openrouter/...` takes
+`OPENROUTER_API_KEY`). The exceptions: `google` takes `GOOGLE_GENERATIVE_AI_API_KEY`; `alibaba` and `alibaba-cn`
+`DASHSCOPE_API_KEY`; `amazon-bedrock` `AWS_BEARER_TOKEN_BEDROCK`; `cloudflare-ai-gateway` `CLOUDFLARE_API_TOKEN`;
+`cloudflare-workers-ai` `CLOUDFLARE_API_KEY`; `fireworks-ai` `FIREWORKS_API_KEY`; `huggingface` `HF_TOKEN`;
+`minimax-cn` and `minimax-coding-plan` `MINIMAX_API_KEY`; `moonshotai` and `moonshotai-cn` `MOONSHOT_API_KEY`;
+`togetherai` `TOGETHER_API_KEY`; `vercel` `AI_GATEWAY_API_KEY`; `zai`, `zai-coding-plan`, `zhipuai` and
+`zhipuai-coding-plan` `ZHIPU_API_KEY`. `github-copilot`, `google-vertex`, `cursor`, `gemini`, `codex`, names the
+adapter reserves (`OPENCODE_*`, `XDG_*`) and a run without a model take none.
+
+What Tarmind does:
+
+- A key that is unset or empty stops the run before any step.
+- Only the CLI process of the assigned step gets the key, in every attempt. Its arguments, prompt, check commands
+  and other steps do not.
+- The key and its hex, percent-encoded, Base64 and JSON-escaped forms are masked in events, results, the run store,
+  exports, CLI output and `serve` responses (forms only from 8 bytes up).
+- An output of the step that holds the key is not accepted (`agent_output_holds_secret`).
+- On Linux and macOS, in a Git work tree, the step's changed files are searched for the key. A hit is recorded;
+  `--policy-mode enforce` blocks the step (declare `policy: {network: on}` for it).
+- The key is not stored. `runs resume` reads the variable again and refuses when it is missing; a replaced key
+  is used, with the warning `secrets_not_compared`.
+
+What it does not do:
+
+- It does not protect the key from the agent program. The program reads its own environment, sends its context to
+  the model provider and has the network. Use a key with a small scope and a spending limit, and revoke it when a
+  run reports it.
+- A value that was split, hashed or transformed in another way is not recognized.
+- With `--record-diffs` the checksum (SHA-256) of a changed file is kept, taken before masking, also of a file that
+  holds the key.
+- The file search looks for the value as it is, in the files the step changed, and reads at most 256 files, 8 MiB
+  a file and 32 MiB in all. It does not search what was there before the step started, for example from an earlier
+  run or an interrupted step. Delete a file that a run reports.
+- With `isolation: worktree` in audit mode a reported file is also committed to the run's `refs/tarmind/...` refs
+  in your repository, so deleting the file is not enough: remove those refs too (`runs worktrees` lists them).
+- After you replace a key, the old value is no longer masked or searched.
 
 ## Installed Codex adapter (F1.2)
 

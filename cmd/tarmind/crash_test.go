@@ -27,7 +27,7 @@ import (
 )
 
 // F3.2 task 5: crash recovery and persist-before-deliver, proven across real
-// processes. The child is this test binary re-executed; the test kills it with
+// processes. The child is the built CLI or a test helper. The test kills it with
 // Process.Kill (SIGKILL; TerminateProcess on Windows) after reading its own
 // output, so nothing polls and nothing sleeps for synchronization.
 
@@ -156,6 +156,11 @@ func startCrashChildOn(t *testing.T, stdin *os.File, helperTest, mode string, on
 		t.Fatal(err)
 	}
 	cmd.Stdin = stdin
+	return watchCrashCommand(t, cmd, pipe)
+}
+
+func watchCrashCommand(t *testing.T, cmd *exec.Cmd, pipe io.ReadCloser) *crashChild {
+	t.Helper()
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +262,12 @@ var childReady = regexp.MustCompile(`child-ready:(\d+)`)
 // roadmap: F3.2-AC1
 func TestKillNineAfterNodeFinishedLeavesDurablePrefix(t *testing.T) {
 	dir := t.TempDir()
-	child := startCrashChild(t, "TestCrashHelperProcess", "cli", true, "run", graphFile(t, crashGraph), "--store-dir", dir, "--watch")
+	command := exec.Command(buildGoldenBinary(t), "run", graphFile(t, crashGraph), "--store-dir", dir, "--watch")
+	stderr, err := command.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := watchCrashCommand(t, command, stderr)
 	fastDone, orphan := false, 0
 	for !fastDone || orphan == 0 {
 		line := child.next(t)

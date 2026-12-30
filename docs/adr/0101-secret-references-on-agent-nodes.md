@@ -1,7 +1,8 @@
-# ADR-0099 - Secret references on Agent nodes
+# ADR-0101 - Secret references on Agent nodes
 
 **Status:** proposed
 **Date:** 2026-12-30
+**Number:** first written as ADR-0099; renumbered because F3.5a also took 0099.
 **Feature:** F3.8 (`docs/features/F3.8-secrets-references.md`, section "Agent grants")
 **Amends, when accepted:** [ADR-0029](0029-secret-references-and-execution-policy.md) decision 2 (the Agent deferral)
 and its section "Secrets must not reach an Agent over data edges"
@@ -168,6 +169,9 @@ Cons:
   must be changed too, or validation refuses the graph.
 - A very short secret can match ordinary output and fail the node.
 - Codex users gain nothing yet.
+- A resume uses the value it reads. A value replaced since the first process is no longer masked or searched, and
+  the workspace search of the resumed process does not cover what an interrupted node run left (F3.3-Q15, spec
+  requirement 24).
 
 ## Compatibility and migration
 

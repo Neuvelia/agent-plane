@@ -47,7 +47,7 @@ func (v *definitionValidator) validateNodeSecretEnv(nodeID string, node NodeDefi
 
 // receivesSecrets reports whether a node of this type starts a process that
 // secret_env can deliver to. Which variables an Agent's adapter accepts is not
-// a property of the graph; run preflight decides it (ADR-0099).
+// a property of the graph; run preflight decides it (ADR-0101).
 func receivesSecrets(node NodeDefinition) bool {
 	return node.Type == nodeTypeShell || node.Type == nodeTypeAgent
 }

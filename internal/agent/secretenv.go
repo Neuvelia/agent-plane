@@ -77,7 +77,7 @@ func (e Executor) AcceptsSecret(node graph.NodeDefinition, variable string) bool
 
 // deliveredSecrets is the part of the node's grants that adapter receives: only
 // the variables it accepts. Every assigned variable must have been granted; an
-// attempt of a tier gets those of its own adapter (ADR-0099).
+// attempt of a tier gets those of its own adapter (ADR-0101).
 func deliveredSecrets(assigned []string, granted secrets.Env, adapter AgentAdapter) (secrets.Env, error) {
 	bound := granted.Names()
 	for _, variable := range assigned {

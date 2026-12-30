@@ -237,7 +237,7 @@ func (r *eventRenderer) Event(event events.Event) error {
 
 // codeExplanations explains the diagnostic codes of node_finished that a stored
 // run shows nothing else about: those of a baseline that has no baseline_check,
-// and an Agent output refused for its secret (ADR-0099).
+// and an Agent output refused for its secret (ADR-0101).
 var codeExplanations = map[string]string{
 	"agent_output_holds_secret":   "the agent's output holds a secret the step was given, so it was not accepted and no later step received it; replace the key if the output was shown anywhere, tell the agent not to repeat its key, then run the graph again (a short or common value can also match ordinary text)",
 	events.CodeBaselineTimeout:    "the check before attempt 1 exceeded its time limit",

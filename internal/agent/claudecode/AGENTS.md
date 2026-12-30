@@ -45,7 +45,7 @@ flag, record shape and variable name taken from the plan is marked
   as a fallback. `TestArgvAndEnvironment` pins this. The task, advisory paths,
   context references and untrusted feedback go on stdin, never argv.
 - The child environment is only `environment_refs` values, granted `secret_env`
-  values (ADR-0099) and fixed adapter constants (telemetry/updater switches,
+  values (ADR-0101) and fixed adapter constants (telemetry/updater switches,
   private `HOME`, `CLAUDE_CONFIG_DIR`); `cliproc.Environment` builds the first
   two. Neither may name an adapter-owned variable. `AcceptsSecret` allows only
   the two login names, and the rules below read the delivered value whichever
