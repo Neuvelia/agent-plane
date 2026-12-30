@@ -305,6 +305,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		// POST /graphs/permissions). A preflight
 		// failure is the 422 StartError below, before any store entry exists.
 		opts.Policy = runPolicy(config.policyMode, nil)
+		opts.PreflightWarnings = serveWarnings(config.warnings)
 		if err := config.isolation.configure(def, &opts); err != nil {
 			return &api.StartError{Status: http.StatusUnprocessableEntity, Message: err.Error()}
 		}

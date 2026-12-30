@@ -37,7 +37,7 @@ func ProfileAvailable(ctx context.Context, home, directory string) (err error) {
 	}
 	start := &Start{probe: true}
 	defer func() { err = errors.Join(err, start.Close()) }()
-	if err := start.prepare(command, limits); err != nil {
+	if err := start.prepare(ctx, command, limits); err != nil {
 		return err
 	}
 	return runProbe(command, start)
@@ -49,5 +49,10 @@ func runProbe(command *exec.Cmd, start *Start) error {
 		return fmt.Errorf("start the confinement helper: %w", err)
 	}
 	_, answer := start.Await()
-	return errors.Join(answer, command.Wait())
+	ended := command.Wait()
+	var exit *exec.ExitError
+	if answer != nil && errors.As(ended, &exit) && exit.ExitCode() == helperFailed {
+		return answer // the refusal says what failed; the status adds nothing
+	}
+	return errors.Join(answer, ended)
 }

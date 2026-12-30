@@ -75,10 +75,22 @@ func validateTestCommand(c config, n graph.NodeDefinition) error {
 	if c.SideEffects != SideEffectsNone && c.SideEffects != SideEffectsWorkspace {
 		return fmt.Errorf("test_command side_effects must be %s or %s", SideEffectsNone, SideEffectsWorkspace)
 	}
+	if err := validateConfinement(c, n); err != nil {
+		return err
+	}
 	if err := validateTestEnv(c); err != nil {
 		return err
 	}
 	return validateTestInput(c, n)
+}
+
+// validateConfinement accepts an absent confinement key, none and required.
+func validateConfinement(c config, n graph.NodeDefinition) error {
+	_, present := n.Config[graph.GateConfinementKey]
+	if present && c.Confinement != graph.ConfinementNone && c.Confinement != graph.ConfinementRequired {
+		return fmt.Errorf("test_command confinement must be %s or %s", graph.ConfinementNone, graph.ConfinementRequired)
+	}
+	return nil
 }
 
 func validateTestInput(c config, n graph.NodeDefinition) error {
@@ -172,39 +184,72 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 	if o.KeepCheckOutput != nil {
 		o.KeepCheckOutput(stdout, stderr)
 	}
-	bound := e.TestBound
-	if bound <= 0 {
-		bound = testCommandBound
-	}
-	bounded, cancel := context.WithTimeout(ctx, bound)
+	bounded, cancel := context.WithTimeout(ctx, e.testBound())
 	defer cancel()
+	cmd := newTestCommand(path, c)
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	limits, err := e.confine(bounded, cmd, c, o.CheckRoot)
+	if err != nil {
+		return p, err
+	}
+	defer limits.close()
+	exit, err := e.runTestProcess(ctx, bounded, cmd, limits)
+	limits.close() // before the reason ends: a failed removal is told there
+	if err != nil {
+		return p, limits.noted(err)
+	}
+	p = testResult(c, exit, stdout, stderr)
+	p.Reason += limits.inForce()
+	return p, nil
+}
+
+func (e Executor) testBound() time.Duration {
+	if e.TestBound <= 0 {
+		return testCommandBound
+	}
+	return e.TestBound
+}
+
+// newTestCommand is the configured command, not started.
+func newTestCommand(path string, c config) *exec.Cmd {
 	cmd := exec.Command(path, c.Args...)
 	cmd.Args[0] = c.Command
 	cmd.Dir = c.Cwd
 	cmd.Env = testEnvironment(c)
 	cmd.WaitDelay = time.Second
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	waitErr, err := runOwned(bounded, cmd, e.ownership(), "test command")
+	return cmd
+}
+
+// runTestProcess runs cmd to its end under bounded, the check's time limit
+// within ctx, and returns its exit status.
+func (e Executor) runTestProcess(ctx, bounded context.Context, cmd *exec.Cmd, limits *limitedStart) (int, error) {
+	own := e.ownership()
+	own.started = limits.await
+	waitErr, err := runOwned(bounded, cmd, own, "test command")
+	if err = limits.startFailure(err); err != nil {
+		if ctx.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded) {
+			return 0, fmt.Errorf("test command exceeded %s: %w", e.testBound(), errors.Join(context.DeadlineExceeded, err))
+		}
+		return 0, err
+	}
+	if err := limits.failure(); err != nil {
+		return 0, err
+	}
+	return testExit(waitErr)
+}
+
+// testResult is the Check Result of a command that exited with exit.
+func testResult(c config, exit int, stdout, stderr *rt.CheckCapture) events.GateCheckPayload {
 	out, outOmitted := stdout.Finish()
 	errs, errOmitted := stderr.Finish()
-	if err != nil {
-		if ctx.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded) {
-			return p, fmt.Errorf("test command exceeded %s: %w", bound, errors.Join(context.DeadlineExceeded, err))
-		}
-		return p, err
-	}
-	exit, err := testExit(waitErr)
-	if err != nil {
-		return p, err
-	}
-	p = events.GateCheckPayload{CheckID: c.CheckID, Kind: events.CheckKind(c.Kind), Verdict: "green",
+	p := events.GateCheckPayload{CheckID: c.CheckID, Kind: events.CheckKind(c.Kind), Verdict: "green",
 		Reason:   fmt.Sprintf("command exited 0; declared side_effects: %s", c.SideEffects),
 		Evidence: []events.GateEvidence{{Source: events.EvidenceSource(c.Kind), ExitCode: &exit, Stdout: out, Stderr: errs, StdoutOmitted: outOmitted, StderrOmitted: errOmitted}}}
 	if exit != 0 {
 		p.Verdict = "red"
 		p.Reason = fmt.Sprintf("command exited %d; declared side_effects: %s", exit, c.SideEffects)
 	}
-	return p, nil
+	return p
 }
 
 // testExit returns the exit status of a leader that exited by itself. A process

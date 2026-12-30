@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/system"
 	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
@@ -96,7 +97,11 @@ type runComposition struct {
 }
 
 // shownReport holds the permissions report that --json carries in the document.
-type shownReport struct{ report *permissions.Report }
+type shownReport struct {
+	report *permissions.Report
+	// warnings are the preflight warnings that --json carries in the document.
+	warnings []graph.Diagnostic
+}
 
 // options composes everything but the store side of the run and prints the
 // notices of the flags that keep content. An error is a usage error.
@@ -108,8 +113,10 @@ func (c runComposition) options(o runOutput) (runtime.Options, *shownReport, err
 	// event is shown; --json carries it in the run document instead.
 	shown := &shownReport{}
 	opts.Policy = runPolicy(c.policyMode, reportTo(o.stderr))
+	opts.PreflightWarnings = func(warnings []graph.Diagnostic) error { return renderDiagnostics(o.stderr, warnings) }
 	if o.jsonMode {
 		opts.Policy.Report = func(report permissions.Report) error { shown.report = &report; return nil }
+		opts.PreflightWarnings = func(warnings []graph.Diagnostic) error { shown.warnings = warnings; return nil }
 	}
 	if err := c.isolation.configure(c.def, &opts); err != nil {
 		return runtime.Options{}, nil, err
@@ -319,7 +326,7 @@ func runExitCode(done finishedRun) int {
 func (o runOutput) present(job runJob, done finishedRun) int {
 	code := runExitCode(done)
 	if o.jsonMode {
-		document := documentForRun(done.result, job.diagnostics)
+		document := documentForRun(done.result, slices.Concat(job.diagnostics, job.shown.warnings))
 		document.Permissions = job.shown.report
 		if done.persist != nil {
 			document.Error = &cliError{Kind: "internal", Message: done.persist.Error()}

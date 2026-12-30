@@ -4369,17 +4369,20 @@ features:
     acceptance:
       - id: F3.9f-AC1
         text: "With confinement: required the check cannot connect to the test's loopback listener; with none it can."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
       - id: F3.9f-AC2
         text: "A write outside cwd fails and the file does not exist; writes to cwd and TMPDIR work, and TMPDIR is gone after the check."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/credentials_linux_test.go::TestCheckProfileHoldsNetworkWritesAndReading"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
       - id: F3.9f-AC3
         text: "Files on the credential list (for example HOME/.ssh, HOME/.netrc), the target of a linked entry and a file replaced during the check are unreadable to the check and stay unchanged outside it."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/credentials_linux_test.go::TestEveryListedEntryIsUnreadableAndItsNeighboursAreNot"
           - "internal/adapter/confine/credentials_linux_test.go::TestLinkedEntriesCoverTheirTargets"
@@ -4387,19 +4390,29 @@ features:
           - "internal/adapter/confine/directories_linux_test.go::TestDirectoryThatOverlapsTheListStartsNothing"
           - "internal/adapter/confine/mounts_layouts_linux_test.go::TestFurtherMountsOfAListedPlaceAreUnreadable"
           - "internal/adapter/confine/mounts_layouts_linux_test.go::TestReadOnlySecondMountKeepsTheProfileAvailable"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckIsHeldAndTheUnconfinedOneIsNot"
       - id: F3.9f-AC4
         text: "A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeStartsNoCommandAndWritesNothing"
+          - "internal/runtime/check_confinement_test.go::TestCheckThatCannotBeHeldStopsTheRunBeforeItStarts"
+          - "internal/runtime/check_confinement_test.go::TestRunnerThatDoesNotConfineChecksStopsTheRun"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunWhoseCheckCannotBeConfinedDoesNotStart"
+          - "cmd/tarmind/check_confinement_other_test.go::TestConfinedCheckIsRefusedOnThisPlatform"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunnerTemporaryDirectoryInsideTheCheckIsRefusedInPreflight"
+          - "internal/runtime/check_cleanup_internal_test.go::TestConfinerThatIsNotObservedCannotConfine"
+          - "internal/adapter/confine/profile_message_linux_test.go::TestProbeRefusalIsSaidWithoutTheExitStatus"
       - id: F3.9f-AC5
         text: "The capabilities report shows check_confinement as available only after the probe passed, or another status with a fixed reason."
         status: open
         evidence: []
       - id: F3.9f-AC6
         text: "Graphs without confinement keep F1.4b behaviour, events and the semantic hash, and start no probe."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/check_confinement_test.go::TestGraphWithoutConfinementIsNotProbed"
+          - "internal/gate/confinement_test.go::TestCheckWithoutConfinementAsksForNone"
       - id: F3.9f-AC7
         text: "In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held."
         status: open
@@ -4407,22 +4420,42 @@ features:
       - id: F3.9f-AC8
         text: "A start that cannot be confined never runs the command: E_CONFINEMENT_FAILED without a verdict or retry for required, policy_blocked for the policy."
         status: open
-        evidence: []
+        evidence:
+          - "internal/gate/confinement_test.go::TestCheckThatCannotBeConfinedGivesNoVerdict"
+          - "internal/gate/confinement_test.go::TestCommandThatIsNotThereStaysAStartFailure"
+          - "internal/runtime/check_confinement_test.go::TestUnconfinedStartEndsTheNodeWithoutASecondAttempt"
+          - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
       - id: F3.9f-AC9
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
-        status: open
+        status: met
         evidence:
           - "internal/adapter/confine/loopback_linux_test.go::TestLocalhostOfACommandIsItsOwn"
           - "internal/adapter/confine/loopback_linux_test.go::TestWithheldCapabilityStartsTheCommandWithoutLocalhost"
           - "internal/adapter/confine/loopback_linux_test.go::TestCheckProfileWithLocalhost"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckReachesAServerItStarted"
+          - "internal/runtime/check_confinement_test.go::TestMissingLocalhostWarnsBeforeTheRunStarts"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestRunSaysThatItsCheckHasNoLocalhost"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestServeSaysThatItsCheckHasNoLocalhost"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
+          - "internal/gate/confinement_test.go::TestReasonOfAConfinedCheckNamesItsLimits"
       - id: F3.9f-AC10
         text: "The baseline and the golden run are held to the same limits; the golden run writes only in its own worktree."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/check_confinement_test.go::TestBaselineAndGoldenProofAreConfinedEachInItsDirectory"
+          - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestAgentLoopWithAConfinedGoTestIsRedThenCorrected"
+          - "cmd/tarmind/check_confinement_run_linux_test.go::TestResumedRunConfinesItsCheck"
+          - "cmd/tarmind/check_confinement_wiring_test.go::TestResumeAsksOnlyForTheCheckThatWillRunAndWarns"
       - id: F3.9f-AC11
-        text: "A confined check that times out or is cancelled leaves no process and no private directory."
-        status: open
-        evidence: []
+        text: "A confined check that times out or is cancelled has its process group ended and its private directory removed."
+        status: met
+        evidence:
+          - "cmd/tarmind/check_confinement_linux_test.go::TestConfinedCheckThatIsStoppedLeavesNothing"
+          - "internal/gate/confinement_test.go::TestWaitForTheHelperEndsWithTheCheck"
+          - "internal/adapter/confine/context_linux_test.go::TestLocalhostProbeEndsWithItsContext"
+          - "internal/gate/confinement_test.go::TestConfinerGetsTheContextOfTheCheck"
+          - "cmd/tarmind/check_confinement_linux_test.go::TestLocalhostProbeOfACheckEndsWithItsContext"
       - id: F3.9f-AC12
         text: "graph permissions, its API route and the run preflight agree on whether the check can be confined, and the desktop shows the engine's answer."
         status: open

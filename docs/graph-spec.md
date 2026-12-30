@@ -1031,8 +1031,18 @@ below. Only `verdict: {type: string}` may be declared as an output.
 | --- | --- |
 | `command` | `command: /usr/bin/diff`, canonical absolute `cwd`, `left_input` and `right_input` name required string ports containing relative file paths |
 | `json_predicate` | `input` names a required JSON object port; `field` is a nonempty list of literal object keys, `operator: eq` or `ne`, exactly one of `expected` scalar/null or `expected_json` containing a JSON scalar/null literal string |
-| `test_command` | Loop-embedded Gate only (F1.4b, ADR-0042): `command`, optional `args`, canonical absolute `cwd`, optional `env_allowlist`/`env`, required `side_effects` (`none` or `workspace_writes`, a declaration that is recorded but not enforced) and `input` naming a required string or JSON port. Exit 0 is green, any other exit red with bounded evidence; not read-only |
+| `test_command` | Loop-embedded Gate only (F1.4b, ADR-0042): `command`, optional `args`, canonical absolute `cwd`, optional `env_allowlist`/`env`, required `side_effects` (`none` or `workspace_writes`, a declaration that is recorded but not enforced) and `input` naming a required string or JSON port, optional `confinement` (`none`, the default, or `required`). Exit 0 is green, any other exit red with bounded evidence; not read-only |
 | `reported_file_scope` | `input` names a required JSON array port of `{path, provenance?}` records, `allowed_paths` is an explicit list of exact file paths or directory prefixes ending in `/` |
+
+`confinement: required` (F3.9f, ADR-0068) runs the command held to fixed limits, on every run of the check: the
+baseline, the golden proof, every attempt and a resumed run. On Linux it has no network but, where the machine allows
+it, a localhost of its own (where it does not, preflight warns with `W_CONFINEMENT_LOCALHOST`); it writes only below its `cwd` (the same place of its worktree) and a private temporary
+directory that `TMPDIR` names and that also holds `GOCACHE` unless the check gives one; and it cannot read the files
+of a fixed list of credential locations below `HOME`. Where the limits cannot be applied, preflight fails with
+`E_CONFINEMENT_UNAVAILABLE` and nothing starts; a start that cannot be confined fails the node with
+`E_CONFINEMENT_FAILED`, without a verdict or a further attempt. The Check Result reason ends with the limits in force.
+It is not a sandbox; the [feature spec](features/F3.9f-check-confinement.md) lists what it does not protect. The key
+enters the semantic hash only when present.
 
 Numeric equality is mathematical without float rounding (1 equals 1.0,
 numbers differ from strings). For decimal/exponent values or integers beyond

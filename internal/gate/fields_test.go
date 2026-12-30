@@ -60,6 +60,7 @@ func TestConfigFieldsEqualTheExecutorForEveryKind(t *testing.T) {
 		"gate.config.test_command.env":                  map[string]any{"CI": "1"},
 		"gate.config.test_command.side_effects":         SideEffectsNone,
 		"gate.config.test_command.input":                "candidate",
+		"gate.config.test_command.confinement":          "required",
 	}
 	kinds := fields.AllowedKeys(ConfigFields(), nil)
 	if !kinds["kind"] || !kinds["check_id"] {
@@ -107,5 +108,5 @@ func TestOutputPortsEqualTheExecutor(t *testing.T) {
 func TestConfigKeysArePinnedToTheSpec(t *testing.T) {
 	fieldstest.PinKeys(t, ConfigFields(), "check_id", "kind", "command", "cwd", "left_input", "right_input",
 		"input", "field", "operator", "expected", "expected_json", "allowed_paths", "mode", "workspace",
-		"args", "env_allowlist", "env", "side_effects", "workspace_view")
+		"args", "env_allowlist", "env", "side_effects", "workspace_view", "confinement")
 }
