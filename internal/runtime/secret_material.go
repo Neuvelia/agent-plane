@@ -58,7 +58,7 @@ func materialFault(name, location string) secretFault {
 		}
 	}
 	return secretFault{
-		code: codeSecretValueInInput, path: location,
+		code: codeSecretValueInInput, path: inputPath(location),
 		message:    fmt.Sprintf("the value of secret %q appears in %s", name, inputWhere(location)),
 		suggestion: "do not pass a secret as --input; assign it to the node that needs it through secret_env",
 	}
@@ -66,7 +66,16 @@ func materialFault(name, location string) secretFault {
 
 func inputWhere(location string) string {
 	if key, found := strings.CutPrefix(location, "inputs."); found {
-		return fmt.Sprintf("graph input %q", key)
+		return fmt.Sprintf("graph input %q", graph.ShownName(key))
 	}
 	return "the name of a supplied graph input"
+}
+
+// inputPath is location as a diagnostic carries it: a long input name is left
+// out, so the path stops at the inputs.
+func inputPath(location string) string {
+	if key, found := strings.CutPrefix(location, "inputs."); found {
+		return graph.MemberPath("inputs", key)
+	}
+	return location
 }

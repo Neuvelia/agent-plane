@@ -20,7 +20,7 @@ func requireRedactedAgentEnvironment(def *graph.Definition, redacted inputFlags,
 	if err != nil || len(names) == 0 {
 		return err
 	}
-	return fmt.Errorf("agent environment_refs deliver %s without redaction; pass --redact-env for each name (ADR-0058)", strings.Join(names, ", "))
+	return fmt.Errorf("agent environment_refs deliver %s without redaction; pass --redact-env for each name (ADR-0058)", strings.Join(shownNames(names), ", "))
 }
 
 // unredactedAgentEnvironment returns the sorted names an Agent node's
@@ -49,4 +49,13 @@ func unredactedAgentEnvironment(def *graph.Definition, redacted inputFlags, look
 	}
 	sort.Strings(names)
 	return names, nil
+}
+
+// shownNames is names as a message carries them.
+func shownNames(names []string) []string {
+	shown := make([]string, len(names))
+	for i, name := range names {
+		shown[i] = graph.ShownName(name)
+	}
+	return shown
 }

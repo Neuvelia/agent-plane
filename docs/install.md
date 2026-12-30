@@ -32,14 +32,13 @@ Find out what your computer is:
 | Linux, amd64 | `tarmind-0.1.0-alpha.1-linux-amd64.tar.gz` | `tarmind-desktop-0.1.0-alpha.1-linux-amd64.deb` (Debian, Ubuntu) |
 | Linux, arm64 | `tarmind-0.1.0-alpha.1-linux-arm64.tar.gz` | `tarmind-desktop-0.1.0-alpha.1-linux-arm64.deb` (Debian, Ubuntu) |
 | macOS, Apple silicon | `tarmind-0.1.0-alpha.1-darwin-arm64.tar.gz` | `Tarmind-0.1.0-alpha.1-arm64.dmg` (planned) |
-| macOS, Intel | `tarmind-0.1.0-alpha.1-darwin-amd64.tar.gz` | none so far |
+| macOS, Intel | `tarmind-0.1.0-alpha.1-darwin-amd64.tar.gz` | `Tarmind-0.1.0-alpha.1-x64.dmg` (planned) |
 
 `darwin` in a file name means macOS.
 
 - The first alpha has the Linux desktop app as a `.deb` only, for Debian, Ubuntu and systems that install
   such packages. It has no AppImage.
-- The macOS desktop app is planned. It builds for Apple silicon only so far, and the release process did not
-  build it when this page was written.
+- The macOS desktop packages are planned for release. Choose `x64` for Intel and `arm64` for Apple silicon.
 
 ## Download
 
@@ -231,7 +230,7 @@ The app does not update itself. To **remove** it:
 sudo apt remove tarmind-desktop
 ```
 
-### macOS (.dmg, Apple silicon)
+### macOS (.dmg, Apple silicon and Intel)
 
 Only if the release holds a `.dmg`. Check the file, open it and drag **Tarmind** to Applications. The app is
 not signed with a Developer ID, so macOS blocks a downloaded copy the first time. Approve it once, in one of

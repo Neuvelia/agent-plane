@@ -1086,6 +1086,7 @@ async function keptShellLog(app, page, graphDir) {
   await page.waitForFunction(() => document.querySelector('[data-testid="preflight-status"]')?.textContent === 'Ready to run', null, { timeout: 15000 })
   await page.click('[data-testid="run"]')
   await waitRunStatus(page, 'succeeded', 20000)
+  await exportFromInspector(app, page, 'kept-shell-log')
   const openRun = async () => {
     await page.click('[data-testid="nav-runs"]')
     await page.locator('[data-testid="run-open"]', { hasText: 'kept-shell-log' }).click()
@@ -1234,6 +1235,47 @@ async function resumeInterrupted(app, page, graphDir) {
   await shot(page, '19-resume-finished')
   await setResumable(false)
   return { app, page }
+}
+
+// roadmap: F3.7c-AC3 F3.7c-AC4
+// Export from the run inspector with the save dialog stubbed: the file holds the bytes of
+// `runs export`, a cancelled dialog writes nothing and the run store is refused.
+async function exportFromInspector(app, page, graphId) {
+  const { body } = await page.evaluate(() => window.tarmind.request('GET', '/runs'))
+  const runId = body.runs.find((r) => r.graph_id === graphId).run_id
+  const dir = path.join(work, 'exports')
+  fs.mkdirSync(dir, { recursive: true })
+  const answer = (result) =>
+    inMain(app, 'export dialog stub', ({ dialog }, r) => {
+      globalThis.exportDefaults = []
+      dialog.showSaveDialog = async (...args) => {
+        globalThis.exportDefaults.push(args.at(-1).defaultPath)
+        return r
+      }
+    }, result)
+  const exportAs = async (format) => {
+    await page.click('[data-testid="run-export"]')
+    await page.click(`[data-testid="run-export-${format}"]`)
+  }
+  for (const format of ['json', 'csv']) {
+    const file = path.join(dir, `saved.${format}`)
+    await answer({ canceled: false, filePath: file })
+    await exportAs(format)
+    await page.waitForSelector('[data-testid="run-export-done"]')
+    const cli = require('node:child_process').execFileSync(env.TARMIND_BIN, ['runs', 'export', runId, '--format', format, '--store-dir', env.TARMIND_STORE_DIR], { timeout: 60000 })
+    assert.deepEqual(fs.readFileSync(file), cli, `${format}: the saved file is what runs export writes`)
+    if (!win) assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+    assert.deepEqual(await inMain(app, 'export default name', () => globalThis.exportDefaults), [`run-${runId}.${format}`])
+  }
+  await answer({ canceled: true, filePath: '' })
+  await exportAs('json')
+  await page.waitForSelector('[data-testid="run-export"]:not([aria-disabled])')
+  assert.equal(await page.locator('[data-testid="run-export-done"], [data-testid="run-export-problem"]').count(), 0, 'cancel is not an error')
+  await answer({ canceled: false, filePath: path.join(env.TARMIND_STORE_DIR, runId, 'export.json') })
+  await exportAs('json')
+  await page.waitForSelector('[data-testid="run-export-problem"][data-code="inside_store"]')
+  assert.equal(fs.existsSync(path.join(env.TARMIND_STORE_DIR, runId, 'export.json')), false)
+  await shot(page, '20-run-export')
 }
 
 // F2.13 slice D: the repository list end to end, with its own repositories (ADR-0063). One path holds

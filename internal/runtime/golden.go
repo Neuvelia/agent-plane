@@ -40,12 +40,17 @@ type goldenProof struct {
 	// place holds the manager, source and cleanup bound; its nodes are unused.
 	place isolationPlan
 	cwd   string // of the check, relative to the root of the source
+	// writes is the node's cwd relative to the check's, set when the policy
+	// holds the check's writes: its paths.write patterns start there, in the
+	// worktree of the proof too.
+	writes string
 }
 
 // preflightGolden resolves the repository and the check directory of every node
-// of d that asks for a golden proof. It creates nothing. The patch file is read
-// only when the proof runs, so an earlier node may write it.
-func preflightGolden(ctx context.Context, d *graph.Definition, options Options, isolation isolationPlan) (map[string]goldenProof, error) {
+// of d that asks for a golden proof, and the node's cwd where launch holds the
+// check's writes. It creates nothing. The patch file is read only when the proof
+// runs, so an earlier node may write it.
+func preflightGolden(ctx context.Context, d *graph.Definition, options Options, isolation isolationPlan, launch map[string]LaunchRestrictions) (map[string]goldenProof, error) {
 	proofs := map[string]goldenProof{}
 	for _, id := range sortedDefinitionIDs(d) {
 		patch := d.Nodes[id].Loop.GoldenPatch()
@@ -53,6 +58,9 @@ func preflightGolden(ctx context.Context, d *graph.Definition, options Options, 
 			continue
 		}
 		proof, err := prepareGolden(ctx, d, id, options.Workspaces, isolation)
+		if err == nil && launch[id].Enforce.Writes.Declared {
+			proof.writes, err = proof.writeRoot(ctx, d.Nodes[id])
+		}
 		if err != nil {
 			return nil, explainGolden(d, id, err)
 		}
@@ -67,7 +75,7 @@ func explainGolden(d *graph.Definition, id string, err error) error {
 		Severity: graph.SeverityError, Code: "E_LOOP_PREFLIGHT", GraphID: d.ID,
 		Location:   graph.DiagnosticLocation{NodeID: id, Path: "nodes." + id + ".loop.baseline.golden_patch"},
 		Message:    fmt.Sprintf("node %q: golden_patch cannot be tested: %v", id, err),
-		Suggestion: "golden_patch needs Linux or macOS and a Git repository without submodules and filter drivers whose HEAD contains the cwd of the check; fix that or remove golden_patch",
+		Suggestion: "golden_patch needs Linux or macOS and a Git repository without submodules and filter drivers whose HEAD contains the cwd of the check, and of a step whose paths.write is enforced; fix that or remove golden_patch",
 	}
 	var missing interface{ NotRepository() bool }
 	if errors.As(err, &missing) && missing.NotRepository() {
@@ -95,6 +103,16 @@ func prepareGolden(ctx context.Context, d *graph.Definition, id string, manager 
 	}
 	proof.cwd, err = proof.place.directory(ctx, "loop.gate.config.cwd", configText(n.Loop.Gate.Config, "cwd"))
 	return proof, err
+}
+
+// writeRoot is the cwd of the node relative to the check's, both as places of
+// the source.
+func (p goldenProof) writeRoot(ctx context.Context, n graph.NodeDefinition) (string, error) {
+	node, err := p.place.directory(ctx, "config.cwd", producerDirectory(n))
+	if err != nil {
+		return "", err
+	}
+	return filepath.Rel(p.cwd, node)
 }
 
 // producerDirectory is the directory a node names as its place of work.
@@ -206,7 +224,7 @@ func (m *runMachine) checkGolden(ctx context.Context, check goldenCheck, work co
 		return work
 	}
 	if gate.blocked != nil {
-		work.blocked, work.err = gate.blocked, gate.blocked.cause()
+		work.blocked, work.err = gate.blocked, gate.err // the refusal says why
 		return work
 	}
 	golden, err := judgeGolden(gate)

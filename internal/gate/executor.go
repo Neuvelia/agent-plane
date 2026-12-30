@@ -32,8 +32,9 @@ type Executor struct {
 	// Launcher holds a test_command to the run's launcher rules (F3.9a). Without
 	// it a command under enforced or recorded rules is not started.
 	Launcher Launcher
-	// Confiner holds a test_command with confinement: required to its profile
-	// (F3.9f). Without it such a command is not started.
+	// Confiner holds a test_command to confinement: required and to what the
+	// node's enforced policy takes away (F3.9f). Without it such a command is
+	// not started.
 	Confiner Confiner
 	// Recorder gives the owned-process record of the check command of the node
 	// nodeID (ADR-0083); nil records nothing.
@@ -144,7 +145,7 @@ func (e Executor) evaluate(ctx context.Context, c config, in map[string]graph.Va
 func changedFilesCheck(ctx context.Context, c config, in map[string]graph.Value, o runtime.ExecutionObservation) (events.GateCheckPayload, error) {
 	var p events.GateCheckPayload
 	if _, ok := in[c.Input]; !ok {
-		return p, fmt.Errorf("changed-files scope requires candidate input %q", c.Input)
+		return p, fmt.Errorf("changed-files scope requires candidate input %q", graph.ShownName(c.Input))
 	}
 	if o.ScopeBaselineError != nil && c.Mode == "warn" {
 		p = indeterminateChangedFiles(c.Allowed, c.CheckID, "")
@@ -165,7 +166,7 @@ func changedFilesCheck(ctx context.Context, c config, in map[string]graph.Value,
 func decodeInput(c config, in map[string]graph.Value) (any, error) {
 	b, ok := in[c.Input].AsJSON()
 	if !ok {
-		return nil, fmt.Errorf("input %q must resolve to JSON", c.Input)
+		return nil, fmt.Errorf("input %q must resolve to JSON", graph.ShownName(c.Input))
 	}
 	var v any
 	d := json.NewDecoder(bytes.NewReader(b))

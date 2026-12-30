@@ -172,11 +172,11 @@ func (p *runPreparation) checkNodes(ctx context.Context, request preflightReques
 	if err != nil {
 		return err
 	}
-	p.golden, err = preflightGolden(ctx, running, options, p.isolation)
+	p.golden, err = preflightGolden(ctx, running, options, p.isolation, p.policy.launch)
 	if err != nil {
 		return err
 	}
-	p.checks, err = preflightCheckConfinement(ctx, running, request.executor)
+	p.checks, err = preflightCheckConfinement(ctx, running, request.executor, p.policy.launch)
 	if err != nil {
 		return err
 	}
