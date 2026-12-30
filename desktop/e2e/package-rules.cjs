@@ -163,7 +163,7 @@ function maintainerScript(template) {
   return text.replaceAll('${executable}', 'tarmind-desktop').replaceAll('${sanitizedProductName}', 'Tarmind')
 }
 
-function debViolations({ control, app, version, listing }) {
+function debViolations({ control, app, version, arch, listing }) {
   const fields = fs.readFileSync(path.join(control, 'control'), 'utf8')
   const scripts = fs.readdirSync(control).filter((n) => !['control', 'md5sums'].includes(n)).sort()
   const violations = scripts.join() === 'postinst,postrm' ? [] : [`control scripts are ${scripts.join(', ')}`]
@@ -174,8 +174,15 @@ function debViolations({ control, app, version, listing }) {
   if (content(path.join(app, 'resources', 'apparmor-profile'))?.toString() !== maintainerScript('apparmor-profile.tpl')) {
     violations.push('resources/apparmor-profile is not the reviewed profile')
   }
-  for (const line of ['Package: tarmind-desktop', `Version: ${version.replaceAll('-', '~')}`]) {
-    if (!fields.split('\n').includes(line)) violations.push(`control has no "${line}"`)
+  // dpkg-deb -e supplies the actual control file. Debian field names are
+  // case-insensitive. A second occurrence must not hide a conflicting value.
+  const expected = { Package: require('../package.json').name, Version: version.replaceAll('-', '~'), Architecture: arch }
+  const lines = fields.split(/\r?\n/)
+  for (const [name, value] of Object.entries(expected)) {
+    const matches = lines.filter((line) => line.toLowerCase().startsWith(name.toLowerCase() + ':'))
+    if (matches.length !== 1 || matches[0].slice(name.length + 1).trim() !== value) {
+      violations.push(`control must contain exactly one "${name}: ${value}"`)
+    }
   }
   return [...violations, ...archiveViolations(listing)]
 }

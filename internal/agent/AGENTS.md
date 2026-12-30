@@ -12,7 +12,7 @@ behavior.
 | Adapter identity, capabilities, typed input/output and optional progress | `contract.go` |
 | Explicit adapter lookup, detection, dispatch and graph output conversion | `executor.go` |
 | Agent node config, task source, workspace and output-port validation | `config.go` |
-| `secret_env` on an Agent node: variable names, which adapter accepts them and which granted values an attempt delivers (`SecretAdapter`, ADR-0099) | `secretenv.go` |
+| `secret_env` on an Agent node: variable names, which adapter accepts them and which granted values an attempt delivers (`SecretAdapter`, ADR-0101) | `secretenv.go` |
 | Typed failure categories and safe diagnostic codes | `errors.go` |
 | Reusable conformance fixture, deterministic mock and the CLI adapters' owned-child cleanup check | `adaptertest/contract.go`, `adaptertest/mock.go`, `adaptertest/ownedchild_unix.go` |
 | Installed Codex process, Git evidence and progress translation | `codex/` |
@@ -22,7 +22,7 @@ behavior.
 | Installed Grok Build process, tool allowlist, workspace configuration check, Git evidence and progress translation (ADR-0055) | `grok/` |
 | Installed GitHub Copilot CLI process, argv permission flags, workspace configuration check, Git evidence and progress translation (ADR-0056) | `copilot/` |
 | Installed OpenCode process, private `OPENCODE_CONFIG`, workspace/ancestor config check, Git evidence and progress translation (ADR-0057) | `opencode/` |
-| The future tool-less `model` adapter (F1.6b, ADR-0066), not registered and imported by nothing: edit reply grammar and writes (slice 2); endpoint, egress consent and secret scan, prompt, HTTP client and response parsing (slice 3). Tests reach no address off the machine | `model/` |
+| The future tool-less `model` adapter (F1.6b, ADR-0066), not registered and imported by nothing: edit reply grammar and writes (slice 2); endpoint, egress consent and secret scan, prompt, HTTP client and response parsing (slice 3), package-private adapter execution (slice 5). Tests reach no address off the machine | `model/` |
 | `GitGuard` port and `GuardFailure` for adapters whose agent can write files (guard lives in `internal/gitstate`, ADR-0051 §4) | `gitguard.go` |
 | Shared CLI process launch, bounded capture buffer, strict JSON check, Git evidence port, guard handling and capability detection (`Detector`) | `cliproc/` |
 | Runtime scheduling, accepted outputs, feedback and event emission | `internal/runtime/AGENTS.md` |

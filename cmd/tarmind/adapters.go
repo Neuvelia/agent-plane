@@ -67,7 +67,7 @@ func auditedLaunch(restrictions runtime.LaunchRestrictions) shell.LaunchAudit {
 // ReceivesSecret declares that Shell nodes read ExecutionObservation.SecretEnv,
 // and that an Agent node receives the variables its registered adapter accepts
 // as a login secret; a graph that assigns any other fails preflight (F3.8,
-// ADR-0029, ADR-0099).
+// ADR-0029, ADR-0101).
 func (e nodeExecutor) ReceivesSecret(n graph.NodeDefinition, variable string) bool {
 	if n.Type == "agent" {
 		return e.agents.AcceptsSecret(n, variable)

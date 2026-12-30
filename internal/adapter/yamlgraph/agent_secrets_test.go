@@ -38,7 +38,7 @@ func TestValidateAgentSecretEnvKeepsTheNameRules(t *testing.T) {
 
 // The output of an Agent that holds a secret is checked before it is accepted,
 // so such an Agent may feed another one, directly or through other nodes
-// (ADR-0099 owner decision 3).
+// (ADR-0101 owner decision 3).
 //
 // roadmap: F3.8-AC9
 func TestValidateAgentWithASecretMayFeedAnAgent(t *testing.T) {

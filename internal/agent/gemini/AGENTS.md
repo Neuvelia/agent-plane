@@ -76,7 +76,7 @@ is a different product and out of scope (ADR-0054 D2).
   the settings check). `GEMINI.md` and other context files are untrusted context,
   never configuration. The path list is provisional until the spike.
 - The child environment is only `environment_refs` values, a granted
-  `secret_env` value (ADR-0099) and the private `HOME` and
+  `secret_env` value (ADR-0101) and the private `HOME` and
   `GEMINI_CLI_SYSTEM_SETTINGS_PATH`. Neither source may name those or
   `GEMINI_CLI_HOME` and `GEMINI_CLI_SYSTEM_DEFAULTS_PATH`. `AcceptsSecret` allows
   only `GEMINI_API_KEY`; a detection probe never gets it. Auth is

@@ -4,9 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -63,16 +61,5 @@ func writeSmokeFixture(t *testing.T, directory, name string, last tar.Header) {
 	if err := compressed.Close(); err != nil {
 		t.Fatal(err)
 	}
-	filename := name + ".tar.gz"
-	path := filepath.Join(directory, filename)
-	if err := os.WriteFile(path, data.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	sum, _, err := checksum(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(directory, "SHA256SUMS"), []byte(sum+"  "+filename+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeSmokeSet(t, directory, data.Bytes())
 }

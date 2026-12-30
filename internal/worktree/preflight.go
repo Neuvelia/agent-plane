@@ -90,21 +90,11 @@ func PreflightAt(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA str
 // preflight takes HEAD as the base commit when baseSHA is empty. unusable
 // refuses a source by its contents or configuration.
 func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA string, unusable func(ctx context.Context, root string) error) (Source, error) {
-	root, err := gitstate.CanonicalWorkspace(ctx, sourceWorkspace)
+	root, err := preflightSourceRoot(ctx, sourceWorkspace)
 	if err != nil {
-		return Source{}, fail(CodeWorkspace, "source workspace must be the root of a non-bare Git worktree with a committed HEAD", err)
-	}
-	if canonpath.IsNetwork(root) {
-		return Source{}, fail(CodeWorkspace, "source workspace must be on a local drive, not a network share", nil)
-	}
-	version, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "--version")
-	if err != nil {
-		return Source{}, fail(CodeGitVersion, "cannot run git from PATH; Git 2.38 or newer is required", err)
-	}
-	if err := checkGitVersion(string(version.Stdout)); err != nil {
 		return Source{}, err
 	}
-	resolvedRoot, err := checkWorktreeRoot(root, worktreeRoot)
+	resolvedRoot, err := checkWorktreeRoot(root, worktreeRoot, verifyVolume)
 	if err != nil {
 		return Source{}, err
 	}
@@ -121,6 +111,9 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 		return Source{}, err
 	}
 	if err := checkBasePaths(ctx, root, sha, resolvedRoot); err != nil {
+		return Source{}, err
+	}
+	if err := checkBaseSymlinks(ctx, root, sha); err != nil {
 		return Source{}, err
 	}
 	// A path that cannot be checked out can itself make status look dirty.
@@ -142,6 +135,24 @@ func rejectUnusableSource(from string) func(ctx context.Context, root string) er
 		}
 		return rejectDirtyTracked(ctx, root, from)
 	}
+}
+
+func preflightSourceRoot(ctx context.Context, sourceWorkspace string) (string, error) {
+	root, err := gitstate.CanonicalWorkspace(ctx, sourceWorkspace)
+	if err != nil {
+		return "", fail(CodeWorkspace, "source workspace must be the root of a non-bare Git worktree with a committed HEAD", err)
+	}
+	if canonpath.IsNetwork(root) {
+		return "", fail(CodeWorkspace, "source workspace must be on a local drive, not a network share", nil)
+	}
+	version, err := gitstate.Run(ctx, root, gitstate.RunOptions{}, "--version")
+	if err != nil {
+		return "", fail(CodeGitVersion, "cannot run git from PATH; Git 2.38 or newer is required", err)
+	}
+	if err := checkGitVersion(string(version.Stdout)); err != nil {
+		return "", err
+	}
+	return root, nil
 }
 
 // baseCommit is recorded when that commit exists, else what HEAD points to.
@@ -188,16 +199,23 @@ func checkBasePaths(ctx context.Context, root, sha, worktreeRoot string) error {
 // (even for a root that does not exist yet), lies outside the source. A
 // worktree nested in the source would be observed by F1.8 snapshots and by the
 // source guard as the agent's own changes. It returns the resolved root.
-func checkWorktreeRoot(sourceRoot, worktreeRoot string) (string, error) {
+func checkWorktreeRoot(sourceRoot, worktreeRoot string, probe func(string) error) (string, error) {
+	if err := probe(sourceRoot); err != nil {
+		return "", fail(CodeWorkspace, "cannot verify the source workspace is on a local NTFS or ReFS volume; choose a checkout on one", err)
+	}
 	if !filepath.IsAbs(worktreeRoot) || strings.ContainsAny(worktreeRoot, "\x00\n\r") {
 		return "", fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
 	}
-	resolved, err := resolveLoose(filepath.Clean(worktreeRoot))
+	location, err := resolveLoose(filepath.Clean(worktreeRoot))
 	if err != nil {
 		return "", fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
+	resolved := location.path
 	if canonpath.IsNetwork(resolved) {
 		return "", fail(CodeWorktreeRoot, "worktree root must be on a local drive, not a network share", nil)
+	}
+	if err := probe(location.ancestor); err != nil {
+		return "", fail(CodeWorktreeRoot, "cannot verify the worktree root is on a local NTFS or ReFS volume; choose one with --worktree-root", err)
 	}
 	if within(sourceRoot, resolved) {
 		return "", fail(CodeWorktreeRoot, "worktree root must not be inside the source workspace; choose a directory outside the repository", nil)
@@ -205,10 +223,15 @@ func checkWorktreeRoot(sourceRoot, worktreeRoot string) (string, error) {
 	return resolved, nil
 }
 
+type rootLocation struct {
+	path     string
+	ancestor string // canonical deepest existing directory, possibly the root itself
+}
+
 // resolveLoose resolves symlinks in the longest existing prefix of path and
 // appends the remainder, so a root that has not been created yet is judged by
 // where it would really end up.
-func resolveLoose(path string) (string, error) {
+func resolveLoose(path string) (rootLocation, error) {
 	rest := ""
 	current := path
 	for {
@@ -216,16 +239,16 @@ func resolveLoose(path string) (string, error) {
 		if err == nil {
 			real, err := canonpath.Resolve(current)
 			if err != nil {
-				return "", err
+				return rootLocation{}, err
 			}
-			return filepath.Join(real, rest), nil
+			return rootLocation{path: filepath.Join(real, rest), ancestor: real}, nil
 		}
 		if !os.IsNotExist(err) {
-			return "", err
+			return rootLocation{}, err
 		}
 		parent := filepath.Dir(current)
 		if parent == current {
-			return "", fmt.Errorf("no existing ancestor of %q", path)
+			return rootLocation{}, fmt.Errorf("no existing ancestor of %q", path)
 		}
 		rest = filepath.Join(filepath.Base(current), rest)
 		current = parent
