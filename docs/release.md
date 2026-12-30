@@ -152,6 +152,8 @@ assembling the combined manifest. End every checksum line in both manifests with
 
 1. `build` checks the tag, builds the archives, builds them again with an empty cache and compares the bytes.
 2. `smoke` checks and runs the archive on Linux amd64 and arm64 and on macOS arm64 and amd64.
+   It compares `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES` byte for byte with the tagged checkout
+   before running the binary.
 3. `attest` writes a build-provenance attestation for every file.
 4. `release` creates a **draft** GitHub release with the archives, `SHA256SUMS` and the notes from
    `scripts/release/notes.tmpl`. A version with a pre-release part is marked as a pre-release.
