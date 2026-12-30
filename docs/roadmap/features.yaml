@@ -5494,6 +5494,7 @@ features:
         status: open
         issue: 503
         evidence:
+          - "scripts/release/manifest_lf_test.go::TestDesktopNotesRequireFinalLF"
           - "scripts/release/inventory_test.go::TestDesktopNotesRefuseUnexpectedEntries"
           - "docs/install.md::Install Tarmind"
           - "scripts/release/notes_platform_test.go::TestReleaseNotesWindows"
