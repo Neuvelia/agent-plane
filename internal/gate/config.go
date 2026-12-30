@@ -34,6 +34,7 @@ type config struct {
 	EnvAllowlist []string          `json:"env_allowlist"`
 	Env          map[string]string `json:"env"`
 	SideEffects  string            `json:"side_effects"`
+	Confinement  string            `json:"confinement"`
 	// View is F3.1b's key; the runtime acts on it, the Gate only checks it.
 	View string `json:"workspace_view"`
 }
