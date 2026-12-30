@@ -124,7 +124,8 @@ scripts/release/smoke.sh dist v0.1.0-alpha.1 "$(git rev-parse HEAD)"
 
 This needs a clean checkout and an empty `dist/`. The tag does not have to exist, and none is created. The result
 is one `tarmind-<version>-<os>-<arch>.tar.gz` for linux and darwin on amd64 and arm64, and
-`SHA256SUMS`. The second command checks and runs the archive of your own platform.
+`SHA256SUMS`. The second command requires checksums for all four CLI archives, verifies them all
+and runs the archive of your own platform.
 
 The tool builds from the files of the commit: ignored files and local changes that Git was told to skip are
 not used.

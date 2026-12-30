@@ -37,7 +37,7 @@ name="tarmind-$version-$os-$arch"
 # Check only canonical release basenames before opening any listed file.
 # Recreate the manifest byte for byte: both checksum tools tolerate junk in -c mode.
 rebuild_manifest() {
-  local line file seen=" "
+  local line file seen=" " count=0
   [[ "$version" =~ ^[0-9A-Za-z.-]+$ ]] || return 1
   while IFS= read -r line; do
     file="${line:66}"
@@ -48,12 +48,14 @@ rebuild_manifest() {
     esac
     [[ "$seen" != *" $file "* && -f "$file" && ! -L "$file" ]] || return 1
     seen+="$file "
+    count=$((count + 1))
     "${verify[@]}" "$file" || return 1
   done < SHA256SUMS
-  [[ "$seen" == *" $name.tar.gz "* ]]
+  # The allowlist has four names and duplicates have already been refused.
+  [[ "$count" == 4 ]]
 }
 if ! (cd "$directory" && [[ -f SHA256SUMS && ! -L SHA256SUMS ]] && rebuild_manifest | cmp -s - SHA256SUMS); then
-  echo "smoke: invalid SHA256SUMS or checksum mismatch (expected $name.tar.gz)" >&2
+  echo "smoke: invalid SHA256SUMS or checksum mismatch (expected all four CLI archives)" >&2
   exit 1
 fi
 work="$(mktemp -d)"
