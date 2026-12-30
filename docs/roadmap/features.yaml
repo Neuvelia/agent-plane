@@ -5502,6 +5502,8 @@ features:
         evidence:
           - "scripts/release/manifest_lf_test.go::TestDesktopNotesRequireFinalLF"
           - "scripts/release/inventory_test.go::TestDesktopNotesRefuseUnexpectedEntries"
+          - "scripts/release/preview_directory_test.go::TestDesktopNotesRefuseDirectoryLink"
+          - "scripts/release/preview_directory_test.go::TestDesktopNotesRefuseAmbiguousDirectory"
           - "docs/install.md::Install Tarmind"
           - "scripts/release/notes_platform_test.go::TestReleaseNotesWindows"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
