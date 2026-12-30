@@ -45,7 +45,10 @@ Errors:
 - an unknown dependency, or a dependency cycle;
 - `done` or `diverged` while a criterion is `open` or has no evidence, or with
   neither criteria nor feature evidence;
-- an evidence file or named test that does not exist;
+- a missing evidence file or named test, or a path that does not name a readable
+  regular file inside the repository. Evidence paths are repository-relative.
+  The orphan tag scan uses the same checks. Relative symlinks must stay inside
+  the checkout (see [the path tests](../../scripts/roadmapcheck/evidence_paths_test.go));
 - a `met` criterion whose evidence test files carry no tag for it;
 - a divergence without `adr`, `issue` or `deferred_to`;
 - a missing ADR or spec file;
