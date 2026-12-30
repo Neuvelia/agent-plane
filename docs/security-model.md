@@ -93,7 +93,7 @@ A resume trusts only what the nodes of the run could not have written, as far as
 amendment 2026-12-26). The store of a resumable run lies outside the workspace of every Agent node that works in the
 shared workspace; `runs resume` starts only the adapter binaries its own flags name; the graph file and the stored
 `graph.yaml` must both match the recorded version; and decisions taken over from the log are named. Shell nodes and
-command Gates run with the user's rights and can write any store, so this does not cover them. The log and the launch
+command Gates that no policy or `confinement: required` holds run with the user's rights and can write any store, so this does not cover them. The log and the launch
 manifest are not signed.
 
 ## Run store and Git

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/confine"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -139,10 +140,11 @@ func TestShellLoopWithAGoTestThatStartsAServer(t *testing.T) {
 }
 
 // heldScript passes only while the check is held: no listener of the machine, no
-// write outside, no credential.
+// write outside, no credential, and no write in the step's own directory beside
+// the policy's paths: confinement: required alone would allow that last one.
 func (f policyCheckFixture) heldScript() string {
 	return `! (exec 3<>/dev/tcp/127.0.0.1/` + f.port + `) 2>/dev/null && ! echo x 2>/dev/null >` + f.outside +
-		` && ! cat "$HOME/.netrc" 2>/dev/null`
+		` && ! cat "$HOME/.netrc" 2>/dev/null && ! echo x 2>/dev/null >here`
 }
 
 func servedRunID(t *testing.T, s *servedAPI, graphPath string) string {
@@ -196,6 +198,22 @@ func TestServedRunHoldsItsCheckOrIsNotStarted(t *testing.T) {
 	requireHeldAndGreen(t, dir, id)
 }
 
+// awaitLastLine returns when the child's output ends, which is when it is killed.
+func awaitLastLine(t *testing.T, lines <-chan string) {
+	t.Helper()
+	guard := time.After(hangGuard)
+	for {
+		select {
+		case _, open := <-lines:
+			if !open {
+				return
+			}
+		case <-guard:
+			t.Fatal("the step did not kill the server")
+		}
+	}
+}
+
 // A run that was killed with serve is held to the same limits when the next
 // serve resumes it, also without the flag that set the mode.
 //
@@ -204,14 +222,14 @@ func TestResumeThroughServeHoldsTheCheck(t *testing.T) {
 	requireConfinement(t)
 	f := newPolicyCheckFixture(t)
 	dir := t.TempDir()
+	t.Setenv("TMPDIR", t.TempDir()) // the killed runner leaves the step's directory
 	writeText(t, filepath.Join(f.work, "out", "die"), "")
 	text := f.graph(f.heldScript(), f.work, askRequired)
 	text = strings.Replace(text, `echo $TARMIND_ATTEMPT >out/value; echo done`, `if [ -e out/die ]; then rm out/die; kill -9 $PPID $$; fi; printf done`, 1)
 	child, first := serveChild(t, dir, "--policy-mode", "enforce")
 	// The step kills the server, possibly before it has answered.
 	first.post("/runs", `{"graph_path":`+quote(writeGraph(t, text))+`}`)
-	for range child.lines { // ends with the server
-	}
+	awaitLastLine(t, child.lines)
 	if err := child.cmd.Wait(); err == nil {
 		t.Fatal("the server was not killed")
 	}
