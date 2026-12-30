@@ -104,5 +104,6 @@ are unchanged.
 `TestDirectoryTheUserCannotEnterIsAStartFailure`, `TestHelperRefusesAnInterfaceThatIsUp`,
 `TestFinishedOfflineStartAndProbeLeaveNoChild`, `TestProbeOfAHangingHelperEndsAtItsBound` and
 `TestNetworkIsProbedOnlyWhenAskedFor`. They skip on a machine
-that cannot make the namespaces; with `TARMIND_REQUIRE_NETNS` set they fail instead. A CI job that sets it is still to
-be added by the owners.
+that cannot make the namespaces; with `TARMIND_REQUIRE_NETNS` set they fail instead. The Linux CI job sets it in its
+`Network namespaces` step, which lifts Ubuntu 24.04's AppArmor restriction first. The `Check` and `Race` steps before it
+run under the restriction.

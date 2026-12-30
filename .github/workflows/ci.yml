@@ -126,6 +126,21 @@ jobs:
         env: # the Landlock tests fail here instead of skipping (ADR-0094)
           TARMIND_REQUIRE_LANDLOCK: "1"
         run: go test -race ./...
+      # The steps above run under the runner's own user namespace rule: Ubuntu
+      # 24.04's AppArmor gives an ordinary user namespaces without powers in
+      # them, so the tests that need powers skip there. This step lifts the rule
+      # (where the kernel has it) and runs the packages with namespace tests,
+      # as the ordinary runner user, so that a skip is a failure (ADR-0096).
+      # Keep it after the steps above: they cover the restricted machine.
+      - name: Network namespaces
+        if: ${{ !cancelled() }}
+        env:
+          TARMIND_REQUIRE_NETNS: "1"
+          TARMIND_REQUIRE_LANDLOCK: "1"
+        run: |
+          key=kernel.apparmor_restrict_unprivileged_userns
+          if sysctl -n "$key" >/dev/null 2>&1; then sudo sysctl -w "$key=0"; fi
+          go test -count=1 ./internal/adapter/confine ./cmd/tarmind
       - name: Build CLI
         if: ${{ !cancelled() }}
         run: make build
