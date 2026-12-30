@@ -9,7 +9,8 @@ import (
 
 // Capability report routes (F2.11, ADR-0025). Both are read-only: they run the
 // composition's bounded detection, keep the result in memory only and never
-// start a run, write a file or emit an event.
+// start a run or emit an event. Nothing they write stays: only the confinement
+// probe of F3.9f makes files, and it removes them (ADR-0025, amendment).
 
 func (s *Server) getCapabilities(w http.ResponseWriter, r *http.Request) {
 	if s.Capabilities == nil {
