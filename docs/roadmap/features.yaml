@@ -1922,6 +1922,7 @@ features:
         status: open
         evidence:
           - "internal/adapter/runexport/build_test.go::TestBuildUsageSelectionExclusions"
+          - "internal/adapter/runexport/usage_type_test.go::TestExportRequiresJSONUsagePort"
           - "internal/adapter/runexport/build_test.go::TestBuildUsageMembersAreValidatedIndependently"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportRejectedAttemptUsageNeverReachesTheExport"
