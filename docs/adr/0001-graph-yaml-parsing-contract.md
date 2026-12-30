@@ -197,7 +197,8 @@ errors an author sees for an ordinary mistake.
 **Decision.** A node ID has at most 128 characters. The identifier grammar is ASCII, so this is also a
 limit in bytes. Parsing is unchanged: validation reports `E_NODE_ID_TOO_LONG`, which blocks a run like any
 error. The graph editor's add and rename and `graph import` refuse such an ID. Other names get no limit; they
-are only shortened where diagnostics show them (`docs/graph-spec.md`).
+are only shortened where diagnostics and errors show them (`docs/graph-spec.md`). A stored run whose own graph
+is no longer accepted cannot be resumed, and the refusal says to start a new run.
 
 **Consequence.** A graph with a longer node ID was valid before and is now refused. It can be repaired by
 renaming the node, on the canvas or in the text. A stored run of such a graph can still be listed, shown and

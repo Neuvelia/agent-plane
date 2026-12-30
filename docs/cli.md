@@ -389,7 +389,7 @@ invented scope/duration. See [ADR-0013](adr/0013-check-result-contract.md).
 ## Scoped unit retry (F1.7)
 
 Opt in with top-level `units: [a, b, c, d]`, an unordered set of loop Agent
-or loop Shell node IDs (at most 256 UTF-8 bytes per enrolled ID). Each sibling node is one
+or loop Shell node IDs (node IDs have at most 128 characters). Each sibling node is one
 static retryable unit. Existing bindings select accepted green values; red
 candidates stay private and only their unit receives another bounded attempt.
 The coordinator accepts each unit once and preserves accepted port provenance.
