@@ -881,7 +881,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P1
-    status: partial
+    status: done
     owner_package: ui
     spec: docs/features/F2.12-graph-templates.md
     depends_on: ["F2.1", "F2.4"]
@@ -900,7 +900,11 @@ features:
           - "desktop/test/templates.test.tsx::F2.12-AC2"
       - id: F2.12-AC3
         text: "The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows)."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/templates_test.go::TestWindowsTemplatesRunUnedited"
+          - ".github/workflows/windows-templates.yml"
+        note: "Both unchanged graphs passed on windows-latest at 5db45a83 (Actions run 52764195198, 2026-12-30)."
       - id: F2.12-AC4
         text: "Built-in graphs with an agent name no product; the adapter is a value to fill in."
         status: met
@@ -939,12 +943,15 @@ features:
         status: met
         evidence:
           - "internal/runtime/isolation_git_test.go::TestIsolationParallelSameFileHasNoRace"
+          - "internal/worktree/manager_test.go::TestCreateMakesDetachedLinkedWorktreeAtBase"
       - id: F3.1-AC2
         text: "An attempt that was not accepted does not reach the main workspace."
         status: met
         evidence:
+          - "internal/runtime/isolation_git_test.go::TestIsolationRealConflictKeepsTipAndRetainsTheWorktree"
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
           - "internal/runtime/isolation_replaced_test.go::TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory"
+          - "internal/worktree/integrate_test.go::TestIntegrateRejectsBadInput"
       - id: F3.1-AC3
         text: "`runs worktrees` lists the worktrees and refs of runs with a state and a reason, and changes nothing unless `--remove` is given."
         status: met
@@ -1003,7 +1010,7 @@ features:
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings)."
+      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
@@ -3888,8 +3895,12 @@ features:
       - id: F3.4a-AC9
         text: "F3.4 timeout criteria of layer P pass on Windows."
         status: open
-        evidence: []
-        note: "TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM cannot be sent to a process on Windows (Go raises it only on console close, logoff and shutdown), so the layer is not complete."
+        evidence:
+          - "internal/shell/executor_windows_test.go::TestExecuteDeadlineKillsGrandchildOnWindows"
+          - "internal/agent/codex/process_windows_test.go::TestWindowsCodexTimeoutLeavesNoProcess"
+          - "cmd/tarmind/exitcode_test.go::TestBuiltBinaryRunTimeoutExits124WithReason"
+          - ".github/workflows/windows-timeouts.yml"
+        note: "The Windows process timeouts workflow checks Shell and fake Codex descendant cleanup, Job Object termination, leak reporting, in-process Gate cancellation and CLI exit 124. All 11 cases passed on windows-latest (Actions run 52764482054, commit 885bed74, 2026-12-30). AC9 remains open for a cooperative child reporting graceful termination on Windows. SIGTERM is Unix-only (layer C)."
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
@@ -5328,6 +5339,8 @@ features:
         text: "Each rejection case of requirement 4 has a test with the exact error text."
         status: met
         evidence:
+          - "scripts/roadmapcheck/specs_test.go::TestSpecRequiresRegularMarkdownFile"
+          - "scripts/roadmapcheck/specs_test.go::TestSpecScanTreatsRootLiterally"
           - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"
           - "scripts/roadmapcheck/feed_test.go::TestFeedRefusesAStatusWithoutPublicWord"
           - "scripts/roadmapcheck/feed_test.go::TestDivergedRequiresEveryCriterionLikeDone"
@@ -5387,6 +5400,9 @@ features:
     status: in_progress
     owner_package: release
     depends_on: []
+    evidence:
+      - "scripts/roadmapcheck/go_evidence_test.go::TestNamedGoEvidenceRequiresATestDeclaration"
+      - "scripts/roadmapcheck/go_evidence_test.go::TestCommentedGoTestFailsRegistryCheck"
     out_of_scope: []
     decisions: ["ADR-0038"]
     divergences: []
