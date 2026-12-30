@@ -171,10 +171,15 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
 5. **Environment.** The runner sets `TMPDIR` and, unless the check gives one, `GOCACHE`, both in the private directory.
 6. **Capability report (rewords decision 5).** The report has a closed set of statuses, so `check_confinement` is
    `available` after a passing probe. `prevented` and `unenforceable` stay the words of the permissions report.
-7. **Proposed additions to the list:** the logins of the supported agents (`.codex`, `.claude`, `.claude.json`,
-   `.gemini`, `.grok`, `.copilot`, `.cursor`, `.config/opencode`, `.local/share/opencode`), browser profiles
-   (`.mozilla`, `.config/google-chrome`, `.config/chromium`) and keyrings (`.local/share/keyrings`,
-   `.password-store`). The exact paths are checked against each tool when they are added.
+7. **Additions to the list (owner, 2026-12-30).** Beside the 14 entries: the logins of the supported agents
+   (`.codex`, `.claude`, `.claude.json`, `.gemini`, `.grok`, `.copilot`, `.cursor`, `.config/cursor`,
+   `.config/opencode`, `.local/share/opencode`), browser profiles (`.mozilla`, `.config/google-chrome`,
+   `.config/chromium`, `snap/firefox/common/.mozilla`, `snap/chromium/common/chromium`) and keyrings
+   (`.local/share/keyrings`, `.password-store`). The F3.9f spec holds the list.
+
+**Owner answers, 2026-12-30.** A machine without a private localhost runs the check and says so. The list includes the
+additions of item 7. No build cache is kept between attempts. Services behind socket files stay reachable in the first
+version, documented. The amendment stays proposed until the change that carries it is merged.
 
 **Alternatives considered.**
 
@@ -182,7 +187,7 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
   reasons in item 1.
 - *Both, chosen by machine.* Two behaviours of one key, and twice the tests.
 - *Refuse a machine without a private localhost.* Simpler to explain. It would refuse the profile on a default
-  Ubuntu 24.04, also for checks that need no localhost. Left to the owner.
+  Ubuntu 24.04, also for checks that need no localhost. The owner chose to run and say so.
 - *Set `XDG_CACHE_HOME` instead of `GOCACHE`.* More general, but it also hides caches that a check needs to read, such
   as installed test browsers.
 

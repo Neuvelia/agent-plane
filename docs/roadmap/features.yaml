@@ -4344,7 +4344,7 @@ features:
     decisions: ["ADR-0068", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: [205]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date is proposed and four questions are open for the owner."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date is proposed; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8)."
   - id: F0.1a
     name: "Import agentctl YAML v1 graphs"
     kind: derived
