@@ -111,6 +111,29 @@ func TestExecutorAcceptsSecretOnlyForTheNodesRegisteredAdapter(t *testing.T) {
 	}
 }
 
+// roadmap: F3.8-AC5
+func TestExecutorAcceptsNoSecretForAnAdapterUnderAnotherID(t *testing.T) {
+	executor := agent.Executor{Adapters: map[agent.AdapterID]agent.AgentAdapter{"other": loginAdapter{mockAdapter(), "LOGIN_KEY"}}}
+	node := secretAgentNode(t, map[string]any{"LOGIN_KEY": "login"})
+	node.Config["adapter"] = "other"
+	if executor.AcceptsSecret(node, "LOGIN_KEY") {
+		t.Fatal("the registered adapter has another id than the node names")
+	}
+}
+
+// roadmap: F3.8-AC4
+func TestAgentInputHoldsNoGrantTheNodeDoesNotAssign(t *testing.T) {
+	_, granted := twoLogins()
+	mock := mockAdapter()
+	node := secretAgentNode(t, map[string]any{"FIRST_KEY": "first"})
+	if err := runSecretAgent(t, loginAdapter{mock, "SECOND_KEY"}, node, granted); err != nil {
+		t.Fatal(err)
+	}
+	if input, _ := mock.LastInput(); len(input.SecretEnv.Names()) != 0 {
+		t.Fatalf("delivered = %v", input.SecretEnv.Names())
+	}
+}
+
 func TestAgentSecretEnvConfigIsCheckedWithoutQuotingIt(t *testing.T) {
 	const pasted = "LOGIN=sk-fake-pasted"
 	for name, config := range map[string]any{

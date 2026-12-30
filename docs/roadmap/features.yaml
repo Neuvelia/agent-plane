@@ -1533,7 +1533,7 @@ features:
         text: "Only the CLI process of the assigned Agent node gets the value, under the mapped name; argv, stdin, probes, siblings and the loop's Gate do not."
         status: open
       - id: F3.8-AC5
-        text: "A variable the adapter does not accept, and any secret on a Codex node, stop the run before a secret is read, in every tier of a loop."
+        text: "A variable that no registered adapter of the node accepts, and so any secret on a Codex node, stops the run before a secret is read. In a loop with tiers one accepting tier is enough."
         status: met
         evidence:
           - "internal/runtime/secret_agent_preflight_test.go::TestPreflightAgentVariableNotAccepted"

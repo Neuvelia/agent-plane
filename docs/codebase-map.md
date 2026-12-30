@@ -85,7 +85,7 @@ packages only):
 | `adapter/attemptdiff` | `domain/diff`, `domain/events`, `gitstate` |
 | `capability` | `agent`, `gitlocate` |
 | `runtime` | `app/trace`, `domain/events`, `domain/graph`, `domain/run`, `domain/secrets`, `gitlocate`, `gitstate` |
-| `agent` | `domain/events`, `domain/graph`, `domain/run`, `fields`, `runtime` |
+| `agent` | `domain/events`, `domain/graph`, `domain/run`, `domain/secrets`, `fields`, `runtime` |
 | `agent/codex` | `agent`, `domain/events`, `gitstate` |
 | `agent/claudecode` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
 | `agent/cursor` | `agent`, `agent/cliproc`, `domain/events`, `proctree` (production imports only; tests also import `domain/graph`, `domain/run` and `gitstate`; the Git guard reaches it as `agent.GitGuard` from `cmd/tarmind`) |
