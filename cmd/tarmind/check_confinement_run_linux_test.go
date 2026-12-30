@@ -246,3 +246,50 @@ outputs: {}
 		t.Fatalf("the check wrote outside: %v", err)
 	}
 }
+
+// The probe grants what a start grants, so a runner whose TMPDIR lies inside the
+// check's cwd is refused before the run starts.
+//
+// roadmap: F3.9f-AC4
+func TestRunnerTemporaryDirectoryInsideTheCheckIsRefusedInPreflight(t *testing.T) {
+	requireConfinement(t)
+	t.Setenv("HOME", canonicalDir(t))
+	work, store := canonicalDir(t), t.TempDir()
+	inside := filepath.Join(work, "tmp")
+	if err := os.Mkdir(inside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	graphPath := filepath.Join(t.TempDir(), "graph.yaml")
+	writeText(t, graphPath, fmt.Sprintf(`schema_version: 0
+id: confined-tmpdir
+inputs: {}
+nodes:
+  a:
+    type: shell
+    config: {command: /bin/sh, args: ["-c", "echo x >produced"], cwd: %q}
+    outputs: {stdout: {type: string, required: true}}
+    loop:
+      max_attempts: 1
+      gate:
+        inputs: {candidate: {type: string, required: true}}
+        config: {check_id: tests, kind: test_command, input: candidate, command: /bin/true, cwd: %q, side_effects: none, confinement: required}
+      bindings:
+        - {from: candidate.outputs.stdout, to: gate.inputs.candidate}
+edges: []
+outputs: {}
+`, work, work))
+	t.Setenv("TMPDIR", inside)
+	code, printed, errout := cli(t, "run", graphPath, "--json", "--store-dir", store)
+	if code != exitGraph || !strings.Contains(printed, "E_CONFINEMENT_UNAVAILABLE") {
+		t.Fatalf("exit %d: %s %s", code, errout, printed)
+	}
+	if entries, err := os.ReadDir(store); err != nil || len(entries) != 0 {
+		t.Errorf("stored: %v, %v", entries, err)
+	}
+	if _, err := os.Stat(filepath.Join(work, "produced")); !os.IsNotExist(err) {
+		t.Errorf("the producer ran: %v", err)
+	}
+	if strings.Contains(printed, `\nexit status`) {
+		t.Errorf("the reason spans lines: %s", printed)
+	}
+}

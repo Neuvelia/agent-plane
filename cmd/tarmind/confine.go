@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/confine"
 	"github.com/Neuvelia/tarmind/internal/adapter/hostprobe"
@@ -70,7 +71,8 @@ func (nodeExecutor) PreflightCheckConfinement(ctx context.Context, cwd string) (
 		directory = ""
 	}
 	if err := confine.ProfileAvailable(ctx, os.Getenv("HOME"), directory); err != nil {
-		return runtime.CheckConfinement{}, missingElement(ctx, err)
+		// A diagnostic is one line; the launcher joins a refusal and its exit.
+		return runtime.CheckConfinement{}, errors.New(strings.ReplaceAll(missingElement(ctx, err).Error(), "\n", "; "))
 	}
 	return runtime.CheckConfinement{Root: root, Localhost: confine.LocalhostAvailable(ctx) == nil}, nil
 }
