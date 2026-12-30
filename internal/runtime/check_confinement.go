@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 
 	"github.com/Neuvelia/tarmind/internal/app/permissions"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -67,32 +68,106 @@ type checkConfinements struct {
 	// roots holds the resolved cwd of each node's check.
 	roots    map[string]string
 	warnings []graph.Diagnostic
+	// reports holds what the permissions report says of each.
+	reports map[string]permissions.Check
 }
 
-// preflightCheckConfinement asks about every node of definition whose check is
-// to be confined, in ID order: by its own key, or by the launcher rules in
-// launch. A cancelled run is left to record its cancel: a check it still starts
-// is confined or does not start.
-func preflightCheckConfinement(ctx context.Context, definition *graph.Definition, executor Executor, launch map[string]LaunchRestrictions) (checkConfinements, error) {
-	checks := checkConfinements{roots: map[string]string{}}
+// nodeCheck is one check that is to be confined.
+type nodeCheck struct {
+	node string
+	ask  CheckAsk
+	// writes says that its writes are limited.
+	writes bool
+}
+
+// confinedChecks lists the checks of definition that are to be confined, in ID
+// order: by their own key, or by the launcher rules in launch.
+func confinedChecks(definition *graph.Definition, launch map[string]LaunchRestrictions) []nodeCheck {
+	var checks []nodeCheck
 	for _, id := range sortedDefinitionIDs(definition) {
-		ask, confined := checkAsk(definition.Nodes[id], launch[id].Enforce)
-		if !confined {
-			continue
+		rules := launch[id].Enforce
+		if ask, confined := checkAsk(definition.Nodes[id], rules); confined {
+			checks = append(checks, nodeCheck{node: id, ask: ask, writes: ask.Required || rules.Writes.Declared})
 		}
-		answer, err := askConfinement(ctx, executor, ask)
+	}
+	return checks
+}
+
+// report is what the permissions report says of the check after the machine's
+// answer.
+func (c nodeCheck) report(answer CheckConfinement, err error) permissions.Check {
+	check := permissions.Check{Required: c.ask.Required, Held: err == nil, Network: c.ask.NoNetwork, Writes: c.writes, Credentials: c.ask.Required}
+	switch {
+	case err != nil || !c.ask.NoNetwork:
+	case answer.Localhost:
+		check.Localhost = permissions.LocalhostPrivate
+	default:
+		check.Localhost = permissions.LocalhostUnavailable
+	}
+	return check
+}
+
+// preflightCheckConfinement asks about every confined check of definition. A
+// cancelled run is left to record its cancel: a check it still starts is
+// confined or does not start.
+func preflightCheckConfinement(ctx context.Context, definition *graph.Definition, executor Executor, launch map[string]LaunchRestrictions) (checkConfinements, error) {
+	checks := checkConfinements{roots: map[string]string{}, reports: map[string]permissions.Check{}}
+	for _, asked := range confinedChecks(definition, launch) {
+		answer, err := askConfinement(ctx, executor, asked.ask)
 		if ctx.Err() != nil {
 			return checks, nil
 		}
 		if err != nil {
-			return checks, confinementRefused(definition.ID, id, ask, err)
+			return checks, confinementRefused(definition.ID, asked, err)
 		}
-		checks.roots[id] = answer.Root
-		if ask.NoNetwork && !answer.Localhost {
-			checks.warnings = append(checks.warnings, noLocalhost(definition.ID, id, ask))
+		checks.roots[asked.node], checks.reports[asked.node] = answer.Root, asked.report(answer, nil)
+		if asked.ask.NoNetwork && !answer.Localhost {
+			checks.warnings = append(checks.warnings, noLocalhost(definition.ID, asked.node, asked.ask))
 		}
 	}
 	return checks, nil
+}
+
+// PreviewHost is what a preview asks of the machine, as a run's preflight does.
+type PreviewHost struct {
+	Paths    PathResolver
+	Executor Executor
+}
+
+// AdmitPreview applies the run preflight's admission steps to a report built
+// for a preview (F3.9c): as in a run, audit-mode root findings become warnings
+// of the report, and every confined check is asked about and recorded on its
+// node (F3.9f requirement 12). It returns the faults that would stop a run,
+// ordered by node as the run's diagnostics are. It fails when ctx ends, because
+// a cancelled question is no answer.
+func AdmitPreview(ctx context.Context, definition *graph.Definition, report *permissions.Report, host PreviewHost) ([]permissions.Fault, error) {
+	_, faults := admitPolicy(definition, report, host.Paths)
+	// Which checks the policy holds does not depend on the scope roots.
+	launch, err := launchPlans(definition, *report, nil)
+	if err != nil {
+		return nil, err
+	}
+	refused := map[string]bool{}
+	for _, fault := range faults {
+		refused[fault.Node] = true
+	}
+	for _, asked := range confinedChecks(definition, launch) {
+		answer, err := askConfinement(ctx, host.Executor, asked.ask)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		check := asked.report(answer, err)
+		if err != nil {
+			fault := checkFault(asked, err)
+			check.Code, check.Message = fault.Code, fault.Message
+			faults = append(faults, fault)
+		} else if refused[asked.node] {
+			check.Held, check.Localhost = false, ""
+		}
+		report.SetCheck(asked.node, check)
+	}
+	sort.SliceStable(faults, func(i, j int) bool { return faults[i].Node < faults[j].Node })
+	return faults, nil
 }
 
 // checkAsk is what the node's test_command Gate asks for, when it asks for
@@ -114,26 +189,33 @@ func askConfinement(ctx context.Context, executor Executor, ask CheckAsk) (Check
 	return confiner.PreflightCheckConfinement(ctx, ask)
 }
 
-// confinementRefused is the preflight error of a check that cannot be held:
-// the profile's own code, or the policy's when only the policy asked.
-func confinementRefused(graphID, node string, ask CheckAsk, err error) error {
-	if ask.Required {
-		return confinementUnavailable(graphID, node, err)
+// checkFault is the finding of a check that cannot be held: the profile's own
+// code, or the policy's when only the policy asked.
+func checkFault(c nodeCheck, err error) permissions.Fault {
+	if !c.ask.Required {
+		return undeliverable(c.node, "loop.gate", fmt.Sprintf("node %q: its test_command Gate cannot be held to the policy: %v", c.node, err))
 	}
-	return policyFailure(graphID, []permissions.Fault{undeliverable(node, "loop.gate",
-		fmt.Sprintf("node %q: its test_command Gate cannot be held to the policy: %v", node, err))})
+	return permissions.Fault{
+		Code: codeConfinementUnavailable, Node: c.node, Path: confinementLocation(c.node).Path,
+		Message:    fmt.Sprintf("node %q: its check cannot be held to confinement: required: %v", c.node, err),
+		Suggestion: "run on Linux 6.2 or newer with Landlock and unprivileged user namespaces, with HOME set, a cwd outside the credential locations and the runner's TMPDIR outside that cwd",
+	}
+}
+
+// confinementRefused is the preflight error of a check that cannot be held.
+func confinementRefused(graphID string, c nodeCheck, err error) error {
+	fault := checkFault(c, err)
+	if !c.ask.Required {
+		return policyFailure(graphID, []permissions.Fault{fault})
+	}
+	return &run.PreflightError{Diagnostics: graph.ValidationResult{Diagnostics: []graph.Diagnostic{{
+		Severity: graph.SeverityError, Code: fault.Code, GraphID: graphID, Location: confinementLocation(c.node),
+		Message: fault.Message, Suggestion: fault.Suggestion,
+	}}}}
 }
 
 func confinementLocation(node string) graph.DiagnosticLocation {
 	return graph.DiagnosticLocation{NodeID: node, Path: "nodes." + node + ".loop.gate.config." + graph.GateConfinementKey}
-}
-
-func confinementUnavailable(graphID, node string, err error) error {
-	return &run.PreflightError{Diagnostics: graph.ValidationResult{Diagnostics: []graph.Diagnostic{{
-		Severity: graph.SeverityError, Code: codeConfinementUnavailable, GraphID: graphID, Location: confinementLocation(node),
-		Message:    fmt.Sprintf("node %q: its check cannot be held to confinement: required: %v", node, err),
-		Suggestion: "run on Linux 6.2 or newer with Landlock and unprivileged user namespaces, with HOME set, a cwd outside the credential locations and the runner's TMPDIR outside that cwd",
-	}}}}
 }
 
 func noLocalhost(graphID, node string, ask CheckAsk) graph.Diagnostic {
@@ -150,6 +232,11 @@ func noLocalhost(graphID, node string, ask CheckAsk) graph.Diagnostic {
 
 // announce shows what preflight found, as its last step before run_started.
 func (p runPreparation) announce(options Options) error {
+	if p.policy.report != nil {
+		for node, check := range p.checks.reports {
+			p.policy.report.SetCheck(node, check)
+		}
+	}
 	if err := p.policy.announce(options.Policy.Report); err != nil {
 		return err
 	}

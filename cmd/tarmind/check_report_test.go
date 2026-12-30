@@ -1,0 +1,144 @@
+//go:build unix
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
+	"github.com/Neuvelia/tarmind/internal/capability"
+)
+
+// F3.9f requirement 12: the capability row, the permissions report and the run
+// preflight ask the machine the same questions. The machine is a stand-in.
+
+// credentialsRefusal is the launcher's refusal of the credential list.
+type credentialsRefusal struct{}
+
+func (credentialsRefusal) Error() string     { return "cannot prove the read rules" }
+func (credentialsRefusal) Credentials() bool { return true }
+
+// lacks takes one element of the profile from the stand-in machine.
+func lacks(element string) {
+	refused := errors.New("refused")
+	if element == capability.ReasonNoCredentialLimit {
+		refused = credentialsRefusal{}
+	}
+	checkHost.profile = func(context.Context, string, string) error { return refused }
+	checkHost.writes = func() error { return nil }
+	checkHost.network = func(context.Context) error { return nil }
+	switch element {
+	case capability.ReasonNoWriteLimit:
+		checkHost.writes = func() error { return errors.New("no Landlock") }
+	case capability.ReasonNoNetworkLimit:
+		checkHost.network = func(context.Context) error { return errors.New("no namespaces") }
+	}
+}
+
+var lackingWords = map[string]string{
+	capability.ReasonNoWriteLimit:      "writes cannot be limited: no Landlock",
+	capability.ReasonNoNetworkLimit:    "the network cannot be taken away: no namespaces",
+	capability.ReasonNoCredentialLimit: "the credential list cannot be made unreadable",
+	capability.ReasonProbeFailed:       "refused",
+}
+
+type checkDocument struct {
+	Nodes []struct {
+		ID    string             `json:"id"`
+		Check *permissions.Check `json:"check"`
+	} `json:"nodes"`
+}
+
+func checkOf(t *testing.T, report json.RawMessage) permissions.Check {
+	t.Helper()
+	var document checkDocument
+	if err := json.Unmarshal(report, &document); err != nil || len(document.Nodes) != 1 || document.Nodes[0].Check == nil {
+		t.Fatalf("report %s (%v)", report, err)
+	}
+	return *document.Nodes[0].Check
+}
+
+// roadmap: F3.9f-AC5, F3.9f-AC12
+func TestCapabilityRowReportAndPreflightAgree(t *testing.T) {
+	for element, words := range lackingWords {
+		t.Run(element, func(t *testing.T) {
+			useStandIn(t)
+			lacks(element)
+			found := confinedChecksProbe(context.Background())
+			if found.Missing != element {
+				t.Fatalf("probe %+v, want %s", found, element)
+			}
+			graph := confinedGraph(t, confinedNodeYAML("a", canonicalDir(t), "printf done"))
+			check := checkOf(t, cliReport(t, graph))
+			if check.Held || check.Code != "E_CONFINEMENT_UNAVAILABLE" || !strings.Contains(check.Message, words) {
+				t.Fatalf("check %+v", check)
+			}
+			code, stdout, stderr := cli(t, "run", graph, "--store-dir", t.TempDir())
+			if code == exitOK || !strings.Contains(stderr, check.Message) {
+				t.Fatalf("exit %d: %s\n%s", code, stdout, stderr)
+			}
+		})
+	}
+}
+
+// roadmap: F3.9f-AC5, F3.9f-AC12
+func TestCapabilityRowReportAndPreflightAgreeOnAHeldCheck(t *testing.T) {
+	useStandIn(t)
+	if found := confinedChecksProbe(context.Background()); found != (capability.Confinement{}) {
+		t.Fatalf("probe %+v, want held without a localhost", found)
+	}
+	graph := confinedGraph(t, confinedNodeYAML("a", canonicalDir(t), "printf done"))
+	want := permissions.Check{Required: true, Held: true, Network: true, Writes: true, Credentials: true, Localhost: permissions.LocalhostUnavailable}
+	if check := checkOf(t, cliReport(t, graph)); check != want {
+		t.Fatalf("check %+v, want %+v", check, want)
+	}
+	code, stdout, stderr := cli(t, "graph", "permissions", graph)
+	line := "  check        confinement: required [network, writes, credentials]  held=true localhost=unavailable\n"
+	if code != exitOK || !strings.Contains(stdout, line) {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	if code, stdout, stderr = cli(t, "run", graph, "--store-dir", t.TempDir()); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+}
+
+// roadmap: F3.9f-AC12
+func TestPermissionsRouteShowsTheCheckAsTheCLIDoes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX commands")
+	}
+	useStandIn(t)
+	s := startServe(t)
+	graph := confinedGraph(t, confinedNodeYAML("a", canonicalDir(t), "printf done"))
+	held, _ := askPermissions(t, s, graph, "")
+	if want := cliReport(t, graph); !bytes.Equal(held.Report, want) || len(held.Blockers) != 0 {
+		t.Fatalf("route %s\ncli %s\nblockers %v", held.Report, want, held.Blockers)
+	}
+	lacks(capability.ReasonNoWriteLimit)
+	refused, _ := askPermissions(t, s, graph, "")
+	want := []routeFinding{{Code: "E_CONFINEMENT_UNAVAILABLE", Node: "a"}}
+	if cli := cliReport(t, graph); !bytes.Equal(refused.Report, cli) || len(refused.Blockers) != 1 || refused.Blockers[0] != want[0] {
+		t.Fatalf("route %s\ncli %s\nblockers %v", refused.Report, cli, refused.Blockers)
+	}
+}
+
+// roadmap: F3.9f-AC5
+func TestCapabilitiesRouteAsksTheSameMachine(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the row is probed on Linux only")
+	}
+	useStandIn(t)
+	lacks(capability.ReasonNoNetworkLimit)
+	s := startServe(t)
+	code, body := s.call(t, "GET", "/capabilities", "")
+	row := `{"id":"check_confinement","kind":"tool","status":"error","version":"","reason":"no_network_limit"}`
+	if code != 200 || !strings.Contains(body, row) {
+		t.Fatalf("%d %s", code, body)
+	}
+}
