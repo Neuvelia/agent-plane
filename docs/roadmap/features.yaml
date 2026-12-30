@@ -1753,7 +1753,7 @@ features:
           - "internal/shell/launch_windows_test.go::TestWindowsLauncherUsesOnlyRunnerPath"
           - "internal/shell/launch_unix_test.go::TestNodeEnvPathDoesNotChangeCheckedAndLaunchedPath"
         issue: 407
-        note: "Spec criterion 9b (F3.9a T5), owner decision 2026-12-22 on #407 (D1 = A): the one-time lookup keeps the runner's PATH, so existing graphs run the same binary. The test puts a different binary of the same name on the node's env PATH: the runner's binary is launched by its absolute path, an allowlist naming it (bare or absolute) admits it, an allowlist naming only the node's binary refuses the launch, and the node's binary never runs. Supersedes spec criterion 9 (see divergences). POSIX test; the Windows run is criterion 17 (T11)."
+        note: "Spec criterion 9b (F3.9a T5), owner decision 2026-12-22 on #407 (D1 = A): the one-time lookup keeps the runner's PATH, so existing graphs run the same binary. The test puts a different binary of the same name on the node's env PATH: the runner's binary is launched by its absolute path, an allowlist naming it (bare or absolute) admits it, an allowlist naming only the node's binary refuses the launch, and the node's binary never runs. Supersedes spec criterion 9 (see divergences). Windows PATH proof passed in job 163564881192 (T11 criterion 17)."
       - id: F3.9-AC4
         text: "Enforce mode, Shell node, shell: off or a non-matching commands entry: the process is never started (asserted by a marker file the command would create) and the node ends policy_blocked with a red execution_policy Check Result."
         status: met
@@ -1765,7 +1765,7 @@ features:
           - "cmd/tarmind/policy_gate_launch_test.go::TestRunEnforceRefusedGateCommandEndsPolicyBlocked"
           - "internal/runtime/policy_gate_launch_test.go::TestEnforceRunnerWithoutGateCheckFailsPreflightNamingTheGate"
         issue: 414
-        note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). POSIX tests; the Windows run is criterion 17 (T11)."
+        note: "Spec criterion 8 (F3.9a T5 launcher, T6a runtime and CLI). The CLI run exits 4 and --json names failure kind policy_blocked (Open question 4). Windows launcher proof passed in job 163564881192 (T11 criterion 17)."
       - id: F3.9-AC5
         text: "A blocked node is not retried by a correction loop and accepted siblings are not rerun."
         status: met
@@ -4375,7 +4375,7 @@ features:
     decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI job requires it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11: .github/workflows/windows-policy.yml requires native launcher, enforce preflight and audit checks without skips. The Windows support decision remains open."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI job requires it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
