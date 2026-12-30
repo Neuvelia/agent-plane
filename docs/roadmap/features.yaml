@@ -1950,6 +1950,7 @@ features:
           - "cmd/tarmind/diagnostics_test.go::TestGoldenDiagnostics"
           - "cmd/tarmind/diagnostics_privacy_test.go::TestDiagnosticsNeverCarriesPlantedText"
           - "internal/app/diagnostics/build_test.go::TestDocumentHasOnlyTheAllowlistedKeys"
+          - "internal/app/diagnostics/build_test.go::TestEngineVersionMustBeAVersionNumber"
     out_of_scope:
       - "Remote support tooling later."
     decisions: ["ADR-0025", "ADR-0076"]
