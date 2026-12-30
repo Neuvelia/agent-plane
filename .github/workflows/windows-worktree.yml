@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/windows-worktree.yml'
+      - 'cmd/tarmind/**'
       - 'internal/worktree/**'
       - 'internal/canonpath/**'
       - 'internal/gitstate/**'
@@ -48,6 +49,7 @@ jobs:
               (($ARGS.positional - [.[] | select(.Action == "pass") | .Test]) == [])
             ' "$@" < results.jsonl
           }
+          require_tests ./cmd/tarmind TestCLIShellIsolationRefusesUnsupportedPlatformBeforeRepositoryLookup
           require_tests ./internal/canonpath \
             TestResolveGivesEveryNameOfADirectoryOneForm \
             TestWithoutPrefixAcceptsOnlyDriveAndSharePaths
