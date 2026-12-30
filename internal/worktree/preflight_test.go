@@ -153,3 +153,14 @@ func TestPreflightIsReadOnly(t *testing.T) {
 		t.Fatal("preflight changed the source repository")
 	}
 }
+
+func TestPreflightChecksTheRecordedBaseBeforeDirtyStatus(t *testing.T) {
+	src := newSource(t)
+	writeFile(t, filepath.Join(src, "a.txt"), "changed\n")
+	root := filepath.Join(filepath.Dir(src), "wt")
+	head := gitIn(t, src, "rev-parse", "HEAD")
+	_, err := PreflightAt(t.Context(), src, root, strings.Repeat("0", len(head)))
+	wantCode(t, err, CodeWorkspace)
+	_, err = PreflightAt(t.Context(), src, root, head)
+	wantCode(t, err, CodeDirtyTracked)
+}

@@ -9,7 +9,7 @@ import (
 )
 
 // codeAgentOutputSecret fails an Agent node whose output holds a secret it was
-// assigned (F3.8 requirement 21, ADR-0099).
+// assigned (F3.8 requirement 21, ADR-0101).
 const codeAgentOutputSecret = "agent_output_holds_secret"
 
 // secretOutputStep is what a person can do about such an output.

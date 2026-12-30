@@ -8,7 +8,10 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 - An Agent node of the Claude Code, Cursor, Gemini, Grok, Copilot or OpenCode adapter can take the login key of
   that CLI from `config.secret_env`. The key needs no `--redact-env`, and a missing one stops the run before any
   step. An output of that step that holds the key is not accepted, so the step may feed another Agent step
-  (ADR-0099). A secret is now also masked without its surrounding white space, for Shell steps too.
+  (ADR-0101). A secret is now also masked without its surrounding white space, for Shell steps too. How to give
+  an agent its key, and what that protects: [docs/cli.md](docs/cli.md#give-an-agent-its-key).
+- The desktop inspector shows secret assignments without offering a change; edit them in the graph file.
+- The `--record-diffs` notice says that resolved secrets are masked too.
 - [docs/install.md](docs/install.md) says how to download, check and first start the files of the first
   release. It was written before that release exists.
 - A `v*` tag builds CLI archives for Linux and macOS (amd64 and arm64) with checksums and a provenance

@@ -1005,6 +1005,11 @@ features:
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
+    evidence:
+      - "internal/worktree/preflight_test.go::TestPreflightChecksTheRecordedBaseBeforeDirtyStatus"
+      - "internal/worktree/volume_windows_test.go::TestWindowsVolumeRules"
+      - "internal/worktree/volume_windows_test.go::TestWindowsVolumeChecksUseExistingCanonicalAncestors"
+      - "internal/worktree/root_windows_test.go::TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers"
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024
@@ -1024,6 +1029,7 @@ features:
     tasks: [189, 324, 404, 425, 434, 554]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
+    note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
     kind: roadmap
     phase: 3
     priority: P0
@@ -1037,6 +1043,7 @@ features:
         status: met
         evidence:
           - "cmd/tarmind/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
+          - ".github/workflows/windows-store.yml"
       - id: F3.2-AC2
         text: "The state can be reconstructed from the events."
         status: met
@@ -1046,7 +1053,7 @@ features:
       - "A distributed event bus is not needed locally."
     decisions: ["ADR-0027"]
     divergences:
-      - text: "The author of PR #394 ran the store tests natively on Windows on a local machine on 2026-12-22 (according to their report; snapshot replacement with retries, closing handles, an injected fsync error; #324 group 3); TestListFiveThousandRunsMeetsTheBudget failed once with a transient sharing error and passed on retries. A Windows runner on GitHub has not yet run these fixes (the windows-x64 job is manual); a run in the CLI continues after a write error (amendment A1 in the spec)."
+      - text: "The author of PR #394 ran the store tests natively on Windows on a local machine on 2026-12-22 (according to their report; snapshot replacement with retries, closing handles, an injected fsync error; #324 group 3); TestListFiveThousandRunsMeetsTheBudget failed once with a transient sharing error and passed on retries. The store suite and CLI crash proofs passed on windows-latest (run 52798667448, 2df02ea7, 2026-12-30). A run in the CLI continues after a write error (amendment A1 in the spec)."
         adr: ADR-0027
     tasks: []
   - id: F3.3
@@ -1580,6 +1587,7 @@ features:
           - "cmd/tarmind/secret_value_guard_test.go::TestGraphEmbeddingResolvedValueRejectedBeforeStoreCopy"
           - "cmd/tarmind/secret_value_guard_test.go::TestGraphWithoutTheResolvedValueRunsAndStoresNothingSecret"
           - "cmd/tarmind/secret_scan_test.go::TestRunEchoedSecretIsAbsentFromCLIOutputAndStore"
+          - "cmd/tarmind/secret_json_output_test.go::TestASecretInAJSONOutputIsWithheldEverywhere"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportFileHoldsNoFormOfAShellSecret"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportSecretScanFindsEachEncodedFormOfALeak"
@@ -1632,12 +1640,20 @@ features:
           - "internal/agent/claudecode/secretenv_test.go::TestEmptyTokenGuardReadsTheDeliveredValue"
       - id: F3.8-AC7
         text: "No form of an Agent's secret is in events, the store, the export, CLI output or API responses when the agent repeats it in progress, outputs, errors or files."
-        status: open
+        status: met
         evidence:
           - "cmd/tarmind/agent_secret_delivery_unix_test.go::TestAnAgentThatRepeatsItsKeyIsMasked"
+          - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestNoFormOfAnAgentKeyIsRecordedOrShown"
+          - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestWatchShowsNoFormOfAnAgentKey"
+          - "cmd/tarmind/agent_secret_leaks_unix_test.go::TestServeShowsNoFormOfAnAgentKey"
       - id: F3.8-AC8
         text: "A secret an Agent wrote into a changed file is recorded in audit mode and blocks the node in enforce mode, in a shared workspace and in a worktree."
-        status: open
+        status: met
+        note: "A resumed run searches what its own node runs change, not what an interrupted node run left in the shared workspace (divergence, F3.9)."
+        evidence:
+          - "cmd/tarmind/agent_secret_scan_unix_test.go::TestAKeyInAFileOfAnAgentIsRecordedInAudit"
+          - "cmd/tarmind/agent_secret_scan_unix_test.go::TestAKeyInAFileOfAnAgentBlocksItInEnforce"
+          - "cmd/tarmind/agent_secret_scan_unix_test.go::TestEnforceRefusesAnAgentKeyWithoutADeclaredNetwork"
       - id: F3.8-AC9
         text: "An Agent output that holds the node's secret is not accepted and does not reach the next node; a clean output may feed another Agent."
         status: met
@@ -1660,15 +1676,21 @@ features:
           - "internal/runtime/secret_trimmed_test.go::TestAgentOutputHoldingItsSecretWithoutSurroundingWhiteSpaceIsNotAccepted"
       - id: F3.8-AC10
         text: "Every attempt gets the value, a resume resolves it again, and nothing about it is stored."
-        status: open
+        status: met
+        evidence:
+          - "cmd/tarmind/agent_secret_resume_unix_test.go::TestRunsResumeResolvesTheAgentKeyAgain"
+          - "cmd/tarmind/agent_secret_resume_unix_test.go::TestServeResumeResolvesTheAgentKeyAgain"
     out_of_scope:
       - "A central cloud secrets vault only in Team/Business."
-    decisions: ["ADR-0029", "ADR-0099"]
+    decisions: ["ADR-0029", "ADR-0101"]
     divergences:
       - text: "Only the env provider; the keychain provider is deferred."
         adr: ADR-0029
-      - text: "Agent secret_env is in progress (of F3.8-AC3 to F3.8-AC10, AC3 to AC6 and AC9 are met, and AC7 stays open with partial evidence); the Codex adapter accepts no secret until its spike."
-        adr: ADR-0099
+      - text: "Agent secret_env covers login keys only (F3.8-AC3 to F3.8-AC10 met with stand-in CLIs; no real CLI was run); the Codex adapter accepts no secret until its spike."
+        adr: ADR-0101
+      - text: "The workspace search of a resumed run does not cover what an interrupted node run left in the shared workspace, so enforce does not block a key found only there (F3.8-AC8; spec requirement 24)."
+        adr: ADR-0101
+        deferred_to: F3.9
     tasks: []
   - id: F3.9
     name: "Permissions / Execution Policy v0"
@@ -2695,7 +2717,7 @@ features:
       - "Starting agents from the desktop (F2.14)."
       - "Usage/cost as data (F3.10); v1 returns Usage nil."
       - "--max-budget-usd budgets as graph configuration (F5.11)."
-      - "secret_env for Agents and keychain (F3.9, further F3.8)."
+      - "secret_env for Codex and keychain (F3.9, further F3.8)."
       - "Session resumption, sub-agents, MCP, plugins, Claude in the cloud."
       - "Windows, fail closed like Codex (together with F3.4a)."
       - "A shared adapter SDK (F6.5)."
@@ -5442,6 +5464,7 @@ features:
         issue: 503
         evidence:
           - "desktop/e2e/netcapture.py"
+          - "desktop/e2e/test_netcapture.py::REL1-AC20"
         note: "netcapture.py around the smoke test of the linux/amd64 .deb recorded no packet outside loopback on 2026-12-29 (305 packets on loopback). Open: not in CI, not run on arm64 or macOS."
       - id: REL1-AC21
         text: "release.yml builds the desktop packages with npm ci --ignore-scripts and an unchanged lock file, and the same draft, SHA256SUMS and attestation cover them."
@@ -5463,12 +5486,15 @@ features:
         status: open
         issue: 503
         evidence:
+          - "scripts/release/inventory_test.go::TestDesktopNotesRefuseUnexpectedEntries"
           - "docs/install.md::Install Tarmind"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
+          - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
           - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
           - "scripts/release/notes_test.go::TestDesktopNotesRequireVerifiedFiles"
           - "scripts/release/notes_test.go::TestDesktopNotesRefusePartialInventory"
+          - "scripts/release/notes_verify_test.go::TestReleaseNotesVerificationLink"
         note: "Desktop release notes can be previewed with verified files. Workflow integration remains open (#612, #613). Instructions written on 2026-12-30 in docs/install.md, linked from the top of the README, for v0.1.0-alpha.1 before it exists. Cannot be met until files are published: the download links, gh attestation verify, the .deb installation and the macOS approval steps have not been tried on released files. The checksum, unpack, per-user install, self-check and first-run steps were run on Linux amd64 with locally built archives, and the first-graph steps of the desktop app from a checkout. README, release texts and package metadata call Tarmind source-available and claim no Windows support (read on 2026-12-30); TestPublicReleaseClaims checks wording in the README, install guide, release notes and archive READMEs."
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092", "ADR-0098"]

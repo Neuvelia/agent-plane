@@ -77,13 +77,13 @@ notice and the result messages.
   config file check). `AGENTS.md` and other instruction files are untrusted
   context. The path list is provisional until the spike.
 - The child environment is only `environment_refs` values, granted `secret_env`
-  values (ADR-0099), the private `HOME`, `OPENCODE_CONFIG` and the fixed
+  values (ADR-0101), the private `HOME`, `OPENCODE_CONFIG` and the fixed
   `OPENCODE_DISABLE_*` switches. Neither source may name `HOME` or any
   `OPENCODE_*` or `XDG_*` variable (so `OPENCODE_PERMISSION` and
   `OPENCODE_CONFIG_CONTENT` never reach the child). `AcceptsSecret` allows only
   the key variable of the provider of `Model` (`loginkeys.go`: the derived
   `PROVIDER_API_KEY`, or the documented exception; none without a model,
-  ADR-0099); a detection probe never gets it.
+  ADR-0101); a detection probe never gets it.
   The provider key comes through `secret_env`, which is redacted automatically,
   or through `environment_refs` (ADR-0057 D4), which is not, so those runs pass
   `--redact-env PROVIDER_KEY`, and `run` refuses to start without it when the key

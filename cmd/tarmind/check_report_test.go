@@ -9,6 +9,7 @@ import (
 	"errors"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -183,9 +184,12 @@ func TestRowWithALocalhostQuestionThatRunsOutOfTime(t *testing.T) {
 // roadmap: F3.9f-AC12
 func TestPreviewAsksAboutALocalhostOnceAndWithinALimit(t *testing.T) {
 	useStandIn(t)
+	var mu sync.Mutex // a run asks for both nodes at once
 	asked, limited := 0, []bool{}
 	checkHost.localhost = func(ctx context.Context) error {
 		_, has := ctx.Deadline()
+		mu.Lock()
+		defer mu.Unlock()
 		asked, limited = asked+1, append(limited, has)
 		return nil
 	}

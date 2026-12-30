@@ -54,6 +54,8 @@ jobs:
           require_tests ./internal/runtime \
             TestIsolationGitFixtureCreatesACleanCommittedRepository
           require_tests ./internal/worktree \
+            TestWindowsVolumeRules \
+            TestWindowsVolumeChecksUseExistingCanonicalAncestors \
             TestNewManagerCreatesAPrivateWindowsRoot \
             TestNewManagerVerifiesOwnerAndAccessListOfAnExistingRoot \
             TestNewManagerRefusesAWindowsRootOfAnotherOwner \
@@ -70,6 +72,8 @@ jobs:
             TestPreflightReadsTheUsersLineEndingsOnWindowsOnly \
             TestCheckGitVersion \
             TestPreflightAcceptsCleanRepoAndIgnoresUntracked \
+            TestPreflightChecksTheRecordedBaseBeforeDirtyStatus \
+            TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers \
             TestPreflightRejectsDirtyTrackedFiles \
             TestPreflightRejectsFilterDriverWithoutRunningIt \
             TestPreflightRejectsFilterDriverDefinedInIncludedConfig \

@@ -43,7 +43,10 @@ function inputChoices(field: FieldDescriptor, inputs: Record<string, PortDef>, c
   return current && !names.includes(current) ? [...names, current] : names
 }
 
-export function FieldControl(p: FieldProps) {
+export function FieldControl(props: FieldProps) {
+  // The engine refuses an edit that would write or drop a secret binding, so none is offered (F3.8 requirement 27).
+  const secret = props.field.item?.format === 'secret_name'
+  const p = secret ? { ...props, readOnly: true } : props
   const { t } = useI18n()
   const uid = useId()
   const f = p.field
@@ -61,7 +64,7 @@ export function FieldControl(p: FieldProps) {
   let control: ReactNode
   if (p.shape) control = <p className="mu" data-testid="field-shape">{t('inspector.field.shape')}</p>
   else if (f.locked) control = <Locked {...p} id={id} describedBy={describedBy} />
-  else control = <Control {...p} common={common} label={text.label} setLocal={setLocal} />
+  else control = <Control {...p} common={common} label={text.label} setLocal={setLocal} secret={secret} />
 
   const repoChoice = p.nodeType === 'agent' && f.key === 'workspace' && f.format === 'absolute_path' && !f.locked && !p.shape && !p.readOnly
 
@@ -134,7 +137,7 @@ type Common = { id: string; describedBy: string; invalid: boolean; required?: bo
 
 type SetLocal = (message: string | undefined) => void
 
-function Control(p: FieldProps & { common: Common; label: string; setLocal: SetLocal }) {
+function Control(p: FieldProps & { common: Common; label: string; setLocal: SetLocal; secret: boolean }) {
   const { t } = useI18n()
   const f = p.field
   const c = p.common
@@ -183,7 +186,7 @@ function Control(p: FieldProps & { common: Common; label: string; setLocal: SetL
     case 'path_list':
       return <ListEditor {...p} label={p.label} />
     case 'map':
-      return <MapEditor {...p} label={p.label} setLocal={p.setLocal} />
+      return <MapEditor {...p} label={p.label} setLocal={p.setLocal} describedBy={c.describedBy} secret={p.secret} />
     case 'group':
       // config.policy (F3.9a) is the only keyed group; the engine reports it as not representable, so its value is edited under Advanced.
       return <p className="mu">{t('inspector.field.shape')}</p>
@@ -228,7 +231,7 @@ function ListEditor(p: FieldProps & { label: string }) {
   )
 }
 
-function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
+function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal; describedBy: string; secret: boolean }) {
   const { t } = useI18n()
   const newKeyTaken = useRef(false)
   const rows = entries(p.value)
@@ -242,21 +245,23 @@ function MapEditor(p: FieldProps & { label: string; setLocal: SetLocal }) {
   const keyPicker = !!p.field.input_types
   const freeKeys = keyPicker ? inputChoices(p.field, p.inputs).filter((n) => !rows.some(([k]) => k === n)) : []
   return (
-    <div className="ins-list" role="group" aria-label={p.label} data-testid={`map-${p.field.key}`}>
+    <div className="ins-list" role="group" aria-label={p.label} aria-describedby={p.describedBy || undefined} data-testid={`map-${p.field.key}`}>
       {rows.length === 0 && <p className="mu">{t('inspector.list.empty')}</p>}
       {rows.map(([k, v], i) => (
         <div className="row ins-row" key={i}>
-          <TextCommit value={k} onReverted={() => p.setLocal(undefined)} className="mono" label={t('inspector.map.key', { label: p.label, n: i + 1 })} disabled={p.readOnly || keyPicker} onCommit={(s) => {
+          <TextCommit value={k} onReverted={() => p.setLocal(undefined)} className="mono" label={t('inspector.map.key', { label: p.label, n: i + 1 })} readOnly={p.secret} disabled={!p.secret && (p.readOnly || keyPicker)} onCommit={(s) => {
               if (taken(s, i)) return refuseTaken(s)
               p.setLocal(undefined)
               return p.onCommit(obj(rows.map((r, j) => (j === i ? [s, r[1]] : r))))
             }}
           />
           <span aria-hidden="true">=</span>
-          <TextCommit value={v} className="mono" label={t('inspector.map.value', { label: p.label, key: k })} disabled={p.readOnly} onCommit={(s) => p.onCommit(obj(rows.map((r, j) => (j === i ? [r[0], s] : r))))} />
-          <Button size="sm" disabled={p.readOnly} onClick={() => p.onCommit(obj(rows.filter((_, j) => j !== i)))} aria-label={t('inspector.map.removeLabel', { label: p.label, key: k })}>
-            {t('inspector.remove')}
-          </Button>
+          <TextCommit value={v} className="mono" label={t('inspector.map.value', { label: p.label, key: k })} readOnly={p.secret} disabled={!p.secret && p.readOnly} onCommit={(s) => p.onCommit(obj(rows.map((r, j) => (j === i ? [r[0], s] : r))))} />
+          {!p.secret && (
+            <Button size="sm" disabled={p.readOnly} onClick={() => p.onCommit(obj(rows.filter((_, j) => j !== i)))} aria-label={t('inspector.map.removeLabel', { label: p.label, key: k })}>
+              {t('inspector.remove')}
+            </Button>
+          )}
         </div>
       ))}
       {!p.readOnly && (keyPicker ? freeKeys.length > 0 : true) && (

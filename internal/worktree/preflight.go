@@ -104,7 +104,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err := checkGitVersion(string(version.Stdout)); err != nil {
 		return Source{}, err
 	}
-	resolvedRoot, err := checkWorktreeRoot(root, worktreeRoot)
+	resolvedRoot, err := checkWorktreeRoot(root, worktreeRoot, verifyVolume)
 	if err != nil {
 		return Source{}, err
 	}
@@ -113,7 +113,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 		return Source{}, fail(CodeWorkspace, "cannot read your Git line-ending settings; check core.autocrlf and core.eol with git config --show-origin", err)
 	}
 	ctx = gitstate.WithLineEndings(ctx, lineEndings)
-	if err := unusable(ctx, root); err != nil {
+	if err := rejectSubmodules(ctx, root); err != nil {
 		return Source{}, err
 	}
 	sha, err := baseCommit(ctx, root, baseSHA)
@@ -121,6 +121,10 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 		return Source{}, err
 	}
 	if err := rejectLongPaths(ctx, root, sha, resolvedRoot); err != nil {
+		return Source{}, err
+	}
+	// A path that cannot be checked out can itself make status look dirty.
+	if err := unusable(ctx, root); err != nil {
 		return Source{}, err
 	}
 	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings}, nil
@@ -133,11 +137,7 @@ func rejectUnusableSource(from string) func(ctx context.Context, root string) er
 	return func(ctx context.Context, root string) error {
 		// Before rejectDirtyTracked: `status` runs the clean filter of any file
 		// whose stat data changed.
-		if err := rejectUnusableCheckout(ctx, root); err != nil {
-			return err
-		}
-		// Integrate would run a merge driver: refuse before any unit does work.
-		if err := rejectMergeDrivers(ctx, root); err != nil {
+		if err := rejectDrivers(ctx, root); err != nil {
 			return err
 		}
 		return rejectDirtyTracked(ctx, root, from)
@@ -184,16 +184,23 @@ func rejectLongPaths(ctx context.Context, root, sha, worktreeRoot string) error 
 // (even for a root that does not exist yet), lies outside the source. A
 // worktree nested in the source would be observed by F1.8 snapshots and by the
 // source guard as the agent's own changes. It returns the resolved root.
-func checkWorktreeRoot(sourceRoot, worktreeRoot string) (string, error) {
+func checkWorktreeRoot(sourceRoot, worktreeRoot string, probe func(string) error) (string, error) {
+	if err := probe(sourceRoot); err != nil {
+		return "", fail(CodeWorkspace, "cannot verify the source workspace is on a local NTFS or ReFS volume; choose a checkout on one", err)
+	}
 	if !filepath.IsAbs(worktreeRoot) || strings.ContainsAny(worktreeRoot, "\x00\n\r") {
 		return "", fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
 	}
-	resolved, err := resolveLoose(filepath.Clean(worktreeRoot))
+	location, err := resolveLoose(filepath.Clean(worktreeRoot))
 	if err != nil {
 		return "", fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
+	resolved := location.path
 	if canonpath.IsNetwork(resolved) {
 		return "", fail(CodeWorktreeRoot, "worktree root must be on a local drive, not a network share", nil)
+	}
+	if err := probe(location.ancestor); err != nil {
+		return "", fail(CodeWorktreeRoot, "cannot verify the worktree root is on a local NTFS or ReFS volume; choose one with --worktree-root", err)
 	}
 	if within(sourceRoot, resolved) {
 		return "", fail(CodeWorktreeRoot, "worktree root must not be inside the source workspace; choose a directory outside the repository", nil)
@@ -201,10 +208,15 @@ func checkWorktreeRoot(sourceRoot, worktreeRoot string) (string, error) {
 	return resolved, nil
 }
 
+type rootLocation struct {
+	path     string
+	ancestor string // canonical deepest existing directory, possibly the root itself
+}
+
 // resolveLoose resolves symlinks in the longest existing prefix of path and
 // appends the remainder, so a root that has not been created yet is judged by
 // where it would really end up.
-func resolveLoose(path string) (string, error) {
+func resolveLoose(path string) (rootLocation, error) {
 	rest := ""
 	current := path
 	for {
@@ -212,16 +224,16 @@ func resolveLoose(path string) (string, error) {
 		if err == nil {
 			real, err := canonpath.Resolve(current)
 			if err != nil {
-				return "", err
+				return rootLocation{}, err
 			}
-			return filepath.Join(real, rest), nil
+			return rootLocation{path: filepath.Join(real, rest), ancestor: real}, nil
 		}
 		if !os.IsNotExist(err) {
-			return "", err
+			return rootLocation{}, err
 		}
 		parent := filepath.Dir(current)
 		if parent == current {
-			return "", fmt.Errorf("no existing ancestor of %q", path)
+			return rootLocation{}, fmt.Errorf("no existing ancestor of %q", path)
 		}
 		rest = filepath.Join(filepath.Base(current), rest)
 		current = parent

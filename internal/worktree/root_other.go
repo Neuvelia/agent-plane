@@ -24,3 +24,6 @@ func verifyPrivate(_ string, info os.FileInfo) error {
 	}
 	return nil
 }
+
+// verifyVolume only restricts volumes on Windows (ADR-0082 §5).
+func verifyVolume(_ string) error { return nil }

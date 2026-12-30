@@ -53,7 +53,7 @@ be the recommended options (A) until the owner confirms them (ADR-0056).
   `--agent`, `--model`, `--resume` or `--continue`, and never put task text in
   argv. `TestArgvAndEnvironment` pins the whole argv.
 - The child environment is only `environment_refs` values, a granted
-  `secret_env` value (ADR-0099) and the private `HOME`, `XDG_CONFIG_HOME` and
+  `secret_env` value (ADR-0101) and the private `HOME`, `XDG_CONFIG_HOME` and
   `XDG_STATE_HOME`. Neither source may name those, `COPILOT_HOME` or
   `COPILOT_ALLOW_ALL` (the environment form of `--allow-all-tools`).
   `AcceptsSecret` allows only `COPILOT_GITHUB_TOKEN` and `GH_TOKEN`; with a token

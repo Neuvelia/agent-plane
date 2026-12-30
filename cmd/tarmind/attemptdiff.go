@@ -12,7 +12,7 @@ import (
 
 // recordDiffsNotice states, once per run or server start, what --record-diffs
 // puts into events (ADR-0026).
-const recordDiffsNotice = "tarmind: --record-diffs records changed file contents of Agent attempts into run events and any run store; only --redact-env values are masked\n"
+const recordDiffsNotice = "tarmind: --record-diffs records changed file contents of Agent attempts into run events and any run store; only --redact-env and secret-reference values are masked\n"
 
 // attemptDiffer composes internal/adapter/attemptdiff behind runtime.AttemptDiffer.
 type attemptDiffer struct{}
