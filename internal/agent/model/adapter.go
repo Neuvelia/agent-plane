@@ -20,7 +20,7 @@ type adapter struct {
 }
 
 // ID identifies the tool-less adapter independently of the selected model.
-func (a adapter) ID() agent.AdapterID { return "model" }
+func (adapter) ID() agent.AdapterID { return "model" }
 
 // Detect describes the configured endpoint without a network probe.
 func (a adapter) Detect(ctx context.Context) (agent.CapabilityReport, error) {
