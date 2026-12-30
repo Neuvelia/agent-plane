@@ -45,8 +45,10 @@
 .ri-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ri-id{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px;border:0;border-radius:var(--radius-8);background:transparent;font:400 12px var(--font-mono);color:var(--muted);cursor:pointer;transition:background-color 120ms var(--ri-ease),color 120ms var(--ri-ease)}
 .ri-id:hover{background:var(--fill-6);color:var(--fg)}
-.ri-bar>.run-cancel,.ri-actions{margin-left:auto}
-.ri-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px}
+.ri-actions{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px}
+.ri-export{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.ri-export [aria-disabled="true"]{opacity:.55;cursor:default}
+.ri-export-note{font-size:12px;max-width:52ch;overflow-wrap:anywhere}
 .ri-bad{color:var(--bad-text)}
 .ri-lost{display:flex;align-items:center;gap:12px;padding:10px 24px;background:var(--warn-soft);color:var(--fg);border-bottom:1px solid var(--hairline);animation:ri-in 200ms var(--ri-ease) both}
 .ri-empty{margin:24px}

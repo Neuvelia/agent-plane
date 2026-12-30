@@ -4565,27 +4565,39 @@ features:
     parent: F3.7
     phase: 3
     priority: P1
-    status: in_progress
+    status: done
     owner_package: local-store
     spec: docs/features/F3.7c-run-export-api-and-desktop.md
     depends_on: ["F3.7"]
     acceptance:
       - id: F3.7c-AC1
         text: "GET /runs/{id}/export returns, for JSON and CSV, the bytes runs export produces for the same stored run."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/export_route_test.go::TestExportRouteBytesEqualRunsExport"
       - id: F3.7c-AC2
         text: "The route needs the token, takes only a run id and format=json|csv, refuses a running or starting run, an unknown run and a newer schema with the documented statuses, and writes nothing."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/api/export_test.go::TestExportRouteAnswersTheDocumentWithSafeHeaders"
+          - "internal/api/export_test.go::TestExportRouteRefusesBeforeTheExporterRuns"
+          - "internal/api/export_test.go::TestExportRouteMapsFailures"
+          - "internal/api/export_test.go::TestExportRouteWithoutAnExporterIsUnavailable"
+          - "internal/api/export_test.go::TestExportRouteRefusesARunThisServerIsStillExecuting"
+          - "cmd/tarmind/export_route_test.go::TestExportRouteRefusesARunningAndAnUnknownRun"
+          - "cmd/tarmind/export_route_test.go::TestExportRouteBytesEqualRunsExport"
       - id: F3.7c-AC3
         text: "Desktop main takes only a run id and a format, saves through a native dialog atomically with mode 0600, treats cancel as no error and refuses a target inside the run store."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/run-export.test.ts::F3.7c-AC3"
+          - "desktop/e2e/demo.cjs::F3.7c-AC3"
       - id: F3.7c-AC4
         text: "The Run Inspector offers Export as JSON or CSV for a finished run, gives a reason while it is unavailable and shows a failure."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/run-export-control.test.tsx::F3.7c-AC4"
+          - "desktop/e2e/demo.cjs::F3.7c-AC4"
     out_of_scope: []
     decisions: ["ADR-0075", "ADR-0100"]
     divergences: []
