@@ -5303,6 +5303,7 @@ features:
         status: met
         evidence:
           - "scripts/roadmapcheck/phase_metadata_test.go::TestInvalidPhaseMetadataLeavesFeedUntouched"
+          - "scripts/roadmapcheck/phase_metadata_test.go::TestNullPhaseLeavesFeedUntouched"
           - "scripts/roadmapcheck/specs_test.go::TestSpecRequiresRegularMarkdownFile"
           - "scripts/roadmapcheck/specs_test.go::TestSpecScanTreatsRootLiterally"
           - "scripts/roadmapcheck/feed_test.go::TestRegistryRejectionsNameTheFileAndEntry"

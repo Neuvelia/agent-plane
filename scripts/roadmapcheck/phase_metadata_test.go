@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"strings"
 	"testing"
 )
@@ -41,5 +42,23 @@ func TestPhaseRequiresExplicitIntegerID(t *testing.T) {
 		if failed, out := runCheck(t, root, writeStatus); failed {
 			t.Fatalf("valid phase %s: %s", id, out)
 		}
+	}
+}
+
+// roadmap: REL2-AC2
+func TestNullPhaseLeavesFeedUntouched(t *testing.T) {
+	for _, entry := range []string{"- null", "-"} {
+		t.Run(entry, func(t *testing.T) {
+			phases := strings.Replace(validPhases, "demos:", "  "+entry+"\ndemos:", 1)
+			root := fixture(t, validFeatures, phases, taggedTest)
+			writeFile(t, root, feedPath, "previous")
+			_, err := run(root, writeStatus, io.Discard)
+			if err == nil || err.Error() != phasesPath+": phases[1]: phase cannot be null" {
+				t.Errorf("expected a null phase error at index 1, got %v", err)
+			}
+			if readFeed(t, root) != "previous" {
+				t.Fatal("overwrote the last good feed")
+			}
+		})
 	}
 }

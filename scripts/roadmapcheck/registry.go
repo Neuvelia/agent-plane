@@ -134,12 +134,16 @@ func loadRegistry(root string) (registry, phasesFile, error) {
 	if err := recordLines(root, &features); err != nil {
 		return registry{}, phasesFile{}, err
 	}
-	var records phaseList[phaseRecord]
+	// YAML drops null sequence entries for struct slices. Keep their indexes.
+	var records phaseList[*phaseRecord]
 	if err := decodeStrict(root, phasesPath, &records); err != nil {
 		return registry{}, phasesFile{}, err
 	}
 	phases := phasesFile{SchemaVersion: records.SchemaVersion, Demos: records.Demos}
 	for index, record := range records.Phases {
+		if record == nil {
+			return registry{}, phasesFile{}, fmt.Errorf("%s: phases[%d]: phase cannot be null", phasesPath, index)
+		}
 		item := record.Details
 		if record.ID.ShortTag() != "!!int" || record.ID.Decode(&item.ID) != nil {
 			return registry{}, phasesFile{}, fmt.Errorf("%s: phases[%d]: integer id is required", phasesPath, index)
