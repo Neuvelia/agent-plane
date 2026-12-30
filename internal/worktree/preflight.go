@@ -103,7 +103,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 		return Source{}, fail(CodeWorkspace, "cannot read your Git line-ending settings; check core.autocrlf and core.eol with git config --show-origin", err)
 	}
 	ctx = gitstate.WithLineEndings(ctx, lineEndings)
-	if err := unusable(ctx, root); err != nil {
+	if err := rejectSubmodules(ctx, root); err != nil {
 		return Source{}, err
 	}
 	sha, err := baseCommit(ctx, root, baseSHA)
@@ -116,6 +116,10 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err := checkBaseSymlinks(ctx, root, sha); err != nil {
 		return Source{}, err
 	}
+	// A path that cannot be checked out can itself make status look dirty.
+	if err := unusable(ctx, root); err != nil {
+		return Source{}, err
+	}
 	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings}, nil
 }
 
@@ -126,11 +130,7 @@ func rejectUnusableSource(from string) func(ctx context.Context, root string) er
 	return func(ctx context.Context, root string) error {
 		// Before rejectDirtyTracked: `status` runs the clean filter of any file
 		// whose stat data changed.
-		if err := rejectUnusableCheckout(ctx, root); err != nil {
-			return err
-		}
-		// Integrate would run a merge driver: refuse before any unit does work.
-		if err := rejectMergeDrivers(ctx, root); err != nil {
+		if err := rejectDrivers(ctx, root); err != nil {
 			return err
 		}
 		return rejectDirtyTracked(ctx, root, from)

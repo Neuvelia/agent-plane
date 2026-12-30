@@ -1006,6 +1006,8 @@ features:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
     evidence:
+      - "internal/worktree/preflight_test.go::TestPreflightChecksTheRecordedBaseBeforeDirtyStatus"
+      - "internal/worktree/root_windows_test.go::TestPreflightChecksTreeLengthBeforeDirtyStatusAndDrivers"
       - "internal/worktree/symlinks_test.go::TestWindowsSymlinkConfigUsesControlledGitAndBaseModes"
       - "internal/worktree/symlinks_test.go::TestPreflightChecksSymlinkSupportOnlyOnWindows"
       - "internal/worktree/symlinks_windows_test.go::TestCreateRefusesDisabledSymlinksInLinkedWorktree"
