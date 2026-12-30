@@ -4,6 +4,7 @@ The root `AGENTS.md` and parent `internal/agent/AGENTS.md` apply here. This
 package holds provider-neutral helpers shared by CLI-backed adapters
 (`codex`, `claudecode`, `cursor`, `gemini`, `grok`, `copilot` and `opencode`). It imports only the standard library, `internal/proctree`
 and the neutral contract `internal/agent` (which must never import it back),
+`internal/domain/secrets` (the granted values),
 never a concrete provider or `internal/gitstate`, so every adapter can use it
 without importing another adapter (R2).
 
@@ -15,6 +16,7 @@ without importing another adapter (R2).
 | Fail-closed behavior on platforms other than Darwin, Linux and Windows | `process_other.go` |
 | `Spec`, `Stage`, classified `Error` | `run.go` |
 | `RunDiagnosed`: run and map a classified failure through the adapter's `fail` with its termination record (#273) | `diagnose.go` |
+| The graph-decided child variables: `environment_refs` read from the runner, then the granted `secret_env` values; reserved and repeated names are refused (`Environment`, `Value`, ADR-0099; used by `claudecode`) | `environment.go` |
 | Private HOME/config directory (create 0700 outside the workspace, remove, `DirVars`) | `privatedir.go` |
 | Bounded capture buffer | `buffer.go` |
 | Real user home and the CLI's user-level entries skipped there by a workspace-configuration ancestor walk (owner decision A) | `userhome.go` |
@@ -30,7 +32,8 @@ without importing another adapter (R2).
 
 - `Run` starts the child only through `internal/proctree`, with stderr
   discarded and a bounded wait delay. The caller owns argv, environment and
-  stdin; this package never forwards ambient environment by itself. On
+  stdin; this package never forwards ambient environment by itself
+  (`Environment` reads only the variables named in `environment_refs`). On
   cancellation the tree is terminated (request, grace, force) and the failure
   is classified from that record, not from the exit status.
 - The owned-process recorder of one execution travels in the context
