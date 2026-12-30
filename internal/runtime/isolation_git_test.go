@@ -23,6 +23,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/gitlocate"
 	"github.com/Neuvelia/tarmind/internal/gitstate"
 	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 	"github.com/Neuvelia/tarmind/internal/worktree"
 )
 
@@ -134,22 +135,12 @@ func isoRead(t *testing.T, dir, name string) string {
 	return string(b)
 }
 
-// isoRepo is a committed repository: a.txt, a three-line b.txt and shared.txt.
+// Keep the runtime suites that formerly required Unix Git on their supported
+// platforms until F3.1 W-T4 enables isolation. Git itself is portable.
 func isoRepo(t *testing.T) string {
 	t.Helper()
-	dir, err := canonpath.Resolve(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	isoGit(t, dir, "init", "-q")
-	// The assertions compare exact LF bytes even where Git defaults to CRLF.
-	isoGit(t, dir, "config", "--local", "core.autocrlf", "false")
-	isoWrite(t, dir, "a.txt", "a\n")
-	isoWrite(t, dir, "b.txt", "l1\nl2\nl3\n")
-	isoWrite(t, dir, "shared.txt", "one\ntwo\nthree\n")
-	isoGit(t, dir, "add", ".")
-	isoGit(t, dir, "commit", "-q", "-m", "base")
-	return dir
+	testenv.SkipOnWindows(t, "runtime workspace isolation requires F3.1 W-T4 on Windows")
+	return committedTestRepo(t)
 }
 
 func newGitWorkspaces(t *testing.T) *gitWorkspaces {
