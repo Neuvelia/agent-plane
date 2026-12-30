@@ -1487,6 +1487,7 @@ export const en = {
   'run.maxConcurrency': 'Max concurrency',
   'run.maxConcurrency.notRecorded': 'not recorded',
   'run.graphVersion': 'Graph version',
+  'failure.agentOutputHoldsSecret': "The agent's answer contained a secret this step was given, such as its API key, so the answer was not accepted and no later step received it. Replace the key if the answer was shown anywhere, tell the agent not to repeat its key, and run the graph again. A very short or common key value can also match ordinary text.",
   'outcome.title': 'What failed',
   'outcome.soFar': 'Failures so far; the run is still going.',
   'outcome.help': 'Taken from recorded events. Each entry opens the node.',

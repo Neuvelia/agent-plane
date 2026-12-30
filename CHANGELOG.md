@@ -7,7 +7,8 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 - A Claude Code Agent node can take its login key from `config.secret_env` (`ANTHROPIC_API_KEY` or
   `CLAUDE_CODE_OAUTH_TOKEN`). The key needs no `--redact-env`, and a missing one stops the run before any step.
-  A step that holds it can't feed another Agent step yet (ADR-0099).
+  An output of that step that holds the key is not accepted, so the step may feed another Agent step
+  (ADR-0099). A secret is now also masked without its surrounding white space, for Shell steps too.
 - [docs/install.md](docs/install.md) says how to download, check and first start the files of the first
   release. It was written before that release exists.
 - A `v*` tag builds CLI archives for Linux and macOS (amd64 and arm64) with checksums and a provenance

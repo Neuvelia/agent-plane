@@ -93,15 +93,20 @@ func (ScanTarget) MarshalJSON() ([]byte, error) { return nil, errValueNotSeriali
 func (ScanTarget) MarshalText() ([]byte, error) { return nil, errValueNotSerializable }
 
 // Match returns, sorted and without duplicates, the names of the targets whose
-// raw value occurs in data. The comparison is byte-exact; there is no length
-// threshold and no encoded form (v0 scans raw values only).
+// raw value occurs in data. The comparison is byte-exact and has no encoded form
+// (v0 scans raw values only). A value with surrounding white space is searched
+// without it when that leaves at least MinFormLength bytes, as Forms does.
 func Match(data []byte, targets []ScanTarget) []string {
 	var names []string
 	for _, target := range targets {
-		if target.value.Reveal() == "" {
+		sought := []byte(target.value.Reveal())
+		if len(sought) == 0 {
 			continue // the zero ScanTarget would otherwise match everything
 		}
-		if bytes.Contains(data, []byte(target.value.Reveal())) {
+		if trimmed := bytes.TrimSpace(sought); len(trimmed) >= MinFormLength {
+			sought = trimmed // data that holds the whole value holds this too
+		}
+		if bytes.Contains(data, sought) {
 			names = append(names, target.name)
 		}
 	}

@@ -759,6 +759,17 @@ secrets:
   accepted by at least one tier's adapter, and an attempt gets only those of its
   own adapter. The value reaches only the environment of that node's CLI
   process.
+- Before the loop's Gate, acceptance or any consumer reads them, the outputs of
+  an attempt of such an Agent node are searched for the values of all secrets
+  assigned to the node, in the forms that redaction knows and in the decoded
+  strings and keys of JSON outputs. A hit fails the node with
+  `agent_output_holds_secret`, without a retry; the failure names the output,
+  the secret and the variable. A value that was split, hashed, transformed in
+  another way, or encoded and then wrapped over lines is not recognized, and a
+  value shorter than 8 bytes is searched only as it is. Files are not outputs,
+  also a file that an output names: the workspace scan looks for the raw value
+  there, and only enforce mode stops the run. Use `--policy-mode enforce` where
+  an agent with a key feeds another agent.
 - The editor does not change secrets: edit operations that would write or drop a
   `secret_env` binding are refused with `secrets_read_only` (ADR-0021 annotation).
   Declarations and bindings are edited as YAML text.
@@ -766,17 +777,19 @@ secrets:
   `env`-provider secret must not name its backing variable in `env_allowlist`,
   `environment_refs`, an `env` key or an `input_env` target.
 - `E_SECRET_FLOWS_TO_AGENT` rejects any Agent node reachable over data edges
-  from a node with a non-empty `secret_env`, directly or through other nodes of
-  any type (shell, gate, human and agent nodes do not stop the propagation).
+  from a node with a non-empty `secret_env` that is not an Agent node, directly
+  or through other nodes of any type (shell, gate, human and agent nodes do not
+  stop the propagation).
   Accepted output is immutable and flows raw to dependents, so a granted child
   that echoes its secret could place the value in an Agent prompt sent to a
   remote model. One error is reported per (source, Agent) pair on the shortest
   path. A direct edge names the source, the target and the edge (`edges[N]`); a
   longer path names the node ids along it (`a -> b -> agent`) and the first edge.
   Variable names and values are never echoed; an empty `secret_env: {}` does not
-  trigger it. Not covered, because they are not edges: a shared workspace file
-  written by a Shell node and read by an Agent (detected after the fact by the
-  workspace scan) and the approval context of a human node. Graph input
+  trigger it. An Agent node that holds a secret is not a source: its outputs
+  are checked (above). Not covered, because they are not edges: a shared workspace file
+  written by a Shell or Agent node and read by an Agent (the workspace scan
+  applies to it as said above) and the approval context of a human node. Graph input
   bindings, graph outputs, Gate bindings and loop feedback do not carry one
   node's output into another node's Agent input.
 - The Shell executor accepts `secret_env` and publishes its field descriptor

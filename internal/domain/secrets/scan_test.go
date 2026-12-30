@@ -81,6 +81,28 @@ func TestMatchIsByteExactAndFindsBinary(t *testing.T) {
 	}
 }
 
+func TestMatchFindsAValueWithoutItsSurroundingWhiteSpace(t *testing.T) {
+	for _, c := range []struct {
+		value, data string
+		found       bool
+	}{
+		{"fake-key-1234\r\n", "key: fake-key-1234;", true},
+		{" fake-key-1234", "fake-key-1234", true},
+		{"fake-key-1234\n", "x fake-key-1234\n", true},
+		{"short\n", "a short text", false},
+		{"short\n", "a short\n", true},
+		{"fake key-1234", "fakekey-1234", false},
+	} {
+		target, err := NewScanTarget("key", NewValue(c.value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(Match([]byte(c.data), []ScanTarget{target})) == 1; got != c.found {
+			t.Errorf("value %q in %q: found = %t", c.value, c.data, got)
+		}
+	}
+}
+
 func TestDefaultScanLimitsAreTheSpecifiedBounds(t *testing.T) {
 	want := ScanLimits{Files: 256, FileBytes: 8 << 20, TotalBytes: 32 << 20}
 	if got := DefaultScanLimits(); got != want {

@@ -181,12 +181,15 @@ function FailedBody({ run }: { run: RunView }) {
           </ul>
         </Section>
       )}
-      {(failure.reason || failure.output) && (
+      {(failure.sentence || failure.reason || failure.output) && (
         <Section title={t('inbox.sec.lastFailure')} testId="inbox-failure">
-          <pre className="inbox-code">
-            {failure.reason && <span className="r"><SafeText text={failure.reason} /></span>}
-            <SafeText text={failure.output ?? ''} />
-          </pre>
+          {failure.sentence && <p data-testid="inbox-failure-sentence">{t(failure.sentence)}</p>}
+          {(failure.reason || failure.output) && (
+            <pre className="inbox-code">
+              {failure.reason && <span className="r"><SafeText text={failure.reason} /></span>}
+              <SafeText text={failure.output ?? ''} />
+            </pre>
+          )}
         </Section>
       )}
     </>
