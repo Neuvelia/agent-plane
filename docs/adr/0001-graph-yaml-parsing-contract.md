@@ -156,3 +156,33 @@ to explain and to keep. The error names the line. No graph schema or hash change
 
 **Alternatives.** Refusing `!!binary` everywhere, or only as a mapping key: narrower, but tied to what
 the library copies today.
+
+## Amendment 2026-12-30: repeated keys and `%TAG`
+
+**Status:** proposed; the owner accepted limits of the same kind as in the amendment above, confirmed by
+merging.
+
+**Why.** For two things the memory needed to read a file grows far faster than the file: the errors
+about repeated keys, and the text a `%TAG` directive stands for. The YAML library builds both before the
+limits above can apply.
+
+**Decision.**
+
+- A `%TAG` directive is refused, in every document of the file. The check reads the bytes (UTF-8, or
+  UTF-16 with a byte order mark) before the library does. A directive is a line that starts with `%TAG`
+  and is followed, after only blank, comment and directive lines, by a `---` line. A line of text that
+  only starts like a directive stays accepted. `%YAML` stays accepted. The same check guards
+  `graph import`.
+- Every pair of equal keys in one mapping counts, again at every use of the mapping through an alias or
+  merge key. Above 100 the file is refused before it is decoded, with one error on the line of the first
+  repeated key. Keys are equal as the library compares them: same kind of node and same text (for an
+  alias, the name of its anchor), whatever the tag or quoting. Up to the limit the errors, their lines and
+  columns are those of the library, as before. The limit is not configurable.
+
+**Consequence.** A graph has no use for `%TAG`: tags can be written in full. A file that used one and was
+accepted before is refused, also when a stored run of it is resumed or exported. A file with more than 100
+pairs of equal keys was refused before as well, unless they were in a part that is never decoded.
+
+**Alternatives.** A limit on the length of a `%TAG` prefix: it keeps a directive that no graph needs and
+has to read the prefix the way the library does. Refusing at the first repeated key: it would change the
+errors an author sees for an ordinary mistake.

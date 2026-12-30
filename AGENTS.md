@@ -262,6 +262,7 @@ internal/worktree/       linked Git worktrees for workspace isolation (F3.1)
 internal/store/          local run history
 internal/api/            loopback API for local clients
 internal/version/        build/runtime version metadata
+internal/yamlguard/      byte checks of YAML text before the YAML library (ADR-0001)
 desktop/                 Electron shell and React renderer
 .agents/graphs/          example graph definitions
 docs/                    architecture and product contracts
