@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 7/9 (77%) +2 diverged | 1/3 (33%) | - | met |
+| 2 | Local IDE | 7/9 (77%) +2 diverged | 2/3 (66%) | - | met |
 | 3 | Local Production Ready | 5/9 (55%) | 2/3 (66%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -70,7 +70,7 @@ Note: The e2e covers shell + human graphs and an Agent node started from the des
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 4/4 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | partial | 1/1 | #188, #85 |
-| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | partial | 5/6 |  |
+| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | done | 6/6 |  |
 
 ## Phase 3 - Local Production Ready (v0.4)
 
@@ -217,7 +217,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F2.12-AC3 | The Windows graphs run unchanged on real Windows (TestWindowsTemplatesRunUnedited, skipped outside Windows). |  |  |
 | F3.8-AC4 | Only the CLI process of the assigned Agent node gets the value, under the mapped name; argv, stdin, probes, siblings and the loop's Gate do not. |  |  |
 | F3.8-AC7 | No form of an Agent's secret is in events, the store, the export, CLI output or API responses when the agent repeats it in progress, outputs, errors or files. |  |  |
 | F3.8-AC8 | A secret an Agent wrote into a changed file is recorded in audit mode and blocks the node in enforce mode, in a shared workspace and in a worktree. |  |  |
@@ -233,7 +232,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.2f-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no Copilot CLI or token; needs the spike docs/validation/F1.2f-copilot-cli-spike.md. |
 | F1.2g-AC10 | Real-CLI smoke (CLI version, run/node IDs, changed path, node_evidence, one correction loop pass, isolation: worktree). |  | Not run: no OpenCode CLI or provider key; needs the spike docs/validation/F1.2g-opencode-spike.md. |
 | F3.4a-AC8 | W8 real Codex smoke on a Windows host, recorded in the PR (manual, not CI). |  | W6 is met; this needs the real Codex CLI on a Windows host and the owner. The adapter guard is removed only after it. |
-| F3.4a-AC9 | F3.4 timeout criteria of layer P pass on Windows. |  | TestBuiltBinaryRunTimeoutExits124WithReason no longer skips on Windows and passes; the two interrupt CLI tests now run on Windows (see AC3) when a console is attached; the SIGTERM CLI test still skips because SIGTERM cannot be sent to a process on Windows (Go raises it only on console close, logoff and shutdown), so the layer is not complete. |
+| F3.4a-AC9 | F3.4 timeout criteria of layer P pass on Windows. |  | The Windows process timeouts workflow checks Shell and fake Codex descendant cleanup, Job Object termination, leak reporting, in-process Gate cancellation and CLI exit 124. All 11 cases passed on windows-latest (Actions run 52764482054, commit 885bed74, 2026-12-30). AC9 remains open for a cooperative child reporting graceful termination on Windows. SIGTERM is Unix-only (layer C). |
 | F3.1b-AC13 | Works on the platforms supported by F3.1 (Linux and macOS; Windows once ADR-0082 is implemented) and adds no platform rule of its own. |  | Open: tested on Linux; macOS runs the same code and tests in CI, which has not run for this change. No platform rule was added; a view needs an isolated upstream unit, so the F3.1 refusals apply. |
 | F3.1c-AC10 | The platforms are those of F3.1 (ADR-0082): Linux and macOS; Windows fails preflight with a message of its own until task W-T4 lifts the refusal. | #324 | Open for Windows only (#324): the refusal is unit-tested, not run on Windows. No platform message existed, so a Shell gets its own. Linux and macOS are tested: CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22). |
 | F1.6b-AC1 | The tiers [model x2, fake-agent x1] with a Gate that stays red give exactly 3 attempts on tiers 1, 1, 2 and needs_intervention. |  |  |
@@ -276,7 +275,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F2.11 | The runner self-check is only in the CLI (tarmind self-check); the desktop has none. |  |  | F2.15 |
 | F3.1 | Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch. | ADR-0024 |  |  |
 | F3.1 | Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation. | ADR-0041 |  |  |
-| F3.1 | Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). |  | #324 |  |
+| F3.1 | Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. |  | #324 |  |
 | F3.1 | The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree. | ADR-0024 |  |  |
 | F3.1 | A worktree with a mount inside it, on its root or in its .git/worktrees/<id> is not removed (#434): it stays on disk, and the run result gives the mount and the manual steps; the same when the list of mounts cannot be read. Still open: a mount created between the check and the removal, a mount point not visible in the API (the event has only the class mount_check_failed), macOS without a trial with a real mount, Windows without the check (ADR-0082). | ADR-0024 |  |  |
 | F3.1 | Isolation refuses a repository with filter or merge driver configuration (only the configuration of the repository itself, also an unused driver) and repeats this before every Git command that would run it; merge and commit read objects without refs/replace, but the checkout in Create still honours them. A new .git entry below the workspace rejects the attempt of every adapter with a guard, only in the run in which it appeared. | ADR-0024 |  |  |

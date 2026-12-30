@@ -1008,23 +1008,25 @@ func TestWindowsTemplatesRunUnedited(t *testing.T) {
 		{"human-approval-windows", "", []string{"--approve", "approve"}},
 	}
 	for _, c := range cases {
-		args := append([]string{"run", filepath.Join(templateDir, c.id+".yaml"), "--store-dir", t.TempDir(), "--json"}, c.extra...)
-		code, stdout, stderr := invoke(t, context.Background(), args...)
-		if code != 0 {
-			t.Fatalf("%s: exit %d: %s", c.id, code, stderr)
-		}
-		var out struct {
-			Status  string `json:"status"`
-			Outputs []struct {
-				Value json.RawMessage `json:"value"`
-			} `json:"outputs"`
-		}
-		if err := json.Unmarshal([]byte(stdout), &out); err != nil || out.Status != "succeeded" {
-			t.Fatalf("%s: status %q (%v)", c.id, out.Status, err)
-		}
-		if c.output != "" && (len(out.Outputs) != 1 || string(out.Outputs[0].Value) != c.output) {
-			t.Errorf("%s: outputs %+v, want %s", c.id, out.Outputs, c.output)
-		}
+		t.Run(c.id, func(t *testing.T) {
+			args := append([]string{"run", filepath.Join(templateDir, c.id+".yaml"), "--store-dir", t.TempDir(), "--json"}, c.extra...)
+			code, stdout, stderr := invoke(t, context.Background(), args...)
+			if code != 0 {
+				t.Fatalf("%s: exit %d: %s", c.id, code, stderr)
+			}
+			var out struct {
+				Status  string `json:"status"`
+				Outputs []struct {
+					Value json.RawMessage `json:"value"`
+				} `json:"outputs"`
+			}
+			if err := json.Unmarshal([]byte(stdout), &out); err != nil || out.Status != "succeeded" {
+				t.Fatalf("%s: status %q (%v)", c.id, out.Status, err)
+			}
+			if c.output != "" && (len(out.Outputs) != 1 || string(out.Outputs[0].Value) != c.output) {
+				t.Errorf("%s: outputs %+v, want %s", c.id, out.Outputs, c.output)
+			}
+		})
 	}
 }
 

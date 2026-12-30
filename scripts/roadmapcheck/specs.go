@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -18,25 +19,37 @@ func (c *checker) checkSpec(f *feature) {
 	if f.Spec == "" {
 		return
 	}
-	if !c.exists(f.Spec) {
-		c.out.errorf(f.location(), "spec %s does not exist", f.Spec)
+	name := path.Base(f.Spec)
+	match := specNamePattern.FindStringSubmatch(name)
+	if f.Spec != path.Join(specDir, name) || match == nil ||
+		(match[1] != f.ID && (f.Kind != kindDerived || match[1] != f.Parent)) {
+		c.out.errorf(f.location(), "spec %s does not match the id: want %s/<id>-*.md (a derived entry may use its parent's id)", f.Spec, specDir)
 		return
 	}
-	name := path.Base(f.Spec)
-	own := strings.HasPrefix(name, f.ID+"-")
-	parents := f.Kind == kindDerived && strings.HasPrefix(name, f.Parent+"-")
-	if f.Spec != path.Join(specDir, name) || (!own && !parents) {
-		c.out.errorf(f.location(), "spec %s does not match the id: want %s/<id>-*.md (a derived entry may use its parent's id)", f.Spec, specDir)
+	info, err := os.Lstat(filepath.Join(c.root, f.Spec))
+	switch {
+	case os.IsNotExist(err):
+		c.out.errorf(f.location(), "spec %s does not exist", f.Spec)
+	case err != nil:
+		c.out.errorf(f.location(), "cannot inspect spec %s: %v", f.Spec, err)
+	case !info.Mode().IsRegular():
+		c.out.errorf(f.location(), "spec %s must be a regular file", f.Spec)
 	}
 }
 
 // checkSpecFiles requires every spec file to belong to a registry entry.
 func (c *checker) checkSpecFiles() {
-	// Glob fails only on a malformed pattern, and this one is constant after root.
-	files, _ := filepath.Glob(filepath.Join(c.root, specDir, "*.md"))
+	files, err := os.ReadDir(filepath.Join(c.root, specDir))
+	if os.IsNotExist(err) {
+		return
+	}
+	if err != nil {
+		c.out.errorf(specDir, "cannot list specs: %v", err)
+		return
+	}
 	for _, file := range files {
-		name := filepath.Base(file)
-		if name == "README.md" || name == "_template.md" {
+		name := file.Name()
+		if file.IsDir() || !strings.HasSuffix(name, ".md") || name == "README.md" || name == "_template.md" {
 			continue
 		}
 		match := specNamePattern.FindStringSubmatch(name)

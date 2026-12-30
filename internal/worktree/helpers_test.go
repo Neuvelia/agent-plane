@@ -82,7 +82,11 @@ type fixture struct {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
-	src := newSource(t)
+	return fixtureForSource(t, newSource(t))
+}
+
+func fixtureForSource(t *testing.T, src string) fixture {
+	t.Helper()
 	root := filepath.Join(filepath.Dir(src), "worktrees")
 	pre, err := Preflight(context.Background(), src, root)
 	if err != nil {

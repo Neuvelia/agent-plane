@@ -47,6 +47,15 @@ func TestRunRefusesAnAgentSecretNoAdapterAccepts(t *testing.T) {
 	}
 }
 
+// Without the adapter flags a correct graph is refused; the advice must name
+// them, not only the removal of a correct setting.
+func TestRunWithoutTheAdapterFlagsNamesThem(t *testing.T) {
+	exit, out, errOut := cli(t, "run", agentSecretGraph(t, "claude", "ANTHROPIC_API_KEY"), "--json")
+	if exit == 0 || !strings.Contains(out+errOut, "--adapter claude --claude-bin ABSOLUTE_PATH") {
+		t.Fatalf("exit=%d out=%s", exit, out+errOut)
+	}
+}
+
 // The names an adapter accepts are those of its row of the adapter table, and
 // the Codex adapter accepts none (ADR-0099 decisions 1 and 7).
 //
