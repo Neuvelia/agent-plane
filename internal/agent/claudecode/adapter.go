@@ -29,7 +29,9 @@ const maxRecord = 1 << 20
 // value in the `structured_output` field of the final `result` record.
 const resultSchema = `{"type":"object","additionalProperties":false,"required":["summary","artifacts"],"properties":{"summary":{"type":"string","minLength":1},"artifacts":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["ref"],"properties":{"ref":{"type":"string","minLength":1},"name":{"type":"string"}}}}}}`
 
-// Adapter never forwards the ambient environment. Binary must be absolute.
+// Adapter never forwards the ambient environment. Binary must be absolute. A
+// granted secret_env value reaches only the environment of the task process,
+// never a capability probe.
 type Adapter struct {
 	Binary string
 	// Workspaces supplies the Git workspace evidence; the composition root
@@ -43,6 +45,12 @@ type Adapter struct {
 
 // ID returns the logical adapter identifier used by graphs and the CLI.
 func (Adapter) ID() agent.AdapterID { return "claude" }
+
+// AcceptsSecret names the login variables secret_env may set (ADR-0099): the
+// API key or the account token. Naming both is refused at execution.
+func (Adapter) AcceptsSecret(variable string) bool {
+	return variable == apiKeyName || variable == accountTokenName
+}
 
 // Error retains a cause for programmatic inspection but prints only a safe message.
 type Error struct {
@@ -161,11 +169,11 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
-	mode, err := authModeFor(in.EnvironmentRefs)
+	mode, err := authModeFor(in.EnvironmentRefs, in.SecretEnv.Names())
 	if err != nil {
 		return inv, err
 	}
-	env, err := environment(in.EnvironmentRefs)
+	env, err := environment(in.EnvironmentRefs, in.SecretEnv)
 	if err != nil {
 		return inv, err
 	}
@@ -173,7 +181,7 @@ func (a Adapter) prepare(ctx context.Context, in agent.AgentExecutionInput) (inv
 	if err != nil {
 		return inv, err
 	}
-	if err := accountTokenGuard(mode, workspace); err != nil {
+	if err := accountTokenGuard(mode, env, workspace); err != nil {
 		return inv, err
 	}
 	observed, err := a.evidence().Begin(ctx, workspace)
@@ -210,5 +218,5 @@ func processFailure(ctx context.Context, stream *progress, err error) error {
 	return fail("process_exit", "Claude Code execution failed; raw provider output withheld", err)
 }
 
-var _ agent.AgentAdapter = Adapter{}
+var _ agent.SecretAdapter = Adapter{}
 var _ agent.NormalizedProgressAdapter = Adapter{}
