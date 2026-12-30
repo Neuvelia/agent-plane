@@ -228,6 +228,7 @@ func (s *Summary) observe(e events.Event) (terminal bool) {
 		s.FinishedAt = &finishedAt
 		terminal = true
 	}
+	s.observeTier(e)
 	if e.Type == events.RunResumed {
 		s.ResumeCount++
 	}

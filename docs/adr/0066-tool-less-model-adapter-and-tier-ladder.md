@@ -8,6 +8,9 @@ consent is per node, and a run flag only lists the nodes that will send data. Op
 a tool-less top tier (follows #202).
 **Amended:** 2026-12-22 by the owner (F1.6b-Q2 = A): the repetition check of decision 3 also compares the Check
 Result's reason. The owner also confirmed decision 5 (F1.6b-Q1 = A): egress consent is per node.
+**Amendment (2026-12-30, implementation clarification, not an owner decision):** the accepted tier that the
+spec's Observability section asks for is `accepted_tiers` in `summary.json` (node ID to 1-based tier), derived
+from the facts of decision 7. It adds no event and is not part of the API (spec, slice 4).
 **Feature:** F1.6b (issue #203)
 **Amends:** ADR-0014 (the loop may switch adapters between attempts); conforms to ADR-0034
 

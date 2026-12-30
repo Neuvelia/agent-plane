@@ -28,7 +28,10 @@ const (
 // computed from, which is how staleness is detected without reading the log.
 type snapshotRecord struct {
 	Summary
-	LogBytes int64 `json:"log_bytes"`
+	// AcceptedTiers is Summary.AcceptedTiers, which only the snapshot encodes.
+	// A snapshot written before the field has none and is read as such.
+	AcceptedTiers map[string]int `json:"accepted_tiers,omitempty"`
+	LogBytes      int64          `json:"log_bytes"`
 }
 
 // SnapshotWriteError reports that a run's summary snapshot could not be
@@ -99,7 +102,7 @@ func replaceSnapshot(fs fsOps, temp, target string, retry replaceRetry) error {
 // writeSnapshotFile writes the snapshot to a uniquely named temporary file in
 // the run directory, syncs it, and renames it into place.
 func writeSnapshotFile(fs fsOps, dir string, summary Summary, logBytes int64) error {
-	data, err := json.Marshal(snapshotRecord{Summary: summary, LogBytes: logBytes})
+	data, err := json.Marshal(snapshotRecord{Summary: summary, AcceptedTiers: summary.AcceptedTiers, LogBytes: logBytes})
 	if err != nil {
 		return &SnapshotWriteError{RunID: summary.RunID, Err: fmt.Errorf("encode: %w", err)}
 	}
@@ -162,6 +165,7 @@ func believeSnapshot(data []byte, runID string, logSize int64) (Summary, bool) {
 	if record.RunID != runID || !snapshotWorthy(record.Summary) {
 		return Summary{}, false
 	}
+	record.Summary.AcceptedTiers = record.AcceptedTiers
 	return record.Summary, true
 }
 

@@ -157,6 +157,12 @@ type Summary struct {
 	// Error explains a run that cannot be read or was stopped; Status is
 	// "corrupt" for an unreadable log.
 	Error string `json:"error,omitempty"`
+	// AcceptedTiers maps each node whose result was accepted in a loop with
+	// tiers to the 1-based tier that accepted it (F1.6b). It is stored in
+	// summary.json only: the tag keeps it out of the API and `runs list --json`.
+	AcceptedTiers map[string]int `json:"-"`
+	// tierAttempts is the reduction state behind AcceptedTiers.
+	tierAttempts map[events.NodeRunID]tierAttempt
 }
 
 // Record is a fully read run.
