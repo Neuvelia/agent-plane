@@ -4435,6 +4435,7 @@ features:
         evidence:
           - "internal/agent/model/endpoint_test.go::TestFormattingShowsNeitherURLNorKey"
           - "internal/agent/model/registry_test.go::TestEndpointAssignmentErrorsHideArguments"
+          - "internal/agent/model/endpoint_keys_test.go::TestEndpointKeyDiagnosticsHideReferences"
       - id: F1.6b-AC8
         text: "Graphs without loop.tiers keep their semantic hash and F1.6 behaviour."
         status: met

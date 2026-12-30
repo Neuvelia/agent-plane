@@ -4,11 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // Registry holds runner endpoints outside the graph (ADR-0066 decision 4).
 type Registry struct {
 	endpoints map[string]Endpoint
+	// A pointer keeps the variable name out of reflection-based formatting.
+	keys map[string]*secrets.Ref
 }
 
 // ParseEndpoints reads all --model-endpoint values after flag collection.
