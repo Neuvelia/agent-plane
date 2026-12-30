@@ -96,6 +96,9 @@ func (l *loadedResume) load(ctx context.Context, host resumeHost, s store.Store,
 	// A missing workspace only refuses a resume that starts a node.
 	leave, l.entered = host.enter(l.launch.manifest.WorkspacePath)
 	recorded := l.log[0].GraphVersion
+	if l.graph, err = checkStoredGraph(record.Graph, recorded); err != nil {
+		return leave, err
+	}
 	l.graph, err = readResumedGraph(ctx, l.launch, recorded)
 	if err == nil && l.graph.version == recorded {
 		err = checkSnapshot(record.Graph, recorded)

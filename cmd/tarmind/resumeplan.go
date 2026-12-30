@@ -17,6 +17,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/resume"
 	"github.com/Neuvelia/tarmind/internal/gitstate"
 	"github.com/Neuvelia/tarmind/internal/store"
+	"github.com/Neuvelia/tarmind/internal/yamlguard"
 )
 
 // resumedGraph is the graph file of the run as re-read now, never the copy in
@@ -122,6 +123,39 @@ func checkSnapshot(snapshot []byte, recorded string) error {
 		}
 	}
 	return &resume.Refusal{Code: resume.CodeGraphChanged, RecordedGraph: recorded, Detail: "the graph stored with the run (graph.yaml) is not the graph the log records"}
+}
+
+// needsNewRun is the hint for a run whose stored graph is no longer accepted:
+// a graph that passes has another version, so no edit lets this run go on.
+const needsNewRun = "this run cannot be resumed; start a new run with a corrected graph"
+
+// checkStoredGraph refuses a run whose own graph (graph.yaml), of the recorded
+// version, this program no longer accepts. Every other state of the stored graph
+// is left to checkSnapshot. The graph is returned with a refusal, so that the
+// values it names can be masked in the diagnostics.
+func checkStoredGraph(snapshot []byte, recorded string) (resumedGraph, error) {
+	def, err := yamlgraph.Parse(snapshot)
+	var directive *yamlguard.TagDirectiveError
+	if errors.As(err, &directive) {
+		return resumedGraph{}, refused(fmt.Errorf("%s: the graph stored with the run holds a %%TAG directive, which is not accepted", needsNewRun))
+	}
+	if err != nil {
+		return resumedGraph{}, nil
+	}
+	version, err := graph.SemanticVersion(def, yamlgraph.Marshal)
+	if err != nil || version != recorded {
+		return resumedGraph{}, nil
+	}
+	diagnostics := validateForRun(def).Diagnostics
+	if !(graph.ValidationResult{Diagnostics: diagnostics}).HasErrors() {
+		return resumedGraph{}, nil
+	}
+	for i := range diagnostics {
+		if diagnostics[i].Severity == graph.SeverityError {
+			diagnostics[i].Suggestion = needsNewRun
+		}
+	}
+	return resumedGraph{def: def, bytes: snapshot, version: version}, &invalidResumedGraph{diagnostics}
 }
 
 // checkSecrets applies the two checks of `run` that compare the graph with the
