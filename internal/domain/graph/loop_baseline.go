@@ -87,8 +87,8 @@ func (v *definitionValidator) validateBaselineInputs(loop *LoopDefinition, locat
 		if !isInput || !validIdentifier(name) || !strings.HasPrefix(b.From, "candidate.outputs.") || !loop.Gate.Inputs[name].Required {
 			continue
 		}
-		v.error(baselineCandidateCode, fmt.Sprintf("required Gate input %q is bound to a candidate output, which does not exist before attempt 1", name),
-			location("gate.inputs."+name), "bind the required input from node.inputs.PORT and keep the candidate on an input without required")
+		v.error(baselineCandidateCode, fmt.Sprintf("required Gate input %q is bound to a candidate output, which does not exist before attempt 1", ShownName(name)),
+			location(mapPath("gate.inputs", name)), "bind the required input from node.inputs.PORT and keep the candidate on an input without required")
 	}
 }
 
