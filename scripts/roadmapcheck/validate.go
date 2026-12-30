@@ -53,7 +53,7 @@ func newChecker(root string, reg registry) *checker {
 	for i := range reg.Features {
 		item := &reg.Features[i]
 		if _, seen := c.features[item.ID]; seen {
-			c.out.errorf(item.ID, "duplicate feature id")
+			c.out.errorf(item.location(), "duplicate feature id")
 			continue
 		}
 		c.features[item.ID] = item
@@ -97,7 +97,7 @@ func (c *checker) checkIdentity(f *feature) {
 		c.out.errorf(f.ID, "invalid feature id")
 	}
 	checkVocabulary(&c.out, f.ID, "kind", f.Kind, featureKinds)
-	checkVocabulary(&c.out, f.ID, "status", f.Status, featureStatuses)
+	checkVocabulary(&c.out, f.location(), "status", f.Status, featureStatuses)
 	checkVocabulary(&c.out, f.ID, "priority", f.Priority, priorities)
 	checkVocabulary(&c.out, f.ID, "owner_package", f.OwnerPackage, ownerPackages)
 	if f.Name == "" {
@@ -118,9 +118,7 @@ func checkVocabulary(out *findings, location, field, value string, allowed map[s
 }
 
 func (c *checker) checkReferences(f *feature) {
-	if f.Spec != "" && !c.exists(f.Spec) {
-		c.out.errorf(f.ID, "spec %s does not exist", f.Spec)
-	}
+	c.checkSpec(f)
 	for _, dep := range f.DependsOn {
 		if c.features[dep] == nil {
 			c.out.errorf(f.ID, "depends_on references unknown feature %q", dep)
@@ -185,19 +183,21 @@ func hasPrefix(value, prefix string) bool {
 	return len(value) >= len(prefix) && value[:len(prefix)] == prefix
 }
 
-// checkDone rejects done while any criterion is open or unproven, and a done
-// entry without criteria (derived, enabler) that has no evidence of its own.
+// checkDone rejects done and diverged while any criterion is open or unproven,
+// and such an entry without criteria (derived, enabler) that has no evidence of
+// its own. Both mean every criterion is met (ADR-0038); the public feed derives
+// phase states from that.
 func (c *checker) checkDone(f *feature) {
-	if f.Status != statusDone {
+	if f.Status != statusDone && f.Status != statusDiverged {
 		return
 	}
 	for _, ac := range f.Acceptance {
 		if ac.Status != criterionMet || len(ac.Evidence) == 0 {
-			c.out.errorf(f.ID, "status done but %s is %s", ac.ID, describeCriterion(ac))
+			c.out.errorf(f.ID, "status %s but %s is %s", f.Status, ac.ID, describeCriterion(ac))
 		}
 	}
 	if len(f.Acceptance) == 0 && len(f.Evidence) == 0 {
-		c.out.errorf(f.ID, "status done needs acceptance criteria or feature evidence")
+		c.out.errorf(f.ID, "status %s needs acceptance criteria or feature evidence", f.Status)
 	}
 }
 

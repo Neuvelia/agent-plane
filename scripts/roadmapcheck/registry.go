@@ -46,6 +46,13 @@ type feature struct {
 	Divergences  []divergence `yaml:"divergences"`
 	Tasks        []int        `yaml:"tasks"`
 	Note         string       `yaml:"note"`
+	// line is where the entry starts in features.yaml, for messages.
+	line int
+}
+
+// location names the registry file, the line and the entry.
+func (f feature) location() string {
+	return fmt.Sprintf("%s:%d %s", featuresPath, f.line, f.ID)
 }
 
 type criterion struct {
@@ -111,9 +118,30 @@ func loadRegistry(root string) (registry, phasesFile, error) {
 	if err := decodeStrict(root, featuresPath, &features); err != nil {
 		return registry{}, phasesFile{}, err
 	}
+	if err := recordLines(root, &features); err != nil {
+		return registry{}, phasesFile{}, err
+	}
 	var phases phasesFile
 	if err := decodeStrict(root, phasesPath, &phases); err != nil {
 		return registry{}, phasesFile{}, err
 	}
 	return features, phases, nil
+}
+
+// recordLines notes where each feature entry starts.
+func recordLines(root string, reg *registry) error {
+	data, err := os.ReadFile(filepath.Join(root, featuresPath))
+	if err != nil {
+		return fmt.Errorf("read %s: %w", featuresPath, err)
+	}
+	var nodes struct {
+		Features []yaml.Node `yaml:"features"`
+	}
+	if err := yaml.Unmarshal(data, &nodes); err != nil {
+		return fmt.Errorf("parse %s: %w", featuresPath, err)
+	}
+	for i := range nodes.Features {
+		reg.Features[i].line = nodes.Features[i].Line
+	}
+	return nil
 }

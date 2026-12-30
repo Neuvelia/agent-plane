@@ -18,7 +18,7 @@ Criterion IDs from `docs/roadmap/features.yaml` (for example `F1.7-AC1`) and the
 ## Roadmap registry
 
 - [ ] `docs/roadmap/features.yaml` updated (criterion status/evidence, feature status, divergences, tasks).
-- [ ] `make roadmap` run; `docs/roadmap/STATUS.md` committed.
+- [ ] `make roadmap` run; `docs/roadmap/STATUS.md` and `docs/roadmap.json` committed.
 - [ ] No scope or contract change without an ADR (canonical spec: `docs/roadmap/canonical-spec.md`).
 
 ## Tests and checks
