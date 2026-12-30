@@ -4593,6 +4593,7 @@ features:
         text: "A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts."
         status: met
         evidence:
+          - "cmd/tarmind/check_host_linux_test.go::TestRequiredCheckOnThisLinuxHost"
           - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeStartsNoCommandAndWritesNothing"
           - "internal/runtime/check_confinement_test.go::TestCheckThatCannotBeHeldStopsTheRunBeforeItStarts"
           - "internal/runtime/check_confinement_test.go::TestRunnerThatDoesNotConfineChecksStopsTheRun"
@@ -4653,6 +4654,7 @@ features:
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
         status: met
         evidence:
+          - "cmd/tarmind/check_host_linux_test.go::TestRequiredCheckOnThisLinuxHost"
           - "internal/runtime/check_policy_test.go::TestMissingLocalhostOfAPolicyWarnsForTheNetworkOnly"
           - "internal/adapter/confine/loopback_linux_test.go::TestLocalhostOfACommandIsItsOwn"
           - "internal/adapter/confine/loopback_linux_test.go::TestWithheldCapabilityStartsTheCommandWithoutLocalhost"
