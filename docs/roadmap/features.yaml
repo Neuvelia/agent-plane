@@ -5471,6 +5471,7 @@ features:
           - "scripts/release/inventory_test.go::TestDesktopNotesRefuseUnexpectedEntries"
           - "docs/install.md::Install Tarmind"
           - "scripts/release/install_doc_test.go::TestInstallPageNamesTheFilesThatAreBuilt"
+          - "scripts/release/notes_unsigned_test.go::TestReleaseNotesUnsigned"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
           - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
           - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
