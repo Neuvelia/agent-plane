@@ -4313,7 +4313,9 @@ features:
           - "internal/adapter/confine/credentials_linux_test.go::TestEveryListedEntryIsUnreadableAndItsNeighboursAreNot"
           - "internal/adapter/confine/credentials_linux_test.go::TestLinkedEntriesCoverTheirTargets"
           - "internal/adapter/confine/credentials_linux_test.go::TestEntriesThatAppearOrAreReplacedAfterTheStart"
-          - "internal/adapter/confine/credentials_linux_test.go::TestDirectoryThatOverlapsTheListStartsNothing"
+          - "internal/adapter/confine/directories_linux_test.go::TestDirectoryThatOverlapsTheListStartsNothing"
+          - "internal/adapter/confine/mounts_layouts_linux_test.go::TestFurtherMountsOfAListedPlaceAreUnreadable"
+          - "internal/adapter/confine/mounts_layouts_linux_test.go::TestReadOnlySecondMountKeepsTheProfileAvailable"
       - id: F3.9f-AC4
         text: "A missing element of the profile gives E_CONFINEMENT_UNAVAILABLE in preflight; no event is written and nothing starts."
         status: open
