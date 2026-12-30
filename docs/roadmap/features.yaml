@@ -4417,6 +4417,8 @@ features:
         text: "A remote endpoint without data_egress: remote ends preflight with an error; the fake server receives no request."
         status: open
         evidence:
+          - "internal/agent/model/preflight_test.go::TestPreflightChecksConsentWithoutDialing"
+          - "internal/agent/model/preflight_test.go::TestPreflightDoesNotAuthorizeChangedAddresses"
           - "internal/agent/model/egress_test.go::TestRemoteEndpointNeedsConsentBeforeAnyConnection"
           - "internal/agent/model/adapter_test.go::TestAdapterRefusesRemoteWithoutConsent"
       - id: F1.6b-AC5
