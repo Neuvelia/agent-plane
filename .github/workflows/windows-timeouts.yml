@@ -35,14 +35,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Check Windows process deadlines and cleanup (F3.4a-AC9)
+      - name: Check Windows process lifecycle and deadlines (F3.4a W1–W7, AC9)
         run: |
           set -euo pipefail
           require_tests() {
             local package=$1
             shift
             local IFS='|'
-            go test -count=1 -timeout=3m -json -run "^($*)$" "$package" | tee results.jsonl
+            go test -count=1 -timeout=6m -json -run "^($*)$" "$package" | tee results.jsonl
             # A skip or an unmatched name can still give go test exit zero.
             jq -se --args '
               (all(.Action != "skip")) and
@@ -56,13 +56,22 @@ jobs:
             TestExecuteLeakIsShutdownWithCount
           require_tests ./internal/proctree \
             TestTerminateNeverStartedTreeIsSuccess \
+            TestWindowsTerminateKillsTree \
+            TestWindowsStartRaceKillsDescendants \
+            TestWindowsNestedJob \
+            TestWindowsRunnerCrashKillsTree \
+            TestWindowsTerminateKillsDescendantOfExitedLeader \
             TestWindowsTerminateAfterExitIsIdempotent \
             TestWindowsCooperativeChildTerminatesGracefully \
             TestWindowsIgnoringChildIsForcedAfterGrace \
             TestWindowsDetachedRunnerForcesWithinGrace
           require_tests ./internal/agent/codex \
             TestWindowsCodexFakeCLINoProcessLeftAfterCancel \
+            TestWindowsCodexSuccessfulLeaderWithInheritedPipeIsBounded \
             TestWindowsCodexTimeoutLeavesNoProcess
           # Windows compares files in process, without a diff subprocess.
           require_tests ./internal/gate TestWindowsCompareCancellationIsErrorNotVerdict
-          require_tests ./cmd/tarmind TestBuiltBinaryRunTimeoutExits124WithReason
+          require_tests ./cmd/tarmind \
+            TestBuiltBinaryInterruptCancelsRun \
+            TestBuiltBinaryInterruptReportsInterruptReasonInJSON \
+            TestBuiltBinaryRunTimeoutExits124WithReason
