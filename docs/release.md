@@ -140,7 +140,8 @@ a pre-release. Build metadata (`+...`) is refused.
 `go run ./scripts/release notes TAG` lists the CLI archives, as the workflow does today.
 To preview desktop notes too, use `go run ./scripts/release notes TAG DIRECTORY` with all four
 CLI archives, two DMGs, two Debian packages and their combined `SHA256SUMS`. The command checks
-names and hashes before printing anything. It cannot verify provenance or publication. The desktop
+names and hashes before printing anything. Use a dedicated directory containing only those nine
+files. Write any preview output outside that directory. The check cannot verify provenance or publication. The desktop
 workflow is still pending (#612), and the AppImage is excluded under ADR-0098.
 
 When wiring up #612, run `scripts/release/smoke.sh` with the CLI-only `SHA256SUMS` before
