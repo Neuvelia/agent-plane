@@ -115,7 +115,9 @@ function Feedback({ attempt, step, run }: { attempt: Attempt; step: Step; run: R
     )
   const next = attemptInRun(step.attempts, attempt, attempt.number + 1)
   const last = attempt.number >= step.max
-  const title: MessageKey = next ? 'ri.told.next' : last ? 'ri.told.noneLeft' : run.status === 'running' && !attempt.nodeRunLost ? 'ri.told.willBe' : 'ri.told.notSent'
+  // A check that could not run ends the loop: nothing is sent, whatever the budget.
+  const broken = !next && nodeView(run, step.id).failureKind === 'check_broken'
+  const title: MessageKey = next ? 'ri.told.next' : broken ? 'ri.told.notSent' : last ? 'ri.told.noneLeft' : run.status === 'running' && !attempt.nodeRunLost ? 'ri.told.willBe' : 'ri.told.notSent'
   return (
     <Section n={3} title={t(title, { n: attempt.number + 1 })} testId="ri-told">
       <FeedbackQuote check={check} />

@@ -91,6 +91,43 @@ may write caches, build output, reports or workspace files. The policy is:
 
 The existing `command` kind keeps its fixed read-only diff contract unchanged.
 
+## Amendment 2026-12-30 - exit 126 or 127 in the loop is `check_broken`
+
+**Owner decision** (F1.4c spec, "Owner decisions" item 2, accepted 2026-12-21, PR #208; ADR-0067
+alternative C): "Exit 126/127 inside the loop (not only at baseline) should also become `check_broken`
+instead of red, because a red verdict from a missing binary is never correctable."
+
+It changes the rule "any other exit status is red" for a `test_command` Gate after a producer attempt:
+
+- Exit 126 or 127 still gives a red Check Result with the exit code and the bounded, redacted evidence
+  (`gate_check` says what was observed). The node then fails at once with failure kind `check_broken`: no
+  further attempt, no further tier, no correction feedback, nothing accepted or integrated. The run exits 4.
+- Every other non-zero exit stays a red verdict that the loop corrects.
+
+**Implementation clarifications** (not owner decisions):
+
+1. **Trace.** No schema change. `attempt_finished` has outcome `execution_error` with the `check_id` of the
+   red check, and `node_finished` has `failure_kind: check_broken`; both are valid in the existing
+   vocabulary. `rejected` and `needs_intervention` were not used: the first says a correction follows, the
+   second that the budget ran out. There is no `baseline_check` for an in-loop result, so its absence tells
+   the two cases apart. An enrolled unit publishes its red `return_envelope` as for any red check.
+2. **Reason.** The node failure reads `check exited N: <last stderr line>; a check that runs a file the
+   change adds must test for it first`, built as the baseline's (ADR-0067). Events carry no reason text
+   for it: the `gate_check` holds the evidence and `run` and `runs show` print an explanation.
+3. **Start failure.** A command that cannot start, a missing `cwd`, a signal and a timeout stay
+   operational errors (failure kind `executor`) as before. They were never a red verdict, and the decision
+   names only exit 126 and 127. The baseline's wider `check_broken` (start failure included) is unchanged.
+4. **Order with other causes.** A cancellation of the run and a block by the execution policy win, as for a
+   red check today. `check_broken` wins over an exhausted budget.
+5. **Consequence.** A test runner that uses 126 or 127 for a result of the tests, or a script whose last
+   command is one the change has yet to add (`sh`: 127), now stops the node. No setting maps exit codes. Make
+   such a check exit with 1, for example `test -f new_test.sh || exit 1`.
+6. **Recovery.** A node that failed this way is finished: a resume keeps its outcome. A run that died
+   before `node_finished` leaves the node uncertain, and `--retry` runs it again from attempt 1.
+
+The diff `command` Gate, the other Gate kinds, the golden proof (126 and 127 are `check_unproven`), Shell
+producers' own exits, graph schema and semantic hashes are unchanged.
+
 ## Alternatives considered
 
 ### Alternative A - allow arbitrary commands under kind `command`
