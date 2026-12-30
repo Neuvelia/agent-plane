@@ -257,3 +257,32 @@ func TestTimeoutFieldDescriptorsEqualTheValidator(t *testing.T) {
 		check(*f.Max+1, false)
 	}
 }
+
+// roadmap: F3.4-AC2
+func TestMergedNodeTimeoutMustBeAnInteger(t *testing.T) {
+	const document = `schema_version: 0
+id: limited
+metadata:
+  defaults: &defaults {build: {type: shell, timeout_seconds: VALUE}}
+nodes:
+  <<: *defaults
+`
+	for _, value := range []string{"null", "1.5", `"30"`} {
+		input := strings.Replace(document, "VALUE", value, 1)
+		_, err := yamlgraph.Parse([]byte(input))
+		var invalid *yamlgraph.TimeoutInvalidError
+		if !errors.As(err, &invalid) || invalid.Path != "nodes.build.timeout_seconds" {
+			t.Errorf("merged timeout %s: expected timeout error for build, got %v", value, err)
+		}
+
+		// An explicit node replaces the entire inherited node.
+		override := input + "  build: {type: shell, timeout_seconds: 30}\n"
+		definition, err := yamlgraph.Parse([]byte(override))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if limit := definition.Nodes["build"].TimeoutSeconds; limit == nil || *limit != 30 {
+			t.Errorf("explicit timeout did not override %s", value)
+		}
+	}
+}
