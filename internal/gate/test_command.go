@@ -188,7 +188,7 @@ func (e Executor) testCommand(ctx context.Context, c config, o rt.ExecutionObser
 	defer cancel()
 	cmd := newTestCommand(path, c)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	limits, err := e.confine(bounded, cmd, c, o.CheckRoot)
+	limits, err := e.confine(bounded, cmd, c, o)
 	if err != nil {
 		return p, err
 	}

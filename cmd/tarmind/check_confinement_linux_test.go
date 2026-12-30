@@ -322,6 +322,11 @@ func TestConfinedCheckThatIsStoppedLeavesNothing(t *testing.T) {
 	})
 }
 
+// requiredLimits are what a check with confinement: required in cwd asks for.
+func requiredLimits(cwd string) gate.Limits {
+	return gate.Limits{Cwd: cwd, Writes: &gate.WriteLimit{Root: cwd, Directories: []string{"."}}, Credentials: true, NoNetwork: true}
+}
+
 // The context of a check reaches the launcher: under one that ended, its probe
 // for a localhost does not run.
 //
@@ -338,7 +343,7 @@ func TestLocalhostProbeOfACheckEndsWithItsContext(t *testing.T) {
 	}{"live": {context.Background(), true}, "ended": {ended, false}} {
 		command := exec.Command("/bin/true")
 		command.Dir = canonicalDir(t)
-		start, err := checkConfiner{}.Confine(c.ctx, command, command.Dir)
+		start, err := checkConfiner{}.Confine(c.ctx, command, requiredLimits(command.Dir))
 		if err != nil {
 			t.Fatal(err)
 		}
