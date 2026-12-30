@@ -2,6 +2,10 @@
 
 {{end}}## Download
 
+- On Linux, run `uname -m`. Choose `amd64` for `x86_64` or `arm64` for `aarch64`.
+- On macOS, open **About This Mac** from the Apple menu. Choose `arm64` for an Apple chip
+  or `amd64` for an Intel processor.{{if .Installers}} The Intel installer is labeled `x64`.{{end}}
+
 | Platform | Command line tool |
 | --- | --- |
 | Linux, x86-64 | `tarmind-{{.Version}}-linux-amd64.tar.gz` |
