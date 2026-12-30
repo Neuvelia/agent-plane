@@ -278,6 +278,7 @@ item 4 applies in audit mode.
    amendment 2026-12-26 on the `test_command` Gate, as far as it names `paths.write` of the Gate's process. The rest
    of that sentence stays: `network` of the Gate's process and what it starts itself are not covered. The Gate's
    process is not confined; its files are only kept out of the integration.
+   *Changed by F3.9f (ADR-0068): with `confinement: required` the Gate's process is confined on Linux.*
 4. **The audit record (decision 4).** In audit mode an Agent's changes outside `paths.write` are one `recorded`
    `policy_violation` (`paths_write`, `out_of_scope_write`), in a shared workspace and in a worktree. They are read
    from the F3.8 scan window of the node run, the source of the Shell check of T6b. This differs from the option

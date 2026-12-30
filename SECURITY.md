@@ -25,7 +25,8 @@ else like a script from someone else: read it before you run it.
 - **The execution policy** covers only what a graph declares in `policy`, and the secrets it declares. The
   default mode, `audit`, blocks nothing: it only records. The `enforce` mode, set with `--policy-mode
   enforce` or in the graph, refuses some launches and changes, and refuses to start a run whose policy it
-  cannot enforce. No mode confines a process.
+  cannot enforce. On Linux, `enforce` limits where a Shell command and its test check write, and takes
+  their network, when the graph asks for it; no other process is confined by a policy.
 - **Secrets and redaction.** A graph holds references, not secret values. Redaction covers only the
   values you configure and is best effort. A process that is given a secret can read and send it.
 - **Stored data.** A run store is readable by every process that runs as you. Recorded values, diffs and
