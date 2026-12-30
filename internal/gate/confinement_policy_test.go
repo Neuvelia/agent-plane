@@ -78,6 +78,18 @@ func TestReasonOfACheckUnderAPolicyNamesWhatWasHeld(t *testing.T) {
 	}
 }
 
+// A private directory that stays is told also after limits that keep the
+// network.
+//
+// roadmap: F3.9f-AC7
+func TestReasonOfACheckUnderAPolicySaysThatItsDirectoryStayed(t *testing.T) {
+	e := Executor{Confiner: &fakeConfiner{confined: true, stuck: true}, Launcher: allowingLauncher{}}
+	check, err := runTestCommand(t, e, testCommandNode(t, "pass"), enforced(writeRules("/w", "out/")))
+	if err != nil || !strings.HasSuffix(check.Reason, "; confinement: writes"+rt.CheckCleanupNote) {
+		t.Errorf("%v, reason %q", err, check.Reason)
+	}
+}
+
 // refusal proves that err is the policy's refusal of one permission, with no
 // verdict and no start failure of the command.
 func refusal(t *testing.T, check events.GateCheckPayload, err error, permission string) {
