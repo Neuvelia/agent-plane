@@ -155,7 +155,7 @@ func writeArtifactFile(target, shown string, data []byte) error {
 	case err == nil && !info.Mode().IsRegular():
 		return fmt.Errorf("write artifact %q: not a regular file", shown)
 	case err != nil && !errors.Is(err, os.ErrNotExist):
-		return fmt.Errorf("write artifact %q: %w", shown, err)
+		return fmt.Errorf("write artifact %q: %w", shown, systemCause(err))
 	}
 	return writeFileAtomic(target, "artifact", data, ownerOnly)
 }

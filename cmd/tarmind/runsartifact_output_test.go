@@ -355,3 +355,34 @@ func TestOutputInsideALinkedRunDirectoryIsRefused(t *testing.T) {
 	symlink(t, moved, filepath.Join(storeAt, artifactRunID))
 	assertStoreRefusal(t, id, moved, storeAt, filepath.Join(moved, "graph.yaml"))
 }
+
+// roadmap: F3.7b-AC6
+func TestWriteFileAtomicRemovesItsTemporaryFileWhenAPrepareStepFails(t *testing.T) {
+	output := outputPath(t)
+	if err := os.WriteFile(output, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	failure := errors.New("step failed")
+	err := writeFileAtomic(output, "artifact", []byte("new"), func(*os.File) error { return failure })
+	if !errors.Is(err, failure) {
+		t.Fatalf("err = %v", err)
+	}
+	assertContent(t, output, "old")
+	assertEntries(t, filepath.Dir(output), "out.log")
+}
+
+// The path of a failed write is printed quoted, and the system error repeats no
+// path.
+//
+// roadmap: F3.7b-AC9
+func TestRunsArtifactQuotesTheOutputPathOfAFailedWrite(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses a control character in a name")
+	}
+	dir, id, _ := finishedArtifact(t, binaryContent)
+	output := filepath.Join(t.TempDir(), "absent\x1b[2J", "out.log")
+	code, _, stderr := runArtifactCLI(t, dir, id, output)
+	if code != exitInternal || strings.Contains(stderr, "\x1b") || !strings.Contains(stderr, `absent\x1b[2J`) {
+		t.Fatalf("code=%d stderr=%q", code, stderr)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -263,11 +264,13 @@ func insideDirectory(path string, dirInfo os.FileInfo) bool {
 func writeFileAtomic(path, what string, data []byte, prepare ...func(*os.File) error) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".tarmind-"+what+"-*.tmp")
 	if err != nil {
-		return fmt.Errorf("write %s: %w", what, err)
+		return writeFailure(what, path, err)
 	}
 	name := tmp.Name()
 	for _, step := range prepare {
-		err = errors.Join(err, step(tmp))
+		if err == nil {
+			err = step(tmp)
+		}
 	}
 	if err == nil {
 		err = writeAndClose(tmp, data)
@@ -278,9 +281,28 @@ func writeFileAtomic(path, what string, data []byte, prepare ...func(*os.File) e
 		err = os.Rename(name, path)
 	}
 	if err != nil {
-		return errors.Join(fmt.Errorf("write %s %q: %w", what, path, err), removeIfPresent(name))
+		return errors.Join(writeFailure(what, path, err), removeIfPresent(name))
 	}
 	return nil
+}
+
+// writeFailure names the target quoted, as it is text from the command line.
+func writeFailure(what, path string, err error) error {
+	return fmt.Errorf("write %s %q: %w", what, path, systemCause(err))
+}
+
+// systemCause is the reason of a file system error without its paths, which the
+// system error would repeat unquoted.
+func systemCause(err error) error {
+	var pathError *fs.PathError
+	var linkError *os.LinkError
+	switch {
+	case errors.As(err, &pathError):
+		return pathError.Err
+	case errors.As(err, &linkError):
+		return linkError.Err
+	}
+	return err
 }
 
 func writeAndClose(f *os.File, data []byte) error {
@@ -293,7 +315,7 @@ func writeAndClose(f *os.File, data []byte) error {
 
 func removeIfPresent(path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return fmt.Errorf("remove temporary file %q: %w", path, systemCause(err))
 	}
 	return nil
 }
