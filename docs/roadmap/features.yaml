@@ -567,7 +567,7 @@ features:
     kind: roadmap
     phase: 2
     priority: P0
-    status: done
+    status: partial
     owner_package: ui
     spec: docs/features/F2.1-graph-canvas.md
     depends_on: []
@@ -590,11 +590,16 @@ features:
         evidence:
           - "internal/adapter/yamlgraph/edit/long_names_test.go::TestEditingAllocatesInProportionToTheFile"
           - "internal/adapter/yamlgraph/edit/long_names_test.go::TestBlankLinesFollowARenamedPath"
+      - id: F2.1-AC4
+        text: "On Windows, a shutdown, restart or sign-out with unsaved graph edits is held and asks Save, Discard or Cancel, as far as Windows allows (requirement 18)."
+        status: open
+        issue: 524
+        note: "Specified only: not implemented or verified. Blocked until a person with Windows reproduces the loss (#524 D2 = A). Needs a simulated-event test and a dated Windows record in docs/validation/."
     out_of_scope:
       - "Advanced auto-layout and visual groups may be P1."
     decisions: ["ADR-0020", "ADR-0021", "ADR-0022"]
     divergences:
-      - text: "Windows only: a shutdown, restart or sign-out with unsaved graph edits is expected to lose them without a question (from Electron's documentation; not reproduced). The behaviour is specified in requirement 18 (owner decision #524 D1 = A), with its own unchecked acceptance item in the spec; it is not implemented or verified, and is blocked until a person with Windows reproduces the loss (D2 = A)."
+      - text: "Windows only: a shutdown, restart or sign-out with unsaved graph edits is expected to lose them without a question (from Electron's documentation; not reproduced). The behaviour is specified in requirement 18 (owner decision #524 D1 = A), with criterion F2.1-AC4 open; it is not implemented or verified, and is blocked until a person with Windows reproduces the loss (D2 = A)."
         issue: 524
     tasks: [524]
   - id: F2.2
