@@ -305,6 +305,163 @@ item 4 applies in audit mode.
 - No event type, field, value or schema version changes, and neither does the graph schema.
 - If the owner decides otherwise on an item, the code and this amendment change together.
 
+## Amendment 2026-12-31: secrets on Windows (#723, proposed)
+
+Status: **proposed**. Assumed: #723 D1 option A, not confirmed by the owner. The tests and changes it names are not
+written.
+
+**Rule.** On Windows a Shell node gets its secrets and recorded output is masked, as on Linux and macOS. The search of
+changed files is not done there: it is reported as not done, never as clean, and enforce mode refuses the node before a
+secret is read.
+
+Statements about Windows are marked **[code]**, **[test]** (ran on a Windows runner), **[doc]** (a Microsoft page, listed
+under "Sources") or **[assumed]** with the test that must confirm it. Nothing was run on Windows for this amendment.
+
+### S1. What already works, and its evidence
+
+The F3.8 spec said that no F3.8 test had run on Windows. That is out of date:
+
+- **Every pull request that touches these packages** runs `internal/shell` and `internal/agent/cliproc` completely on
+  Windows (workflow "Windows process timeouts", job `process-race`). In run 53009662437 (2026-12-31) these passed:
+  `TestRunDeliversSecretEnvToChild`, `TestRunSecretEnvCoexistsWithAttemptVariable`,
+  `TestRunSecretEnvDoesNotLeakIntoFailure`, `TestExecuteRefusesSecretEnvWithoutGrantAndNeverStartsTheProcess`,
+  `TestShellConfigRejectsInvalidSecretEnv` and `TestEnvironmentHoldsRefsThenSecrets`. The job does not require them by
+  name.
+- **Once, by hand:** run 51597570705 of `ci-other-os` (2026-12-24, commit 5c227dae). The packages
+  `internal/domain/secrets`, `internal/adapter/envsecrets`, `internal/adapter/secretscan`, `internal/adapter/yamlgraph`,
+  `internal/app/permissions` and `internal/gitstate` passed. `internal/runtime` failed, but none of its secret and
+  redaction tests was among the failures. This log names only failed tests, so it does not prove that a single test ran.
+- **Not proven natively:** the forms added after that run (JSON escaping, line endings, single lines, surrounding white
+  space); a complete `run` or `serve` with a secret, because those tests use `/bin/sh` and skip; the refusal in enforce
+  mode with the real probe.
+
+### S2. Scope
+
+| Part | On Windows |
+| --- | --- |
+| `env` provider, preflight, ambient-bypass rule, graph and `--input` guard | supported |
+| Delivery to a Shell node | supported |
+| Delivery to an Agent node | not offered: Agent nodes are refused there (ADR-0060) |
+| Masking of events, results, CLI output, API responses, export and kept Shell logs | supported, for the listed forms (S4) |
+| Search of changed files, audit mode | not done; recorded as unobserved (S5) |
+| Search of changed files, enforce mode | the run is refused in preflight |
+
+### S3. Environment variables
+
+- **Names have no case.** Every check of a name against another one ignores case on every system: a duplicate, a
+  collision with `env`, `env_allowlist` or `input_env`, the reserved name and the ambient-bypass rule **[code]**
+  (`secret_env.go`, `bypass.go`, `ref.go`), **[test]** `TestShellConfigRejectsInvalidSecretEnv`. A graph is therefore
+  accepted or refused the same way everywhere.
+- **Reading.** The provider asks Windows for the name as the graph writes it. That Windows finds `GH_TOKEN` for
+  `env/gh_token` is **[assumed]** `TestWindowsProviderFindsAVariableInAnyCase`.
+- **The child gets a list, not the runner's environment.** It holds the allowed variables, `env`, inputs and the node's
+  own secrets **[code]**. Go adds `SYSTEMROOT` when it is missing and keeps one entry per name, ignoring case **[code]**
+  (`os/exec`). A node without the grant does not get the value: **[assumed]** for a complete run,
+  `TestWindowsOnlyTheAssignedStepGetsItsSecret`.
+- **Children of the child** inherit its environment by default **[doc 1]**. They belong to the granted node, as on Linux.
+- **Size.** A variable can hold 32,767 characters **[doc 1]**, more than the 16 KiB that a secret may have. A larger value
+  fails preflight.
+- **A value that is not valid Unicode** is not valid UTF-8 for Tarmind and is refused where output is rewritten as JSON
+  (`secret_invalid_value`), as on Linux **[code]**.
+
+### S4. Output: encodings and line endings
+
+- The masked forms are those of decision 4 and its amendments, on every system. They are byte forms of the UTF-8 value
+  **[code]** (`forms.go`).
+- **Line endings.** A value of several lines is masked with LF, with CRLF and line by line **[code]**.
+  **[assumed]** on Windows: `TestResolvedMultiLineSecretIsMaskedInCommonRenderings`, required by name there.
+- **What the Windows shells print.** For an ASCII value, `cmd.exe` and Windows PowerShell 5.1 write to a pipe the same
+  bytes as UTF-8. **[assumed]** `TestWindowsMasksWhatCmdAndPowerShellPrint`, which runs both with the console code page
+  of the runner and searches the store, the CLI output and the export for every form.
+- **Other text encodings.** Windows programs also use UTF-16 and legacy code pages **[doc 2]**. The documentation keeps
+  saying which forms are masked and that nothing else is promised. Whether the list grows is a decision of its own
+  (step W-S5), taken before F3.8 calls masking on Windows complete.
+- **Diffs.** `--record-diffs` records no patch for a file that is not valid UTF-8 **[code]**.
+
+### S5. What a person is told about the search
+
+- **Enforce.** Preflight refuses a node that holds a secret, with `policy_unenforceable` at its `secret_env` and
+  `secret_policy_denied`. Nothing starts and no secret is read **[code]**: the probe reports no Git evidence on Windows
+  (`hostprobe`). **[assumed]** with the real probe: `TestWindowsEnforceRefusesAStepWithASecret`. If a window is
+  unreadable later, ADR-0086 blocks the node.
+- **Audit.** The node runs. Its `secret_in_workspace` check has the reason `secret_scan_unobserved`, also when nothing
+  changed, and a `scan_unobserved` violation is recorded **[code]**. **[assumed]** natively:
+  `TestWindowsAuditRecordsThatTheSearchWasNotDone`.
+- **Words.** The check keeps its verdict `green` in the event, because only a finding is red and no schema changes. No
+  surface may show that verdict alone. For `secret_scan_unobserved` it says "not searched for secrets", and for
+  `secret_scan_incomplete` "searched in part", without a success mark: the CLI, `runs show`, the desktop, and the export
+  through its reason. This holds on every system.
+- **Before the run.** For a node that holds a secret where nothing can be searched, the permissions report gives the
+  warning `secret_search_unobserved`. A person reads it before the run starts, also in the desktop.
+- A resume that is offered on Windows later follows the same rules.
+
+### S6. What a search on Windows must keep, if it is built
+
+Option B of #723 is not chosen. If it is taken up later, it needs its own decision and at least these rules. Until all of
+them hold, the search stays unobserved.
+
+- **Files.** A file is opened without following a reparse point, and is the file that was looked at before. A junction,
+  in the path or as the entry, is not entered: the entry is a gap. `TestWindowsSearchDoesNotEnterAJunction`,
+  `TestWindowsSearchRefusesAReplacedFile`.
+- **Names.** A name that Windows rewrites makes the whole observation fail **[test]**
+  `TestChangedFailsForNamesWindowsRewrites`. A finding names the path as Git lists it, whatever the case or short form.
+- **Named streams** are content **[doc 3]**. Each is searched, or its file is a gap.
+  `TestWindowsSearchCoversNamedStreams`.
+- **A file that another program holds** can refuse to be opened **[doc 4]**. It is tried again for a bounded time and is
+  then a gap, `unreadable`. `TestWindowsSearchReportsALockedFile`.
+- **Long paths** beyond 260 characters are searched or are a gap. `TestWindowsSearchReadsLongPaths`.
+- **Value.** It is sought with LF and with CRLF, and in every text encoding that S4 masks by then.
+- **A gap is never clean.** One `unreadable` or `not_regular_file` gap blocks the node in enforce mode; a bound that was
+  reached gives `secret_scan_incomplete`. `TestWindowsEnforceBlocksASearchWithAGap`.
+
+### S7. Access rights of the run store
+
+- No listed form of a secret is written to the store. That does not depend on access rights.
+- The modes 0700 and 0600 are Unix modes. On Windows, Go creates a directory without a security descriptor **[code]**, and
+  it then inherits the access list of its parent **[doc 5]**. The desktop keeps its store in the user's application data
+  folder **[code]**. With `--store-dir`, the person chooses the folder, and the documentation says to choose a private one.
+- Planned (W-S4): a store directory that Tarmind creates on Windows gets the access list of a worktree root, the current
+  user, SYSTEM and Administrators only (`internal/worktree/root_windows.go`, **[test]**
+  `TestNewManagerCreatesAPrivateWindowsRoot`). An existing directory is not changed.
+  `TestWindowsNewStoreIsPrivate`, `TestWindowsExistingStoreKeepsItsAccessList`.
+
+### Alternatives considered
+
+- **B of #723: search on Windows too.** Enforce mode could then admit a secret there. It needs a new file reader and every
+  rule of S6, and is more than Phase 3 asks for.
+- **C of #723: no secrets on Windows.** Nothing to prove. A person would then pass tokens through `env_allowlist`, where
+  they are masked only if `--redact-env` names them too.
+- **Allow enforce with a warning.** Contradicts decision 7 and ADR-0086.
+- **A new verdict beside green and red.** Clearer in the event. It changes the event contract for every reader, and the
+  reason already says it.
+
+### Plan
+
+| Step | Change | Depends on |
+| --- | --- | --- |
+| W-S1 | Native tests of delivery and masking, and the required list of a Windows workflow | - |
+| W-S2 | Native tests of the enforce refusal and of the audit record | - |
+| W-S3 | The words of S5 in the CLI, the desktop and the permissions report | - |
+| W-S4 | A private store directory on Windows | - |
+| W-S5 | Decide the text encodings of the masked forms | W-S1 |
+
+Tests that must pass on a Windows runner, where a skip counts as a failure:
+
+- W-S1: `TestWindowsProviderFindsAVariableInAnyCase`, `TestWindowsOnlyTheAssignedStepGetsItsSecret`,
+  `TestWindowsMasksWhatCmdAndPowerShellPrint`, `TestWindowsServeReturnsNoFormOfASecret`,
+  `TestWindowsKeptShellLogsHoldNoFormOfASecret`, and by name the existing `TestRunDeliversSecretEnvToChild`,
+  `TestFormsMatchIndependentOracle`, `TestFormsOfAMultiLineValue`, `TestResolvedSecretSplitAcrossWrites`,
+  `TestRedactionBase64AllAlignments` and `TestResolvedMultiLineSecretIsMaskedInCommonRenderings`.
+- W-S2: `TestWindowsEnforceRefusesAStepWithASecret`, `TestWindowsAuditRecordsThatTheSearchWasNotDone`, and by name
+  `TestScanReportsOtherOSAsUnobservable` and `TestAdmitRefusesASecretWhoseWorkspaceCannotBeScanned`.
+- W-S4: `TestWindowsNewStoreIsPrivate`, `TestWindowsExistingStoreKeepsItsAccessList`.
+
+### Sources
+
+Microsoft Learn, read on 2026-12-31: 1. "Environment Variables" (Win32). 2. "about_Character_Encoding" (PowerShell 5.1).
+3. "File Streams (Local File Systems)". 4. "CreateFileW function (fileapi.h)". 5. "CreateDirectoryW function
+(fileapi.h)", `lpSecurityAttributes`.
+
 ## Amendment 2026-12-31: what F3.9-AC1 asks of an Agent node (proposed)
 
 The owner chose option A on #730. The text below is proposed.
