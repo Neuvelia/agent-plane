@@ -31,6 +31,8 @@ func TestCLIConformance(t *testing.T) {
 		VendorError:   adaptertest.Emit(started, failure) + answered,
 		// The answer file is what Codex cuts short; see
 		// TestCutStreamWithACompleteAnswerSucceeds for the stream alone.
+		// Unterminated likewise fails only because no answer file is written,
+		// not because Codex enforces stream termination.
 		Truncated:    adaptertest.Emit(started) + adaptertest.Truncate(done) + "printf '%s' '" + answer[:len(answer)/2] + "' >\"$result\"\n",
 		Unterminated: adaptertest.Emit(started),
 	})

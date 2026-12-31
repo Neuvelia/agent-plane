@@ -15,7 +15,7 @@ func TestCLIConformance(t *testing.T) {
 		future   = `{"type":"vendor_future_record","payload":{"nested":true}}`
 		final    = `{"type":"result","subtype":"success","is_error":false,"result":"x","structured_output":{"summary":"done","artifacts":[{"ref":"artifact:report","name":"report"}]}}`
 		finalNew = `{"type":"result","subtype":"success","is_error":false,"result":"x","vendor_new":1,"structured_output":{"summary":"done","artifacts":[{"ref":"artifact:report","name":"report"}]}}`
-		failure  = `{"type":"result","subtype":"error_during_execution","is_error":true,"result":"` + adaptertest.VendorSecret + `"}`
+		failure  = `{"type":"result","subtype":"success","is_error":true,"result":"` + adaptertest.VendorSecret + `","structured_output":{"summary":"done","artifacts":[{"ref":"artifact:report","name":"report"}]}}`
 	)
 	adaptertest.RunCLIConformance(t, adaptertest.CLIFixture{
 		New: func(t *testing.T, body string) (agent.AgentAdapter, string) {
@@ -23,7 +23,7 @@ func TestCLIConformance(t *testing.T) {
 		},
 		Success:       adaptertest.Emit(recInit, recText, final),
 		UnknownFields: adaptertest.Emit(extended, future, recText, finalNew),
-		VendorError:   adaptertest.Emit(recInit, failure),
+		VendorError:   adaptertest.Emit(recInit, recText, failure),
 		Truncated:     adaptertest.Emit(recInit, recText) + adaptertest.Truncate(final),
 		Unterminated:  adaptertest.Emit(recInit, recText),
 	})

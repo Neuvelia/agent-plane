@@ -24,7 +24,7 @@ func TestCLIConformance(t *testing.T) {
 		},
 		Success:       adaptertest.Emit(recInit, recAnswer, final),
 		UnknownFields: adaptertest.Emit(extended, future, answerNew, finalNew),
-		VendorError:   adaptertest.Emit(recInit, failure),
+		VendorError:   adaptertest.Emit(recInit, recAnswer, failure),
 		Truncated:     adaptertest.Emit(recInit, recAnswer) + adaptertest.Truncate(final),
 		Unterminated:  adaptertest.Emit(recInit, recAnswer),
 	})

@@ -34,7 +34,8 @@ type CLIFixture struct {
 	// UnknownFields is Success with unknown fields and record types added.
 	UnknownFields string
 	// VendorError is a run whose stream reports a failure that names
-	// VendorSecret; the CLI then exits zero.
+	// VendorSecret; the CLI then exits zero. Apart from that failure the run
+	// must be one that would succeed, so that an adapter ignoring it is caught.
 	VendorError string
 	// Truncated is a run whose output stops inside the final record; the CLI
 	// then exits zero.
