@@ -13,7 +13,8 @@ import (
 // ProfileAvailable reports whether a command in directory can be held to the
 // whole profile of a confined check: no network, writes in granted directories
 // only and the credential list of home unreadable. It does what a launch does,
-// up to the command, and writes nothing below directory. directory is resolved
+// with the system's shell doing nothing as the command, since a system can
+// accept the limits and still refuse the exec. It writes nothing below directory. directory is resolved
 // and holds no symbolic link; an empty one stands for no particular directory.
 // The binary's main must call RunHelper.
 func ProfileAvailable(ctx context.Context, home, directory string) (err error) {
@@ -29,8 +30,8 @@ func ProfileAvailable(ctx context.Context, home, directory string) (err error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
-	command := exec.CommandContext(ctx, selfExecutable)
-	command.Dir, command.WaitDelay = directory, time.Second
+	command := exec.CommandContext(ctx, probeShell, "-c", ":")
+	command.Dir, command.Env, command.WaitDelay = directory, []string{}, time.Second
 	limits := Limits{Writes: &WriteLimit{Root: directory, Directories: []string{"."}}, Credentials: &CredentialLimit{Home: home}, Offline: true}
 	if err := Available(); err != nil {
 		return err
@@ -43,13 +44,19 @@ func ProfileAvailable(ctx context.Context, home, directory string) (err error) {
 	return runProbe(command, start)
 }
 
+// probeShell is the command of the profile probe.
+const probeShell = "/bin/sh"
+
 // runProbe starts a prepared probe and returns the helper's answer.
 func runProbe(command *exec.Cmd, start *Start) error {
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("start the confinement helper: %w", err)
 	}
-	_, answer := start.Await()
+	confined, answer := start.Await()
 	ended := command.Wait()
+	if confined && answer != nil {
+		answer = fmt.Errorf("a confined command cannot be started: %w", answer)
+	}
 	var exit *exec.ExitError
 	if answer != nil && errors.As(ended, &exit) && exit.ExitCode() == helperFailed {
 		return answer // the refusal says what failed; the status adds nothing
