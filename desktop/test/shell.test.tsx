@@ -90,6 +90,8 @@ describe('sidebar header alignment', () => {
   it('keeps the macOS window controls clear and the title area draggable [F2.5j-AC3]', () => {
     expect(css).toContain('.mac .global-bar,.mac .side-drag{-webkit-app-region:drag}')
     expect(rule('.side-drag')).toContain('height:var(--bar-height)')
+    expect(css).toContain('.mac .side-collapsed{--rail-width:88px}')
+    expect(readFileSync(join(__dirname, '..', 'electron', 'main.cjs'), 'utf8')).toContain('trafficLightPosition: { x: 14, y: 16 }')
     expect(css).toContain('.mac .side-rail{padding-top:var(--bar-height)}')
     expect(css).toContain('.mac .side-top button{-webkit-app-region:no-drag}')
   })

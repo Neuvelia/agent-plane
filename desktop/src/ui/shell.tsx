@@ -79,8 +79,8 @@ export function Sidebar({ title, primary, entries, projects, recent, deferred, f
           {profile ?? <ProfilePlaceholder />}
         </div>
       </div>
-      {/* Hidden, not unmounted: folded groups and a typed project search survive a collapse. */}
-      <div className="side-panel" hidden={collapsed}>
+      {/* Inert, not unmounted: folded groups and a typed project search survive a collapse. */}
+      <div className="side-panel" inert={collapsed}>
         <div className="side-top">
           <CollapseMenu />
         </div>

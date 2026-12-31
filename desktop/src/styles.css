@@ -19,20 +19,32 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 12px}
 h2{font-size:17px;margin:0}
 
 /* App shell */
-.app{display:grid;grid-template-columns:clamp(224px,22vw,284px) minmax(0,1fr);height:100%}
+.app{--menu-width:clamp(224px,22vw,284px);display:grid;grid-template-columns:var(--menu-width) minmax(0,1fr);height:100%}
 .app>.col{display:flex;flex-direction:column;min-width:0;min-height:0}
 main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 24px}
 /* The page in one bordered panel beside the navigation (ADR-0105). Setup keeps the whole window. */
 .app:not(.setup-mode){background:var(--inset)}
-.app:not(.setup-mode)>.col{margin:8px 8px 8px 0;border:1px solid var(--card-line);border-radius:14px;background:var(--bg);overflow:clip}
+.app:not(.setup-mode)>.col{position:relative;margin:8px 8px 8px 0;border:1px solid var(--card-line);border-radius:14px;background:var(--bg);overflow:clip}
 .app.side-collapsed{grid-template-columns:var(--rail-width) minmax(0,1fr)}
+/* Collapsing slides the content panel over the side menu, which keeps its width, so no text in it
+   wraps on the way. The transitions exist only during the slide: a window resize stays immediate. */
+.app.side-moving{--slide:.26s cubic-bezier(.32,.72,0,1);transition:grid-template-columns var(--slide)}
+.side-moving .side-rail{transition:width var(--slide)}
+.side-moving .side-panel{transition:opacity .2s ease-out,visibility 0s}
+.side-moving .side-panel[inert]{transition-delay:0s,.26s}
+.side-moving .side-expand{transition:width var(--slide),margin var(--slide),opacity .2s ease-out,visibility 0s}
+.side-moving .side-expand[inert]{transition-delay:0s,0s,0s,.26s}
+.side-moving .st>.st-nav{animation:reveal .26s ease-out}
+.side-expand{flex:none;width:30px;margin-left:-8px}
+.side-expand[inert]{width:0;margin:0 calc(-1*var(--expand-gap,8px)) 0 0;overflow:hidden;opacity:0;visibility:hidden}
 /* Fixed icon rail beside the side menu, whose groups scroll on their own. */
 .side{position:relative;display:flex;min-width:0;min-height:0;background:var(--inset)}
 .side-drag{position:absolute;inset:0 0 auto;height:var(--bar-height);pointer-events:none}
 .side-rail{flex:none;width:var(--rail-width);display:flex;flex-direction:column;align-items:center;min-height:0;padding-top:10px}
 .side-logo{flex:none;margin-bottom:16px;user-select:none}
-.side-panel{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
-.side-panel[hidden],.side-context[hidden]{display:none}
+.side-panel{flex:none;width:calc(var(--menu-width) - var(--rail-width));min-height:0;display:flex;flex-direction:column}
+.side-panel[inert]{opacity:0;visibility:hidden}
+.side-context[hidden]{display:none}
 .side-top{flex:none;height:var(--bar-height);display:flex;align-items:center;justify-content:flex-end;padding-right:10px}
 .side-toggle{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:var(--radius-8);background:transparent;color:var(--muted);cursor:pointer;transition:background-color .16s,color .16s}
 .side-toggle:hover{background:var(--raised);color:var(--fg)}
@@ -102,7 +114,6 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .global-bar .crumb.cur{font-size:var(--type-breadcrumb-size);font-weight:600}
 .global-bar .crumb{font-size:var(--type-body-size)}
 .g-left{display:flex;align-items:center;gap:var(--space-8);min-width:0}
-.col .side-toggle{margin-left:-8px}
 .g-right{display:flex;align-items:center;gap:var(--space-18)}
 .search-trigger{position:relative;display:flex;align-items:center;-webkit-app-region:no-drag}
 .search-trigger .ib-btn.ghost{padding-right:56px;background:var(--surface);border-color:var(--card-line)}
@@ -117,9 +128,10 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .mac .global-bar,.mac .side-drag{-webkit-app-region:drag}
 .mac .global-bar :is(button,a,input,.seg),.mac .side-top button{-webkit-app-region:no-drag}
 /* The macOS window buttons sit over the top of the rail: the brand mark starts below them, and a
-   collapsed menu leaves them their full width. */
+   collapsed menu widens the rail so the content panel stays clear of them (main.cjs places them in
+   its middle). Windows and Linux have a native title bar, so their rail keeps its width. */
 .mac .side-rail{padding-top:var(--bar-height)}
-.mac .side-collapsed{--rail-width:78px}
+.mac .side-collapsed{--rail-width:88px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);min-height:36px;padding:0 var(--space-6);flex-wrap:wrap}
 .crumbs{display:flex;gap:var(--space-8);align-items:center;font-size:var(--type-breadcrumb-size);font-weight:var(--type-breadcrumb-weight);color:var(--muted)}
 .crumb.cur{color:var(--fg)}

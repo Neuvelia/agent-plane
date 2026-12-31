@@ -24,7 +24,11 @@ Refine ADR-0102 and ADR-0103:
 5. Collapsing leaves only the icon rail. The expand button is then the first control of
    the page header, the editor toolbar and the run inspector bar. The Settings sections
    move back beside the page. New run stays available through its shortcut and Search.
-6. The header and the page share one bordered, rounded panel. Setup keeps the whole window.
+6. The content panel slides over the menu in 260 ms; under reduced motion it moves at once.
+   Only a toggle animates, never a window resize. On macOS the collapsed rail is 88px wide
+   and the window buttons (60px on macOS 26) sit in its middle, clear of the panel. Windows
+   and Linux have a native title bar and keep the 58px rail.
+7. The header and the page share one bordered, rounded panel. Setup keeps the whole window.
 
 The collapsed state is a new renderer preference, `tarmind.sideMenu` in `localStorage`,
 as the theme is. This widens the F2.5j scope, which excluded new preferences. Without

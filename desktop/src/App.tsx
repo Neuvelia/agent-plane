@@ -87,7 +87,7 @@ function Shell({ lost, entering }: { lost: boolean; entering: boolean }) {
   /** The group Settings opens at; only the run inspector's Data tab asks for one (Recording). */
   const [settingsGroup, setSettingsGroup] = useState<GroupId | undefined>(undefined)
   // The side menu (ADR-0105): Settings puts its section list there while the menu is open.
-  const { collapsed } = useSidebarState()
+  const { collapsed, moving } = useSidebarState()
   const [settingsNav, setSettingsNav] = useState<HTMLElement | null>(null)
   useConnectionReport('badge', polled.status === 'error')
   // A stopped engine is said on every screen, with the one button that brings it back (F2.5 requirement 11).
@@ -210,7 +210,7 @@ function Shell({ lost, entering }: { lost: boolean; entering: boolean }) {
   const globalBar = !setup && route.name !== 'run' && (route.name !== 'editor' || !editor.doc)
   return (
     // The graph editor (F2.1b) and the run inspector (F2.5g) are full-bleed: their own header row replaces the global bar.
-    <div className={`${layout}${collapsed && !setup ? ' side-collapsed' : ''}${entering ? ' entering' : ''}`} style={entering ? revealTiming : undefined}>
+    <div className={`${layout}${collapsed && !setup ? ' side-collapsed' : ''}${moving ? ' side-moving' : ''}${entering ? ' entering' : ''}`} style={entering ? revealTiming : undefined}>
       <a
         className="skip-link"
         href="#content"

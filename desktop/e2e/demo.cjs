@@ -2527,7 +2527,8 @@ async function secondStart(previous) {
 
     // roadmap: F2.5j-AC4
     await page.click('[data-testid="side-toggle"]')
-    assert.equal(await page.isVisible('.side-panel'), false, 'the side menu is collapsed')
+    await page.waitForSelector('.side-panel', { state: 'hidden' }) // after the slide
+    assert.equal(await page.isVisible('[data-testid="nav-inbox"]'), true, 'the icon rail stays')
     await page.reload()
     await page.waitForSelector('[data-testid="nav-inbox"]')
     assert.equal(await page.isVisible('.side-panel'), false, 'the collapsed menu survives a reload')

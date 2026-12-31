@@ -412,7 +412,9 @@ function createWindow() {
     ...(winIcon ? { icon: winIcon } : {}),
     // macOS: hide the native title bar so the window is black edge to edge. The
     // renderer's global bar becomes the drag area (class "mac" in styles.css).
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 16, y: 16 } } : {}),
+    // The three buttons are 60px wide on macOS 26: at x 14 they sit in the middle of the
+    // 88px rail of a collapsed side menu (--rail-width in styles.css).
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 16 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       // The sandboxed preload cannot call app.getVersion(); it reads this one
