@@ -1,8 +1,9 @@
+import { configured, found } from '../storybook/agentFixtures'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BridgeData } from '../storybook/bridge'
 import { allAvailable, codexFoundOnPath, codexMissing, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency, setupWindows } from '../storybook/capabilityFixtures'
 import { Settings } from '.'
-import type { AgentChangeResult, AgentRow, AgentSettings, ExecutionSettings, RepositoryAddResult, RepositoryEntry } from '../types'
+import type { AgentChangeResult, AgentSettings, ExecutionSettings, RepositoryAddResult, RepositoryEntry } from '../types'
 
 // F2.5f Settings. Preferences come from the in-memory bridge; the capability
 // report is the recorded Linux one or a row-level variant of it. Plays wait for
@@ -31,9 +32,9 @@ const toggleThen = (shows: string): S['play'] => async ({ canvasElement }: Ctx) 
   ;(await until<HTMLInputElement>(canvasElement, '[data-testid="values-record"]', enabled)).click()
   await until(canvasElement, shows)
 }
-const story = (bridge: Partial<BridgeData>, play?: S['play']): S => ({
+const story = (bridge: Partial<BridgeData>, play?: S['play'], initialGroup?: 'recording' | 'engine'): S => ({
   parameters: { bridge: { runs: [], capabilities: { report: linux }, ...bridge } satisfies BridgeData },
-  render: () => <Settings />,
+  render: () => <Settings initialGroup={initialGroup} />,
   play,
 })
 /** Types into the names field the way a person does, so React sees the change. */
@@ -42,32 +43,33 @@ function type(input: HTMLInputElement, text: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+const recordingStory = (bridge: Partial<BridgeData>, play?: S['play']) => story(bridge, play, 'recording')
 export const General: S = story({})
 // F2.5h: the profile name field in General, with a name set (General above has none: placeholder "Local user").
 export const ProfileNameSet: S = { ...story({}), parameters: { profileName: 'Ada Lovelace', bridge: { runs: [], capabilities: { report: linux } } satisfies BridgeData } }
 // "Record run values" (ADR-0023): on for this session, off because a
 // configured variable is not set, and the preference failing to load or save.
-export const RecordingOn: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: false, active: true, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
-export const RecordingMissingVariable: S = story({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['NPM_TOKEN'] } })
-export const RecordingDiffsOn: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: true, shellLogs: false, active: false, diffsActive: true, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
+export const RecordingOn: S = recordingStory({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: false, active: true, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
+export const RecordingMissingVariable: S = recordingStory({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['NPM_TOKEN'] } })
+export const RecordingDiffsOn: S = recordingStory({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: true, shellLogs: false, active: false, diffsActive: true, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
 // "Keep full Shell logs" (ADR-0074, F3.5): on and kept in this session.
-export const RecordingShellLogsOn: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: true, active: false, diffsActive: false, shellLogsActive: true, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
-export const RecordingSaved: S = story({}, toggleThen('[data-testid="values-saved"]'))
-export const RecordingSaveFails: S = story({ recordingSaveFails: true }, toggleThen('[data-testid="values-save-failed"]'))
-export const RecordingSaveThrows: S = story({ recordingSaveThrows: true }, toggleThen('[data-testid="values-save-failed"]'))
-export const RecordingInvalidName: S = story({}, async ({ canvasElement }: Ctx) => {
+export const RecordingShellLogsOn: S = recordingStory({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: true, active: false, diffsActive: false, shellLogsActive: true, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
+export const RecordingSaved: S = recordingStory({}, toggleThen('[data-testid="values-saved"]'))
+export const RecordingSaveFails: S = recordingStory({ recordingSaveFails: true }, toggleThen('[data-testid="values-save-failed"]'))
+export const RecordingSaveThrows: S = recordingStory({ recordingSaveThrows: true }, toggleThen('[data-testid="values-save-failed"]'))
+export const RecordingInvalidName: S = recordingStory({}, async ({ canvasElement }: Ctx) => {
   type(await until<HTMLInputElement>(canvasElement, '[data-testid="values-redact-env"]', enabled), 'GITHUB_TOKEN A=B')
   ;(await until<HTMLButtonElement>(canvasElement, '[data-testid="values-save"]')).click()
   await until(canvasElement, '[data-testid="values-invalid"]')
 })
 // A typed, unsaved draft survives the switch saving.
-export const RecordingUnsavedDraftKept: S = story({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } }, async (ctx: Ctx) => {
+export const RecordingUnsavedDraftKept: S = recordingStory({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } }, async (ctx: Ctx) => {
   type(await until<HTMLInputElement>(ctx.canvasElement, '[data-testid="values-redact-env"]', enabled), 'GITHUB_TOKEN NPM_TOKEN')
   await toggleThen('[data-testid="values-saved"]')!(ctx)
   await until(ctx.canvasElement, '[data-testid="values-unsaved"]')
 })
-export const RecordingLoadFails: S = story({ recordingLoadFails: true })
-export const RecordingDetailsOpen: S = story({}, async ({ canvasElement }: Ctx) => {
+export const RecordingLoadFails: S = recordingStory({ recordingLoadFails: true })
+export const RecordingDetailsOpen: S = recordingStory({}, async ({ canvasElement }: Ctx) => {
   ;(await until<HTMLElement>(canvasElement, '.st-more summary')).click()
   await until(canvasElement, '.st-more[open]')
 })
@@ -95,8 +97,8 @@ export const ExecutionPendingRunsActive: S = stepThen({ settings: exec({ saved: 
 export const ExecutionRestartFailed: S = stepThen({ settings: exec({ saved: 2, file: 'ok', used: 2 }), save: { ok: true, applied: 'failed', settings: exec({ saved: 3, file: 'ok', used: 2, pending: true }) } }, '[data-testid="concurrency-failed"]')
 export const ExecutionSaveRefused: S = stepThen({ settings: exec({ saved: 2, file: 'ok', used: 2 }), save: { ok: false, code: 'save_failed' } }, '[data-testid="concurrency-refused"]')
 export const JumpToEngine: S = story({}, open('engine', '[data-testid="settings-nav-engine"][aria-current="true"]'))
-export const EngineChecking: S = story({ capabilities: { getHangs: true } })
-export const EngineDisconnected: S = story({ unreachable: true })
+export const EngineChecking: S = story({ capabilities: { getHangs: true } }, undefined, 'engine')
+export const EngineDisconnected: S = story({ unreachable: true }, undefined, 'engine')
 const agent = (id: string) => `[data-testid="agent-${id}"]`
 export const AgentsCodexAvailable: S = story({ capabilities: { report: allAvailable } }, open('agents', agent('codex')))
 export const AgentsCodexNotConfigured: S = story({}, open('agents', agent('codex')))
@@ -150,32 +152,8 @@ export const RepositoriesCheckAgain: S = story({ repositories: { items: [repo('r
 
 // F2.14 Settings, Agents: main's agent settings joined with the capability report. Every row
 // shows a base name or "Not chosen", never a path, and environment names as set or not set.
-const agentRow = (id: string, display: string, over: Partial<AgentRow> = {}): AgentRow => ({ id, display, file: null, source: 'none', option: null, model: null, extraNames: [], env: [], invalid: false, ...over })
-const configured: AgentSettings = {
-  catalogue: 'ok',
-  ignored: false,
-  pending: false,
-  adapters: [
-    agentRow('codex', 'Codex', { file: 'codex', source: 'chosen' }),
-    agentRow('claude', 'Claude Code', { file: 'claude', source: 'chosen', env: [{ name: 'ANTHROPIC_API_KEY', set: true }] }),
-    agentRow('cursor-agent', 'Cursor CLI', { env: [{ name: 'CURSOR_API_KEY', set: false }] }),
-    agentRow('gemini', 'Gemini CLI', { env: [{ name: 'GEMINI_API_KEY', set: false }] }),
-    agentRow('grok', 'Grok Build', { file: 'grok', source: 'chosen', invalid: true, env: [{ name: 'XAI_API_KEY', set: true }] }),
-    agentRow('copilot', 'GitHub Copilot', { env: [{ name: 'COPILOT_GITHUB_TOKEN', set: false }, { name: 'GH_TOKEN', set: true }] }),
-    agentRow('opencode', 'OpenCode', { file: 'opencode', source: 'chosen', option: { placeholder: 'PROVIDER/MODEL' }, model: 'openai/gpt-5', extraNames: ['OPENAI_API_KEY'], env: [{ name: 'OPENAI_API_KEY', set: false }] }),
-  ],
-}
 const agentsStory = (settings: AgentSettings, shows: string, change?: AgentChangeResult): S => story({ agents: { settings, change } }, open('agents', shows))
 export const AgentsConfigured: S = agentsStory(configured, '[data-testid="agent-config-opencode"]')
-// "Connect" (ADR-0088): two programs found on this computer, and a connected agent that still needs a key.
-const found: AgentSettings = {
-  ...configured,
-  adapters: configured.adapters.map((r) => {
-    if (r.id === 'codex') return { ...r, file: null, source: 'none' as const }
-    if (r.id === 'claude') return { ...r, providerNames: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'], env: [{ name: 'ANTHROPIC_API_KEY', set: false }, { name: 'CLAUDE_CODE_OAUTH_TOKEN', set: false }] }
-    return r
-  }),
-}
 export const AgentsFoundOnComputer: S = story({ agents: { settings: found }, capabilities: { report: codexFoundOnPath } }, open('agents', '[data-testid="agent-connect-codex"]'))
 // On Windows agents do not run: one sentence, and Disconnect for the program chosen earlier.
 export const AgentsWindows: S = story({ agents: { settings: configured }, capabilities: { report: setupWindows } }, open('agents', '[data-testid="agents-windows"]'))

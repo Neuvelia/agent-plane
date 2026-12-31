@@ -111,6 +111,12 @@ npm run storybook            # http://127.0.0.1:6006, loopback only, no telemetr
 npm run build-storybook      # static build into storybook-static/ (git-ignored)
 ```
 
+Open **UI / Workspace** for the full app with project filters, keyboard
+tooltips, settings navigation, adapter checks and header alignment. The
+wrapped editor uses a narrow frame. Connect uses a simulated response from
+the in-memory bridge and never changes installed agents. To run just these
+stories after building, use `AP_STORIES_FILTER=ui-workspace npm run stories:test`.
+
 Stories live next to the code: `src/ui/*.stories.tsx` (primitives) and
 `src/screens.stories.tsx` (whole screens in named states). Screen stories run the
 real components, reducer and selectors over **recorded event streams**
@@ -166,12 +172,17 @@ the engine is stopped is only saved; the next start uses it.
   `src/i18n/en.ts`. Machine values (event types, node ids, paths, diagnostic codes
   and engine messages) are shown as received. Appearance is in the profile menu
   at the foot of the sidebar (F2.5c) and in Settings.
-- Sidebar entries for Projects, Runners and Docs are intentionally greyed out
+- Hover over a navigation icon or focus it with Tab to see its label.
+  Projects searches repositories in run history. Pick one to open its runs.
+  All projects clears both filters. Settings search filters section names.
+  Each section opens its own page. Click the engine status to check local
+  adapters. Expand an adapter to configure it or connect a detected CLI.
+- Sidebar entries for Manage projects, Runners and Docs are intentionally greyed out
   and inert until those surfaces exist.
 
 ## Profile menu and light theme (F2.5c, ADR-0047)
 
-- The profile row (initials, name, "Local") at the foot of the sidebar opens the
+- The local profile avatar at the foot of the sidebar opens the
   profile menu: Settings (`Ctrl ,`), Keyboard shortcuts (`Ctrl /`), Appearance (System, Light, Dark), Help and
   documentation (not available yet) and About. macOS shows and uses Cmd.
 - `tokens.json` carries a `light` value for every colour token; `tokens.css`
@@ -382,5 +393,5 @@ Screens implemented from the Tarmind interface design: Runs (IA-01, list only),
 Run Inspector (IA-15/16) with live map, attempts, reason/evidence and log,
 Approvals (IA-17/18), New run with preflight (IA-12/13) and the YAML view of the
 graph (IA-07-11, read-only), plus Settings with Appearance and the opt-in "Record run values" switch, and the profile menu with Keyboard shortcuts and About (F2.5c). Not
-implemented (greyed out in the sidebar where they would live): Projects, Runners,
+implemented (greyed out in the sidebar where they would live): Manage projects, Runners,
 Docs; also mobile approval, onboarding, attempt compare and graph editing.

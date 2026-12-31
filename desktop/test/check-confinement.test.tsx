@@ -108,7 +108,7 @@ describe('[F3.9f-AC5] the check_confinement row', () => {
 
   it('is a row of Settings, Engine, only when the engine reports it', () => {
     const recorded = JSON.parse(readFileSync(join(__dirname, 'fixtures/capabilities-linux.json'), 'utf8')) as CapabilityReport
-    const engine = (tools: CapabilityTool[], lost = false) => renderToStaticMarkup(<EngineGroup view={{ state: 'loaded', report: { ...recorded, tools }, refreshing: false }} lost={lost} ring={null} onRingEnd={noop} />)
+    const engine = (tools: CapabilityTool[], lost = false) => renderToStaticMarkup(<EngineGroup view={{ state: 'loaded', report: { ...recorded, tools }, refreshing: false }} lost={lost} />)
     const html = engine([tool('error', 'no_network_limit')])
     expect(html).toContain(en['cap.tool.check_confinement'])
     expect(html).toContain('data-status="error"')

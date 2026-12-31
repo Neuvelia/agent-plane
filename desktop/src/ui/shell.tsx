@@ -28,7 +28,7 @@ function Entry({ e }: { e: NavEntry }) {
   }
   return (
     <button type="button" className={e.active ? 'nav on' : 'nav'} aria-current={e.active ? 'page' : undefined} onClick={e.onSelect} data-testid={`nav-${e.id}`}>
-      <Icon name={e.icon} size={17} />
+      <Icon name={e.icon} size={21} />
       <span className="nav-label">{t(e.label)}</span>
       {e.badge ? (
         <span className="nav-count" data-testid="approvals-badge">
@@ -40,30 +40,29 @@ function Entry({ e }: { e: NavEntry }) {
 }
 
 export interface SidebarProps {
-  /** The primary action under the brand ("New run"). */
+  /** The primary action on the rail ("New run"). */
   primary?: NavEntry
   entries: NavEntry[]
   /** Recent runs, supplied by the app (the shell holds no data). */
   recent?: ReactNode
+  projects?: ReactNode
   deferred: NavEntry[]
   footer?: NavEntry[]
   /** The profile row at the foot (F2.5c profile menu); without it the static placeholder row is drawn. */
   profile?: ReactNode
 }
 
-/** Sidebar of the Tarmind Dashboard UX canvas (F2.5b): brand, New run, navigation, recent runs, later surfaces, footer with the profile. */
-export function Sidebar({ primary, entries, recent, deferred, footer = [], profile }: SidebarProps) {
+/** Sidebar of the Tarmind Dashboard UX canvas (F2.5b): New run, navigation, recent runs, later surfaces, footer with the profile. */
+export function Sidebar({ primary, entries, projects, recent, deferred, footer = [], profile }: SidebarProps) {
   const { t } = useI18n()
   const me = useProfileDisplay()
   return (
     <nav className="side" aria-label={t('nav.main')}>
-      {/* Brand: left-aligned, except on macOS, where the top-left corner belongs
-          to the window's traffic lights and this strip is draggable (styles.css). */}
-      <div className="side-brand">{t('app.name')}</div>
+      <div className="side-drag" aria-hidden="true" />
       {primary && (
         <button type="button" className={primary.active ? 'side-new on' : 'side-new'} aria-current={primary.active ? 'page' : undefined} onClick={primary.onSelect} data-testid={`nav-${primary.id}`}>
-          <Icon name={primary.icon} size={14} />
-          {t(primary.label)}
+          <Icon name={primary.icon} size={21} />
+          <span className="nav-label">{t(primary.label)}</span>
         </button>
       )}
       <div className="side-group">
@@ -71,17 +70,20 @@ export function Sidebar({ primary, entries, recent, deferred, footer = [], profi
           <Entry key={e.id} e={e} />
         ))}
       </div>
-      {recent}
-      {deferred.length > 0 && (
-        <details className="side-fold">
-          <summary className="side-sec" data-testid="side-later-toggle" id="side-later">{t('nav.later')}</summary>
-          <div className="side-group" role="group" aria-labelledby="side-later">
-            {deferred.map((e) => (
-              <Entry key={e.id} e={{ ...e, disabled: true }} />
-            ))}
-          </div>
-        </details>
-      )}
+      <div className="side-context">
+        {projects}
+        {recent}
+        {deferred.length > 0 && (
+          <details className="side-fold">
+            <summary className="side-sec" data-testid="side-later-toggle" id="side-later">{t('nav.later')}</summary>
+            <div className="side-group" role="group" aria-labelledby="side-later">
+              {deferred.map((e) => (
+                <Entry key={e.id} e={{ ...e, disabled: true }} />
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
       <div className="side-foot">
         {footer.map((e) => (
           <Entry key={e.id} e={e} />
@@ -133,17 +135,17 @@ export interface SearchTrigger {
 
 /** Bar above the page content: connection state and Search (F2.5d) at the right (the profile sits in the sidebar footer).
  *  On macOS the window has no native title bar, so this bar (with the sidebar's
- *  brand strip) is the drag area (see styles.css `.mac`). */
+ *  drag strip) is the drag area (see styles.css `.mac`). */
 export function GlobalBar({ lost, starting = false, crumbs, search }: { lost: boolean; starting?: boolean; crumbs?: ReactNode[]; search?: SearchTrigger }) {
   const { t } = useI18n()
   return (
     <header className="global-bar">
       {crumbs ? <TopBar crumbs={crumbs} /> : <span />}
       <div className="g-right">
-        <span className={`conn ${lost ? 'bad' : starting ? '' : 'ok'}`} data-testid="connection-indicator">
+        <button type="button" popoverTarget="agent-popover" aria-haspopup="dialog" title={t('settings.nav.agents')} className={`conn ${lost ? 'bad' : starting ? '' : 'ok'}`} data-testid="connection-indicator">
           <span className="dot sm" aria-hidden="true" />
           {t(starting ? 'topbar.starting' : lost ? 'topbar.lost' : 'topbar.connected')}
-        </span>
+        </button>
         {search && (
           <span className="search-trigger">
             <button type="button" className="ib-btn ghost sm" onClick={search.onOpen} aria-label={t('palette.triggerLabel')} aria-keyshortcuts={search.ariaKeys} aria-haspopup="dialog" title={`${t('palette.triggerLabel')} (${search.keys})`} data-testid="palette-open">

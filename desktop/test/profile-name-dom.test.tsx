@@ -50,7 +50,7 @@ function Screen({ initialName, welcome = false, settings = false }: Props) {
         <ProfileNameProvider initialName={initialName}>
           <Sidebar entries={[]} deferred={[]} profile={<ProfileMenu appVersion="0.14.0" initial="open" onSettings={noop} onShortcuts={noop} onAbout={noop} />} />
           {welcome && <Welcome onCreate={noop} onOpen={noop} onSkip={noop} />}
-          {settings && <GeneralGroup ring={null} onRingEnd={noop} />}
+          {settings && <GeneralGroup />}
         </ProfileNameProvider>
       </ThemeProvider>
     </>

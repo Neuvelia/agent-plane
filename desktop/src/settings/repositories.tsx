@@ -196,12 +196,12 @@ export function useRepositories(lost = false): Repositories {
   return { items, notice, loadFailed, busy, failure, detail, add: () => void run(act.add), remove: (id) => void run(() => act.remove(id)), check: () => void run(act.check), reload: () => void load() }
 }
 
-export function RepositoriesGroup({ ring, onRingEnd, lost = false }: { ring: number | null; onRingEnd: () => void; lost?: boolean }) {
+export function RepositoriesGroup({ lost = false }: { lost?: boolean }) {
   const { t } = useI18n()
   const repos = useRepositories(lost)
   const { items, busy } = repos
   return (
-    <Group id="repositories" title={t('settings.nav.repositories')} description={t('settings.repositories.desc')} ring={ring} onRingEnd={onRingEnd} footer={<Footer repos={repos} />} testId="settings-repositories">
+    <Group id="repositories" title={t('settings.nav.repositories')} description={t('settings.repositories.desc')} footer={<Footer repos={repos} />} testId="settings-repositories">
       {repos.loadFailed && (
         <div className="st-row">
           <p className="err" role="alert" data-testid="repositories-load-failed">

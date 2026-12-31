@@ -66,7 +66,7 @@ const mount = async () => {
     root.render(
       <>
         <ThemeProvider initialChoice="dark">
-          <Settings />
+          <Settings initialGroup="execution" />
         </ThemeProvider>
       </>,
     ),

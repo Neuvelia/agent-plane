@@ -41,7 +41,7 @@ const mount = async (lost = false) => {
   await act(async () =>
     root.render(
       <>
-        <RepositoriesGroup ring={null} onRingEnd={() => undefined} lost={lost} />
+        <RepositoriesGroup lost={lost} />
       </>,
     ),
   )

@@ -8,6 +8,7 @@ import { usePoll } from './hooks'
 import { useI18n } from './i18n'
 import { EditorScreen } from './editor/EditorScreen'
 import { useGraphDocument } from './editor/useGraphDocument'
+import { AgentPopover } from './settings/AgentPopover'
 import { Settings, type GroupId, type SettingsPane } from './settings'
 import { GlobalBar, Sidebar, type NavEntry } from './ui/shell'
 import { CommandPalette, isMac, usePaletteRuns, type PaletteCommand } from './ui/CommandPalette'
@@ -23,6 +24,7 @@ import { RunInspector } from './inspector/RunInspector'
 import { markWelcomeDone, welcomeDone } from './capabilities'
 import { useSetupCreate } from './setupCreate'
 import { Welcome } from './welcome'
+import { Projects } from './ui/Projects'
 import { RecentRuns } from './sidebarRecent'
 
 // ADR-0084: a single return destination holds selection hints only. Leaving the
@@ -66,7 +68,7 @@ function Shell({ lost }: { lost: boolean }) {
   // Settings reports which of its panes shows, for the breadcrumb.
   // Choosing Settings in the sidebar always opens its main pane, also from one of its own panes
   // (`visit`), without remounting it, so a save in flight and a typed draft are kept.
-  const [settingsPane, setSettingsPane] = useState<SettingsPane>('main')
+  const [settingsPane, setSettingsPane] = useState<SettingsPane>('general')
   const [settingsVisit, setSettingsVisit] = useState(0)
   /** The group Settings opens at; only the run inspector's Data tab asks for one (Recording). */
   const [settingsGroup, setSettingsGroup] = useState<GroupId | undefined>(undefined)
@@ -101,7 +103,7 @@ function Shell({ lost }: { lost: boolean }) {
   const go = (name: Route['name']) => () => {
     if (name === 'settings') {
       setSettingsGroup(undefined)
-      setSettingsPane('main')
+      setSettingsPane('general')
       setSettingsVisit((n) => n + 1)
     }
     setRoute({ name } as Route)
@@ -169,7 +171,7 @@ function Shell({ lost }: { lost: boolean }) {
   const footer: NavEntry[] = [{ id: 'settings', icon: 'settings', label: 'nav.settings', active: route.name === 'settings', onSelect: go('settings') }]
   // Surfaces deferred by F2.5a: greyed out, never navigable.
   const deferred: NavEntry[] = [
-    { id: 'projects', icon: 'projects', label: 'nav.projects' },
+    { id: 'projects', icon: 'projects', label: 'nav.manageProjects' },
     { id: 'runners', icon: 'runners', label: 'nav.runners' },
     { id: 'docs', icon: 'docs', label: 'nav.docs' },
   ]
@@ -187,6 +189,7 @@ function Shell({ lost }: { lost: boolean }) {
   const crumb = route.name === 'approvals' ? t('nav.approvals') : route.name === 'new' ? t('nav.new') : route.name === 'settings' ? t('nav.settings') : route.name === 'editor' ? t('nav.editor') : route.name === 'inbox' ? t('nav.inbox') : t('nav.runs')
   // Setup takes the whole window: no sidebar, profile or global bar, only its own header and footer.
   const setup = route.name === 'welcome'
+  const globalBar = !setup && route.name !== 'run' && (route.name !== 'editor' || !editor.doc)
   return (
     // The graph editor (F2.1b) and the run inspector (F2.5g) are full-bleed: their own header row replaces the global bar.
     <div className={setup ? 'app setup-mode' : route.name === 'editor' ? 'app bleed' : route.name === 'run' ? 'app bleed-run' : 'app'}>
@@ -203,6 +206,11 @@ function Shell({ lost }: { lost: boolean }) {
       {!setup && <Sidebar
         primary={newRun}
         entries={main}
+        projects={<Projects
+          runs={polledRuns.status === 'error' ? undefined : polledRuns.data}
+          selected={route.name === 'runs' ? route.selection?.filter.repo ?? '' : undefined}
+          onSelect={repo => setRoute({ name: 'runs', selection: { filter: { repo, graph: '' }, groupBy: 'none' } })}
+        />}
         recent={<RecentRuns runs={polledRuns.data} approvals={polled.status === 'error' ? [] : (polled.data ?? [])} failed={polledRuns.status === 'error'} onOpen={(id) => setRoute({ name: 'run', id })} onAll={go('runs')} />}
         deferred={deferred}
         footer={footer}
@@ -213,14 +221,15 @@ function Shell({ lost }: { lost: boolean }) {
         <p className="sr-only" role="status" data-testid="engine-announce">
           {engine.restored ? t('engine.back') : ''}
         </p>
-        {!setup && route.name !== 'editor' && route.name !== 'run' && (
+        {globalBar && (
           <GlobalBar
             starting={engine.starting && !engine.down}
             lost={offline}
-            crumbs={[crumb, ...(route.name === 'settings' && settingsPane !== 'main' ? [t(settingsPane === 'agents' ? 'settings.nav.agents' : 'settings.nav.about')] : [])]}
+            crumbs={[crumb, ...(route.name === 'settings' && settingsPane !== 'general' ? [t(`settings.nav.${settingsPane}`)] : [])]}
             search={{ onOpen: openPalette, keys: shortcutText(SHORTCUTS.palette, mac), ariaKeys: mac ? 'Meta+K' : 'Control+K' }}
           />
         )}
+        {globalBar && route.name !== 'settings' && <AgentPopover key={route.name} lost={offline} />}
         <main id="content" ref={mainRef} tabIndex={-1} className={setup ? 'setup-host' : undefined}>
           {route.name === 'inbox' && (
             <Inbox
@@ -232,7 +241,7 @@ function Shell({ lost }: { lost: boolean }) {
               onAllRuns={go('runs')}
             />
           )}
-          {route.name === 'runs' && <RunsList initialSelection={route.selection} onOpen={(id, selection) => inspect(id, { name: 'runs', selection })} />}
+          {route.name === 'runs' && <RunsList selection={route.selection} onChange={selection => setRoute({ name: 'runs', selection })} onOpen={(id, selection) => inspect(id, { name: 'runs', selection })} />}
           {route.name === 'run' && <RunInspector key={route.id} runId={route.id} returnToSource={returnToSource} onBack={() => setRoute(source?.name === 'runs' ? source : { name: 'runs' })} onRunAgain={go('new')} onOpenEditor={perform.openGraph} onOpenSettings={openRecordingSettings} />}
           {route.name === 'approvals' && <Approvals initialSelected={route.selected} onOpen={(id, selected) => inspect(id, { name: 'approvals', selected })} />}
           {route.name === 'settings' && <Settings visit={settingsVisit} lost={offline} onPaneChange={setSettingsPane} initialGroup={settingsGroup} />}

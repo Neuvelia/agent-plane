@@ -36,7 +36,7 @@ export function AboutPane({ view: reported, lost = false }: { view: CapabilityVi
   const engine = report ? `${report.engine.version} · ${report.engine.os}/${report.engine.arch}` : view.state === 'loading' ? t('welcome.checking') : '—'
   return (
     <div className="st-body" data-testid="settings-about">
-      <h1>{t('settings.about.title', { app: t('app.name') })}</h1>
+      <h1 tabIndex={-1}>{t('settings.about.title', { app: t('app.name') })}</h1>
       <p className="st-lede">{t('settings.about.local')}</p>
       <div className="st-list st-about">
         <div className="st-kv">

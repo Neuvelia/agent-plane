@@ -20,11 +20,14 @@ export interface RunsSelection {
   groupBy: RunGroupBy
 }
 
-export function RunsList({ onOpen, initialSelection }: { onOpen: (id: string, selection: RunsSelection) => void; initialSelection?: RunsSelection }) {
+export function RunsList({ onOpen, selection, onChange }: { onOpen: (id: string, selection: RunsSelection) => void; selection?: RunsSelection; onChange?: (selection: RunsSelection) => void }) {
   const { t } = useI18n()
   const { data: runs, status, retry } = usePoll(listRuns, 1500)
-  const [filter, setFilter] = useState<RunFilter>(initialSelection?.filter ?? { repo: '', graph: '' })
-  const [groupBy, setGroupBy] = useState<RunGroupBy>(initialSelection?.groupBy ?? 'none')
+  const [local, setLocal] = useState<RunsSelection>({ filter: { repo: '', graph: '' }, groupBy: 'none' })
+  const { filter, groupBy } = selection ?? local
+  const change = onChange ?? setLocal
+  const setFilter = (filter: RunFilter) => change({ filter, groupBy })
+  const setGroupBy = (groupBy: RunGroupBy) => change({ filter, groupBy })
   useConnectionReport('runs', status === 'error')
   const shown = useMemo(() => filterRuns(runs ?? [], filter), [runs, filter])
   const labels = useMemo(() => repoLabels(runs ?? []), [runs])

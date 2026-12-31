@@ -29,6 +29,16 @@ const WELCOME_SETTLE_MS = 4000
 
 // roadmap: F2.5g-AC6 (the revised run inspector stories are required and rendered like every other)
 const REQUIRED = [
+  'ui-workspace--projects', 'ui-workspace--project-selected', 'ui-workspace--project-search',
+  'ui-workspace--project-no-results', 'ui-workspace--projects-empty', 'ui-workspace--projects-unavailable',
+  'ui-workspace--navigation-tooltip', 'ui-workspace--settings-tooltip', 'ui-workspace--profile-tooltip',
+  'ui-workspace--header-inbox', 'ui-workspace--header-runs', 'ui-workspace--header-new-run',
+  'ui-workspace--header-approvals', 'ui-workspace--header-settings', 'ui-workspace--header-editor-empty',
+  'ui-workspace--header-editor', 'ui-workspace--header-inspector', 'ui-workspace--header-editor-wrapped',
+  'ui-workspace--settings-section-search', 'ui-workspace--adapters-overview', 'ui-workspace--adapter-expanded',
+  'ui-workspace--adapter-connect', 'ui-workspace--adapter-connect-failed', 'ui-workspace--adapter-pending-restart',
+  'ui-workspace--adapters-loading', 'ui-workspace--adapters-checking', 'ui-workspace--adapters-failed',
+  'ui-workspace--adapters-disconnected', 'ui-workspace--adapter-connected', 'ui-shell--global-bar-starting',
   'screens--return-to-queue', 'screens--return-to-history', 'screens--return-to-approvals',
   'ui-primitives--pills', 'ui-primitives--buttons', 'ui-primitives--card-with-header', 'ui-primitives--segmented', 'ui-primitives--segmented-disabled', 'ui-primitives--kpis', 'ui-primitives--fields',
   'ui-data--outcomes', 'ui-data--events', 'ui-data--events-narrow-long-identifiers', 'ui-data--events-wide-long-identifiers', 'ui-data--timeline', 'ui-data--yaml',
@@ -176,6 +186,40 @@ async function checkStory(page, origin, id, globals, fail, settleMs = SETTLE_MS)
   }
   if (!result) return fail('axe never became available')
   for (const v of result.violations) fail(`axe ${v.id}: ${v.help} (${v.nodes.length} nodes) e.g. ${v.nodes[0].html.slice(0, 160)} -> ${(v.nodes[0].any[0] || v.nodes[0].all[0] || {}).message}`)
+  if (id.startsWith('ui-workspace--')) await checkWorkspace(page, id, fail)
+}
+
+// roadmap: F2.5j-AC3
+// CSS :hover and :focus-visible need real browser input. Synthetic mouse events
+// in a story's play function do not exercise those selectors.
+async function checkWorkspace(page, id, fail) {
+  if (id === 'ui-workspace--navigation-tooltip') {
+    const buttons = page.locator('.side button[data-testid^="nav-"], .side button.me')
+    if (await buttons.count() !== 7) fail('expected six navigation buttons and a profile')
+    const visible = (button) => button.evaluate((element) => {
+      const label = element.querySelector('.nav-label')
+      const style = label ? getComputedStyle(label) : getComputedStyle(element, '::after')
+      return style.opacity === '1' && !!(label ? label.textContent : element.dataset.tip)
+    })
+    for (const button of await buttons.all()) {
+      await button.hover()
+      if (!await visible(button)) fail('missing hover label on ' + await button.getAttribute('data-testid'))
+    }
+    await page.mouse.move(600, 400)
+    for (const [from, to] of [['nav-new', 'nav-inbox'], ['nav-settings', 'profile']]) {
+      await page.getByTestId(from).focus()
+      await page.keyboard.press('Tab')
+      if (!await visible(page.getByTestId(to))) fail('Tab did not reveal the label for ' + to)
+    }
+  }
+  if (id === 'ui-workspace--header-editor-wrapped') {
+    const wrapped = await page.locator('.er-bar').evaluate(bar => bar.offsetHeight > parseFloat(getComputedStyle(bar).getPropertyValue('--bar-height')))
+    if (!wrapped) fail('the narrow editor did not exercise a second toolbar row')
+  }
+  if (id === 'ui-workspace--adapter-expanded') {
+    await page.keyboard.press('Escape')
+    if (await page.locator('#agent-popover').isVisible()) fail('Escape did not dismiss the adapter panel')
+  }
 }
 
 /** No accessible name may hold a space where the text only has a <wbr>. Playwright's own snapshot hides such spaces, so this asks the browser. */

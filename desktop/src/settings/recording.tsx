@@ -169,7 +169,7 @@ export function useRecording(): Recording {
 // ADR-0023: what is and is not hidden is stated next to the switch and is part
 // of its description. While a save runs the controls are aria-disabled, not disabled, so keyboard
 // focus stays on the control that was used; input before the first read is disabled.
-export function RecordingGroup({ recording, ring, onRingEnd }: { recording: Recording; ring: number | null; onRingEnd: () => void }) {
+export function RecordingGroup({ recording }: { recording: Recording }) {
   const { t } = useI18n()
   const switchId = useId()
   const hintId = useId()
@@ -193,7 +193,7 @@ export function RecordingGroup({ recording, ring, onRingEnd }: { recording: Reco
   const shellLogsChecked = recording.pendingShellLogs ?? current?.shellLogs ?? false
   const dirty = current ? namesDirty(names, current.redactEnv) : false
   return (
-    <Group id="recording" title={t('settings.nav.recording')} description={t('settings.recording.desc')} ring={ring} onRingEnd={onRingEnd} footer={<RecordingFoot current={current} notice={recording.notice} />} testId="settings-values">
+    <Group id="recording" title={t('settings.nav.recording')} description={t('settings.recording.desc')} footer={<RecordingFoot current={current} notice={recording.notice} />} testId="settings-values">
       {recording.loadFailed ? (
         <div className="st-row">
           <p className="err" role="alert" data-testid="values-load-failed">

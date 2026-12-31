@@ -1,3 +1,4 @@
+import { Projects } from '../src/ui/Projects'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { NO_REPO, filterRuns, groupRuns, repoLabels, runDurationMs, shortVersion, sortedUnique, repoOf, sourceLabel } from '../src/runsFilter'
@@ -85,4 +86,11 @@ describe('RunsList first render', () => {
     )
     expect(out).not.toContain('data-testid="runs-filters"')
   })
+})
+
+it('offers one shortcut per repository and one for unassigned runs [F2.5j-AC1]', () => {
+  const out = renderToStaticMarkup(<Projects runs={runs} selected="name:alpha" onSelect={() => undefined} />)
+  expect(out.match(/<bdi/g)).toHaveLength(3)
+  expect(out).toMatch(/aria-pressed="true"[^<]*<span[^>]*>a<\/span><bdi title="alpha"/)
+  expect(out).toContain('type="search"')
 })
