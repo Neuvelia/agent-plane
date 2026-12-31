@@ -89,6 +89,7 @@ func (e Executor) execute(ctx context.Context, nodeID string, node graph.NodeDef
 	} else {
 		output, err = adapter.Execute(ctx, request)
 	}
+	reportUsage(obs.Usage, output.Usage) // also of a call that failed
 	if err != nil {
 		var executionErr *ExecutionError
 		if errors.As(err, &executionErr) {
@@ -111,6 +112,22 @@ func (e Executor) execute(ctx context.Context, nodeID string, node graph.NodeDef
 		*evidence = &p
 	}
 	return values, nil
+}
+
+// reportUsage hands the runtime the numbers of a call's usage. The model name
+// is provider text and stays out; the runtime bounds what is left.
+func reportUsage(report func(events.UsageRecordedPayload), usage *UsageMetadata) {
+	if report == nil || usage == nil {
+		return
+	}
+	p := events.UsageRecordedPayload{InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens}
+	if usage.ProviderCost != nil {
+		p.ProviderCost = *usage.ProviderCost
+	}
+	if usage.Currency != nil {
+		p.Currency = *usage.Currency
+	}
+	report(p)
 }
 
 // unavailable is the cause of an ErrorUnavailable: what is missing, then the

@@ -1,68 +1,68 @@
 [
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "run_started",
-  "timestamp": "2026-12-30T09:33:04.988767418Z",
+  "timestamp": "2026-12-31T14:10:16.505039021Z",
   "sequence": 1,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "payload": {
    "node_count": 1,
    "max_concurrency": 1
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "node_ready",
-  "timestamp": "2026-12-30T09:33:04.990250536Z",
+  "timestamp": "2026-12-31T14:10:16.506082522Z",
   "sequence": 2,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
   "payload": {}
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "node_started",
-  "timestamp": "2026-12-30T09:33:04.990281204Z",
+  "timestamp": "2026-12-31T14:10:16.506130371Z",
   "sequence": 3,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
   "payload": {}
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "attempt_started",
-  "timestamp": "2026-12-30T09:33:04.990296103Z",
+  "timestamp": "2026-12-31T14:10:16.506148873Z",
   "sequence": 4,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "cd3eefff-d7dd-4f4b-9dfa-869da9eae346",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "da7f9b03-f678-4406-bb7b-4c3dd241cb80",
   "payload": {
    "number": 1,
    "max_attempts": 3
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "attempt_input",
-  "timestamp": "2026-12-30T09:33:04.990314221Z",
+  "timestamp": "2026-12-31T14:10:16.506166223Z",
   "sequence": 5,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "cd3eefff-d7dd-4f4b-9dfa-869da9eae346",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "da7f9b03-f678-4406-bb7b-4c3dd241cb80",
   "payload": {
    "task_fingerprint": "262121c5372be8af3ae6ff0d3d138d9e6e1249335222c7f0e02535e35073bb0b",
    "intended_scope": [
@@ -76,16 +76,16 @@
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "gate_check",
-  "timestamp": "2026-12-30T09:33:05.014275975Z",
+  "timestamp": "2026-12-31T14:10:16.517116173Z",
   "sequence": 6,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "cd3eefff-d7dd-4f4b-9dfa-869da9eae346",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "da7f9b03-f678-4406-bb7b-4c3dd241cb80",
   "payload": {
    "check_result_version": 1,
    "scope": {
@@ -93,7 +93,7 @@
      "candidate"
     ]
    },
-   "duration_ns": 9127858,
+   "duration_ns": 5129563,
    "check_id": "scope",
    "kind": "changed_files_scope",
    "verdict": "red",
@@ -111,22 +111,22 @@
      "src/"
     ],
     "scope_redacted": false,
-    "baseline_head": "e772bc41b0ecc1d33418a650308329505ae6f7c1",
+    "baseline_head": "a1bba64dc3473436d44c9c10226155db78caef80",
     "observed_count": 2
    }
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "return_envelope",
-  "timestamp": "2026-12-30T09:33:05.014379993Z",
+  "timestamp": "2026-12-31T14:10:16.517162686Z",
   "sequence": 7,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "cd3eefff-d7dd-4f4b-9dfa-869da9eae346",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "da7f9b03-f678-4406-bb7b-4c3dd241cb80",
   "payload": {
    "return_envelope_version": 1,
    "unit_id": "work",
@@ -143,25 +143,25 @@
     "src/**"
    ],
    "scope_redacted": false,
-   "attempt_id": "cd3eefff-d7dd-4f4b-9dfa-869da9eae346",
+   "attempt_id": "da7f9b03-f678-4406-bb7b-4c3dd241cb80",
    "check_id": "scope",
-   "source_run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+   "source_run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
    "source_node_id": "work",
-   "source_node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-   "source_graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd"
+   "source_node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+   "source_graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146"
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "node_evidence",
-  "timestamp": "2026-12-30T09:33:05.014400855Z",
+  "timestamp": "2026-12-31T14:10:16.51717328Z",
   "sequence": 8,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "cd3eefff-d7dd-4f4b-9dfa-869da9eae346",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "da7f9b03-f678-4406-bb7b-4c3dd241cb80",
   "payload": {
    "adapter_id": "fake",
    "adapter_version": "",
@@ -178,49 +178,49 @@
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "attempt_finished",
-  "timestamp": "2026-12-30T09:33:05.014411979Z",
+  "timestamp": "2026-12-31T14:10:16.517181617Z",
   "sequence": 9,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "cd3eefff-d7dd-4f4b-9dfa-869da9eae346",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "da7f9b03-f678-4406-bb7b-4c3dd241cb80",
   "payload": {
    "outcome": "rejected",
    "check_id": "scope",
-   "duration_ms": 23
+   "duration_ms": 10
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "attempt_started",
-  "timestamp": "2026-12-30T09:33:05.014433428Z",
+  "timestamp": "2026-12-31T14:10:16.517194985Z",
   "sequence": 10,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "064fa3d7-6c52-445c-8491-83fe667590b9",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "76d5f9d7-860e-45db-b5ad-5e1d0d995806",
   "payload": {
    "number": 2,
    "max_attempts": 3
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "attempt_input",
-  "timestamp": "2026-12-30T09:33:05.014449858Z",
+  "timestamp": "2026-12-31T14:10:16.517207021Z",
   "sequence": 11,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "064fa3d7-6c52-445c-8491-83fe667590b9",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "76d5f9d7-860e-45db-b5ad-5e1d0d995806",
   "payload": {
    "task_fingerprint": "262121c5372be8af3ae6ff0d3d138d9e6e1249335222c7f0e02535e35073bb0b",
    "intended_scope": [
@@ -231,21 +231,21 @@
    "environment_refs_present": false,
    "references_omitted": false,
    "scope_omitted": false,
-   "previous_attempt_id": "cd3eefff-d7dd-4f4b-9dfa-869da9eae346",
+   "previous_attempt_id": "da7f9b03-f678-4406-bb7b-4c3dd241cb80",
    "previous_check_id": "scope"
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "gate_check",
-  "timestamp": "2026-12-30T09:33:05.022196024Z",
+  "timestamp": "2026-12-31T14:10:16.523441843Z",
   "sequence": 12,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "064fa3d7-6c52-445c-8491-83fe667590b9",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "76d5f9d7-860e-45db-b5ad-5e1d0d995806",
   "payload": {
    "check_result_version": 1,
    "scope": {
@@ -253,7 +253,7 @@
      "candidate"
     ]
    },
-   "duration_ns": 7534644,
+   "duration_ns": 5885350,
    "check_id": "scope",
    "kind": "changed_files_scope",
    "verdict": "green",
@@ -270,22 +270,22 @@
      "src/"
     ],
     "scope_redacted": false,
-    "baseline_head": "e772bc41b0ecc1d33418a650308329505ae6f7c1",
+    "baseline_head": "a1bba64dc3473436d44c9c10226155db78caef80",
     "observed_count": 2
    }
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "return_envelope",
-  "timestamp": "2026-12-30T09:33:05.022284256Z",
+  "timestamp": "2026-12-31T14:10:16.523517498Z",
   "sequence": 13,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "064fa3d7-6c52-445c-8491-83fe667590b9",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "76d5f9d7-860e-45db-b5ad-5e1d0d995806",
   "payload": {
    "return_envelope_version": 1,
    "unit_id": "work",
@@ -301,25 +301,25 @@
     "src/**"
    ],
    "scope_redacted": false,
-   "attempt_id": "064fa3d7-6c52-445c-8491-83fe667590b9",
+   "attempt_id": "76d5f9d7-860e-45db-b5ad-5e1d0d995806",
    "check_id": "scope",
-   "source_run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+   "source_run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
    "source_node_id": "work",
-   "source_node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-   "source_graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd"
+   "source_node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+   "source_graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146"
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "node_evidence",
-  "timestamp": "2026-12-30T09:33:05.02230017Z",
+  "timestamp": "2026-12-31T14:10:16.523533165Z",
   "sequence": 14,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "064fa3d7-6c52-445c-8491-83fe667590b9",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "76d5f9d7-860e-45db-b5ad-5e1d0d995806",
   "payload": {
    "adapter_id": "fake",
    "adapter_version": "",
@@ -340,48 +340,48 @@
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "attempt_finished",
-  "timestamp": "2026-12-30T09:33:05.022312609Z",
+  "timestamp": "2026-12-31T14:10:16.523551185Z",
   "sequence": 15,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
-  "attempt_id": "064fa3d7-6c52-445c-8491-83fe667590b9",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
+  "attempt_id": "76d5f9d7-860e-45db-b5ad-5e1d0d995806",
   "payload": {
    "outcome": "accepted",
    "check_id": "scope",
-   "duration_ms": 7
+   "duration_ms": 6
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "node_finished",
-  "timestamp": "2026-12-30T09:33:05.022327698Z",
+  "timestamp": "2026-12-31T14:10:16.52359621Z",
   "sequence": 16,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "node_id": "work",
-  "node_run_id": "ea65e5fc-e437-44c2-85e2-43b496ad5e31",
+  "node_run_id": "95b5d9b2-c011-457a-a7fd-ecc82d44fba6",
   "payload": {
    "status": "succeeded",
-   "duration_ms": 31
+   "duration_ms": 17
   }
  },
  {
-  "event_schema_version": 28,
+  "event_schema_version": 29,
   "type": "run_finished",
-  "timestamp": "2026-12-30T09:33:05.022370198Z",
+  "timestamp": "2026-12-31T14:10:16.52361568Z",
   "sequence": 17,
-  "run_id": "39d077c5-e6cd-4386-9071-faaf265eaa44",
+  "run_id": "0a5bd55a-2c2f-48c5-888d-e7563c91361b",
   "graph_id": "agent-scope-retry",
-  "graph_version": "sha256-v0:24fc37018df0169f496109e283ee3ab3fa5af2cf95a4f3c81c332f8c0dc65fdd",
+  "graph_version": "sha256-v0:5673e0269c2e52fc5c0806146d649db7ca3975fd7788075f8ca1e184275bf146",
   "payload": {
    "status": "succeeded",
-   "duration_ms": 33,
+   "duration_ms": 18,
    "node_counts": {
     "succeeded": 1,
     "failed": 0,

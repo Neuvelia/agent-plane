@@ -32,10 +32,15 @@ type nodeLevel struct {
 	checks   []Check
 	decision string
 	usage    *Usage
+	// reported is the usage of a usage_recorded event (ADR-0105).
+	reported *Usage
 }
 
 type attemptAccumulator struct {
-	attempt  Attempt
+	attempt Attempt
+	// reported is the usage of the attempt's usage_recorded event; attempt.Usage
+	// holds that of a recorded usage output until resolve.
+	reported *Usage
 	started  time.Time
 	finished time.Time
 	// segment counts the run_resumed events before the attempt started.
@@ -100,6 +105,8 @@ func (n *nodeAccumulator) applyFact(r *nodeRun, e events.Event) {
 		n.decision(r, e.AttemptID, p.Decision)
 	case events.ValueRecordedPayload:
 		n.value(r, e, p)
+	case events.UsageRecordedPayload:
+		n.reported(r, e.AttemptID, p)
 	}
 }
 
@@ -187,6 +194,17 @@ func (n *nodeAccumulator) value(r *nodeRun, e events.Event, p events.ValueRecord
 	r.level.usage = u
 }
 
+// reported takes the usage of a usage_recorded event. A later one replaces it:
+// nothing is added up.
+func (n *nodeAccumulator) reported(r *nodeRun, id events.AttemptID, p events.UsageRecordedPayload) {
+	u := usageFromEvent(p)
+	if a, ok := n.byID[id]; ok {
+		a.reported = u
+		return
+	}
+	r.level.reported = u
+}
+
 // finish returns the node with its attempts resolved: node run after node run,
 // and by number within one.
 func (n *nodeAccumulator) finish() Node {
@@ -211,7 +229,7 @@ func (r *nodeRun) resolve(synthetic Attempt) []Attempt {
 		r.attempts = []*attemptAccumulator{{attempt: synthetic}}
 	}
 	sort.SliceStable(r.attempts, func(i, j int) bool { return r.attempts[i].attempt.Number < r.attempts[j].attempt.Number })
-	r.level.attachTo(&r.attempts[len(r.attempts)-1].attempt)
+	r.level.attachTo(r.attempts[len(r.attempts)-1])
 	out := make([]Attempt, 0, len(r.attempts))
 	for _, a := range r.attempts {
 		out = append(out, a.resolve())
@@ -240,10 +258,14 @@ func (r *nodeRun) abandoned() []Attempt {
 }
 
 func (l nodeLevel) empty() bool {
-	return len(l.checks) == 0 && l.decision == "" && l.usage == nil
+	return len(l.checks) == 0 && l.decision == "" && l.usage == nil && l.reported == nil
 }
 
-func (l nodeLevel) attachTo(a *Attempt) {
+func (l nodeLevel) attachTo(target *attemptAccumulator) {
+	a := &target.attempt
+	if l.reported != nil {
+		target.reported = l.reported
+	}
 	a.Checks = append(a.Checks, l.checks...)
 	if l.decision != "" {
 		a.HumanDecision = l.decision
@@ -269,6 +291,7 @@ func (n *nodeAccumulator) lastObservedStatus(status string) string {
 
 func (a *attemptAccumulator) resolve() Attempt {
 	out := a.attempt
+	out.Usage = preferReported(out.Usage, a.reported)
 	if out.DurationMS == nil && a.hasStart && a.hasEnd {
 		// Check the sign before rounding a sub-millisecond rollback to zero.
 		if elapsed := a.finished.Sub(a.started); elapsed >= 0 {

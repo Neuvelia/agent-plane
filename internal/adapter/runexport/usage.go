@@ -43,6 +43,34 @@ func usageFromValue(p events.ValueRecordedPayload, nodeType string) *Usage {
 	return u
 }
 
+// usageFromEvent maps a usage_recorded payload, which the event schema has
+// already validated.
+func usageFromEvent(p events.UsageRecordedPayload) *Usage {
+	u := &Usage{InputTokens: p.InputTokens, OutputTokens: p.OutputTokens}
+	if p.ProviderCost != "" {
+		u.ProviderCost = &p.ProviderCost
+	}
+	if p.Currency != "" {
+		u.Currency = &p.Currency
+	}
+	return u
+}
+
+// preferReported is the usage of one attempt (ADR-0105 decision 7). The numbers
+// and the currency come from the usage_recorded event alone when there is one,
+// so a recorded usage output is never counted again; the model name, which the
+// event does not carry, still comes from that output.
+func preferReported(recorded, reported *Usage) *Usage {
+	if reported == nil {
+		return recorded
+	}
+	out := *reported
+	if recorded != nil {
+		out.ModelName = recorded.ModelName
+	}
+	return &out
+}
+
 // isUsageEvent applies the selection rules of F3.7 requirement 3: the output
 // port of an Agent node, not a selected input, not truncated or omitted.
 func isUsageEvent(p events.ValueRecordedPayload, nodeType string) bool {
