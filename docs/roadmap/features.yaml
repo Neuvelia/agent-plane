@@ -378,9 +378,9 @@ features:
           - "internal/agent/executor_test.go::TestAgentCancellation"
     out_of_scope:
       - "A second adapter is P1 only after the contract is stable (delivered as F1.2b)."
-    decisions: ["ADR-0010"]
+    decisions: ["ADR-0010", "ADR-0110"]
     divergences: []
-    tasks: [182, 253]
+    tasks: [182, 225, 253]
   - id: F1.3
     name: "Unified Streaming"
     kind: roadmap
