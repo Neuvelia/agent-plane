@@ -100,6 +100,7 @@ Goal: make long-running local execution durable and safer.
 | F3.10 | Cost/Usage Metadata | P1 | F1.1, F3.2 |
 | F3.11 | Local Diagnostics | P1 | F3.2, F3.4 |
 | F3.12 | Using Docker | P2 | F2.11, F3.1, F3.9; F2.11 only reports whether Docker exists, this feature would run units in a container |
+| F3.13 | Graph Chat: Create and Correct Graphs with an Agent | P1 | F2.1, F2.4, F2.12, F2.14, F1.4b, F1.6; spec draft, ADR-0102 proposed; added at the owner's request, not in the source roadmap |
 
 Exit: a run can stop and resume after restart, parallel nodes use isolated
 workspaces, trace/artifacts are durable, and secrets and permissions have an

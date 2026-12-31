@@ -363,6 +363,14 @@
       "spec_path": "docs/features/F3.11-local-diagnostics.md"
     },
     {
+      "id": "F3.13",
+      "title": "Graph chat: create and correct graphs with an agent",
+      "phase": 3,
+      "priority": "P1",
+      "status": "not_started",
+      "spec_path": "docs/features/F3.13-graph-chat.md"
+    },
+    {
       "id": "F4.1",
       "title": "Account + Authentication",
       "phase": 4,
