@@ -45,6 +45,30 @@ func (g gitWorkspaceScanner) Begin(ctx context.Context, root string) (runtime.Sc
 	return gitScanWindow{baseline: baseline, files: g.files}, nil
 }
 
+// SearchWorkTree reads every file of the work tree at root that differs from
+// HEAD or is untracked, ignored files included (ADR-0029, amendment
+// 2026-12-31). The ignored files have bounds of their own, so that they never
+// use up those of the others.
+func (g gitWorkspaceScanner) SearchWorkTree(ctx context.Context, root string, targets []secrets.ScanTarget) (secrets.ScanReport, error) {
+	absolute, err := absoluteScanRoot(root)
+	if err != nil {
+		return secrets.ScanReport{}, fmt.Errorf("%w: %w", secrets.ErrUnobservable, err)
+	}
+	files, err := gitstate.Uncommitted(ctx, absolute)
+	if err != nil {
+		return secrets.ScanReport{}, fmt.Errorf("%w: %w", secrets.ErrUnobservable, err)
+	}
+	var report secrets.ScanReport
+	for _, paths := range [][]string{files.Paths, files.Ignored} {
+		part, err := g.files.ScanFiles(ctx, files.Root, paths, targets, secrets.DefaultScanLimits())
+		if err != nil {
+			return secrets.ScanReport{}, err
+		}
+		report = secrets.Merge(report, part)
+	}
+	return report, nil
+}
+
 // gitWorkTrees answers, for the permissions report, whether a node's directory
 // is a Git work tree root that the scan window (Begin) can observe: the
 // directory, resolved through symbolic links, is exactly the top of a non-bare

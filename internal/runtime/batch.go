@@ -39,6 +39,9 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 				break
 			}
 			m.emitPolicyEvaluated(id)
+			if !m.logLost() && m.blockedByLeft(id) {
+				continue
+			}
 		}
 		if m.logLost() {
 			m.endUnlogged(ctx, id)

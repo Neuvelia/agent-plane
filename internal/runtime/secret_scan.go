@@ -26,6 +26,11 @@ type WorkspaceScanner interface {
 	// working directory; the adapter resolves it. The returned window must not
 	// depend on ctx outliving the call.
 	Begin(ctx context.Context, root string) (ScanWindow, error)
+	// SearchWorkTree looks for the targets in every file of the work tree at
+	// root that differs from HEAD or is untracked, ignored files included. A
+	// resume asks it for what an interrupted node run left (secret_left.go).
+	// It reports "no evidence" as Begin does.
+	SearchWorkTree(ctx context.Context, root string, targets []secrets.ScanTarget) (secrets.ScanReport, error)
 }
 
 // ScanWindow reports which of the granted values the files changed since Begin
@@ -47,11 +52,17 @@ type scanSession struct {
 	window      ScanWindow
 	err         error
 	permissions []string
+	// left is what a resume found before any node started; nil otherwise.
+	left *scanObservation
 }
 
 // scanBook holds the open scan sessions by node ID. A node is driven by one
 // worker at a time, so the mutex only protects the map itself.
 type scanBook struct {
+	// left holds, per retried node, what a resume found in its workspace before
+	// any node started. It is written before the first worker and only read
+	// afterwards.
+	left     map[string]scanObservation
 	mu       sync.Mutex
 	sessions map[string]scanSession
 }
@@ -112,6 +123,7 @@ func (m *runMachine) scanned(ctx context.Context, request nodeWork, produce func
 	if _, open := m.scans.lookup(request.id); !open && ctx.Err() == nil {
 		session := m.beginScan(ctx, request)
 		session.permissions = plan.observedPermissions()
+		session.left = m.scans.leftFor(request.id)
 		m.scans.store(request.id, session)
 	}
 	work := produce()
@@ -188,16 +200,20 @@ func (m *runMachine) beginScan(ctx context.Context, request nodeWork) scanSessio
 // leaves unobserved.
 func (m *runMachine) finishScan(ctx context.Context, session scanSession, plan scanPlan, redactor *logRedactor) workspaceScan {
 	observation := m.observe(ctx, session, plan.targets)
+	searched := observation.with(session.left)
 	var scan workspaceScan
 	if len(plan.targets) > 0 {
-		check := secretScanCheck(observation, pathRedactor(redactor))
+		check := secretScanCheck(searched, pathRedactor(redactor))
 		scan.secret = &check
 	}
 	if plan.writes && observation.err == nil {
 		scan.strayWrites = strayWrites(observation.report.Changed, plan.rules, pathRedactor(redactor))
 	}
-	if observation.err != nil {
+	switch {
+	case observation.err != nil:
 		scan.unobserved = plan.observedPermissions()
+	case searched.err != nil: // only the search of what was left: the writes were seen
+		scan.unobserved = []string{events.PolicyPermissionSecrets}
 	}
 	return scan
 }

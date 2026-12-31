@@ -330,6 +330,11 @@ func TestFileWrittenByAGreenGateBlocksTheNode(t *testing.T) {
 // gitScanner observes a directory with gitstate, as the CLI's scanner does.
 type gitScanner struct{}
 
+// SearchWorkTree is not used: no node of these tests holds a secret.
+func (gitScanner) SearchWorkTree(context.Context, string, []secrets.ScanTarget) (secrets.ScanReport, error) {
+	return secrets.ScanReport{}, secrets.ErrUnobservable
+}
+
 func (gitScanner) Begin(ctx context.Context, root string) (runtime.ScanWindow, error) {
 	baseline, err := gitstate.Capture(ctx, root)
 	if err != nil {

@@ -253,6 +253,9 @@ func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPr
 		m.close()
 		return schedule{}, &ResumeStoppedError{cause: err}
 	}
+	if !m.logLost() { // before any node starts, so that no node of this process is in it
+		m.searchLeft(m.ctx, r.Plan.Retried)
+	}
 	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies}, nil
 }
 
