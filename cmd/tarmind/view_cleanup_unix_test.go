@@ -16,6 +16,7 @@ import (
 //
 // roadmap: F3.1b-AC9
 func TestWorktreesKnowsViews(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		script string
 		state  cleanup.State

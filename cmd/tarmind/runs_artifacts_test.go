@@ -204,6 +204,7 @@ func startBuiltServe(t *testing.T, binary, dir string) (string, string) {
 //
 // roadmap: F3.5-AC1
 func TestFreshBuiltServeReturnsAStoredArtifact(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	id, _ := seedArtifactStore(t, dir)
 	base, token := startBuiltServe(t, builtCLI(t), dir)

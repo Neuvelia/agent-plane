@@ -1,0 +1,30 @@
+//go:build darwin || linux
+
+package claudecode
+
+import (
+	"testing"
+
+	"github.com/Neuvelia/tarmind/internal/agent"
+	"github.com/Neuvelia/tarmind/internal/agent/adaptertest"
+)
+
+func TestCLIConformance(t *testing.T) {
+	const (
+		extended = `{"type":"system","subtype":"init","session_id":"s","vendor_new":{"a":[1]}}`
+		future   = `{"type":"vendor_future_record","payload":{"nested":true}}`
+		final    = `{"type":"result","subtype":"success","is_error":false,"result":"x","structured_output":{"summary":"done","artifacts":[{"ref":"artifact:report","name":"report"}]}}`
+		finalNew = `{"type":"result","subtype":"success","is_error":false,"result":"x","vendor_new":1,"structured_output":{"summary":"done","artifacts":[{"ref":"artifact:report","name":"report"}]}}`
+		failure  = `{"type":"result","subtype":"success","is_error":true,"result":"` + adaptertest.VendorSecret + `","structured_output":{"summary":"done","artifacts":[{"ref":"artifact:report","name":"report"}]}}`
+	)
+	adaptertest.RunCLIConformance(t, adaptertest.CLIFixture{
+		New: func(t *testing.T, body string) (agent.AgentAdapter, string) {
+			return Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, body)}, repo(t)
+		},
+		Success:       adaptertest.Emit(recInit, recText, final),
+		UnknownFields: adaptertest.Emit(extended, future, recText, finalNew),
+		VendorError:   adaptertest.Emit(recInit, recText, failure),
+		Truncated:     adaptertest.Emit(recInit, recText) + adaptertest.Truncate(final),
+		Unterminated:  adaptertest.Emit(recInit, recText),
+	})
+}

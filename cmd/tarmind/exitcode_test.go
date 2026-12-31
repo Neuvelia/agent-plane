@@ -58,6 +58,7 @@ func exitCodeOf(t *testing.T, err error) int {
 //
 // roadmap: F3.4-AC2
 func TestBuiltBinaryRunTimeoutExits124WithReason(t *testing.T) {
+	t.Parallel()
 	binary := builtCLI(t)
 	graph := strings.Replace(oneNode, `"echo"]`, `"wait"]`, 1)
 	graph = strings.Replace(graph, "inputs: {}\n", "inputs: {}\nlimits: {run_timeout_seconds: 1}\n", 1)
@@ -90,6 +91,7 @@ func TestBuiltBinaryRunTimeoutExits124WithReason(t *testing.T) {
 //
 // roadmap: F3.4-AC2, F3.4a-AC3
 func TestBuiltBinaryInterruptReportsInterruptReasonInJSON(t *testing.T) {
+	t.Parallel()
 	binary := builtCLI(t)
 	ready := filepath.Join(t.TempDir(), "ready")
 	graph := strings.Replace(oneNode, `"echo"]`, `"write-wait", `+jsonString(ready)+`]`, 1)

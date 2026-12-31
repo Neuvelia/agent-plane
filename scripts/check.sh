@@ -9,12 +9,22 @@ if [ -n "$unformatted" ]; then
 fi
 
 go vet ./...
-# cmd/tarmind is most of the test time. TARMIND_CLI_SHARDS is for CI only: a
-# number runs that package in as many processes at once after the other
-# packages, 0 leaves it to other jobs. Unset, one `go test` runs everything.
-# There cmd/tarmind can take Go's default 10 minutes on macOS with no test
-# hanging, so the limit is 15: a hang still ends with a goroutine dump before
-# the 20 minute limit of a CI job. A shard needs about 5 and keeps the default.
+# cmd/tarmind is most of the test time. TARMIND_CLI_SHARDS runs that package in
+# as many processes at once after the other packages; 0 leaves it to other jobs.
+# Unset, it is 3 on Linux and macOS with at least 4 CPUs; elsewhere one
+# `go test` runs everything. There cmd/tarmind can take more than Go's default
+# 10 minutes with no test hanging, so the limit is 15: a hang still ends with a
+# goroutine dump before the 20 minute limit of a CI job. A shard keeps the
+# default.
+if [ -z "${TARMIND_CLI_SHARDS:-}" ]; then
+  case "$(uname -s)" in
+    Linux | Darwin)
+      if [ "$(getconf _NPROCESSORS_ONLN)" -ge 4 ]; then
+        TARMIND_CLI_SHARDS=3
+      fi
+      ;;
+  esac
+fi
 case "${TARMIND_CLI_SHARDS:-}" in
   '') go test -timeout 15m ./... ;;
   *)

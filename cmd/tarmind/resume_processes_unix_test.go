@@ -202,6 +202,7 @@ func TestRunThatServeClosedAfterALogFailureIsResumableWhileServeLives(t *testing
 // What still reads as a live runner: a record that could not be closed, here
 // because another holder kept the run lock all the time Close tried for it.
 func TestRecordThatCouldNotBeClosedReadsAsALiveRunner(t *testing.T) {
+	t.Parallel()
 	s := store.Store{Dir: t.TempDir()}
 	writer := recordingWriter(s, []byte("schema_version: 0\n"), nil)
 	t.Cleanup(func() { _ = writer.Close() })
