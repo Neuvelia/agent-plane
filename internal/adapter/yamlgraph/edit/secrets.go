@@ -23,12 +23,12 @@ func (s *session) guardSecrets(op Op) *Error {
 		return refuseSecretPath(op, true)
 	case OpSetLoop:
 		if op.Gate != nil && gateConfigNamesSecretEnv(op.Gate) {
-			return secretsReadOnly(op.Node, "nodes."+op.Node+".loop.gate.config."+secretEnvKey)
+			return secretsReadOnly(op.Node, configRoot(true), []string{secretEnvKey})
 		}
 	case OpRemoveNode:
 		if n, ok := s.want.Nodes[op.ID]; ok {
 			if _, bound := n.Config[secretEnvKey]; bound {
-				return secretsReadOnly(op.ID, "nodes."+op.ID+".config."+secretEnvKey)
+				return secretsReadOnly(op.ID, configRoot(false), []string{secretEnvKey})
 			}
 		}
 	}
@@ -39,7 +39,7 @@ func refuseSecretPath(op Op, loop bool) *Error {
 	if len(op.Path) == 0 || op.Path[0] != secretEnvKey {
 		return nil
 	}
-	return secretsReadOnly(op.Node, strings.Join(append([]string{"nodes", op.Node, configRoot(loop)}, op.Path...), "."))
+	return secretsReadOnly(op.Node, configRoot(loop), op.Path)
 }
 
 func gateConfigNamesSecretEnv(gate *LoopGate) bool {
@@ -55,8 +55,10 @@ func gateConfigNamesSecretEnv(gate *LoopGate) bool {
 	return named
 }
 
-func secretsReadOnly(node, path string) *Error {
-	message := fmt.Sprintf("secret declarations and bindings are read-only in the editor; %s cannot be changed here", path)
+func secretsReadOnly(node, root string, keys []string) *Error {
+	path := strings.Join(append([]string{"nodes", node, root}, keys...), ".")
+	shown := "nodes." + nameText(node) + "." + root + "." + pathText(keys)
+	message := fmt.Sprintf("secret declarations and bindings are read-only in the editor; %s cannot be changed here", shown)
 	e := nodeError(CodeSecretsReadOnly, node, message, "edit secrets and secret_env in the YAML text")
 	e.Path = path
 	return e

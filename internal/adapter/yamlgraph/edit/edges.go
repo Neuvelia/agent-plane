@@ -1,7 +1,6 @@
 package edit
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -108,10 +107,10 @@ func connectionVerdict(base errorBaseline, after *graph.Definition) *QueryResult
 
 func (s *session) canConnect(from, to, pointer string) *QueryResult {
 	if !parseRef(from, "outputs") && !parseGraphInputRef(from) {
-		return &QueryResult{Code: CodeInvalidOp, Message: fmt.Sprintf("%q is not a node output reference (NODE.outputs.PORT) or a graph input reference (inputs.NAME)", from)}
+		return &QueryResult{Code: CodeInvalidOp, Message: quotedRef(from) + " is not a node output reference (NODE.outputs.PORT) or a graph input reference (inputs.NAME)"}
 	}
 	if !parseRef(to, "inputs") {
-		return &QueryResult{Code: CodeInvalidOp, Message: fmt.Sprintf("%q is not a node input reference (NODE.inputs.PORT)", to)}
+		return &QueryResult{Code: CodeInvalidOp, Message: quotedRef(to) + " is not a node input reference (NODE.inputs.PORT)"}
 	}
 	return connectionVerdict(connectionBaseline(s.want), s.connectionAfter(from, to, pointer))
 }
@@ -121,7 +120,7 @@ func (s *session) addEdge(op Op) *Error {
 	if parseRef(op.From, "outputs") {
 		q = s.canConnect(op.From, op.To, op.selectText())
 	} else {
-		q = &QueryResult{Code: CodeInvalidOp, Message: fmt.Sprintf("%q is not a node output reference (NODE.outputs.PORT)", op.From)}
+		q = &QueryResult{Code: CodeInvalidOp, Message: quotedRef(op.From) + " is not a node output reference (NODE.outputs.PORT)"}
 	}
 	if !q.OK {
 		return &Error{Code: CodeCannotConnect, Message: q.Message, OpIndex: -1, Edge: edgeLabel(op.From, op.To), Suggestion: "the validator refused this edge (" + q.Code + "); check the port types and that the input has no other provider"}
@@ -154,7 +153,7 @@ func (s *session) removeEdge(op Op) *Error {
 		return !match
 	})
 	if !removed {
-		return &Error{Code: CodeEdgeNotFound, Message: fmt.Sprintf("there is no edge %s", edgeLabel(op.From, op.To)), OpIndex: -1, Edge: edgeLabel(op.From, op.To)}
+		return &Error{Code: CodeEdgeNotFound, Message: "there is no edge " + connectionText(op.From, op.To), OpIndex: -1, Edge: edgeLabel(op.From, op.To)}
 	}
 	s.dropSeqItems("edges", func(item *yaml.Node) bool {
 		from, _ := get(item, "from")

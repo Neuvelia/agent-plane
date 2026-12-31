@@ -1,7 +1,6 @@
 package edit
 
 import (
-	"fmt"
 	"strconv"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -73,7 +72,7 @@ func (s *session) setEdgeSelect(op Op) *Error {
 		if graphInput {
 			code = CodeBindingNotFound
 		}
-		return &Error{Code: code, Message: fmt.Sprintf("there is no binding %s", edgeLabel(op.From, op.To)), OpIndex: -1, Edge: edgeLabel(op.From, op.To)}
+		return &Error{Code: code, Message: "there is no binding " + connectionText(op.From, op.To), OpIndex: -1, Edge: edgeLabel(op.From, op.To)}
 	}
 	if verdict := connectionVerdict(connectionBaseline(s.want), after); !verdict.OK {
 		return &Error{Code: CodeCannotConnect, Message: verdict.Message, OpIndex: -1, Edge: edgeLabel(op.From, op.To), Suggestion: "the validator refused this select (" + verdict.Code + "); use an RFC 6901 pointer on a json source and a target of the selected type"}

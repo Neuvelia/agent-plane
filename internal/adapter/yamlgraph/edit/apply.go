@@ -225,5 +225,5 @@ func (s *session) apply(op Op) (*QueryResult, *Error) {
 	case OpSetLoopBindings:
 		return nil, s.setLoopBindings(op)
 	}
-	return nil, &Error{Code: CodeUnknownOp, Message: fmt.Sprintf("unknown operation %q", op.Op), OpIndex: -1}
+	return nil, &Error{Code: CodeUnknownOp, Message: "unknown operation " + quotedName(op.Op), OpIndex: -1}
 }

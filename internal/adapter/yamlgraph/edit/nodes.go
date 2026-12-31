@@ -64,13 +64,13 @@ func checkNodeIDLength(id string) *Error {
 func (s *session) addNode(op Op) *Error {
 	id := op.ID
 	if !graph.ValidIdentifier(id) {
-		return nodeError(CodeNodeID, id, fmt.Sprintf("%q is not a valid node id", graph.ShownName(id)), "start with a lowercase letter, then lowercase letters, digits, - or _")
+		return nodeError(CodeNodeID, id, quotedName(id)+" is not a valid node id", "start with a lowercase letter, then lowercase letters, digits, - or _")
 	}
 	if err := checkNodeIDLength(id); err != nil {
 		return err
 	}
 	if !nodeTypes[op.Type] {
-		return nodeError(CodeNodeType, id, fmt.Sprintf("cannot create a node of type %q", op.Type), "use shell, agent, gate or human")
+		return nodeError(CodeNodeType, id, "cannot create a node of type "+quotedName(op.Type), "use shell, agent, gate or human")
 	}
 	if _, exists := s.want.Nodes[id]; exists {
 		return nodeError(CodeNodeExists, id, fmt.Sprintf("node %q already exists", graph.ShownName(id)), "choose another id")
@@ -109,7 +109,7 @@ func (s *session) addNode(op Op) *Error {
 func (s *session) removeNode(op Op) *Error {
 	id := op.ID
 	if _, ok := s.want.Nodes[id]; !ok {
-		return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %q does not exist", graph.ShownName(id)), "")
+		return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %s does not exist", quotedName(id)), "")
 	}
 	// typed prediction
 	delete(s.want.Nodes, id)
@@ -170,10 +170,10 @@ func (s *session) renameNode(op Op) *Error {
 	id, to := op.ID, op.NewID
 	node, ok := s.want.Nodes[id]
 	if !ok {
-		return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %q does not exist", graph.ShownName(id)), "")
+		return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %s does not exist", quotedName(id)), "")
 	}
 	if !graph.ValidIdentifier(to) {
-		return nodeError(CodeNodeID, to, fmt.Sprintf("%q is not a valid node id", graph.ShownName(to)), "start with a lowercase letter, then lowercase letters, digits, - or _")
+		return nodeError(CodeNodeID, to, quotedName(to)+" is not a valid node id", "start with a lowercase letter, then lowercase letters, digits, - or _")
 	}
 	if err := checkNodeIDLength(to); err != nil {
 		return err

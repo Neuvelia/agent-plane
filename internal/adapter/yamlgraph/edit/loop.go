@@ -28,7 +28,7 @@ func (s *session) setLoop(op Op) *Error {
 		return err
 	}
 	if !graph.LoopProducer(n.Type) {
-		return loopError(op.Node, fmt.Sprintf("a %s node cannot have a loop", n.Type), "only Shell and Agent nodes loop")
+		return loopError(op.Node, fmt.Sprintf("a %s node cannot have a loop", nameText(n.Type)), "only Shell and Agent nodes loop")
 	}
 	if n.Loop != nil && n.Loop.Tiers != nil {
 		return loopError(op.Node, "replacing this loop would drop its tiers", "change the loop with the targeted loop operations, or edit tiers in the YAML text")
@@ -47,7 +47,7 @@ func (s *session) setLoop(op Op) *Error {
 	inputs := map[string]graph.PortDefinition{}
 	for name, p := range op.Gate.Inputs {
 		if !graph.ValidIdentifier(name) || !valueTypes[graph.ValueType(p.Type)] {
-			return loopError(op.Node, fmt.Sprintf("gate input %q must have a valid name and type", name), "")
+			return loopError(op.Node, fmt.Sprintf("gate input %s must have a valid name and type", quotedName(name)), "")
 		}
 		inputs[name] = graph.PortDefinition{Type: graph.ValueType(p.Type), Required: p.Required}
 	}
@@ -101,18 +101,18 @@ func checkLoopBindings(id string, n graph.NodeDefinition, gate map[string]graph.
 			source, ok = n.Inputs[strings.TrimPrefix(b.From, "node.inputs.")]
 		}
 		if !ok {
-			return loopError(id, fmt.Sprintf("%q is not a declared candidate output or node input", b.From), "bind from candidate.outputs.PORT or node.inputs.PORT")
+			return loopError(id, quotedRef(b.From)+" is not a declared candidate output or node input", "bind from candidate.outputs.PORT or node.inputs.PORT")
 		}
 		name := strings.TrimPrefix(b.To, "gate.inputs.")
 		target, declared := gate[name]
 		if !strings.HasPrefix(b.To, "gate.inputs.") || !declared {
-			return loopError(id, fmt.Sprintf("%q is not a declared gate input", b.To), "bind to gate.inputs.PORT")
+			return loopError(id, quotedRef(b.To)+" is not a declared gate input", "bind to gate.inputs.PORT")
 		}
 		if target.Type != source.Type {
-			return loopError(id, fmt.Sprintf("%s is %s but %s is %s", b.From, source.Type, b.To, target.Type), "bind ports of the same type")
+			return loopError(id, fmt.Sprintf("%s is %s but %s is %s", refText(b.From), nameText(string(source.Type)), refText(b.To), nameText(string(target.Type))), "bind ports of the same type")
 		}
 		if targets[name] {
-			return loopError(id, fmt.Sprintf("gate input %q is bound twice", name), "bind each gate input once")
+			return loopError(id, fmt.Sprintf("gate input %s is bound twice", quotedName(name)), "bind each gate input once")
 		}
 		targets[name] = true
 	}
@@ -170,7 +170,7 @@ func (s *session) existingLoop(id string) (graph.NodeDefinition, *yaml.Node, *Er
 		return n, nil, err
 	}
 	if n.Loop == nil {
-		return n, nil, loopError(id, fmt.Sprintf("node %q has no loop", id), "add the loop with set_loop first")
+		return n, nil, loopError(id, fmt.Sprintf("node %s has no loop", quotedName(id)), "add the loop with set_loop first")
 	}
 	l := *n.Loop
 	n.Loop = &l
@@ -230,7 +230,7 @@ func (s *session) setLoopGateInput(op Op) *Error {
 		return err
 	}
 	if !graph.ValidIdentifier(op.Port) || !valueTypes[graph.ValueType(op.Type)] {
-		return loopError(op.Node, fmt.Sprintf("gate input %q must have a valid name and type", op.Port), "")
+		return loopError(op.Node, fmt.Sprintf("gate input %s must have a valid name and type", quotedName(op.Port)), "")
 	}
 	port := graph.PortDefinition{Type: graph.ValueType(op.Type), Required: op.Required != nil && *op.Required}
 	// typed prediction
@@ -274,7 +274,7 @@ func (s *session) removeLoopGateInput(op Op) *Error {
 		return err
 	}
 	if _, ok := n.Loop.Gate.Inputs[op.Port]; !ok {
-		e := loopError(op.Node, fmt.Sprintf("gate input %q does not exist", op.Port), "")
+		e := loopError(op.Node, fmt.Sprintf("gate input %s does not exist", quotedName(op.Port)), "")
 		e.Code = CodePortNotFound
 		return e
 	}
@@ -378,10 +378,10 @@ func (s *session) setUnits(op Op) *Error {
 	seen := map[string]bool{}
 	for _, id := range op.Units {
 		if _, ok := s.want.Nodes[id]; !ok {
-			return &Error{Code: CodeUnitsInvalid, Message: fmt.Sprintf("node %q does not exist", id), OpIndex: -1, Node: id, Path: "units"}
+			return &Error{Code: CodeUnitsInvalid, Message: fmt.Sprintf("node %s does not exist", quotedName(id)), OpIndex: -1, Node: id, Path: "units"}
 		}
 		if seen[id] {
-			return &Error{Code: CodeUnitsInvalid, Message: fmt.Sprintf("node %q is listed twice", id), OpIndex: -1, Node: id, Path: "units"}
+			return &Error{Code: CodeUnitsInvalid, Message: fmt.Sprintf("node %s is listed twice", quotedName(id)), OpIndex: -1, Node: id, Path: "units"}
 		}
 		seen[id] = true
 	}
