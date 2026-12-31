@@ -34,7 +34,6 @@ describe('runKpis on recorded runs', () => {
       expect(k.nodeTimeMs).toBe(ref.nodeTime)
       expect(k.retries).toBe(ref.retries)
       expect(k.savedMs).toBe(ref.nodeTime === undefined ? undefined : Math.max(0, ref.nodeTime - ref.wall))
-      expect(k.tokens).toBeUndefined()
     })
   }
   it('counts the demo retry', () => {

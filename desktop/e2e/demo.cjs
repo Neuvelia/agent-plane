@@ -2648,7 +2648,8 @@ async function secondStart(previous) {
 
     // R2: run summary, timeline and event log come from the event stream.
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Wall clock/)
-    assert.match(await page.textContent('[data-testid="run-summary"]'), /Tokens/)
+    // roadmap: F3.10a-AC3 (the run summary labels both token figures)
+    assert.match(await page.textContent('[data-testid="run-summary"]'), /Input tokens[\s\S]*Output tokens/)
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Retries\s*1/)
     assert.equal(await page.locator('[data-testid="run-timeline"] .tl-row').count(), 3)
     assert.match(await page.textContent('[data-testid="event-log"]'), /approval_requested/)

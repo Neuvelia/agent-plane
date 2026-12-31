@@ -2066,9 +2066,20 @@ features:
         note: "Claude Code is #738, Codex #756, the other adapters #757."
       - id: F3.10a-AC3
         text: "runs show and the run inspector show input and output tokens per attempt, node and run; unknown is shown as unknown and a total that leaves out an unknown attempt is marked incomplete."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/app/usage/usage_test.go::TestTotalsMarkWhatTheyLeaveOut"
+          - "internal/app/usage/usage_test.go::TestCostsAreAddedOnlyWhenTheRecordProvesOneProviderAndCurrency"
+          - "internal/app/usage/usage_test.go::TestWhatCountsAsACall"
+          - "internal/app/usage/usage_test.go::TestWithoutTheGraphEveryTotalIsIncomplete"
+          - "cmd/tarmind/runsusage_test.go::TestRunsShowGivesTheUsageOfEachAttemptNodeAndRun"
+          - "cmd/tarmind/runsusage_test.go::TestRunsShowMarksATotalThatLeavesOutAnUnknownAttempt"
+          - "cmd/tarmind/runsusage_test.go::TestRunsShowSaysUnknownWhenNothingWasReported"
+          - "cmd/tarmind/runsusage_test.go::TestRunsShowOfARunWithoutAnAgentSaysNothingAboutUsage"
+          - "desktop/test/usage.test.ts::F3.10a-AC3"
+          - "desktop/test/usage-view.test.tsx::F3.10a-AC3"
         issue: 758
+        note: "Shown in runs show and the run inspector (both: option A of #758 D1, assumed, not confirmed by the owner). No registered adapter reports usage yet (#738, #756, #757), so a real run shows unknown."
     out_of_scope:
       - "Do not promise an identical cost model across providers."
       - "Budgets and limits on usage (F5.11)."

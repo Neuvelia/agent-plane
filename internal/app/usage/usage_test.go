@@ -109,6 +109,7 @@ func TestWhatCountsAsACall(t *testing.T) {
 		started("work", "w"),  // a loop that stopped before an attempt
 		started("shell", "s"), // not an Agent node
 		event("shell", "s", "x", events.AttemptStartedPayload{Number: 1}),
+		event("shell", "s", "x", used(9, 9, "", "")),
 	}
 	report := Build(evs, agents)
 	if len(report.Nodes) != 1 || report.Nodes[0].NodeID != "once" {

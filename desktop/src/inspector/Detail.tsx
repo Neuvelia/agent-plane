@@ -19,6 +19,7 @@ import { Spinner } from './glyphs'
 import { CheckOutput, FullLog } from './FullLog'
 import { BaselineSection } from './BaselineSection'
 import { TierLine } from './TierLine'
+import { AttemptUsage, NodeUsageSection } from './UsageSection'
 
 /** Lines of evidence output quoted as feedback; the full output is in the check card. */
 const FEEDBACK_LINES = 12
@@ -147,6 +148,7 @@ function AttemptSummary({ run, node, attempt, kind, step }: { run: RunView; node
         {attempt.check && <CheckCard check={attempt.check} />}
       </Section>
       <Feedback attempt={attempt} step={step} run={run} />
+      {agent && <AttemptUsage usage={attempt.usage} />}
     </>
   )
 }
@@ -317,6 +319,7 @@ export function StepDetail({ run, step, graph, lost, onOpenNode, onOpenSettings 
                 <ChangedCard run={run} node={node} kind={step.type} />
               </Section>
             )}
+            <NodeUsageSection node={node} graph={graph} />
             <Section title={t('ri.output')}>{started && run.runId ? <ValuesView runId={run.runId} nodeId={step.id} /> : <div className="ri-card"><div className="ri-row mu">{t('ri.values.noneYet')}</div></div>}</Section>
           </>
         )}
