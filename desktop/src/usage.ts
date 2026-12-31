@@ -54,13 +54,14 @@ export type RunUsage = { kind: 'unknown' } | { kind: 'notApplicable' } | { kind:
 
 const MAX_TOKENS = 2 ** 40
 const MAX_COST_BYTES = 32
+const MAX_COST = 1e9
 
 const tokens = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_TOKENS ? v : undefined)
 
 /** Reads a usage_recorded payload; a member outside the event's bounds is unknown. */
 export function readUsage(p: Record<string, unknown>): CallUsage {
   const raw = p.provider_cost
-  const cost = typeof raw === 'string' && raw.length <= MAX_COST_BYTES && /^\d+(\.\d+)?$/.test(raw) ? raw : undefined
+  const cost = typeof raw === 'string' && raw.length <= MAX_COST_BYTES && /^\d+(\.\d+)?$/.test(raw) && Number(raw) <= MAX_COST ? raw : undefined
   const currency = cost !== undefined && typeof p.currency === 'string' && /^[A-Za-z]{3,8}$/.test(p.currency) ? p.currency : undefined
   return { inputTokens: tokens(p.input_tokens), outputTokens: tokens(p.output_tokens), cost, currency }
 }

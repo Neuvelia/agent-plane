@@ -48,6 +48,7 @@ describe('usage totals [F3.10a-AC3]', () => {
     expect(readUsage({ input_tokens: -1, output_tokens: 1.5, provider_cost: '1e3', currency: 'USD' })).toEqual({})
     expect(readUsage({ input_tokens: '5', provider_cost: 3 })).toEqual({})
     expect(readUsage({ provider_cost: '1', currency: 'not a code' })).toEqual({ cost: '1' })
+    expect(readUsage({ provider_cost: '1000000001', currency: 'USD' })).toEqual({})
   })
 
   it('counts each node run of a node without a loop, the earlier one marked', () => {
@@ -55,6 +56,17 @@ describe('usage totals [F3.10a-AC3]', () => {
     const usage = nodeUsage(view.nodes.once!, graph)!
     expect(usage.calls.map((c) => c.earlier)).toEqual([true, false])
     expect(usage.input).toEqual({ total: 4, incomplete: false })
+  })
+
+  it('marks the attempts of an earlier node run of a loop', () => {
+    const calls = work([{ usage: used(1, 1), nodeRun: 'r1' }, { usage: used(1, 1), nodeRun: 'r2' }]).calls
+    expect(calls.map((c) => c.earlier)).toEqual([true, false])
+  })
+
+  it('marks the node totals incomplete when the graph snapshot could not be read', () => {
+    const usage = nodeUsage(run([{ usage: used(4, 2, '1', 'USD') }]).nodes.work!, { nodes: [], edges: [] })!
+    expect([usage.input, usage.output]).toEqual([{ total: 4, incomplete: true }, { total: 2, incomplete: true }])
+    expect(usage.cost).toEqual({ total: '1', currency: 'USD', notAdded: false, incomplete: true })
   })
 
   it('totals the run over Agent nodes only and has no run cost', () => {

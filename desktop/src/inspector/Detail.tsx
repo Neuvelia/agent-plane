@@ -148,7 +148,8 @@ function AttemptSummary({ run, node, attempt, kind, step }: { run: RunView; node
         {attempt.check && <CheckCard check={attempt.check} />}
       </Section>
       <Feedback attempt={attempt} step={step} run={run} />
-      {agent && <AttemptUsage usage={attempt.usage} />}
+      {/* Only Agent calls record usage, so it shows also when the graph gives no type. */}
+      {(agent || attempt.usage) && <AttemptUsage usage={attempt.usage} />}
     </>
   )
 }
@@ -216,6 +217,7 @@ export function LiveAttempt({ run, step, attempt, kind }: { run: RunView; step: 
           <Skeleton />
         </Section>
       </div>
+      {attempt.usage && <AttemptUsage usage={attempt.usage} />}
       <Section n={3} muted title={checkId ? t('ri.live.thenCheck', { check: checkId }) : t('ri.live.thenGate')}>
         <p className="ri-p small">{t('ri.live.resultsAppear')}</p>
       </Section>

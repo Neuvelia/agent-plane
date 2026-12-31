@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { LiveAttempt } from '../src/inspector/Detail'
+import { steps } from '../src/inspector/model'
 import { AttemptUsage, NodeUsageSection } from '../src/inspector/UsageSection'
 import { RunTokens } from '../src/usageView'
 import { attemptMarkup, stepMarkup } from './inspectorHarness'
@@ -41,6 +43,19 @@ describe('usage in the run inspector [F3.10a-AC3]', () => {
     expect(shown).toContain('one node run, one adapter and one currency')
   })
 
+  it('names a call made before a resume', () => {
+    const view = run([{ usage: used, nodeRun: 'r1' }, { usage: used, nodeRun: 'r2' }])
+    const shown = text(renderToStaticMarkup(<NodeUsageSection node={view.nodes.work!} graph={graph} />))
+    expect(shown).toContain('|Attempt 1 (before a resume)|')
+    expect(shown).toContain('|Attempt 2|input 1,200')
+  })
+
+  it('marks costs that are not added and leave out a call as incomplete', () => {
+    const view = run([{ usage: used }, { usage: { ...used, currency: 'EUR' } }, {}])
+    const shown = text(renderToStaticMarkup(<NodeUsageSection node={view.nodes.work!} graph={graph} />))
+    expect(shown).toContain('|Cost|not added|incomplete|')
+  })
+
   it('gives the run two token figures, incomplete or unknown', () => {
     const partial = text(renderToStaticMarkup(<RunTokens run={run([{ usage: used }, {}])} graph={graph} />))
     expect(partial).toMatch(/Input tokens\|1,200\|.*incomplete\|.*Output tokens\|0\|/)
@@ -55,6 +70,14 @@ describe('the inspector detail [F3.10a-AC3]', () => {
     const view = run([{ usage: used }, {}])
     expect(text(attemptMarkup(view, graph, 'work', 1))).toContain('|Cost|0.0125 USD|')
     expect(text(stepMarkup(view, graph, 'work'))).toContain('|Input tokens|1,200|incomplete|')
+  })
+
+  it('shows the recorded usage of an attempt while it runs and when the graph gives no type', () => {
+    const view = run([{ usage: used }])
+    const attempt = view.nodes.work!.attempts[0]!
+    const step = steps(view, graph).find((s) => s.id === 'work')!
+    expect(renderToStaticMarkup(<LiveAttempt run={view} step={step} attempt={attempt} kind="agent" />)).toContain('ri-usage')
+    expect(attemptMarkup(view, { nodes: [], edges: [] }, 'work', 1)).toContain('ri-usage')
   })
 
   it('shows no usage for a step that is not an Agent', () => {
