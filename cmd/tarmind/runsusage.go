@@ -11,6 +11,13 @@ import (
 	"github.com/Neuvelia/tarmind/internal/store"
 )
 
+// The node type that makes Agent calls, and the word for a value that nobody
+// reported.
+const (
+	agentNodeType = "agent"
+	unknownUsage  = "unknown"
+)
+
 // cliUsage is the `usage` object of `runs show --json` (F3.10a). An absent
 // number is unknown, never 0. A run has no cost: costs of different nodes are
 // not added.
@@ -61,7 +68,7 @@ func storedUsage(record store.Record) *usage.Report {
 	}
 	agents := map[string]usage.Node{}
 	for id, node := range def.Nodes {
-		if node.Type == "agent" {
+		if node.Type == agentNodeType {
 			agents[id] = usage.Node{Loop: node.Loop != nil}
 		}
 	}
@@ -123,7 +130,7 @@ func callLine(c usage.Call) string {
 	if c.Earlier {
 		label += " (before a resume)"
 	}
-	cost := "unknown"
+	cost := unknownUsage
 	if c.Usage.ProviderCost != "" {
 		cost = amountText(c.Usage.ProviderCost, c.Usage.Currency)
 	}
@@ -132,14 +139,14 @@ func callLine(c usage.Call) string {
 
 func countText(n *int64) string {
 	if n == nil {
-		return "unknown"
+		return unknownUsage
 	}
 	return fmt.Sprint(*n)
 }
 
 func totalText(t usage.Tokens) string {
 	if !t.Known {
-		return "unknown"
+		return unknownUsage
 	}
 	return fmt.Sprint(t.Total) + incompleteText(t.Incomplete)
 }
@@ -149,7 +156,7 @@ func costText(c usage.Cost) string {
 	case c.NotAdded:
 		return "not added (see each call)" + incompleteText(c.Incomplete)
 	case c.Total == "":
-		return "unknown"
+		return unknownUsage
 	}
 	return amountText(c.Total, c.Currency) + incompleteText(c.Incomplete)
 }
