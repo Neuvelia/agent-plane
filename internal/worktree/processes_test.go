@@ -6,20 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/Neuvelia/tarmind/internal/proctree"
 )
 
-// gitStarts counts the Git commands that change something, which during a
-// removal are the Git removals.
-type gitStarts struct{ count int }
-
-func (g *gitStarts) Starting() proctree.RecordEntry { g.count++; return nil }
-
-func countedWorktree(t *testing.T, f fixture) (*Handle, *gitStarts) {
+func countedWorktree(t *testing.T, f fixture) (*Handle, *gitCalls) {
 	t.Helper()
 	h := f.create(t, nodeA)
-	git := &gitStarts{}
+	git := &gitCalls{}
 	h.src.Recorder = git
 	return h, git
 }
@@ -37,8 +29,8 @@ func TestAWorktreeWhoseProcessesCannotBeEndedIsKept(t *testing.T) {
 	f.mgr.EndProcessesWith(processes(func(string) error { return stuck }))
 	err := f.mgr.Remove(context.Background(), h)
 	wantCode(t, err, CodeRemove)
-	if !errors.Is(err, stuck) || git.count != 0 {
-		t.Fatalf("%d Git removals: %v", git.count, err)
+	if !errors.Is(err, stuck) || git.started != 0 {
+		t.Fatalf("%d Git removals: %v", git.started, err)
 	}
 	if _, err := os.Stat(filepath.Join(h.Path(), "a.txt")); err != nil {
 		t.Fatal(err)
@@ -54,7 +46,7 @@ func TestProcessesEndBeforeTheWorktreeIsRemoved(t *testing.T) {
 	h, git := countedWorktree(t, f)
 	var ended []string
 	f.mgr.EndProcessesWith(processes(func(directory string) error {
-		if git.count != 0 {
+		if git.started != 0 {
 			t.Error("Git ran before the processes ended")
 		}
 		ended = append(ended, directory)
@@ -65,7 +57,31 @@ func TestProcessesEndBeforeTheWorktreeIsRemoved(t *testing.T) {
 	}
 	// A handle that is no longer live ends nothing.
 	wantCode(t, f.mgr.Remove(context.Background(), h), CodeInvalidInput)
-	if len(ended) != 1 || ended[0] != h.Path() || git.count != 1 {
-		t.Fatalf("ended %v, %d Git removals", ended, git.count)
+	if len(ended) != 1 || ended[0] != h.Path() || git.started != 1 {
+		t.Fatalf("ended %v, %d Git removals", ended, git.started)
+	}
+}
+
+// The jobs are asked again before a retry of a failed removal, so what Git left
+// stays while one cannot be emptied.
+//
+// roadmap: F3.1-AC9
+func TestARetryDeletesNothingWhileAJobCannotBeEnded(t *testing.T) {
+	f := newRemovalFixture(t)
+	restore := f.failGit(t)
+	f.onWait = restore
+	asked := 0
+	f.mgr.EndProcessesWith(processes(func(string) error {
+		if asked++; asked == 1 {
+			return nil // before Git
+		}
+		return errors.New("a process tree is not empty")
+	}))
+	wantCode(t, f.mgr.Remove(context.Background(), f.h), CodeRemove)
+	if _, err := os.Stat(filepath.Join(f.h.Path(), "dir", "new.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if asked != 2 || f.waits != 1 || f.calls.started != 1 {
+		t.Fatalf("asked %d, waits %d, git calls %d", asked, f.waits, f.calls.started)
 	}
 }

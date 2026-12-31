@@ -3,6 +3,7 @@ package worktree
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -15,8 +16,8 @@ import (
 // string can never select what is deleted, and it refuses a path that now leads
 // somewhere else, such as the source checkout, a worktree whose .git file or
 // metadata directory is not as it was at creation, and one with a mount in it.
-// On failure the directory is left in place and stays tracked, so the caller
-// can report its path and retry. A time limit of ctx bounds this removal alone:
+// On failure the handle stays tracked, so the caller can report its path and
+// retry. On Windows a failed Git removal is retried (finishRemoval). A time limit of ctx bounds this removal alone:
 // the wait for the removals and creations before it does not count.
 //
 // Mounts are checked twice. The first check comes before anything touches the
@@ -56,10 +57,18 @@ func (m *Manager) deleteUnmounted(ctx context.Context, h *Handle) error {
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}
-	if err := h.delete(ctx); err != nil {
+	var created fs.FileInfo
+	if m.backoff != nil {
+		created = identify(h.path)
+	}
+	err := h.delete(ctx)
+	switch {
+	case err == nil:
+		return nil
+	case m.backoff == nil || h.empty:
 		return m.removeFailure(h, err)
 	}
-	return nil
+	return m.finishRemoval(ctx, h, created, err)
 }
 
 // limitRestarter remembers the time limit that ctx has now and returns a
@@ -94,12 +103,17 @@ func (h *Handle) delete(ctx context.Context) error {
 		}
 		h.restorePointer = false
 	}
+	_, err := gitstate.Run(h.src.context(ctx), h.src.Root, h.src.mutating(), h.removeArgs()...)
+	return err
+}
+
+// removeArgs is the Git command that removes this worktree and no other.
+func (h *Handle) removeArgs() []string {
 	args := []string{"worktree", "remove", "--force"}
 	if h.initializing {
 		args = append(args, "--force") // Git's own lock of an interrupted add
 	}
-	_, err := gitstate.Run(h.src.context(ctx), h.src.Root, h.src.mutating(), append(args, h.path)...)
-	return err
+	return append(args, h.path)
 }
 
 // writeNew writes a file that must not exist, so it follows no link.

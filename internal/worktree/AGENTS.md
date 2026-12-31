@@ -16,6 +16,7 @@ sandbox.
 | Root directory, `Create`, `Snapshot`, handle ownership | `worktree.go` |
 | Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | `Remove` and the report of its failure | `remove.go` |
+| Windows retries after a failed Git removal: confined delete, targeted deregistration (ADR-0082 section 4) | `confined.go` |
 | The temporary worktree of a golden patch: its preflight and `ApplyPatch` (F1.4c) | `golden.go` |
 | The `.git` file and metadata links `Remove` compares with what was stored | `links.go` |
 | Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
@@ -83,6 +84,11 @@ sandbox.
 - `Remove` hands a worktree to Git only while its `.git` file and the `gitdir`
   and `commondir` of its metadata directory are as stored at creation or
   adoption, and that directory is a plain one at its place (`links.go`).
+- After a failed Git removal, Windows alone deletes the directory itself
+  (`confined.go`): only through `os.Root` on the worktree root, only the created
+  path, after repeating the lock, identity and link checks on every retry. Never
+  follow a link, never `git worktree prune`; the only other Git command is a
+  `worktree remove` of that path while Git still lists it.
 - `Remove` refuses a worktree with a mount in it, over its root or in its
   `.git/worktrees/<id>` (as recorded by `Create`), and one whose mounts cannot be
   listed: Git deletes both directories through a mount. Keep `refuseMounts`

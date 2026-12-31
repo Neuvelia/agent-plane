@@ -20,7 +20,7 @@ func (m *Manager) endProcesses(ctx context.Context, h *Handle) error {
 		return nil
 	}
 	if err := m.processes.End(ctx, h.path); err != nil {
-		return fail(CodeRemove, "a process that was started in the worktree could not be stopped, so nothing was deleted; end it before you delete the worktree", err)
+		return fail(CodeRemove, "a process that was started in the worktree could not be stopped, so nothing more was deleted; end it before you delete the worktree", err)
 	}
 	return nil
 }
