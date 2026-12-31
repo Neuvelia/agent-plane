@@ -119,7 +119,7 @@ text unchanged; `--json` is never changed.
 versioned envelope has `cli_schema_version: 1`, `command`, `status`,
 `diagnostics`, `failure`, and `error`. A started run also has `graph_id`,
 `graph_version`, `run_id`, `nodes`, `outputs`, and `events`. Graph output values
-carry `name`, `type`, and a JSON value of that type. Events use event schema 28 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
+carry `name`, `type`, and a JSON value of that type. Events use event schema 29 (older schema records remain readable), including base64-encoded log bytes and authoritative per-run sequence
 numbers. An `attempt_finished` event carries `duration_ms`, the attempt's own time without the wait for its batch
 (ADR-0093). A preflight failure has no run ID or events. A started run includes
 `nodes` and `outputs` arrays even when empty. The CLI does not automatically
@@ -416,7 +416,7 @@ outputs only, with usage and raw provider metadata absent. See
 
 Event schema 3 added `text_delta`, `tool_call_started/finished`,
 `command_started/finished`, `file_changed`, `status` and `progress_omitted`; events are now written at
-schema 28. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
+schema 29. Runtime-owned run/node IDs correlate progress, and progress of a loop attempt also carries its
 `attempt_id`. The
 optional normalized adapter interface preserves legacy adapters and callbacks.
 Codex projects supported JSONL public item fields: completed assistant text,

@@ -3,7 +3,7 @@
 This is the schema of the run export (F3.7, [ADR-0075](../adr/0075-run-export-format.md), accepted). One run is
 exported as a JSON document or a CSV table. Both are derived from the run's retained events and the node types
 of its graph snapshot. They contain metadata only: no log text, no recorded values (except the validated usage
-members below), no diffs, no approval prompts or comments, no artifact content.
+members below, if the run recorded them), no diffs, no approval prompts or comments, no artifact content.
 
 The writers are `runexport.WriteJSON` and `runexport.WriteCSV` in `internal/adapter/runexport`; the
 `runs export` command below exposes them.
@@ -115,8 +115,12 @@ duration than its own attempt.
 
 `usage`: `input_tokens`, `output_tokens` (non-negative integers), `provider_cost` (non-negative plain decimal
 string), `currency` (3 to 8 ASCII letters), `model_name` (at most 128 bytes). Each member is validated on its
-own; a failing member is omitted and the others are kept. Usage is available only when the run recorded values,
-the Agent node declares a `usage` output and the adapter reports usage (no production adapter does today).
+own; a failing member is omitted and the others are kept.
+
+Usage comes from the attempt's `usage_recorded` event (event schema 29, ADR-0105), which every Agent attempt
+whose adapter reports usage has, whatever its outcome; no production adapter reports it yet. A recorded `usage`
+output (`--record-values` and a declared output) then adds only `model_name`, so nothing is counted twice. An
+attempt without the event, as in every older log, has the usage of that output, if the run recorded one.
 
 ## Resumed runs
 

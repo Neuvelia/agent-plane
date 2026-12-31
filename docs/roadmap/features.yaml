@@ -7,9 +7,6 @@ needs_decision:
   - id: F1.6b-Q3
     feature: F1.6b
     text: "Before the model adapter is wired: what happens to a file the model cannot fix (CRLF, not UTF-8, too large, an allowed path that is a link, or an existing empty file, which no reply can edit)? (a) preflight refuses such files before the first request [recommended]; (b) support CRLF by matching with LF and writing CRLF back; (c) a red result on each attempt, as the applier reports it now (docs/features/F1.6b-tiered-model-ladder.md, open question 2)."
-  - id: F3.7-Q1
-    feature: F3.10
-    text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
   - id: F3.3-Q13
     feature: F3.3
     text: "What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3)."
@@ -1606,14 +1603,14 @@ features:
           - "internal/adapter/runexport/write_test.go::TestCSVHeaderAndRowsReadWithEncodingCSV"
           - "internal/adapter/runexport/write_test.go::TestCSVGateRowShellOnlyAndMixedRows"
           - "internal/adapter/runexport/write_test.go::TestCSVFormulaGuardPrefixesTriggerCharacters"
-          - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
+          - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesUsageOfTheRejectedAndTheAcceptedAttempt"
           - "cmd/tarmind/export_secret_test.go::TestRunsExportHoldsNoFormOfAShellSecret"
           - "cmd/tarmind/export_resume_unix_test.go::TestRunsExportOfAKilledAndResumedLoop"
           - "internal/runtime/attempt_duration_test.go::TestAttemptDurationDoesNotCountTheWaitForTheBatch"
           - "internal/runtime/attempt_duration_test.go::TestAttemptDurationsAcrossAHangupAndAResume"
           - "internal/adapter/runexport/build_test.go::TestBuildAttemptDurationIsTheRecordedOne"
           - "internal/adapter/runexport/duration_test.go::TestExportDistinguishesUnknownAttemptTimeFromZero"
-        note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries the accepted attempt's usage in the usage_* cells and leaves the red attempt's cells empty; usage is 'if available' (it needs --record-values, a declared usage output and an adapter that reports usage, see F3.10-AC2). The export of a run with a Shell secret holds no form of it."
+        note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries each attempt's usage in the usage_* cells; usage is 'if available' (it needs an adapter that reports usage, see F3.10-AC2 and ADR-0105). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Exporting raw secrets is forbidden."
     decisions: ["ADR-0075"]
@@ -1987,7 +1984,7 @@ features:
         evidence:
           - "internal/agent/contract_test.go::TestMockAdapterContract"
           - "desktop/test/insight.test.ts::F3.10-AC1"
-        note: "Stays met although no registered adapter reports usage yet, so the UI shows it as unknown (2026-12-29, #495 D7 = A). Showing real usage belongs to F3.10-AC2 and F3.7-Q1."
+        note: "Stays met although no registered adapter reports usage yet, so the UI shows it as unknown (2026-12-29, #495 D7 = A). Showing real usage belongs to F3.10-AC2 and F3.10a-AC3."
       - id: F3.10-AC2
         text: "The export contains usage metadata."
         status: open
@@ -1995,15 +1992,13 @@ features:
           - "internal/adapter/runexport/build_test.go::TestBuildUsageSelectionExclusions"
           - "internal/adapter/runexport/usage_type_test.go::TestExportRequiresJSONUsagePort"
           - "internal/adapter/runexport/build_test.go::TestBuildUsageMembersAreValidatedIndependently"
-          - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesRecordedUsageOfTheAcceptedAttemptOnly"
-          - "cmd/tarmind/export_usage_test.go::TestRunsExportRejectedAttemptUsageNeverReachesTheExport"
-          - "cmd/tarmind/export_usage_test.go::TestRunsExportOfAFailedAgentNodeHasUnknownUsage"
-          - "cmd/tarmind/export_usage_test.go::TestRunsExportWithoutValueRecordingHasUnknownUsage"
+          - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesUsageOfTheRejectedAndTheAcceptedAttempt"
+          - "cmd/tarmind/export_usage_test.go::TestRunsExportOfAFailedAgentNodeCarriesWhatTheAdapterReported"
           - "internal/agent/model/export_test.go::TestModelUsageSurvivesStoredRunExport"
-        note: "Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. The private F1.6b model adapter reports usage in a stored run against a loopback test provider. No registered adapter reports usage. If any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first registered adapter that reports usage; docs/features/F3.7-export.md, ADR-0075."
+        note: "Since ADR-0105 (F3.10a) the export (JSON and the usage_* CSV columns) holds the usage of every Agent attempt whose adapter reports it, with no --record-values and no declared output; proven with test adapters and the private F1.6b model adapter. No registered adapter reports usage, so the export of a real run holds none. Stays open until the first registered adapter reports usage (#738, #756); docs/features/F3.10a-usage-tracking.md, ADR-0105."
     out_of_scope:
       - "Do not promise an identical cost model across providers."
-    decisions: ["ADR-0009"]
+    decisions: ["ADR-0009", "ADR-0105"]
     divergences: []
     tasks: [737, 738]
     note: "Token usage tracking is planned in F3.10a and the provider API balance in F3.10b."
@@ -2013,16 +2008,32 @@ features:
     parent: F3.10
     phase: 3
     priority: P1
-    status: not_started
+    status: partial
     owner_package: adapters
+    spec: docs/features/F3.10a-usage-tracking.md
     depends_on: ["F1.1", "F3.2"]
     acceptance:
       - id: F3.10a-AC1
         text: "Every finished Agent attempt, accepted or rejected, records the usage its adapter reports, without --record-values or a declared usage output; missing usage is unknown, never 0."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/runtime/usage_test.go::TestEveryLoopAttemptRecordsItsUsage"
+          - "internal/runtime/usage_test.go::TestAnUnfinishedCallRecordsWhatTheAdapterReported"
+          - "internal/runtime/usage_test.go::TestAnAgentNodeOutsideALoopRecordsUsage"
+          - "internal/runtime/usage_test.go::TestEveryTierAttemptRecordsItsUsage"
+          - "internal/runtime/usage_test.go::TestAnIsolatedUnitRecordsUsage"
+          - "internal/runtime/usage_test.go::TestUsageMembersThatAreNotBelievedAreUnknown"
+          - "internal/runtime/usage_test.go::TestAResumedRunKeepsTheUsageOfItsEarlierCalls"
+          - "internal/runtime/usage_test.go::TestAShellNodeRecordsNoUsage"
+          - "internal/domain/events/usage_test.go::TestUsageRecordedRefusesValuesOutsideItsBounds"
+          - "internal/adapter/runexport/usage_event_test.go::TestExportTakesUsageFromTheEventAndNeverCountsItTwice"
+          - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesUsageOfTheRejectedAndTheAcceptedAttempt"
+          - "cmd/tarmind/export_usage_test.go::TestRunsExportOfAFailedAgentNodeCarriesWhatTheAdapterReported"
+          - "cmd/tarmind/export_usage_test.go::TestRunsExportWithoutReportedUsageIsUnknownNeverZero"
+          - "internal/store/read_test.go::TestSchemaFixturesRoundTrip"
+          - "desktop/test/reducer.test.ts::F3.10a-AC1"
         issue: 755
-        note: "Needs the ADR for F3.7-Q1 (#737) first."
+        note: "The engine records what an adapter reports, proven with test adapters (event usage_recorded, schema 29, ADR-0105). No registered adapter reports usage yet (#738, #756, #757), so a real run records no usage event. An executor that returns nothing with its error, or is abandoned, leaves that attempt unknown."
       - id: F3.10a-AC2
         text: "Registered installed adapters report the token counts their CLI provides; an adapter whose CLI provides none stays unknown. At least the Claude Code and Codex adapters report them."
         status: open
@@ -2037,7 +2048,7 @@ features:
     out_of_scope:
       - "Do not promise an identical cost model across providers."
       - "Budgets and limits on usage (F5.11)."
-    decisions: []
+    decisions: ["ADR-0105"]
     divergences: []
     tasks: [737, 738, 755, 756, 757, 758]
   - id: F3.10b

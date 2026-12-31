@@ -331,3 +331,17 @@ describe('timestamps and identity kept for the run overview', () => {
     expect(replayed).toEqual(run)
   })
 })
+
+describe('usage_recorded (event schema 29, ADR-0105)', () => {
+  it('accepts the event without changing any node [F3.10a-AC1]', () => {
+    const at = firstIndex(approve, (e) => e.type === 'node_finished')
+    const finished = approve[at]!
+    const usage: ApEvent = { ...finished, event_schema_version: 29, type: 'usage_recorded', payload: { input_tokens: 0, output_tokens: 12 } }
+    const before = reduceAll(approve.slice(0, at))
+    const after = reduce(before, { ...usage, sequence: before.lastSequence + 1 })
+    expect(after.nodes).toEqual(before.nodes)
+    expect(after.status).toBe(before.status)
+    expect(after.tail[after.tail.length - 1]).toMatchObject({ type: 'usage_recorded', node: finished.node_id })
+    expect(after.tail[after.tail.length - 1]!.detail).toBeUndefined()
+  })
+})
