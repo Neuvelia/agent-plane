@@ -1,7 +1,10 @@
 package store
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -102,4 +105,34 @@ func TestReadArtifactNeverReturnsBytesChangedAfterTheCheck(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The file has the recorded size and hash, so only the cap refuses it.
+//
+// roadmap: F3.7b-AC3
+func TestReadArtifactRefusesAFileAboveTheSizeCap(t *testing.T) {
+	s, a, run := newArtifacts(t, 0, 0)
+	store1(t, a, "creates artifacts/")
+	const size = MaxArtifactBytes + 1
+	h := sha256.New()
+	if _, err := io.CopyN(h, zeros{}, size); err != nil {
+		t.Fatal(err)
+	}
+	hexSum := hex.EncodeToString(h.Sum(nil))
+	path := filepath.Join(artifactDir(s, run), hexSum)
+	if err := errors.Join(os.WriteFile(path, nil, fileMode), os.Truncate(path, size)); err != nil {
+		t.Fatal(err)
+	}
+	data, state, err := s.ReadArtifact(run, ArtifactID(hexSum), size)
+	if data != nil || state != ArtifactCorrupt || err != nil {
+		t.Fatalf("%d bytes, state=%q err=%v", len(data), state, err)
+	}
+}
+
+// zeros is an endless stream of zero bytes.
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
 }

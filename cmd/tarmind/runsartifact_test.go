@@ -366,3 +366,19 @@ func TestRunsShowPrintsTheArtifactID(t *testing.T) {
 		t.Fatalf("a record without a file: %q", got)
 	}
 }
+
+// roadmap: F3.7b-AC8
+func TestRunsArtifactDoesNotWarnAboutAnotherCutArtifact(t *testing.T) {
+	dir := t.TempDir()
+	whole := recordOf(binaryContent, events.ArtifactLog)
+	other := recordOf("another, cut", events.ArtifactLog)
+	other.Truncated, other.OmittedBytes = true, 7
+	if err := writeArtifactRun(t, dir, true, whole, other).Close(); err != nil {
+		t.Fatal(err)
+	}
+	putArtifact(t, dir, binaryContent)
+	code, _, stderr := runArtifactCLI(t, dir, whole.ArtifactID, outputPath(t))
+	if code != exitOK || stderr != artifactNotice+"\n" {
+		t.Fatalf("code=%d stderr=%q", code, stderr)
+	}
+}
