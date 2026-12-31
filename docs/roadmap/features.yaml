@@ -4778,6 +4778,7 @@ features:
         evidence:
           - "cmd/tarmind/check_host_linux_test.go::TestRequiredCheckOnThisLinuxHost"
           - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeStartsNoCommandAndWritesNothing"
+          - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeRefusesWhereNoCommandCanBeExecuted"
           - "internal/runtime/check_confinement_test.go::TestCheckThatCannotBeHeldStopsTheRunBeforeItStarts"
           - "internal/runtime/check_confinement_test.go::TestRunnerThatDoesNotConfineChecksStopsTheRun"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunWhoseCheckCannotBeConfinedDoesNotStart"

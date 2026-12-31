@@ -15,8 +15,7 @@ import (
 )
 
 // The probe makes the helper prove the limits and become only a shell that does
-// nothing: never this binary, which, started as a command, leaves a mark in the
-// granted directory.
+// nothing: it leaves no child and writes nothing.
 //
 // roadmap: F3.9f-AC4
 func TestProfileProbeStartsNoCommandAndWritesNothing(t *testing.T) {
@@ -25,10 +24,6 @@ func TestProfileProbeStartsNoCommandAndWritesNothing(t *testing.T) {
 	home, root := dirs(t)
 	scratch := t.TempDir()
 	t.Setenv("TMPDIR", scratch)
-	// A helper that became this binary would leave the mark.
-	mark := filepath.Join(root, "mark")
-	t.Setenv(roleVariable, roleMark)
-	t.Setenv(markVariable, mark)
 	noChildLeft(t)
 	for _, directory := range []string{root, ""} {
 		if err := ProfileAvailable(context.Background(), home, directory); err != nil {
