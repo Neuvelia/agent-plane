@@ -102,7 +102,7 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .global-bar .crumb.cur{font-size:var(--type-breadcrumb-size);font-weight:600}
 .global-bar .crumb{font-size:var(--type-body-size)}
 .g-left{display:flex;align-items:center;gap:var(--space-8);min-width:0}
-.g-left .side-toggle,.er-bar>.side-toggle,.ri-crumb>.side-toggle{margin-left:-8px}
+.col .side-toggle{margin-left:-8px}
 .g-right{display:flex;align-items:center;gap:var(--space-18)}
 .search-trigger{position:relative;display:flex;align-items:center;-webkit-app-region:no-drag}
 .search-trigger .ib-btn.ghost{padding-right:56px;background:var(--surface);border-color:var(--card-line)}
