@@ -2,6 +2,7 @@ package edit
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -225,8 +226,8 @@ func TestDecodeErrorsNeverQuoteTextOutsideTheGrammar(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Decode([]byte(c.body))
-			e, ok := err.(*Error)
-			if !ok {
+			var e *Error
+			if !errors.As(err, &e) {
 				t.Fatalf("error = %v, want *Error", err)
 			}
 			if e.Code != c.code || strings.Contains(e.Message, "4111111111111111") {

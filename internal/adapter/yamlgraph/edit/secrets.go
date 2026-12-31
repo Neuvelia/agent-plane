@@ -56,7 +56,7 @@ func gateConfigNamesSecretEnv(gate *LoopGate) bool {
 }
 
 func secretsReadOnly(node, root string, keys []string) *Error {
-	path := strings.Join(append([]string{"nodes", node, root}, keys...), ".")
+	path := "nodes." + node + "." + root + "." + strings.Join(keys, ".")
 	shown := "nodes." + nameText(node) + "." + root + "." + pathText(keys)
 	message := fmt.Sprintf("secret declarations and bindings are read-only in the editor; %s cannot be changed here", shown)
 	e := nodeError(CodeSecretsReadOnly, node, message, "edit secrets and secret_env in the YAML text")
