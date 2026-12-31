@@ -215,6 +215,7 @@ export function ProfileMenu({ onSettings, onShortcuts, onAbout, appVersion, init
       <button
         type="button"
         className="me"
+        data-tip={t('topbar.profile')}
         ref={buttonRef}
         aria-haspopup="menu"
         aria-expanded={open}

@@ -28,7 +28,7 @@ function Entry({ e }: { e: NavEntry }) {
   }
   return (
     <button type="button" className={e.active ? 'nav on' : 'nav'} aria-current={e.active ? 'page' : undefined} onClick={e.onSelect} data-testid={`nav-${e.id}`}>
-      <Icon name={e.icon} size={17} />
+      <Icon name={e.icon} size={21} />
       <span className="nav-label">{t(e.label)}</span>
       {e.badge ? (
         <span className="nav-count" data-testid="approvals-badge">
@@ -45,6 +45,7 @@ export interface SidebarProps {
   entries: NavEntry[]
   /** Recent runs, supplied by the app (the shell holds no data). */
   recent?: ReactNode
+  projects?: ReactNode
   deferred: NavEntry[]
   footer?: NavEntry[]
   /** The profile row at the foot (F2.5c profile menu); without it the static placeholder row is drawn. */
@@ -52,7 +53,7 @@ export interface SidebarProps {
 }
 
 /** Sidebar of the Tarmind Dashboard UX canvas (F2.5b): brand, New run, navigation, recent runs, later surfaces, footer with the profile. */
-export function Sidebar({ primary, entries, recent, deferred, footer = [], profile }: SidebarProps) {
+export function Sidebar({ primary, entries, projects, recent, deferred, footer = [], profile }: SidebarProps) {
   const { t } = useI18n()
   const me = useProfileDisplay()
   return (
@@ -62,8 +63,8 @@ export function Sidebar({ primary, entries, recent, deferred, footer = [], profi
       <div className="side-brand">{t('app.name')}</div>
       {primary && (
         <button type="button" className={primary.active ? 'side-new on' : 'side-new'} aria-current={primary.active ? 'page' : undefined} onClick={primary.onSelect} data-testid={`nav-${primary.id}`}>
-          <Icon name={primary.icon} size={14} />
-          {t(primary.label)}
+          <Icon name={primary.icon} size={21} />
+          <span className="nav-label">{t(primary.label)}</span>
         </button>
       )}
       <div className="side-group">
@@ -71,17 +72,20 @@ export function Sidebar({ primary, entries, recent, deferred, footer = [], profi
           <Entry key={e.id} e={e} />
         ))}
       </div>
-      {recent}
-      {deferred.length > 0 && (
-        <details className="side-fold">
-          <summary className="side-sec" data-testid="side-later-toggle" id="side-later">{t('nav.later')}</summary>
-          <div className="side-group" role="group" aria-labelledby="side-later">
-            {deferred.map((e) => (
-              <Entry key={e.id} e={{ ...e, disabled: true }} />
-            ))}
-          </div>
-        </details>
-      )}
+      <div className="side-context">
+        {projects}
+        {recent}
+        {deferred.length > 0 && (
+          <details className="side-fold">
+            <summary className="side-sec" data-testid="side-later-toggle" id="side-later">{t('nav.later')}</summary>
+            <div className="side-group" role="group" aria-labelledby="side-later">
+              {deferred.map((e) => (
+                <Entry key={e.id} e={{ ...e, disabled: true }} />
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
       <div className="side-foot">
         {footer.map((e) => (
           <Entry key={e.id} e={e} />

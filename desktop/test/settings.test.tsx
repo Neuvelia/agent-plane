@@ -27,6 +27,7 @@ describe('Settings sections', () => {
   it('lists the nine sections in order (Repositories second), with Secrets and Policy inert [F2.5f-AC1]', () => {
     expect(SECTIONS.map((s) => s.id)).toEqual(['general', 'repositories', 'recording', 'execution', 'agents', 'engine', 'secrets', 'policy', 'about'])
     const out = render(<Settings />)
+    expect(out).toContain('aria-label="Search sections"')
     for (const id of ['secrets', 'policy']) {
       const entry = new RegExp(`<(\\w+)[^>]*data-testid="settings-nav-${id}"[^>]*>`).exec(out)
       expect(entry?.[1], id).toBe('div')

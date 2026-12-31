@@ -544,9 +544,16 @@ export const ReturnToQueue: S = {
 
 export const ReturnToHistory: S = {
   ...ReturnToQueue,
+  parameters: { bleed: true, bridge: { runs: [
+    withSource(run(demoReject, 'failed', 'end'), 'tarmind', 'main', '1234567890ab'),
+    run(interrupted, 'interrupted', 'end'),
+  ] } },
   play: async ({ canvasElement }) => {
     const find = (id: string) => waitFor(canvasElement, `[data-testid="${id}"]`)
-    ;(await find('nav-runs')).click()
+    ;(await waitFor(canvasElement, '.projects button:has(bdi[title="tarmind"])')).click()
+    check(((await find('runs-filter-repo')) as HTMLSelectElement).value === 'name:tarmind', 'project filters history')
+    ;(await waitFor(canvasElement, '.projects button:first-of-type')).click()
+    await until(() => (canvasElement.querySelector('#runs-filter-repo') as HTMLSelectElement)?.value === '', 'all projects clears the filter')
     const graph = (await find('runs-filter-graph')) as HTMLSelectElement
     graph.value = graph.options[1]!.value
     graph.dispatchEvent(new Event('change', { bubbles: true }))

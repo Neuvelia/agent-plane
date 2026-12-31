@@ -3932,6 +3932,8 @@ features:
         text: "Recent and Later fold independently. Disabled routes stay inert and search shows its shortcut."
         status: met
         evidence:
+          - "desktop/test/shell.test.tsx::F2.5j-AC1"
+          - "desktop/test/runs-list.test.tsx::F2.5j-AC1"
           - "desktop/test/palette-view.test.tsx::F2.5j-AC1"
           - "desktop/src/screens.stories.tsx"
           - "desktop/e2e/demo.cjs::F2.5j-AC1"
@@ -3949,7 +3951,7 @@ features:
           - "desktop/src/screens.stories.tsx"
           - "desktop/scripts/stories-smoke.cjs"
     out_of_scope: ["Execution, persistent history, new preferences and new IPC."]
-    decisions: ["ADR-0084"]
+    decisions: ["ADR-0084", "ADR-0102"]
     divergences: []
     tasks: []
 

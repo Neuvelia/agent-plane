@@ -23,6 +23,7 @@ import { RunInspector } from './inspector/RunInspector'
 import { markWelcomeDone, welcomeDone } from './capabilities'
 import { useSetupCreate } from './setupCreate'
 import { Welcome } from './welcome'
+import { Projects } from './ui/Projects'
 import { RecentRuns } from './sidebarRecent'
 
 // ADR-0084: a single return destination holds selection hints only. Leaving the
@@ -169,7 +170,7 @@ function Shell({ lost }: { lost: boolean }) {
   const footer: NavEntry[] = [{ id: 'settings', icon: 'settings', label: 'nav.settings', active: route.name === 'settings', onSelect: go('settings') }]
   // Surfaces deferred by F2.5a: greyed out, never navigable.
   const deferred: NavEntry[] = [
-    { id: 'projects', icon: 'projects', label: 'nav.projects' },
+    { id: 'projects', icon: 'projects', label: 'nav.manageProjects' },
     { id: 'runners', icon: 'runners', label: 'nav.runners' },
     { id: 'docs', icon: 'docs', label: 'nav.docs' },
   ]
@@ -203,6 +204,11 @@ function Shell({ lost }: { lost: boolean }) {
       {!setup && <Sidebar
         primary={newRun}
         entries={main}
+        projects={<Projects
+          runs={polledRuns.status === 'error' ? undefined : polledRuns.data}
+          selected={route.name === 'runs' ? route.selection?.filter.repo ?? '' : undefined}
+          onSelect={repo => setRoute({ name: 'runs', selection: { filter: { repo, graph: '' }, groupBy: 'none' } })}
+        />}
         recent={<RecentRuns runs={polledRuns.data} approvals={polled.status === 'error' ? [] : (polled.data ?? [])} failed={polledRuns.status === 'error'} onOpen={(id) => setRoute({ name: 'run', id })} onAll={go('runs')} />}
         deferred={deferred}
         footer={footer}
@@ -232,7 +238,7 @@ function Shell({ lost }: { lost: boolean }) {
               onAllRuns={go('runs')}
             />
           )}
-          {route.name === 'runs' && <RunsList initialSelection={route.selection} onOpen={(id, selection) => inspect(id, { name: 'runs', selection })} />}
+          {route.name === 'runs' && <RunsList selection={route.selection} onChange={selection => setRoute({ name: 'runs', selection })} onOpen={(id, selection) => inspect(id, { name: 'runs', selection })} />}
           {route.name === 'run' && <RunInspector key={route.id} runId={route.id} returnToSource={returnToSource} onBack={() => setRoute(source?.name === 'runs' ? source : { name: 'runs' })} onRunAgain={go('new')} onOpenEditor={perform.openGraph} onOpenSettings={openRecordingSettings} />}
           {route.name === 'approvals' && <Approvals initialSelected={route.selected} onOpen={(id, selected) => inspect(id, { name: 'approvals', selected })} />}
           {route.name === 'settings' && <Settings visit={settingsVisit} lost={offline} onPaneChange={setSettingsPane} initialGroup={settingsGroup} />}

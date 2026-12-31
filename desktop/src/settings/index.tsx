@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { MessageKey } from '../i18n'
 import { useI18n } from '../i18n'
+import { Icon, type IconName } from '../ui/icons'
 import { AboutPane } from './about'
 import { activeGroup, isAtEnd } from './activeGroup'
 import { AgentsPane } from './agents'
@@ -23,6 +24,11 @@ export { parseNames } from './recording'
 export type SettingsPane = 'main' | 'agents' | 'about'
 export type GroupId = 'general' | 'repositories' | 'recording' | 'execution' | 'engine'
 type SectionId = GroupId | 'agents' | 'about' | 'secrets' | 'policy'
+
+const sectionIcons: Record<SectionId, IconName> = {
+  general: 'settings', repositories: 'projects', recording: 'file', execution: 'play',
+  agents: 'editor', engine: 'runners', secrets: 'lock', policy: 'approvals', about: 'docs',
+}
 
 interface Section {
   id: SectionId
@@ -52,6 +58,7 @@ const reducedMotion = () => typeof window.matchMedia === 'function' && window.ma
  */
 export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }: { onPaneChange?: (pane: SettingsPane) => void; visit?: number; lost?: boolean; initialGroup?: GroupId }) {
   const { t } = useI18n()
+  const [query, setQuery] = useState('')
   const [pane, setPane] = useState<SettingsPane>('main')
   // Opened for one group (e.g. Recording from the run inspector's Data tab): scroll to it once.
   const [active, setActive] = useState<SectionId>(initialGroup ?? 'general')
@@ -97,6 +104,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
   useEffect(() => {
     if (visit === lastVisit.current) return
     lastVisit.current = visit
+    setQuery('')
     setActive('general')
     show('main')
   }, [visit, show])
@@ -133,23 +141,31 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
   }, [pane, reloadExecution])
 
   useScrollSpy(pane === 'main', spyLock, setActive)
-  const markY = useMarker(nav, active)
+  const sections = SECTIONS.filter(s => t(s.label).toLowerCase().includes(query.trim().toLowerCase()))
+  const markY = useMarker(nav, active, query)
   const endRing = useCallback(() => setRing(null), [])
   const groupProps = (id: GroupId) => ({ ring: ring?.id === id ? ring.n : null, onRingEnd: endRing })
 
   return (
     <div className="st" ref={root} data-testid="settings">
       <nav className="st-nav" ref={nav} aria-label={t('settings.nav.label')}>
-        <span className="st-nav-mark" aria-hidden="true" style={{ transform: `translateY(${markY}px)` }} />
-        {SECTIONS.map((s) =>
+        <strong>{t('settings.yours')}</strong>
+        <label className="side-search">
+          <Icon name="search" size={16} />
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('settings.findSection')} aria-label={t('settings.findSection')} />
+        </label>
+        {!sections.length && <span role="status">{t('nav.noMatches')}</span>}
+        <span hidden={!sections.some(s => s.id === active)} className="st-nav-mark" aria-hidden="true" style={{ transform: `translateY(${markY}px)` }} />
+        {sections.map((s) =>
           s.pane ? (
             <button key={s.id} type="button" className={s.id === active ? 'on' : undefined} aria-current={s.id === active ? 'true' : undefined} onClick={() => select(s)} data-testid={`settings-nav-${s.id}`}>
-              {t(s.label)}
+              <Icon name={sectionIcons[s.id]} size={17} />{t(s.label)}
             </button>
           ) : (
             // Same pattern as the sidebar's deferred entries (F2.5a requirement 5):
             // aria-disabled, not focusable, no handler; the Soon tag says why.
             <div key={s.id} className="st-nav-off" aria-disabled="true" data-testid={`settings-nav-${s.id}`}>
+              <Icon name={sectionIcons[s.id]} size={17} />
               <span className="st-nav-label">{t(s.label)}</span>
               <SoonTag />
             </div>
@@ -159,7 +175,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
       <div key={pane} className="st-pane">
         {pane === 'main' && (
           <div className="st-body">
-            <h1>{t('settings.title')}</h1>
+            <h1 className="sr-only">{t('settings.title')}</h1>
             <GeneralGroup {...groupProps('general')} />
             <RepositoriesGroup {...groupProps('repositories')} lost={lost} />
             <RecordingGroup recording={recording} {...groupProps('recording')} />
@@ -175,12 +191,12 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
 }
 
 /** The marker's offset: measured from the active entry, so it follows the real row height and gap. */
-function useMarker(nav: RefObject<HTMLElement | null>, active: SectionId): number {
+function useMarker(nav: RefObject<HTMLElement | null>, active: SectionId, query: string): number {
   const [y, setY] = useState(0)
   useLayoutEffect(() => {
     const entry = nav.current?.querySelector<HTMLElement>(`[data-testid="settings-nav-${active}"]`)
     if (entry) setY(entry.offsetTop)
-  }, [nav, active])
+  }, [nav, active, query])
   return y
 }
 

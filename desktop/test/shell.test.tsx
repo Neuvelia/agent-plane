@@ -85,11 +85,10 @@ describe('sidebar brand placement', () => {
   const css = readFileSync(join(__dirname, '..', 'src', 'styles.css'), 'utf8')
   const rule = (selector: string) => css.split('\n').find((l) => l.startsWith(`${selector}{`)) ?? ''
 
-  it('is left-aligned, in line with the content of New run, where the window has a title bar', () => {
-    expect(rule('.side-brand')).toContain('justify-content:flex-start')
-    // New run's content starts after its margin, its 1px border and its padding.
-    expect(rule('.side-new')).toContain('margin:var(--space-12) var(--space-12) var(--space-18);padding:0 var(--space-12);border:1px solid')
-    expect(rule('.side-brand')).toContain('padding:0 16px 0 calc(var(--space-12) * 2 + 1px)')
+  it('keeps the project list scrollable beside the icon rail [F2.5j-AC1]', () => {
+    expect(rule('.side-context')).toContain('overflow:auto')
+    expect(rule('.side-brand')).toContain('grid-column:1/-1')
+    expect(html()).toContain('class="nav-label">Runs</span>')
   })
   it('is right-aligned only on macOS, clear of the traffic lights', () => {
     expect(rule('.mac .side-brand')).toBe('.mac .side-brand{justify-content:flex-end;padding:0 16px}')
