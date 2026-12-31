@@ -10,6 +10,9 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
+  - id: F3.10b-Q1
+    feature: F3.10b
+    text: "Is the provider API balance built, and for which providers? (a) not in Phase 3, token usage first [recommended]; (b) only providers with a documented balance API, others unknown, after an ADR; (c) dropped (#759)."
   - id: F3.3-Q13
     feature: F3.3
     text: "What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3)."
@@ -1973,7 +1976,68 @@ features:
       - "Do not promise an identical cost model across providers."
     decisions: ["ADR-0009"]
     divergences: []
-    tasks: []
+    tasks: [737, 738]
+    note: "Token usage tracking is planned in F3.10a and the provider API balance in F3.10b."
+  - id: F3.10a
+    name: "Token usage tracking"
+    kind: derived
+    parent: F3.10
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: adapters
+    depends_on: ["F1.1", "F3.2"]
+    acceptance:
+      - id: F3.10a-AC1
+        text: "Every finished Agent attempt, accepted or rejected, records the usage its adapter reports, without --record-values or a declared usage output; missing usage is unknown, never 0."
+        status: open
+        evidence: []
+        issue: 755
+        note: "Needs the ADR for F3.7-Q1 (#737) first."
+      - id: F3.10a-AC2
+        text: "Registered installed adapters report the token counts their CLI provides; an adapter whose CLI provides none stays unknown. At least the Claude Code and Codex adapters report them."
+        status: open
+        evidence: []
+        issue: 756
+        note: "Claude Code is #738, Codex #756, the other adapters #757."
+      - id: F3.10a-AC3
+        text: "runs show and the run inspector show input and output tokens per attempt, node and run; unknown is shown as unknown and a total that leaves out an unknown attempt is marked incomplete."
+        status: open
+        evidence: []
+        issue: 758
+    out_of_scope:
+      - "Do not promise an identical cost model across providers."
+      - "Budgets and limits on usage (F5.11)."
+    decisions: []
+    divergences: []
+    tasks: [737, 738, 755, 756, 757, 758]
+  - id: F3.10b
+    name: "Provider API balance"
+    kind: derived
+    parent: F3.10
+    phase: 3
+    priority: P2
+    status: not_started
+    owner_package: adapters
+    depends_on: ["F3.8"]
+    acceptance:
+      - id: F3.10b-AC1
+        text: "For a provider with a documented balance API, the remaining balance is shown with its currency and read time, only on request; an unsupported provider or a failed read is unknown, never 0."
+        status: open
+        evidence: []
+        issue: 759
+      - id: F3.10b-AC2
+        text: "The key used to read a balance comes from a secret reference and appears in no event, log or export."
+        status: open
+        evidence: []
+        issue: 759
+    out_of_scope:
+      - "Estimating a balance from token counts."
+      - "Reading a provider's web console."
+    decisions: []
+    divergences: []
+    tasks: [759]
+    note: "Optional, and not every provider has a balance API. Waits for the owner (F3.10b-Q1, #759); it needs an ADR, because Tarmind itself would send a key to a provider."
   - id: F3.11
     name: "Local Diagnostics"
     kind: roadmap
