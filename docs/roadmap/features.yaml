@@ -593,8 +593,10 @@ features:
     out_of_scope:
       - "Advanced auto-layout and visual groups may be P1."
     decisions: ["ADR-0020", "ADR-0021", "ADR-0022"]
-    divergences: []
-    tasks: []
+    divergences:
+      - text: "Windows only: a shutdown, restart or sign-out with unsaved graph edits is expected to lose them without a question (from Electron's documentation; not reproduced). The behaviour is specified in requirement 18 (owner decision #524 D1 = A), with its own unchecked acceptance item in the spec; it is not implemented or verified, and is blocked until a person with Windows reproduces the loss (D2 = A)."
+        issue: 524
+    tasks: [524]
   - id: F2.2
     name: "Node Inspector"
     kind: roadmap

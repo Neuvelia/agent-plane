@@ -59,7 +59,7 @@ Note: The e2e covers shell + human graphs and an Agent node started from the des
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | done | 3/3 |  |
+| [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | done | 3/3 | #524 |
 | [F2.2](../../docs/features/F2.2-node-inspector.md) | Node Inspector | P0 | done | 2/2 | #184 |
 | [F2.3](../../docs/features/F2.3-edge-data-mapping-editor.md) | Edge/Data Mapping Editor | P0 | diverged | 2/2 | #185 |
 | [F2.4](../../docs/features/F2.4-graph-validation-ui.md) | Graph Validation UI | P0 | done | 2/2 |  |
@@ -266,6 +266,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.3 | A raw provider event is not attached as a debug payload; the memory limits concern progress, not Shell logs. | ADR-0011 |  |  |
 | F1.4 | A test command only as a Gate in a loop (test_command); a standalone Gate stays read-only (diff). | ADR-0042 |  |  |
 | F1.5 | scope means checked inputs; the full output of a test_command check is only an opt-in artifact (--keep-check-output, F3.5a, ADR-0099), the Check Result itself stays bounded; other Gate kinds keep no full output. | ADR-0013 | #496 | F3.5a |
+| F2.1 | Windows only: a shutdown, restart or sign-out with unsaved graph edits is expected to lose them without a question (from Electron's documentation; not reproduced). The behaviour is specified in requirement 18 (owner decision #524 D1 = A), with its own unchecked acceptance item in the spec; it is not implemented or verified, and is blocked until a person with Windows reproduces the loss (D2 = A). |  | #524 |  |
 | F2.3 | The value on an edge only with --record-values on. | ADR-0023 |  |  |
 | F2.9 | JSONL instead of SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) only when the decision goes solely to graph outputs (no kind of Gate compares a text value). | ADR-0043 |  |  |
