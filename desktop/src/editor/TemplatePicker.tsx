@@ -29,13 +29,14 @@ export type DraftMaker = (label: string) => string | null
 /** What "Create" asks for: the draft maker (undefined: Blank) and the edits that fill it (empty: nothing chosen). */
 export type CreateChoice = (make: DraftMaker | undefined, fill: Op[]) => void
 
-const usable = (e: TemplateEntry) => templateDraft(e, 'probe.yaml') !== null
+/** The template's text can become a draft. */
+export const usable = (e: TemplateEntry) => templateDraft(e, 'probe.yaml') !== null
 
 export function TemplatePicker({ onChoose, onCancel }: { onChoose: CreateChoice; onCancel: () => void }) {
   const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
   const [choice, setChoice] = useState<string>(BLANK)
-  const [report, setReport] = useState<CapabilityReport | null>(null)
+  const report = useReport()
   const items = useListedRepositories()
   const [repository, setRepository] = useState('')
   const agent = useAgentChoice(report)
@@ -46,15 +47,6 @@ export function TemplatePicker({ onChoose, onCancel }: { onChoose: CreateChoice;
     d?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus()
     return () => d?.close()
   }, [])
-  // A report that cannot be read leaves the notices at "not checked"; the picker never waits for it.
-  useEffect(() => {
-    let alive = true
-    void getCapabilities().then((r) => alive && setReport(r.kind === 'ok' ? r.report : null))
-    return () => {
-      alive = false
-    }
-  }, [])
-
   // Closing the dialog before the parent unmounts it is what returns focus to the trigger.
   const cancel = () => {
     ref.current?.close()
@@ -68,8 +60,7 @@ export function TemplatePicker({ onChoose, onCancel }: { onChoose: CreateChoice;
     const e = TEMPLATES.find((x) => x.id === choice)
     if (e && usable(e)) {
       ref.current?.close()
-      const fill = [...agentFill(e.id, agent.agents.find((a) => a.id === agent.value) ?? null), ...repositoryFill(e.id, readyRoot(items, repository))]
-      onChoose((label) => templateDraft(e, label), fill)
+      onChoose((label) => templateDraft(e, label), fillFor(e, agent, items, repository))
     }
   }
   return (
@@ -89,11 +80,30 @@ export function TemplatePicker({ onChoose, onCancel }: { onChoose: CreateChoice;
   )
 }
 
+/** The engine's capability report. One that cannot be read leaves the notices at "not checked"; nothing waits for it. */
+export function useReport(): CapabilityReport | null {
+  const [report, setReport] = useState<CapabilityReport | null>(null)
+  useEffect(() => {
+    let alive = true
+    void getCapabilities().then((r) => alive && setReport(r.kind === 'ok' ? r.report : null))
+    return () => {
+      alive = false
+    }
+  }, [])
+  return report
+}
+
+/** The edits for the chosen agent and repository, applied to the new draft before its first save. */
+export const fillFor = (e: TemplateEntry, agent: AgentChoiceState, items: RepositoryChoiceState['items'], repository: string): Op[] => [
+  ...agentFill(e.id, agent.agents.find((a) => a.id === agent.value) ?? null),
+  ...repositoryFill(e.id, readyRoot(items, repository)),
+]
+
 /**
- * The picker's agent choice: with exactly one connected agent it is chosen
+ * The agent choice: with exactly one connected agent it is chosen
  * already, with several the person picks, and "Choose later" always stays.
  */
-function useAgentChoice(report: CapabilityReport | null): AgentChoiceState {
+export function useAgentChoice(report: CapabilityReport | null): AgentChoiceState {
   const { settings } = useAgentSettings(noRecheck)
   const [picked, setPicked] = useState<string | null>(null)
   const agents = templateAgents(report, settings)
@@ -217,8 +227,8 @@ function Entry({ entry, notices, suggested, checked, onPick, onKey }: { entry: T
   )
 }
 
-/** One picker notice as a sentence. */
-function NoticeText({ n }: { n: Notice }) {
+/** One notice as a sentence. */
+export function NoticeText({ n }: { n: Notice }) {
   const { t } = useI18n()
   if (n.kind === 'platform') return <>{t(n.windows ? 'picker.platformWindows' : 'picker.platform')}</>
   if (n.kind === 'agent') return <>{t('picker.needsAgent')}</>

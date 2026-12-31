@@ -1,0 +1,109 @@
+# Template: two AI reviews of the same code at the same time. A person approves
+# before both agent calls. Each reviewer works in its own linked worktree of the
+# last commit, so commit your changes first: the run does not start with changes
+# that are not committed. allowed_paths is empty, so the reported_file_scope gate
+# rejects every reported change and each agent is tried at most 3 times. A person
+# reads both reports afterwards. The shell node only prints text.
+# Choose the AI agent and fill the workspace before running, in both reviewers.
+# "New graph" in the app fills both for you. From the command line, pass --adapter
+# for the agent in config.adapter and the flag for its program. Name the variables
+# the agent needs to sign in under config.environment_refs, and pass --redact-env
+# for each.
+schema_version: 0
+id: two-reviews
+name: Two AI reviews at once
+units: [find_bugs, check_clarity] # each works in its own copy of the repository
+inputs: {}
+nodes:
+  confirm_start:
+    type: human
+    config:
+      prompt: Start two AI reviews of the last commit? Both may use a paid model.
+    outputs:
+      decision: {type: string, required: true}
+  find_bugs:
+    type: agent
+    inputs:
+      start: {type: string, required: true}
+    config:
+      adapter: "" # FILL: id of the AI agent to use
+      workspace: "" # FILL: absolute path of the Git repository to review
+      isolation: worktree # its own copy of the last commit, so both run at once
+      task: Read the code and report likely bugs with file and line. Do not change any file. # REVIEW: what this reviewer looks for
+      allowed_paths: [] # REVIEW: empty means the reviewer must not change any file
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+    loop:
+      max_attempts: 3
+      gate:
+        inputs:
+          candidate: {type: json, required: true}
+        config:
+          check_id: no-changes
+          kind: reported_file_scope
+          input: candidate
+          allowed_paths: [] # REVIEW: keep equal to config.allowed_paths
+      bindings:
+        - {from: candidate.outputs.changed_files, to: gate.inputs.candidate}
+  check_clarity:
+    type: agent
+    inputs:
+      start: {type: string, required: true}
+    config:
+      adapter: "" # FILL: id of the AI agent to use
+      workspace: "" # FILL: absolute path of the Git repository to review
+      isolation: worktree # its own copy of the last commit, so both run at once
+      task: Read the code and report parts that are hard to understand or maintain, with file and line. Do not change any file. # REVIEW: what this reviewer looks for
+      allowed_paths: [] # REVIEW: empty means the reviewer must not change any file
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+    loop:
+      max_attempts: 3
+      gate:
+        inputs:
+          candidate: {type: json, required: true}
+        config:
+          check_id: no-changes
+          kind: reported_file_scope
+          input: candidate
+          allowed_paths: [] # REVIEW: keep equal to config.allowed_paths
+      bindings:
+        - {from: candidate.outputs.changed_files, to: gate.inputs.candidate}
+  read_reports:
+    type: human
+    config:
+      prompt: Read both reports. Acknowledge them? An AI review is advice, not proof.
+      context_inputs: [bugs, clarity]
+    inputs:
+      bugs: {type: string, required: true}
+      bug_files: {type: json, required: true}
+      clarity: {type: string, required: true}
+      clarity_files: {type: json, required: true}
+    outputs:
+      decision: {type: string, required: true}
+  record:
+    type: shell
+    config:
+      command: /usr/bin/printf
+      args: ["reviews acknowledged\n"]
+    inputs:
+      decision: {type: string, required: true}
+edges:
+  - {from: confirm_start.outputs.decision, to: find_bugs.inputs.start}
+  - {from: confirm_start.outputs.decision, to: check_clarity.inputs.start}
+  - {from: find_bugs.outputs.summary, to: read_reports.inputs.bugs}
+  - {from: find_bugs.outputs.changed_files, to: read_reports.inputs.bug_files}
+  - {from: check_clarity.outputs.summary, to: read_reports.inputs.clarity}
+  - {from: check_clarity.outputs.changed_files, to: read_reports.inputs.clarity_files}
+  - {from: read_reports.outputs.decision, to: record.inputs.decision}
+outputs: {}
+metadata:
+  layout:
+    nodes:
+      confirm_start: {x: 0, y: 200}
+      find_bugs: {x: 320, y: 0}
+      check_clarity: {x: 320, y: 400}
+      read_reports: {x: 640, y: 200}
+      record: {x: 960, y: 200}

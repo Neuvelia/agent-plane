@@ -74,6 +74,30 @@
       "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.audit.config"}]
     },
     {
+      "id": "write-tests",
+      "file": "write-tests.yaml",
+      "requires": ["git", "agent"],
+      "platforms": ["linux", "darwin"],
+      "placeholders": [{"path": "nodes.write.config.adapter", "marker": "FILL"}, {"path": "nodes.write.config.workspace", "marker": "FILL"}],
+      "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.write.config"}]
+    },
+    {
+      "id": "update-docs",
+      "file": "update-docs.yaml",
+      "requires": ["git", "agent"],
+      "platforms": ["linux", "darwin"],
+      "placeholders": [{"path": "nodes.update.config.adapter", "marker": "FILL"}, {"path": "nodes.update.config.workspace", "marker": "FILL"}],
+      "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.update.config"}]
+    },
+    {
+      "id": "two-reviews",
+      "file": "two-reviews.yaml",
+      "requires": ["git", "agent"],
+      "platforms": ["linux", "darwin"],
+      "placeholders": [{"path": "nodes.check_clarity.config.adapter", "marker": "FILL"}, {"path": "nodes.check_clarity.config.workspace", "marker": "FILL"}, {"path": "nodes.find_bugs.config.adapter", "marker": "FILL"}, {"path": "nodes.find_bugs.config.workspace", "marker": "FILL"}],
+      "expected_diagnostics": [{"code": "E_NODE_CONFIG_INVALID", "path": "nodes.check_clarity.config"}, {"code": "E_NODE_CONFIG_INVALID", "path": "nodes.find_bugs.config"}]
+    },
+    {
       "id": "parallel-windows",
       "file": "parallel-windows.yaml",
       "requires": [],

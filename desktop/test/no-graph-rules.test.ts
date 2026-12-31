@@ -39,9 +39,9 @@ describe('no graph rules in the renderer', () => {
 
   // F2.12: the template picker copies bundled text and replaces one `id:` line. It
   // never parses template YAML, names a node type to decide anything or lists a config key.
-  const picker = sources.filter((s) => /[\\/](templates\.ts|TemplatePicker\.tsx)$/.test(s.p))
+  const picker = sources.filter((s) => /[\\/](templates\.ts|templatePreview\.ts|TemplatePicker\.tsx|TemplateSetup\.tsx|StartScreen\.tsx)$/.test(s.p))
   it('scans the template picker', () => {
-    expect(picker.map((s) => s.p.split(/[\\/]/).pop()).sort()).toEqual(['TemplatePicker.tsx', 'templates.ts'])
+    expect(picker.map((s) => s.p.split(/[\\/]/).pop()).sort()).toEqual(['StartScreen.tsx', 'TemplatePicker.tsx', 'TemplateSetup.tsx', 'templatePreview.ts', 'templates.ts'])
   })
   it('the template picker never parses YAML or branches on a node type or config key', () => {
     const hits = picker.filter((s) => /from ['"](yaml|js-yaml|@codemirror\/lang-yaml)['"]|YAML\.parse|JSON\.parse|\.type\s*[!=]==?\s*['"`]|config\??\.\w+|workspace|allowed_paths/.test(s.text)).map((s) => s.p)

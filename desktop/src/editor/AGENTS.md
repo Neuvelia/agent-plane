@@ -17,6 +17,7 @@ before changing a document, operation or save flow.
 | Graph menu, step menu, dock and view controls; menu keyboard and motion | `GraphMenu.tsx`, `StepMenu.tsx`, `CanvasChrome.tsx`, `Menu.tsx` (presence and key model shared with the profile menu: `../ui/presence.ts`, `../ui/menuKeys.ts`) |
 | Step cards and edge labels: what a card says about a step | `StepCard.tsx`, `cardModel.ts`, `StepEdge.tsx` |
 | "New graph" picker (Blank or a bundled template, F2.12), its agent choice and F2.13 repository choice | `TemplatePicker.tsx`, `AgentChoice.tsx`, `RepositoryChoice.tsx`, `../templates.ts`, `../repositoryList.ts` |
+| Start screen with no graph open: cards, drawings, the choices before an agent graph (F2.12 requirement 13) | `StartScreen.tsx`, `TemplateSetup.tsx`, `../templatePreview.ts`, `startTemplates` in `../templates.ts`; test `desktop/test/start-screen.test.tsx` |
 | Port handles, operation gestures and keyboard paths | `GraphCanvas.tsx` |
 | The plus at the end of a step: batch and offered kinds, button, menu (F2.1b requirement 6) | `addAfter.ts`, `AddPlus.tsx`, `useAddAfter.tsx` |
 | Display positions and canvas-only helpers | `layout.ts` |

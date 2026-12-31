@@ -70,7 +70,7 @@ Note: The e2e covers shell + human graphs and an Agent node started from the des
 | [F2.9](../../docs/features/F2.9-run-store.md) | Local Run History + SQLite | P0 | diverged | 2/2 | #186 |
 | [F2.10](../../docs/features/F2.10-human-node.md) | Human Gate UI | P0 | done | 4/4 | #187 |
 | [F2.11](../../docs/features/F2.11-onboarding-capability-detection.md) | Onboarding + Capability Detection | P1 | partial | 1/1 | #188, #85 |
-| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | done | 6/6 |  |
+| [F2.12](../../docs/features/F2.12-graph-templates.md) | Graph Templates | P1 | done | 8/8 |  |
 
 ## Phase 3 - Local Production Ready (v0.4)
 

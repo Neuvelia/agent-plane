@@ -5,6 +5,9 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- The desktop graph editor opens with template cards that draw each graph, a blank graph and the recent graphs
+  (ADR-0104). Three templates are new: "AI writes missing tests", "AI updates your docs" and "Two AI reviews at
+  once", whose two agents each work in their own copy of the last commit.
 - An Agent node of the Claude Code, Cursor, Gemini, Grok, Copilot or OpenCode adapter can take the login key of
   that CLI from `config.secret_env`. The key needs no `--redact-env`, and a missing one stops the run before any
   step. An output of that step that holds the key is not accepted, so the step may feed another Agent step
