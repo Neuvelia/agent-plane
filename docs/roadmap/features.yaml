@@ -5139,51 +5139,81 @@ features:
     parent: F3.7
     phase: 3
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: local-store
     spec: docs/features/F3.7b-artifact-content-export.md
     depends_on: ["F3.5", "F3.7"]
     acceptance:
       - id: F3.7b-AC1
         text: "The written file equals the stored bytes of a log and a test_output artifact; stdout is empty, the exit code is 0 and the store is unchanged."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWritesTheStoredBytes"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactLeavesTheStoreUnchanged"
+          - "cmd/tarmind/runsartifact_test.go::TestKeptShellLogIsExportedByID"
       - id: F3.7b-AC2
         text: "An artifact ID that is malformed or that no artifact_recorded event of the run names exits 4 and creates no file."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactRefusesAnIDTheRunDoesNotName"
       - id: F3.7b-AC3
         text: "A missing, changed, oversized or linked artifact exits 4 with its own message and creates no file; bytes changed after the check are never written."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactRefusesADamagedArtifact"
+          - "internal/store/artifact_content_test.go::TestReadArtifactRefusesWhatTheContentRouteRefuses"
+          - "internal/store/artifact_content_test.go::TestReadArtifactNeverReturnsBytesChangedAfterTheCheck"
       - id: F3.7b-AC4
         text: "Running and interrupted runs can be read; a starting, unknown, corrupt or newer-schema run exits 4; a store older than event schema 18 has no artifact and is not changed."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactReadsARunningAndAnInterruptedRun"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWarnsAboutATornLog"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactRefusesAnUnreadableRun"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactOfAnOldStoreHasNoArtifact"
       - id: F3.7b-AC5
         text: "An existing file or a link itself is replaced; a directory, FIFO or device exits 1 and stays; a target inside the store exits 2."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactReplacesAFileAndALinkItself"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactRefusesAnOutputThatIsNotAFile"
+          - "cmd/tarmind/runsartifact_unix_test.go::TestRunsArtifactFIFOOutputIsRefused"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactRefusesAnOutputInsideTheStore"
       - id: F3.7b-AC6
         text: "A failed write keeps the previous file and leaves no temporary file; the new file has mode 0600 on Linux and macOS."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactFailureKeepsThePreviousFile"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactOutputIsPrivate"
+          - "cmd/tarmind/runsartifact_unix_test.go::TestRunsArtifactOutputIsPrivateWhateverTheUmask"
+          - "cmd/tarmind/runsartifact_output_test.go::TestWriteFileAtomicRemovesItsTemporaryFileWhenTheRenameFails"
       - id: F3.7b-AC7
         text: "--output is required, and the content never reaches stdout or stderr, on a terminal or a pipe."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactNeedsAnOutputFile"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactNeverPrintsContent"
+          - "cmd/tarmind/terminal_linux_test.go::TestRunsArtifactPrintsNoContentOnATerminal"
       - id: F3.7b-AC8
         text: "Every success prints what was masked at recording; a cut artifact adds a warning; a failed notice writes no file; a configured secret is not in the file."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactSaysWhatWasMasked"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWarnsAboutACutArtifact"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWithoutANoticeWritesNothing"
+          - "cmd/tarmind/runsartifact_test.go::TestExportedArtifactHoldsTheMaskedLog"
       - id: F3.7b-AC9
         text: "No text from the graph, a node or the log is used as a path or printed."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactUsesNoNameFromTheRun"
       - id: F3.7b-AC10
         text: "Help and usage errors follow the other runs commands, and the text form of runs show prints the artifact ID."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "cmd/tarmind/help_test.go::TestGoldenHelp"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactUsageErrorsExitTwo"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsShowPrintsTheArtifactID"
       - id: F3.7b-AC11
         text: "On Windows a reserved name or a name with a colon exits 2, and a file held by another process stays and gives exit 1, proven on a Windows runner."
         status: open
@@ -5194,7 +5224,7 @@ features:
     decisions: ["ADR-0074", "ADR-0075"]
     divergences: []
     tasks: [739]
-    note: "Spec only, not implemented. Scope by #739 D1, assumed: option A, not confirmed by the owner: Phase 3 gets only tarmind runs artifact RUN_ID ARTIFACT_ID --output FILE (deferred here by ADR-0074 D5 and ADR-0075 decision 6). The bundle and the content export are F3.7d."
+    note: "T1 and T2 implemented (runs artifact). AC11 stays open: the Windows name rule is in the code, its tests are not written and nothing was run on Windows (T3). Scope by #739 D1, assumed: option A, not confirmed by the owner: Phase 3 gets only tarmind runs artifact RUN_ID ARTIFACT_ID --output FILE (deferred here by ADR-0074 D5 and ADR-0075 decision 6). The bundle and the content export are F3.7d."
   - id: F3.7c
     name: "Run export in the API and Run Inspector"
     kind: derived

@@ -242,14 +242,22 @@ func insideDirectory(path string, dirInfo os.FileInfo) bool {
 
 // writeFileAtomic writes data to a temporary file next to path and renames it
 // into place, so a failure leaves neither a partial file nor a stray temporary.
-// os.CreateTemp creates the file with mode 0600, like the store files.
-func writeFileAtomic(path, what string, data []byte) error {
+// os.CreateTemp creates the file with mode 0600, like the store files; the umask
+// can only narrow it. Each prepare runs on the temporary file before the data.
+func writeFileAtomic(path, what string, data []byte, prepare ...func(*os.File) error) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".tarmind-"+what+"-*.tmp")
 	if err != nil {
 		return fmt.Errorf("write %s: %w", what, err)
 	}
 	name := tmp.Name()
-	err = writeAndClose(tmp, data)
+	for _, step := range prepare {
+		err = errors.Join(err, step(tmp))
+	}
+	if err == nil {
+		err = writeAndClose(tmp, data)
+	} else {
+		err = errors.Join(err, tmp.Close())
+	}
 	if err == nil {
 		err = os.Rename(name, path)
 	}

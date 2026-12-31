@@ -226,7 +226,7 @@ document in that case.
 | 1 | Internal CLI, serialization, or output write error |
 | 2 | Invalid command, flag, or `--input` syntax |
 | 3 | Graph file, parse, validation, or input preflight error |
-| 4 | Started graph run failed; also an unknown run ID and every `runs resume` refusal |
+| 4 | Started graph run failed; also an unknown run ID, every `runs resume` refusal and an artifact `runs artifact` cannot read |
 | 124 | The run deadline passed (`--run-timeout` or the graph's limit) |
 | 130 | Run cancelled by Ctrl+C, SIGTERM or SIGHUP, or interrupted by a SIGHUP (`--resumable`) |
 
@@ -281,6 +281,13 @@ not a SIGTERM.
 - `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
   refused. `serve` offers the same bytes at `GET /runs/{id}/export?format=json|csv`, and the desktop run inspector
   saves them with "Export…". See [F3.7](features/F3.7-export.md) and [F3.7c](features/F3.7c-run-export-api-and-desktop.md).
+- `runs artifact RUN_ID ARTIFACT_ID --output FILE` writes one stored artifact, such as a log kept by
+  `--keep-shell-logs`, to a file. `runs show` starts each artifact line with its ID. The size and the SHA-256 are
+  checked first; a missing, changed or linked artifact exits 4 and writes nothing. A running run can be read. The
+  content never goes to stdout or stderr, `FILE` cannot be inside the store, an existing file or link is replaced,
+  and the new file has mode 0600 on Linux and macOS. Nothing is masked again: only `--redact-env` and
+  secret-reference values were masked when the output was recorded, so read the file before you share it. See
+  [F3.7b](features/F3.7b-artifact-content-export.md).
 - `diagnostics` writes one JSON report to attach to an issue (F3.11, ADR-0076): the engine and Go version, OS, the
   capability report, the self-check result, the health of the run store and its last 20 runs (ID, status, timings, graph
   version hash, failure kind and reason). It is built from an allowlist: no repository or graph names, paths, file or

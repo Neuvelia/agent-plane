@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -87,6 +88,16 @@ type onTerminals struct{ stdout, stderr bool }
 // runEntryPoint runs the CLI to success in a child and returns both streams.
 func runEntryPoint(t *testing.T, on onTerminals, args ...string) (string, string) {
 	t.Helper()
+	stdout, stderr, err := entryPoint(t, on, args...)
+	if err != nil {
+		t.Fatalf("%v: %v\n%q\n%q", args, err, stdout, stderr)
+	}
+	return stdout, stderr
+}
+
+// entryPoint is runEntryPoint for a command that may fail.
+func entryPoint(t *testing.T, on onTerminals, args ...string) (string, string, error) {
+	t.Helper()
 	stdout, out := capture(t, on.stdout)
 	stderr, errout := capture(t, on.stderr)
 	ctx, cancel := context.WithTimeout(context.Background(), hangGuard)
@@ -112,10 +123,7 @@ func runEntryPoint(t *testing.T, on onTerminals, args ...string) (string, string
 			t.Fatal("a stream stayed open after the child ended")
 		}
 	}
-	if err != nil {
-		t.Fatalf("%v: %v (%v)\n%q\n%q", args, err, ctx.Err(), texts[0], texts[1])
-	}
-	return texts[0], texts[1]
+	return texts[0], texts[1], errors.Join(err, ctx.Err())
 }
 
 const clearScreenDoc = `schema_version: 0
@@ -195,6 +203,27 @@ func TestEntryPointJSONIsTheSameOnATerminalAndAPipe(t *testing.T) {
 			}
 			if shown != piped {
 				t.Errorf("on a terminal %q\nthrough a pipe %q", shown, piped)
+			}
+		})
+	}
+}
+
+// roadmap: F3.7b-AC7
+func TestRunsArtifactPrintsNoContentOnATerminal(t *testing.T) {
+	dir, id, file := finishedArtifact(t, binaryContent)
+	args := []string{"runs", "artifact", artifactRunID, id, "--store-dir", dir, "--output"}
+	for name, on := range map[string]onTerminals{
+		"both terminals":  {stdout: true, stderr: true},
+		"stdout terminal": {stdout: true},
+		"stderr terminal": {stderr: true},
+		"both pipes":      {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for output, succeeds := range map[string]bool{outputPath(t): true, file: false, t.TempDir(): false} {
+				stdout, stderr, err := entryPoint(t, on, append(slices.Clone(args), output)...)
+				if (err == nil) != succeeds || stdout != "" || strings.Contains(stderr, artifactMarker) {
+					t.Fatalf("%v: stdout=%q stderr=%q", err, stdout, stderr)
+				}
 			}
 		})
 	}

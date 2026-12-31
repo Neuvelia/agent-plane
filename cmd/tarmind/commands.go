@@ -51,6 +51,7 @@ func runCommands() []command {
 		{"runs worktrees", "", "List or remove worktrees and refs that runs left", worktrees},
 		{"runs prune", "", "Remove runs past the store's retention", runsPruneCommand},
 		{"runs export", "RUN_ID", "Export a finished run as JSON or CSV", noContext(runsExportCommand)},
+		{"runs artifact", "RUN_ID ARTIFACT_ID", "Write one stored artifact to a file", noContext(runsArtifactCommand)},
 	}
 }
 
