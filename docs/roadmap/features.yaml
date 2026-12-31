@@ -4397,8 +4397,8 @@ features:
     out_of_scope: []
     decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
-    tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI job requires it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
+    tasks: [734]
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI jobs check, cli tests and race require it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI jobs check and cli tests require it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
