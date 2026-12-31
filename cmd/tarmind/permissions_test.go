@@ -16,6 +16,7 @@ import (
 const permissionsFixture = "permissions.yaml"
 
 func TestGraphPermissionsJSONGolden(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")
 	}
