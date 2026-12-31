@@ -12,7 +12,7 @@ const deferred: NavEntry[] = ['projects', 'runners', 'docs'].map((id) => ({ id, 
 function html() {
   return renderToStaticMarkup(
     <>
-      <Sidebar primary={primary} entries={active} recent={<div data-testid="recent-slot" />} deferred={deferred} footer={footer} />
+      <Sidebar title="Home" primary={primary} entries={active} recent={<div data-testid="recent-slot" />} deferred={deferred} footer={footer} />
     </>,
   )
 }
@@ -30,11 +30,9 @@ describe('Sidebar deferred entries', () => {
     }
     expect((out.match(/Soon/g) ?? []).length).toBe(3)
   })
-  it('reserves the window drag area, then New run, the entries, recent runs, later surfaces and the footer [F2.5b-AC4]', () => {
+  it('starts with the brand mark, then the entries and the footer on the rail, then the titled side menu [F2.5b-AC4] [F2.5j-AC4]', () => {
     const out = html()
-    expect(out).not.toContain('>Tarmind<')
-    expect(out).not.toContain('<img')
-    const order = ['side-drag', 'data-testid="nav-new"', 'data-testid="nav-runs"', 'data-testid="recent-slot"', 'data-testid="nav-projects"', 'data-testid="nav-settings"', 'data-testid="profile"'].map((m) => out.indexOf(m))
+    const order = ['side-drag', 'class="side-logo"', 'data-testid="nav-runs"', 'data-testid="nav-settings"', 'data-testid="profile"', 'data-testid="side-toggle"', '>Home</strong>', 'data-testid="nav-new"', 'data-testid="recent-slot"', 'data-testid="nav-projects"'].map((m) => out.indexOf(m))
     expect(order.every((i) => i > -1)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
@@ -87,12 +85,15 @@ describe('sidebar header alignment', () => {
 
   it('keeps the project list scrollable beside the icon rail [F2.5j-AC1]', () => {
     expect(rule('.side-context')).toContain('overflow:auto')
-    expect(rule('.side-drag')).toContain('grid-column:1/-1')
     expect(html()).toContain('class="nav-label">Runs</span>')
   })
   it('keeps the macOS window controls clear and the title area draggable [F2.5j-AC3]', () => {
     expect(css).toContain('.mac .global-bar,.mac .side-drag{-webkit-app-region:drag}')
-    expect(rule('.side')).toContain('var(--header-height,var(--bar-height))')
-    expect(rule('.global-bar')).toContain('background:var(--inset)')
+    expect(rule('.side-drag')).toContain('height:var(--bar-height)')
+    expect(css).toContain('.mac .side-rail{padding-top:var(--bar-height)}')
+    expect(css).toContain('.mac .side-top button{-webkit-app-region:no-drag}')
+  })
+  it('frames the content of every screen but setup [F2.5j-AC4]', () => {
+    expect(rule('.app:not(.setup-mode)>.col')).toMatch(/border:1px solid var\(--card-line\);border-radius:14px/)
   })
 })

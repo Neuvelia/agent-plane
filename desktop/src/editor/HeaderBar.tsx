@@ -1,4 +1,4 @@
-import { syncHeaderHeight } from '../ui/headerHeight'
+import { ExpandMenu } from '../sidebarState'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { isDirty, type DocState, type RunBlock } from './doc'
@@ -33,7 +33,8 @@ export function HeaderBar({ g, doc, view, onView, block, errorCount, onShowFirst
   const saving = g.busy === 'saving'
   const blockText = block ? t(`editor.runBlocked.${block}`, { count: errorCount }) : undefined
   return (
-    <div ref={syncHeaderHeight} className="er-bar" role="toolbar" aria-label={t('editor.toolbar')}>
+    <div className="er-bar" role="toolbar" aria-label={t('editor.toolbar')}>
+      <ExpandMenu />
       <GraphMenu g={g} doc={doc} onNew={onNew} />
       <ViewSwitch view={view} onView={onView} />
       <span className="er-sp" />
