@@ -154,7 +154,7 @@ a base tree whose longest tracked path does not fit (`path_too_long`).
 
 Implementation note (#699): the jobs that are ended are those of the process trees the run started with the worktree,
 or a directory in it, as working directory. `internal/worktree` reaches them through its `Processes` port, which
-`cmd/tarmind` implements. Assumed: option A of #699, not confirmed by the owner.
+`cmd/tarmind` implements. It takes effect with W-T4, which lets a run create worktrees on Windows. Assumed: option A of #699, not confirmed by the owner.
 
 ### 5. Preflight errors
 

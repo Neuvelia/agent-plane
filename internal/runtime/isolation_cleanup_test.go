@@ -40,6 +40,8 @@ func (e mountedError) Unwrap() error       { return e.cause }
 
 // A refusal because of a mount or a replaced root changes no status. The event carries only the
 // error class; the path and the instructions stay in the run result.
+//
+// roadmap: F3.1-AC9
 func TestIsolationMountRefusalIsReportedWithAdvice(t *testing.T) {
 	for class, refusal := range map[string]error{
 		"mount_check_failed": mountedError{},

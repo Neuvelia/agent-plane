@@ -1045,8 +1045,13 @@ features:
           - "cmd/tarmind/worktreejobs_test.go::TestWorktreeJobsEndOnlyTheTreesOfTheDirectory"
           - "cmd/tarmind/worktreejobs_test.go::TestAJobThatIsNotProvenEmptyFailsTheRemoval"
           - "cmd/tarmind/worktreejobs_test.go::TestAStuckJobKeepsTheWorktreeOfARun"
+          - "cmd/tarmind/worktreejobs_test.go::TestOnlyLiveTreesBelowTheWorktreeRootAreHeld"
+          - "cmd/tarmind/worktreejobs_test.go::TestEndingATreeTakesTheEscalationOfTheRun"
+          - "cmd/tarmind/worktreejobs_wiring_unix_test.go::TestRunHandsItsJobsToExecutorsAndWorktrees"
+          - "cmd/tarmind/worktreejobs_wiring_unix_test.go::TestServedRunAndResumeHandTheirJobsToExecutorsAndWorktrees"
+          - "internal/runtime/isolation_cleanup_test.go::TestIsolationMountRefusalIsReportedWithAdvice"
           - "cmd/tarmind/worktreejobs_windows_test.go::TestAGrandchildIsEndedAndItsWorktreeRemoved"
-        note: "The port and its composition are tested on Linux with a fake job. Open until the native test has run on Windows."
+        note: "The port and its composition are tested on Linux with a fake job. It takes effect with W-T4. Open until the native test has run on Windows."
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
@@ -1065,6 +1070,7 @@ features:
       - "internal/worktree/confined_test.go::TestRetriedRemovalDeletesNothingThatChanged"
       - "internal/worktree/confined_test.go::TestAReplacedRootIsNeverReportedAsRemoved"
       - "internal/worktree/confined_test.go::TestNoTargetedRemovalPastAMountOrChangedLinks"
+      - "internal/worktree/confined_test.go::TestNoTargetedRemovalOnceTheRootWasReplaced"
       - "internal/worktree/confined_windows_test.go::TestHeldFileEndsInOneGitRemovalAndAReportedFailure"
       - "internal/worktree/confined_windows_test.go::TestReleasedFileLeavesNoDirectoryAndNoRegistration"
       - "internal/worktree/confined_windows_test.go::TestRemoveLeavesTheTargetOfAJunctionUntouched"
