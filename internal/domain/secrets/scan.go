@@ -134,8 +134,8 @@ const (
 	GapTotalBudgetReached ScanGapReason = "total_budget_exhausted"
 	GapNotRegularFile     ScanGapReason = "not_regular_file"
 	GapUnreadable         ScanGapReason = "unreadable"
-	// What the search before a retry does not read (ADR-0029, amendment
-	// 2026-12-31): content that only Git holds.
+	// Why the search before a retry is incomplete beside its bounds (ADR-0029,
+	// amendment 2026-12-31).
 	GapRunStartUnknown  ScanGapReason = "run_start_commit_unknown"
 	GapCommittedContent ScanGapReason = "commits_since_run_start_not_searched"
 	GapStagedContent    ScanGapReason = "staged_content_not_searched"

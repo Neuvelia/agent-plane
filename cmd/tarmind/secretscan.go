@@ -75,7 +75,7 @@ func (g gitWorkspaceScanner) SearchWorkTree(ctx context.Context, root string, st
 	return report, nil
 }
 
-// unsearched is the report of what the files of the work tree do not show.
+// unsearched is the report of why the search of the files is incomplete.
 func unsearched(files gitstate.UncommittedFiles, startKnown bool) secrets.ScanReport {
 	var report secrets.ScanReport
 	add := func(reason secrets.ScanGapReason, count int) {

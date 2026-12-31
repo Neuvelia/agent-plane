@@ -151,7 +151,8 @@ func TestRunsResumeBlocksANodeThatCommittedItsSecretBeforeItWasKilled(t *testing
 	requireAll(t, log, `"reason":"secret_in_workspace"`, `"path":"new.txt"`)
 }
 
-// What only Git holds is not read, and the check says so instead of clean.
+// The search is reported as incomplete: the start commit is unknown, HEAD is
+// not that commit, the index holds other content, or Git warned.
 //
 // roadmap: F3.8-AC11
 func TestRunsResumeReportsAnIncompleteSearchOfWhatOnlyGitHolds(t *testing.T) {

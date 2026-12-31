@@ -364,8 +364,9 @@ What Tarmind does:
 - Before `runs resume` retries a step with a key in a shared folder, it searches the files there that differ from the
   commit the run started from (the last commit, when the graph file is in another repository), untracked and ignored
   ones included, for the key. A hit is recorded; in enforce mode the step is blocked and does not start. The hit does
-  not say who wrote the file: remove the key from it and start a new run. Content that only Git holds is not read;
-  the check then says the search was incomplete.
+  not say who wrote the file: remove the key from it and start a new run. The search covers the files of the work
+  tree; it is reported as incomplete when the start commit is unknown, `HEAD` is not that commit, or the index holds
+  other content.
 
 What it does not do:
 

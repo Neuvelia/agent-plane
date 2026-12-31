@@ -108,8 +108,8 @@ func TestUncommittedReportsAFolderItCannotOpen(t *testing.T) {
 	}
 }
 
-// Content that only Git holds is reported: a commit after the compared one, and
-// an index entry that the file does not hold.
+// A HEAD that is not the compared commit is reported, and so is an index entry
+// that the file does not hold.
 //
 // roadmap: F3.8-AC11
 func TestUncommittedReportsWhatTheFilesDoNotShow(t *testing.T) {

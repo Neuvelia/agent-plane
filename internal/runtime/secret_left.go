@@ -65,9 +65,8 @@ func (m *runMachine) searchWorkTree(ctx context.Context, root string, start secr
 	return scanObservation{report: report, err: err, duration: m.clock.Now().Sub(started)}
 }
 
-// leftUnread reports a file or folder that could not be read at all. A file or
-// byte over a bound, and content only Git holds, make the search incomplete
-// instead.
+// leftUnread reports a file that could not be read or a folder that could not
+// be opened. Every other gap makes the search incomplete instead.
 func leftUnread(gaps []secrets.ScanGap) bool {
 	for _, gap := range gaps {
 		if gap.Reason == secrets.GapUnreadable || gap.Reason == secrets.GapNotRegularFile {

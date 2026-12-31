@@ -1739,7 +1739,7 @@ features:
           - "cmd/tarmind/agent_secret_resume_unix_test.go::TestRunsResumeResolvesTheAgentKeyAgain"
           - "cmd/tarmind/agent_secret_resume_unix_test.go::TestServeResumeResolvesTheAgentKeyAgain"
       - id: F3.8-AC11
-        text: "A resumed run searches the work tree files an interrupted node run can have left in a shared workspace before the retry starts: enforce blocks a node on a hit, audit records it, and what is not read is never reported clean."
+        text: "A resumed run searches the work tree files an interrupted node run can have left in a shared workspace before the retry starts: enforce blocks a node on a hit, audit records it, and the search is reported as incomplete when the start commit is unknown, HEAD is not that commit, or the index holds other content."
         status: met
         note: "Rule of ADR-0029 amendment 2026-12-31 (proposed; #722 option A assumed, not confirmed by the owner). Verified on Linux."
         evidence:
@@ -1773,7 +1773,7 @@ features:
       - text: "Only the env provider; the OS keychain provider is F3.8b, outside the Phase 3 exit (#724 D1)."
         adr: ADR-0029
         deferred_to: F3.8b
-      - text: "The search before a retry reads files of the work tree only: content committed or staged by an interrupted node run that no file holds is not searched (the check says incomplete), and the commit of the start is known only for the repository of the graph file."
+      - text: "The search before a retry covers the files of the work tree. It is reported as incomplete when the start commit is unknown, HEAD is not that commit, or the index holds other content. The start commit is recorded only for the repository of the graph file."
         adr: ADR-0029
         issue: 722
         deferred_to: F3.9

@@ -355,10 +355,11 @@ block a secret that only the interrupted node run wrote (F3.8 requirement 24).
    compare is searched. The bounds of requirement 13 on files and bytes (256 files, 8 MiB a file, 32 MiB) apply once
    to the files that are not ignored and once to the ignored ones, so that ignored files never use up the bounds of
    the others. Each node has the 30 s of one scan.
-3. **What is not read.** Only files of the work tree are read. The check says `secret_scan_incomplete`, never that no
-   secret was found, when the commit of the start is not known for this repository
-   (`run_start_commit_unknown`), when `HEAD` is no longer that commit (`commits_since_run_start_not_searched`), or
-   when the index holds content that neither that commit nor the file holds (`staged_content_not_searched`).
+3. **Incomplete.** The search covers the files of the work tree. It is reported as incomplete
+   (`secret_scan_incomplete`) when the start commit is unknown for this repository (`run_start_commit_unknown`), when
+   `HEAD` is not that commit (`commits_since_run_start_not_searched`), or when the index holds content that neither
+   that commit nor the file holds (`staged_content_not_searched`), and also when Git warns about something other than
+   a folder while it lists the files (`git_warned_while_listing`).
 4. **A file with the value.** Enforce mode blocks the retried node before its command starts: the red
    `secret_in_workspace` Check Result, `policy_violation` (`secrets`, `secret_in_workspace`, `blocked`), the red
    `execution_policy` Check Result and failure kind `policy_blocked`. Audit mode runs the node and records the finding
@@ -369,14 +370,14 @@ block a secret that only the interrupted node run wrote (F3.8 requirement 24).
    run, from another node, from a person, or from before the run.
 6. **No evidence.** As ADR-0086: when Git or the scanner gives no evidence (no work tree root, a commit that is
    missing, a listing that fails or is too long, the time bound), or a file cannot be read or is not a regular file,
-   or Git warns while it lists the files, and no finding exists, enforce mode blocks the node (`scan_unobserved`) and
+   or Git says that it cannot open a folder while it lists the files, and no finding exists, enforce mode blocks the node (`scan_unobserved`) and
    audit mode records it. A file or byte over a bound of item 2 is not a lack of evidence: the check says
    `secret_scan_incomplete`, as for any node run.
 7. **A changed value.** Only the values this process resolves are searched. A secret that is gone refuses the resume
    at preflight. A value that was changed since the first process cannot be searched for by its old value: nothing is
    stored about values, and the warning `secrets_not_compared` says so.
 
-No new event type, field or schema; the three reasons of item 3 are reference texts of the incomplete check. An
+No new event type, field or schema; the reasons of item 3 are reference texts of the incomplete check. An
 isolated node gets a fresh worktree and is not searched. A run with no secret on a retried node does no extra work.
 
 **Trade-offs.**
@@ -388,5 +389,4 @@ isolated node gets a fresh worktree and is not searched. A run with no secret on
 - A repository with more ignored files than the bounds, or a graph file outside the repository of the node, gives
   `secret_scan_incomplete` on a retried node.
 - **Open question for the owner.** Should the log record, per node, the commit the workspace held before it started?
-  It would let the search cover the work tree of every node and tell what was committed during that node. It changes
-  the event contract.
+  It would give the search a start commit for the work tree of every node. It changes the event contract.
