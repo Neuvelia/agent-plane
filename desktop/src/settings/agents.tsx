@@ -8,6 +8,7 @@ import { Button } from '../ui/primitives'
 import { useEngine } from '../engine'
 import { agentLines, agentsRunOn, canConnect, RESTART_TEXT, tableNotice, type AgentLine } from './agentConfig'
 import { AgentRowConfig, ProgramOnly } from './agentRowConfig'
+import { AgentRail, type RailItem, type RailTone } from './agentRail'
 import type { AgentSettingsState } from './useAgentSettings'
 
 export { agentRows } from './agentOrder'
@@ -19,7 +20,7 @@ export { agentRows } from './agentOrder'
 // names are main's `agents.json` (no path or environment value reaches here).
 
 // The tone comes from `rowTone`, the mapping Welcome uses too (F2.5f, D1).
-const PILL: Record<RowTone, string> = { ok: 'ok', warn: 'wn', off: 'nt', bad: 'bad' }
+const PILL: Record<RowTone, RailTone> = { ok: 'ok', warn: 'wn', off: 'nt', bad: 'bad' }
 
 /** `agents` is main's agent settings (F2.14); without it the pane shows the report's rows only. */
 export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, agents, compact = false }: { compact?: boolean; view: CapabilityView; lost?: boolean; onCheck: () => void; onRetry: () => void; agents?: AgentSettingsState }) {
@@ -63,8 +64,11 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
             </p>
           )}
           {windows && agents && lines.map((line) => line.config?.source === 'chosen' && <ChosenCard key={line.id} row={line.config} agents={agents} />)}
-          {!windows && lines.map((line) => (
-            <AgentCard compact={compact} key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
+          {!windows && compact && lines.length > 0 && (
+            <AgentSplit lines={lines} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
+          )}
+          {!windows && !compact && lines.map((line) => (
+            <AgentCard key={lineKey(line)} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
           ))}
           {!windows && lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
         </div>
@@ -155,11 +159,38 @@ function nameOf(id: string, config: AgentRow | undefined): RowText['name'] {
   return 'key' in known || !config ? known : { raw: config.display }
 }
 
-function AgentCard({ compact, line, agents, checkAllId, checkedAt, os, busy, onCheck }: { compact: boolean; line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; os: string; busy: boolean; onCheck: () => void }) {
+const lineKey = (line: AgentLine) => `${line.tool?.kind ?? 'agent_adapter'}:${line.id}`
+
+interface CardProps { line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; os: string; busy: boolean; onCheck: () => void }
+
+/**
+ * The popover's layout: a rail of one tile per agent and the picked agent's card.
+ * The pick is only presentation state; it falls back to the first agent when the
+ * picked one is no longer in the list.
+ */
+function AgentSplit({ lines, ...card }: Omit<CardProps, 'line'> & { lines: AgentLine[] }) {
+  const { t } = useI18n()
+  const [pick, setPick] = useState('')
+  const line = lines.find((l) => lineKey(l) === pick) ?? lines[0]
+  if (!line) return null
+  const items: RailItem[] = lines.map((l) => {
+    const r = l.tool && rowText(l.tool)
+    return { key: lineKey(l), id: l.id, name: word(t, nameOf(l.id, l.config)), tone: l.tool && r?.known ? PILL[rowTone(l.tool)] : 'nt', status: r ? word(t, r.status) : '' }
+  })
+  return (
+    <div className="agent-split">
+      <AgentRail items={items} selected={lineKey(line)} onSelect={setPick} label={t('settings.nav.agents')} />
+      <div className="agent-panel">
+        <AgentCard key={lineKey(line)} line={line} {...card} />
+      </div>
+    </div>
+  )
+}
+
+function AgentCard({ line, agents, checkAllId, checkedAt, os, busy, onCheck }: CardProps) {
   const { t } = useI18n()
   // The id comes from the engine and may hold any character: not used in an element id.
   const headId = useId()
-  const [expanded, setExpanded] = useState(false)
   const { tool, config } = line
   const name = word(t, nameOf(line.id, config))
   const connect = !!agents && canConnect(line, os)
@@ -168,14 +199,10 @@ function AgentCard({ compact, line, agents, checkAllId, checkedAt, os, busy, onC
   return (
     <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${line.id}`} data-status={tool?.status}>
       <div className="st-agent-head">
-        {compact ? (
-          <button type="button" className="agent-expand" id={headId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            <Icon name="chevronUp" size={13} />{name}
-          </button>
-        ) : <b id={headId}>{name}</b>}
+        <b id={headId}>{name}</b>
         {tool && <ToolHead tool={tool} headId={headId} checkAllId={checkAllId} busy={busy} onCheck={onCheck} />}
       </div>
-      <div className="st-agent-body" hidden={compact && !expanded}>
+      <div className="st-agent-body">
         {tool && connect && <p className="st-found">{t('settings.agents.found', { agent: word(t, nameOf(line.id, config)) })}</p>}
         {tool && !connect && absent && <p>{t('settings.agents.absent', { agent: word(t, nameOf(line.id, config)) })}</p>}
         {tool && !connect && !absent && <ToolBody tool={tool} checkedAt={checkedAt} />}

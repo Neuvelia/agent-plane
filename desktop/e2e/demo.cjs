@@ -2693,7 +2693,6 @@ async function secondStart(previous) {
     // Settings in the sidebar opens the main pane again without losing the draft.
     await page.fill('[data-testid="values-redact-env"]', 'KEPT_DRAFT')
     await page.click('[data-testid="connection-indicator"]')
-    await page.click('#agent-popover [data-testid="agent-codex"] .agent-expand')
     await page.waitForSelector('#agent-popover [data-testid="agent-choose-codex"]')
     await page.keyboard.press('Escape')
     await page.waitForSelector('#agent-popover', { state: 'hidden' })

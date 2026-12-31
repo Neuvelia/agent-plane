@@ -916,20 +916,27 @@ main:has(>.nr){padding:0}
 .run-resume-engine{overflow-wrap:anywhere}
 
 /* Adapter status and configuration, anchored to the connection button. */
-button.conn{font-family:inherit;border:0;border-radius:8px;background:transparent;padding:6px 9px;cursor:pointer;transition:background-color .15s}
+button.conn{font-family:inherit;border:1px solid var(--card-line);border-radius:8px;background:transparent;padding:5px 9px;cursor:pointer;transition:background-color .2s var(--ease-out),border-color .2s var(--ease-out),color .2s var(--ease-out),opacity .2s var(--ease-out)}
+button.conn:active{background:var(--fill-6)}
+button.conn:disabled{opacity:.45;cursor:default}
 button.conn>svg{transform:rotate(180deg);transition:transform .16s}
 button.conn:hover,.app:has(.agent-popover:popover-open) button.conn{background:var(--raised);color:var(--fg)}
 .app:has(.agent-popover:popover-open) button.conn>svg{transform:rotate(0)}
-.agent-popover.st{display:none;position:fixed;inset:calc(var(--bar-height) + 4px) 18px auto auto;margin:0;width:min(520px,94vw);max-height:calc(100vh - var(--bar-height) - 24px);overflow:auto;overscroll-behavior:contain;color:var(--fg);background:var(--bg);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--shadow-pop);padding:18px}
+.agent-popover.st{display:none;position:fixed;inset:calc(var(--bar-height) + 4px) 18px auto auto;margin:0;width:min(640px,94vw);max-height:calc(100vh - var(--bar-height) - 24px);overflow:auto;overscroll-behavior:contain;color:var(--fg);background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--shadow-pop);padding:18px}
 .agent-popover.st:popover-open{display:block;animation:reveal .16s var(--ease-out)}
 .agent-popover .st-body{gap:12px}
 .agent-popover .st-body h1{font-size:19px}
-.agent-popover .st-agent{background:var(--surface)}
+.agent-popover .st-agent{background:color-mix(in srgb,var(--surface) 60%,transparent)}
 
 .agent-popover .st-agents{gap:7px}
 .agent-popover .st-agent-head{padding:9px 12px;gap:8px}
-.agent-popover .st-agent-body[hidden]{display:none}
-.agent-expand{display:flex;align-items:center;gap:10px;padding:5px;border:0;background:transparent;color:var(--fg);font:inherit;font-weight:600;cursor:pointer}
-.agent-expand:hover{color:var(--brand-text)}
-.agent-expand>svg{flex:none;transform:rotate(90deg);transition:transform .16s}
-.agent-expand[aria-expanded=true]>svg{transform:rotate(180deg)}
+/* Rail of agents (presentation only): one tile per agent beside the picked agent's card. */
+.agent-split{display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:start}
+.agent-rail{display:flex;flex-direction:column;gap:6px;position:sticky;top:0}
+.agent-tab{position:relative;display:grid;place-items:center;width:44px;height:44px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--muted);font:600 13px/1 var(--font-sans);cursor:pointer;transition:background-color .2s var(--ease-out),border-color .2s var(--ease-out),color .2s var(--ease-out)}
+.agent-tab:hover{background:var(--raised);color:var(--fg)}
+.agent-tab[aria-pressed=true]{background:var(--raised);border-color:var(--card-line);color:var(--fg);box-shadow:var(--ring-selected)}
+.agent-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.agent-dot.ok{background:var(--ok)}.agent-dot.wn{background:var(--warn)}.agent-dot.bad{background:var(--bad-text)}
+.agent-panel{min-width:0}
+@media (prefers-reduced-transparency:reduce){.agent-popover.st{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}.agent-popover .st-agent{background:var(--surface)}}
