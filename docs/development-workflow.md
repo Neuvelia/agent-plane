@@ -137,7 +137,7 @@ A `detect` job picks the jobs a pull request runs from the paths it changes. A
 change made only of Markdown files runs none, except for `README.md`,
 `docs/install.md` (read by the release tests) and files under `docs/roadmap/`,
 `docs/features/` and `docs/adr/`, which `scripts/roadmapcheck` reads: those run the
-Go jobs. The Go jobs (`check`, `cli tests` and `race`) also run for any
+Go jobs. The Go jobs (`check`, `cli tests`, `race` and `restricted check profile`) also run for any
 other non-Markdown path outside `desktop/` and for `desktop/test/fixtures/`,
 `desktop/src/agentVerification.json` and `desktop/electron/knownProviderEnv.json`,
 which Go tests read. `desktop` and `desktop e2e` run for
@@ -156,8 +156,11 @@ are most of the time and run one after another, mostly waiting for child process
 check` and of `go test -race ./...`:
 
 - `check (linux-x64)`: `golangci-lint` (findings new since the merge base, so it checks out the full
-  history), `scripts/check.sh` without `cmd/tarmind` (`TARMIND_CLI_SHARDS=0`), `make build` and the
-  namespace tests of `internal/adapter/confine`. A lint failure does not stop the later steps.
+  history), `scripts/check.sh` without `cmd/tarmind` (`TARMIND_CLI_SHARDS=0`), `make build`, the
+  namespace tests of `internal/adapter/confine` and `scripts/check-confinement.sh private` (F3.9f: the
+  check profile with a private localhost). A lint failure does not stop the later steps.
+- `restricted check profile (Ubuntu 24.04)`: `scripts/check-confinement.sh restricted` on `ubuntu-24.04`
+  with the runner's own user namespace rule (F3.9f).
 - `cli tests (linux-x64, n/3)`: the shard on the runner as it is, then again with network namespaces
   allowed and required (ADR-0096).
 - `race (linux-x64, ...)`: the same three shards and all other packages with `-race`.

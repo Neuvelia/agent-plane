@@ -56,7 +56,7 @@ type launch struct {
 	Localhost bool `json:"localhost,omitempty"`
 	// Credentials asks for the credential list of a HOME to be unreadable.
 	Credentials *launchCredentials `json:"credentials,omitempty"`
-	// Probe asks for the proof alone: there is no command.
+	// Probe marks a probe. Without a Path it asks for the proof alone.
 	Probe bool `json:"probe,omitempty"`
 }
 
