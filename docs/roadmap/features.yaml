@@ -934,9 +934,21 @@ features:
         evidence:
           - "desktop/test/templates.test.tsx::F2.12-AC6"
           - "desktop/test/template-agent.test.tsx::F2.12-AC6"
+      - id: F2.12-AC7
+        text: "With no graph open the editor shows the templates as cards with a drawing of each file's steps, and a blank graph; a card creates its graph, after the agent and repository choice when the template has one."
+        status: met
+        evidence:
+          - "desktop/test/start-screen.test.tsx::F2.12-AC7"
+          - "desktop/e2e/demo.cjs::F2.12-AC7"
+      - id: F2.12-AC8
+        text: "A template with two agents can run them at the same time: each has its own worktree and neither waits for the other."
+        status: met
+        evidence:
+          - "cmd/tarmind/templates_test.go::TestTwoAgentTemplatesCanRunTheirAgentsAtTheSameTime"
+          - "cmd/tarmind/template_two_reviews_test.go::TestTwoReviewsTemplateRunsBothAgentsAtTheSameTime"
     out_of_scope:
       - "A public marketplace is outside the MVP."
-    decisions: ["ADR-0020", "ADR-0021", "ADR-0052", "ADR-0089", "ADR-0090"]
+    decisions: ["ADR-0020", "ADR-0021", "ADR-0052", "ADR-0089", "ADR-0090", "ADR-0104"]
     divergences: []
     tasks: []
   - id: F3.1
