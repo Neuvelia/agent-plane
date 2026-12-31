@@ -2087,10 +2087,10 @@ features:
     out_of_scope:
       - "Estimating a balance from token counts."
       - "Reading a provider's web console."
-    decisions: []
+    decisions: ["ADR-0108"]
     divergences: []
     tasks: [759]
-    note: "The owner keeps it in Phase 3 (2026-12-31, #759). Only providers with a documented balance API can show one; the others stay unknown. It needs an ADR first, because Tarmind itself would send a key to a provider."
+    note: "The owner keeps it in Phase 3 (2026-12-31, #759). Only providers with a documented balance API can show one; the others stay unknown. ADR-0108 is proposed and must be accepted before implementation, because Tarmind itself would send a key to a provider."
   - id: F3.11
     name: "Local Diagnostics"
     kind: roadmap
