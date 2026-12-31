@@ -12,8 +12,11 @@ go vet ./...
 # cmd/tarmind is most of the test time. TARMIND_CLI_SHARDS is for CI only: a
 # number runs that package in as many processes at once after the other
 # packages, 0 leaves it to other jobs. Unset, one `go test` runs everything.
+# There cmd/tarmind can take Go's default 10 minutes on macOS with no test
+# hanging, so the limit is 15: a hang still ends with a goroutine dump before
+# the 20 minute limit of a CI job. A shard needs about 5 and keeps the default.
 case "${TARMIND_CLI_SHARDS:-}" in
-  '') go test ./... ;;
+  '') go test -timeout 15m ./... ;;
   *)
     # Like one `go test ./...`, a failure in one part does not hide the other.
     failed=0
