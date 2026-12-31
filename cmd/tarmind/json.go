@@ -130,6 +130,7 @@ type cliDocument struct {
 	Events        *[]events.Event     `json:"events,omitempty"`
 	Artifacts     *[]cliArtifact      `json:"artifacts,omitempty"`
 	Isolation     *cliIsolation       `json:"workspace_isolation,omitempty"`
+	Usage         *cliUsage           `json:"usage,omitempty"`
 	Runs          *[]store.Summary    `json:"runs,omitempty"`
 	Prune         *cliPrune           `json:"prune,omitempty"`
 	Permissions   *permissions.Report `json:"permissions,omitempty"`

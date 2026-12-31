@@ -134,7 +134,8 @@ func showRun(ctx context.Context, request runsRequest, runID string, stdout, std
 	}
 	evs := record.Events
 	artifacts := listArtifacts(request.store, runID, evs)
-	return writeJSON(stdout, stderr, cliDocument{Command: request.name, Status: record.Summary.Status, GraphID: record.Summary.GraphID, Diagnostics: nonNilDiagnostics(nil), Events: &evs, Artifacts: &artifacts, Processes: processes, Truncated: record.Summary.Truncated, ResumeCount: record.Summary.ResumeCount}, exitOK)
+	used := usageDocument(storedUsage(record))
+	return writeJSON(stdout, stderr, cliDocument{Command: request.name, Status: record.Summary.Status, GraphID: record.Summary.GraphID, Diagnostics: nonNilDiagnostics(nil), Events: &evs, Artifacts: &artifacts, Usage: used, Processes: processes, Truncated: record.Summary.Truncated, ResumeCount: record.Summary.ResumeCount}, exitOK)
 }
 
 // renderStoredRun replays a stored run for a person; the process report and the
@@ -144,6 +145,9 @@ func renderStoredRun(runStore store.Store, record store.Record, processes *cliPr
 		return presentationError(err, stderr)
 	}
 	if err := renderShowFooter(stdout, record.Summary.ResumeCount, listArtifacts(runStore, record.Summary.RunID, record.Events)); err != nil {
+		return presentationError(err, stderr)
+	}
+	if err := renderUsage(stdout, storedUsage(record)); err != nil {
 		return presentationError(err, stderr)
 	}
 	if processes != nil {
