@@ -136,6 +136,30 @@ Implemented as recommended; owners may object in review.
 - Unchanged: validation, the static level (which does not read `network: on`),
   blocking, retries and approvals.
 
+### Amendment 2026-12-31 (network: on in the threshold, proposed)
+
+**Status of this amendment:** proposed. Assumed: option A of issue 733, not
+confirmed by the owner.
+
+The approval level read `network: on` as L3 and `policy.human_gate_at` did not,
+so one node had two levels. One rule now serves both.
+
+- What a node declares that alone makes it L3 is `secret_env`, an Agent's
+  `environment_refs`, and `network: on`. One domain type
+  (`blastradius.Declared`) holds this rule; the threshold check and the approval
+  level both use it.
+- `network: on` is the effective value: the node's `config.policy`, otherwise
+  `policy.defaults`, in audit and enforce mode. Only Shell and Agent nodes have
+  permissions.
+- An absent `network` adds nothing to the static level. The approval level reads
+  it as unknown (L2), which is also the static level of an Agent or Shell node.
+- A graph with `human_gate_at: L3` and such a node that no Human node covers as
+  rule B requires fails validation with `E_POLICY_HUMAN_GATE_MISSING`. This is a
+  behaviour change. The graph hash and the event schema do not change.
+- A stored run of such a graph is not resumed: the resume refuses the graph kept
+  with the run, names the node and asks for a new run, as for any graph this
+  program no longer accepts. `runs show` reads it as before.
+
 ## Alternatives considered
 
 ### Compute the level in the desktop
