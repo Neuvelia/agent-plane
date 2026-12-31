@@ -43,7 +43,7 @@ func (s *session) nodeTree(id string) (*yaml.Node, *Error) {
 	nodes, _ := get(s.top, "nodes")
 	n, _ := get(nodes, id)
 	if n == nil || n.Kind != yaml.MappingNode {
-		return nil, nodeError(CodeParse, id, fmt.Sprintf("node %q is not a mapping in the file", id), "fix the YAML text")
+		return nil, nodeError(CodeParse, id, fmt.Sprintf("node %s is not a mapping in the file", quotedName(id)), "fix the YAML text")
 	}
 	return n, nil
 }
@@ -74,7 +74,7 @@ func childMapping(m *yaml.Node, key string, create bool, insert func(*yaml.Node)
 func (s *session) knownNode(id string) (graph.NodeDefinition, *Error) {
 	n, ok := s.want.Nodes[id]
 	if !ok {
-		return n, nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %q does not exist", id), "")
+		return n, nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %s does not exist", quotedName(id)), "")
 	}
 	return n, nil
 }
@@ -107,7 +107,7 @@ func typedConfig(n *graph.NodeDefinition, id string, loop, create bool) (map[str
 		return n.Config, nil
 	}
 	if n.Loop == nil {
-		return nil, loopError(id, fmt.Sprintf("node %q has no loop", id), "add the loop with set_loop first")
+		return nil, loopError(id, fmt.Sprintf("node %s has no loop", quotedName(id)), "add the loop with set_loop first")
 	}
 	l := *n.Loop
 	if l.Gate.Config == nil && create {
@@ -227,7 +227,7 @@ func (s *session) setConfigValue(op Op, loop bool) *Error {
 		}
 		m, ok := asMapping(next)
 		if !ok {
-			return pathError(op.Node, root, op.Path[:i+1], fmt.Sprintf("%s %s is not a mapping, so nothing can be set below it", root, strings.Join(op.Path[:i+1], ".")))
+			return pathError(op.Node, root, op.Path[:i+1], fmt.Sprintf("%s %s is not a mapping, so nothing can be set below it", root, pathText(op.Path[:i+1])))
 		}
 		parent = m
 	}
@@ -246,7 +246,7 @@ func (s *session) setConfigValue(op Op, loop bool) *Error {
 		parent := m
 		var ok bool
 		if m, ok = childMapping(parent, k, true, func(v *yaml.Node) { parent.Content = append(parent.Content, str(k), v) }); !ok {
-			return pathError(op.Node, root, op.Path[:i+1], fmt.Sprintf("%s %s is not a mapping", root, strings.Join(op.Path[:i+1], ".")))
+			return pathError(op.Node, root, op.Path[:i+1], fmt.Sprintf("%s %s is not a mapping", root, pathText(op.Path[:i+1])))
 		}
 	}
 	if old, i := get(m, last); i >= 0 {

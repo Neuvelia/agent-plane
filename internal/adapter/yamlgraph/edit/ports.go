@@ -40,10 +40,10 @@ func (s *session) addPort(op Op) *Error {
 		return err
 	}
 	if !graph.ValidIdentifier(op.Port) {
-		return portError(CodePortInvalid, op, fmt.Sprintf("%q is not a valid port name", op.Port), "start with a lowercase letter, then lowercase letters, digits, - or _")
+		return portError(CodePortInvalid, op, quotedName(op.Port)+" is not a valid port name", "start with a lowercase letter, then lowercase letters, digits, - or _")
 	}
 	if !valueTypes[graph.ValueType(op.Type)] {
-		return portError(CodePortInvalid, op, fmt.Sprintf("%q is not a port type", op.Type), "use string, number, boolean, json or artifact_ref")
+		return portError(CodePortInvalid, op, quotedName(op.Type)+" is not a port type", "use string, number, boolean, json or artifact_ref")
 	}
 	set := ports(&n, op.Direction)
 	if _, exists := (*set)[op.Port]; exists {
@@ -86,11 +86,11 @@ func (s *session) updatePort(op Op) *Error {
 	set := ports(&n, op.Direction)
 	port, exists := (*set)[op.Port]
 	if !exists {
-		return portError(CodePortNotFound, op, fmt.Sprintf("%s %q does not exist", op.Direction, op.Port), "")
+		return portError(CodePortNotFound, op, fmt.Sprintf("%s %s does not exist", op.Direction, quotedName(op.Port)), "")
 	}
 	if op.Type != "" && graph.ValueType(op.Type) != port.Type {
 		if !valueTypes[graph.ValueType(op.Type)] {
-			return portError(CodePortInvalid, op, fmt.Sprintf("%q is not a port type", op.Type), "use string, number, boolean, json or artifact_ref")
+			return portError(CodePortInvalid, op, quotedName(op.Type)+" is not a port type", "use string, number, boolean, json or artifact_ref")
 		}
 		if e := s.typeChangeConflict(op, n, port); e != nil {
 			return e
@@ -103,7 +103,7 @@ func (s *session) updatePort(op Op) *Error {
 	name := op.Port
 	if op.NewPort != "" && op.NewPort != op.Port {
 		if !graph.ValidIdentifier(op.NewPort) {
-			return portError(CodePortInvalid, op, fmt.Sprintf("%q is not a valid port name", op.NewPort), "start with a lowercase letter, then lowercase letters, digits, - or _")
+			return portError(CodePortInvalid, op, quotedName(op.NewPort)+" is not a valid port name", "start with a lowercase letter, then lowercase letters, digits, - or _")
 		}
 		if _, taken := (*set)[op.NewPort]; taken {
 			return portError(CodePortExists, op, fmt.Sprintf("%s %q already exists", op.Direction, op.NewPort), "choose another name")
@@ -232,7 +232,7 @@ func (s *session) removePort(op Op) *Error {
 	}
 	set := ports(&n, op.Direction)
 	if _, exists := (*set)[op.Port]; !exists {
-		return portError(CodePortNotFound, op, fmt.Sprintf("%s %q does not exist", op.Direction, op.Port), "")
+		return portError(CodePortNotFound, op, fmt.Sprintf("%s %s does not exist", op.Direction, quotedName(op.Port)), "")
 	}
 	// typed prediction
 	delete(*set, op.Port)

@@ -104,7 +104,7 @@ func readObject(dec *json.Decoder, depth int) (*yaml.Node, any, error) {
 		}
 		key := tok.(string) // the decoder guarantees a string key here
 		if _, dup := values[key]; dup {
-			return nil, nil, errors.New("the value repeats the key " + strconv.Quote(key))
+			return nil, nil, errors.New("the value repeats the key " + quotedName(key))
 		}
 		n, v, err := readValue(dec, depth+1)
 		if err != nil {
@@ -128,7 +128,7 @@ func numberNode(n json.Number) (*yaml.Node, any, error) {
 	}
 	f, err := strconv.ParseFloat(string(n), 64)
 	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
-		return nil, nil, errors.New("the number " + string(n) + " cannot be stored")
+		return nil, nil, errors.New("the value holds a number that cannot be stored")
 	}
 	text := strconv.FormatFloat(f, 'g', -1, 64)
 	if !strings.ContainsAny(text, ".e") {

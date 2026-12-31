@@ -25,7 +25,7 @@ func (s *session) setLayout(op Op) *Error {
 	ids := sortedKeys(op.Nodes)
 	for _, id := range ids {
 		if _, ok := s.want.Nodes[id]; !ok {
-			return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %q does not exist", id), "")
+			return nodeError(CodeNodeNotFound, id, fmt.Sprintf("node %s does not exist", quotedName(id)), "")
 		}
 		if _, _, ok := op.Nodes[id].round(); !ok {
 			return layoutError(id, "layout coordinates must be finite numbers within -100000..100000")

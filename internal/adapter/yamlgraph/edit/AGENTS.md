@@ -18,6 +18,7 @@ package edits a graph document in memory; it does not save a file.
 | Blank lines, BOM, line endings and encoding | `envelope.go` |
 | Element paths as hashes, so memory does not grow with path length | `paths.go` |
 | Structured operation failures | `errors.go` |
+| Ids, names and references in messages: shown only when they match the identifier grammar (F3.8 criterion 18) | `author_text.go` |
 | Secret bindings are read-only: guard run before every operation (F3.8) | `secrets.go` |
 
 ## Preserve these contracts

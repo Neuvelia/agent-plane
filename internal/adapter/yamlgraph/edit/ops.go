@@ -158,7 +158,7 @@ func Decode(data []byte) ([]Op, error) {
 	dec.DisallowUnknownFields()
 	var ops []Op
 	if err := dec.Decode(&ops); err != nil {
-		return nil, fail(CodeInvalidOp, "operations are not a valid JSON array of operation objects: "+err.Error(), "send [{\"op\": ...}, ...]")
+		return nil, fail(CodeInvalidOp, "operations are not a valid JSON array of operation objects: "+decodeText(err), "send [{\"op\": ...}, ...]")
 	}
 	if _, err := dec.Token(); err != io.EOF {
 		return nil, fail(CodeInvalidOp, "operations must be exactly one JSON array", "")
@@ -183,7 +183,7 @@ func (o Op) check() *Error {
 		return &Error{Code: CodeInvalidOp, Message: fmt.Sprintf("%s requires %s", o.Op, what), OpIndex: -1}
 	}
 	if o.Select != nil && !o.takesSelect() {
-		return &Error{Code: CodeInvalidOp, Message: fmt.Sprintf("%s does not take select", o.Op), OpIndex: -1, Suggestion: "select applies to add_edge, add_graph_input_binding, can_connect, list_connections and set_edge_select"}
+		return &Error{Code: CodeInvalidOp, Message: nameText(o.Op) + " does not take select", OpIndex: -1, Suggestion: "select applies to add_edge, add_graph_input_binding, can_connect, list_connections and set_edge_select"}
 	}
 	switch o.Op {
 	case OpAddNode:
@@ -241,7 +241,7 @@ func (o Op) check() *Error {
 	case OpSetEdgeSelect:
 		return firstErr(need(o.From != "", "from"), need(o.To != "", "to"), need(o.Select != nil, "select (use an empty string to clear it)"))
 	default:
-		return &Error{Code: CodeUnknownOp, Message: fmt.Sprintf("unknown operation %q", o.Op), OpIndex: -1, Suggestion: "operations of ops_version 1: " + strings.Join(opNames, ", ")}
+		return &Error{Code: CodeUnknownOp, Message: "unknown operation " + quotedName(o.Op), OpIndex: -1, Suggestion: "operations of ops_version 1: " + strings.Join(opNames, ", ")}
 	}
 }
 
