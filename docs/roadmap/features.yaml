@@ -1155,7 +1155,7 @@ features:
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen)."
         adr: ADR-0083
         deferred_to: F3.4a
-      - text: "F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097, proposed)."
+      - text: "F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097)."
         adr: ADR-0097
         deferred_to: F3.3a
       - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
@@ -1257,7 +1257,7 @@ features:
         adr: ADR-0083
         deferred_to: F3.4a
     tasks: [207]
-    note: "State as of 2026-12-29: GET /runs/{id} gives the resume member, the app offers Resume in the Inbox and the run inspector, asks before running unknown steps again and has the Make runs resumable switch. ADR-0097 is proposed."
+    note: "State as of 2026-12-29: GET /runs/{id} gives the resume member, the app offers Resume in the Inbox and the run inspector, asks before running unknown steps again and has the Make runs resumable switch. ADR-0097 accepted by the owner on 2026-12-31."
   - id: F3.4
     name: "Cancellation and Timeouts"
     kind: roadmap
@@ -1537,7 +1537,7 @@ features:
     decisions: ["ADR-0099", "ADR-0074", "ADR-0013"]
     divergences: []
     tasks: [496]
-    note: "Decided by the owner in #496 (D1 = A): a derived entry with an opt-in producer, spec first. ADR-0099 is proposed."
+    note: "Decided by the owner in #496 (D1 = A): a derived entry with an opt-in producer, spec first. ADR-0099 accepted by the owner on 2026-12-31."
   - id: F3.6
     name: "Graph Versioning and Run Reproducibility"
     kind: roadmap
@@ -1605,7 +1605,7 @@ features:
     decisions: ["ADR-0075"]
     divergences: []
     tasks: [326, 327]
-    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/tarmind/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/tarmind/export_test.go). #327 T5: runtime-level usage evidence (cmd/tarmind/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/tarmind/export_secret_test.go); every criterion is met. #335 (owner decision D1 = A, ADR-0075 decision 5 amendment): the JSON export appends run.reason (closed terminal cause from run_finished.reason, omitted when none) without an export_schema_version bump; the CSV keeps 12 columns. ADR-0075 accepted by the owner on 2026-12-20, including its amendments (decision 3: 12 CSV columns, F3.7-Q2; decision 5: run.reason, #335); canonical-spec §1 lists runs export. Resumed runs (#207): attempts are listed node run after node run, an abandoned attempt without an outcome is cancelled, also for a node without a loop, a duration spanning two processes is left out (ADR-0075 amendment 2026-12-27, awaiting the owner's confirmation); the export does not say that a run was resumed."
+    note: "T1 (model), T2 (JSON writer) and T3 (CSV writer) implemented in internal/adapter/runexport with docs/reference/run-export.md. #326 T4: tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR] (cmd/tarmind/runsexport.go): store.Read only, running/starting runs and an --output inside the store refused with exit 2, atomic 0600 --output, run directory unchanged (cmd/tarmind/export_test.go). #327 T5: runtime-level usage evidence (cmd/tarmind/export_usage_test.go) and Shell secret evidence in JSON and CSV (cmd/tarmind/export_secret_test.go); every criterion is met. #335 (owner decision D1 = A, ADR-0075 decision 5 amendment): the JSON export appends run.reason (closed terminal cause from run_finished.reason, omitted when none) without an export_schema_version bump; the CSV keeps 12 columns. ADR-0075 accepted by the owner on 2026-12-20, including its amendments (decision 3: 12 CSV columns, F3.7-Q2; decision 5: run.reason, #335); canonical-spec §1 lists runs export. Resumed runs (#207): attempts are listed node run after node run, an abandoned attempt without an outcome is cancelled, also for a node without a loop, a duration spanning two processes is left out (ADR-0075 amendment 2026-12-27, accepted by the owner on 2026-12-31); the export does not say that a run was resumed."
   - id: F3.8
     name: "Secrets References"
     kind: roadmap
@@ -1931,7 +1931,7 @@ features:
           - "internal/adapter/confine/namespaces_linux_test.go::TestFinishedOfflineStartAndProbeLeaveNoChild"
           - "internal/adapter/confine/namespaces_linux_test.go::TestHelperRefusesAnInterfaceThatIsUp"
           - "desktop/test/permissions.test.tsx::F3.9-AC15"
-        note: "Spec criterion 7 (F3.9b T9, ADR-0096 proposed). The Linux CI job runs the tests as an ordinary user with TARMIND_REQUIRE_NETNS=1, after lifting Ubuntu's AppArmor user namespace restriction."
+        note: "Spec criterion 7 (F3.9b T9, ADR-0096). The Linux CI job runs the tests as an ordinary user with TARMIND_REQUIRE_NETNS=1, after lifting Ubuntu's AppArmor user namespace restriction."
     out_of_scope:
       - "A full policy language and organization policies only in F5.9."
     decisions: ["ADR-0029", "ADR-0036", "ADR-0085", "ADR-0086"]
@@ -4345,7 +4345,7 @@ features:
     decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
     tasks: [705]
-    note: "Base = run base + accepted upstream units (ADR-0024, decision 5), opt-in with workspace_view: integrated; no views for Human nodes and no filesystem read-only (owner decisions 2026-12-29; ADR-0077 stays proposed until merged). A graph with views cannot be resumed; a Shell with a loop cannot have a view. Verified on Linux and macOS (AC13); Windows is ADR-0082 (#324)."
+    note: "Base = run base + accepted upstream units (ADR-0024, decision 5), opt-in with workspace_view: integrated; no views for Human nodes and no filesystem read-only (owner decisions 2026-12-29; ADR-0077 accepted 2026-12-31). A graph with views cannot be resumed; a Shell with a loop cannot have a view. Verified on Linux and macOS (AC13); Windows is ADR-0082 (#324)."
   - id: F3.1c
     name: "Workspace isolation for Shell loop producers"
     kind: derived
@@ -4468,7 +4468,7 @@ features:
     decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: [734]
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI jobs check, cli tests and race require it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI jobs check and cli tests require it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI jobs check, cli tests and race require it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI jobs check and cli tests require it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -4797,7 +4797,7 @@ features:
     decisions: ["ADR-0068", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: [205]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date is proposed; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8)."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8)."
   - id: F0.1a
     name: "Import agentctl YAML v1 graphs"
     kind: derived
@@ -5036,7 +5036,7 @@ features:
     decisions: ["ADR-0075", "ADR-0100"]
     divergences: []
     tasks: []
-    note: "A serve route and an export button in the Run Inspector for export format v1 (ADR-0075 decision 6). ADR-0100 is proposed."
+    note: "A serve route and an export button in the Run Inspector for export format v1 (ADR-0075 decision 6). ADR-0100 accepted by the owner on 2026-12-31."
   - id: F2.13
     name: "Repository list and manual folder add"
     kind: future
