@@ -14,6 +14,8 @@ type AdapterID string
 
 // AgentAdapter is implemented by a coding-agent provider outside execution-core.
 // Execute must honor ctx and wrap its cancellation cause when cancellation ends work.
+// An adapter that knows what a call used returns that Usage beside its error too:
+// a failed or cancelled attempt spent it (F3.10a, ADR-0107).
 type AgentAdapter interface {
 	ID() AdapterID
 	Detect(context.Context) (CapabilityReport, error)
