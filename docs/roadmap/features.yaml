@@ -16,6 +16,18 @@ needs_decision:
   - id: F3.3-Q16
     feature: F3.3
     text: "Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
+  - id: F3.13-Q1
+    feature: F3.13
+    text: "Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md)."
+  - id: F3.13-Q2
+    feature: F3.13
+    text: "Where do chat turns appear? Left open by the owner on 2026-12-31 until the UI is thought through; needed before slice T2. Options so far: (a) in Runs like any run, named Graph chat; (b) hidden behind a filter, which needs a durable marker and an event schema bump."
+  - id: F3.13-Q3
+    feature: F3.13
+    text: "Is the conversation kept after the app closes? (a) no, for v1 [recommended]; (b) stored locally with retention and a delete control, which needs a persistence ADR."
+  - id: F3.13-Q4
+    feature: F3.13
+    text: "Correcting a graph from the evidence of a failed run? (a) a later derived entry [recommended]; (b) part of F3.13, with its own consent because the evidence can hold repository content."
 features:
   - id: F0.1
     name: "Graph Definition Schema v0"
@@ -1034,10 +1046,10 @@ features:
         adr: ADR-0024
       - text: "Isolation refuses a repository with filter or merge driver configuration (only the configuration of the repository itself, also an unused driver) and repeats this before every Git command that would run it; merge and commit read objects without refs/replace, but the checkout in Create still honours them. A new .git entry below the workspace rejects the attempt of every adapter with a guard, only in the run in which it appeared."
         adr: ADR-0024
-      - text: "`runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Not run on macOS."
+      - text: "`runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Its tests passed on macOS arm64 at 4e573dd8 (Actions run 52770241381, 2026-12-30)."
         issue: 554
         adr: ADR-0095
-    tasks: [189, 324, 404, 425, 434, 554]
+    tasks: [189, 324, 404, 425, 434, 554, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
@@ -1985,6 +1997,63 @@ features:
     decisions: ["ADR-0025", "ADR-0076"]
     divergences: []
     tasks: []
+  - id: F3.13
+    name: "Graph chat: create and correct graphs with an agent"
+    kind: roadmap
+    phase: 3
+    priority: P1
+    status: not_started
+    owner_package: ui
+    spec: docs/features/F3.13-graph-chat.md
+    depends_on: ["F1.4b", "F1.6", "F2.1", "F2.4", "F2.12", "F2.14", "F3.2", "F3.4", "F3.8", "F3.9c"]
+    acceptance:
+      - id: F3.13-AC1
+        text: "From a blank draft and a message, a turn returns a changed graph with no error diagnostic; after Apply and Save the file runs with tarmind run."
+        status: open
+        evidence: []
+      - id: F3.13-AC2
+        text: "check-proposal is red for each invalid graph of the F2.4 parity corpus and green for every bundled template; an empty adapter or workspace is listed as to_fill."
+        status: open
+        evidence: []
+      - id: F3.13-AC3
+        text: "A proposal with an error goes back to the agent with the validator's findings; a correct second one is accepted; three wrong ones end as rejected, with no fourth attempt and no text offered."
+        status: open
+        evidence: []
+      - id: F3.13-AC4
+        text: "No turn changes the granted file, the draft or any run but its own; Apply changes only the draft, one Undo restores it, and an outdated proposal cannot be applied."
+        status: open
+        evidence: []
+      - id: F3.13-AC5
+        text: "A proposal that adds, removes or changes a secret declaration or binding is never offered."
+        status: open
+        evidence: []
+      - id: F3.13-AC6
+        text: "The agent's task and workspace hold only the draft, its diagnostics, the guide and the conversation; planted repository content, run values and secret values appear in neither, nor in events; nothing is sent before the person sends a message."
+        status: open
+        evidence: []
+      - id: F3.13-AC7
+        text: "Stop, closing the graph and stopping serve each end the agent's process tree and remove the private workspace."
+        status: open
+        evidence: []
+      - id: F3.13-AC8
+        text: "The renderer reaches only the four chat routes with exact body keys; no route takes a command or a path; an unregistered adapter, an unredacted name, a second running turn and exceeded limits are refused before a run exists."
+        status: open
+        evidence: []
+      - id: F3.13-AC9
+        text: "After a renderer reload the conversation, the last proposal and a running turn are shown again from the engine; every new or changed command of a proposal is listed apart from the diff."
+        status: open
+        evidence: []
+      - id: F3.13-AC10
+        text: "One recorded session with a real agent CLI creates a graph and corrects a broken one."
+        status: open
+        evidence: []
+        note: "Needs a signed-in agent CLI, so an agent container cannot close it."
+    out_of_scope:
+      - "Saving or running a graph from the chat; repository content or run data as context; a built-in model or hosted service; conversations kept after the engine stops; writing secret declarations or bindings; a CLI chat."
+    decisions: ["ADR-0102"]
+    divergences: []
+    tasks: []
+    note: "Not in the source roadmap: added to Phase 3 at the owner's request on 2026-12-31. Spec is a draft and ADR-0102 is proposed; ADR-0102 must be accepted before implementation. P1, so it does not hold the Phase 3 exit."
   - id: F4.1
     name: "Account + Authentication"
     kind: roadmap
@@ -4096,8 +4165,8 @@ features:
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
-    tasks: []
-    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Codex process ownership on Windows is proven with a fake CLI (W6); open: the real Codex smoke (W8) and removing the adapter guard, git path resolution, and removing experimental from check (windows-x64)."
+    tasks: [709]
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Codex process ownership on Windows is proven with a fake CLI (W6); layer P is met (AC9) and git is resolved from PATH (internal/gitlocate, #113). Open: the real Codex smoke (W8), removing the adapter guard, and making check (windows-x64), now the manual ci-other-os.yml, a required job."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived
@@ -4397,8 +4466,8 @@ features:
     out_of_scope: []
     decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
-    tasks: []
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI job requires it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI job requires it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
+    tasks: [734]
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI jobs check, cli tests and race require it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096, proposed): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI jobs check and cli tests require it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived

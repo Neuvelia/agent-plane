@@ -18,7 +18,7 @@ jobs:
   check-windows:
     name: check (windows-x64)
     runs-on: windows-latest
-    # A hung Windows test otherwise runs to the 10 min go test limit.
+    # A hung Windows test otherwise runs to the 15 min go test limit.
     timeout-minutes: 20
     defaults:
       run:
