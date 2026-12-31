@@ -3,7 +3,11 @@
 // unknown value stays unknown, never 0.
 package usage
 
-import "github.com/Neuvelia/tarmind/internal/domain/events"
+import (
+	"slices"
+
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+)
 
 // Node says how the graph declares one Agent node.
 type Node struct {
@@ -38,6 +42,9 @@ type NodeUsage struct {
 // Report is the usage of one run. A run has no cost total: costs of different
 // nodes are not added.
 type Report struct {
+	// GraphUnknown reports that the run's graph is not known, so there may be
+	// Agent calls that Nodes does not list.
+	GraphUnknown bool
 	// Nodes are the Agent nodes that made a call, in the order of their first.
 	Nodes        []NodeUsage
 	InputTokens  Tokens
@@ -47,7 +54,7 @@ type Report struct {
 // Build reduces the events of one run. agents names the Agent nodes of the
 // run's graph; nil says the graph is not known, and then only the calls that
 // recorded usage are listed and every total is incomplete. The result is nil
-// when there is no Agent call to report.
+// only for a graph that is known to have no Agent node.
 func Build(evs []events.Event, agents map[string]Node) *Report {
 	r := &reducer{agents: agents, nodes: map[string]*nodeCalls{}}
 	for _, e := range evs {
@@ -71,22 +78,20 @@ type nodeCalls struct {
 
 func (r *reducer) add(e events.Event) {
 	declared, agent := r.agents[e.NodeID]
+	// Without the graph any node may be an Agent: its attempts and node runs
+	// are read too, and report keeps the calls that recorded usage.
 	if r.agents != nil && !agent {
 		return
 	}
 	switch p := e.Payload.(type) {
 	case events.NodeStartedPayload:
-		if agent {
-			r.node(e.NodeID).lastRun = e.NodeRunID
-			if !declared.Loop {
-				r.call(e)
-			}
+		r.node(e.NodeID).lastRun = e.NodeRunID
+		if agent && !declared.Loop {
+			r.call(e)
 		}
 	case events.AttemptStartedPayload:
-		if agent {
-			c := r.call(e)
-			c.Number, c.adapter = p.Number, p.Adapter
-		}
+		c := r.call(e)
+		c.Number, c.adapter = p.Number, p.Adapter
 	case events.UsageRecordedPayload:
 		r.call(e).Usage = p
 	}
@@ -116,28 +121,30 @@ func (r *reducer) call(e events.Event) *Call {
 }
 
 func (r *reducer) report() *Report {
-	report := &Report{}
+	if r.agents != nil && len(r.agents) == 0 {
+		return nil
+	}
+	report := &Report{GraphUnknown: r.agents == nil}
 	var all []Call
 	for _, n := range r.order {
+		if report.GraphUnknown {
+			n.calls = slices.DeleteFunc(n.calls, func(c Call) bool { return !c.Usage.Known() })
+		}
 		if len(n.calls) == 0 {
 			continue
 		}
 		for i := range n.calls {
 			n.calls[i].Earlier = n.calls[i].NodeRunID != n.lastRun
 		}
-		partial := r.agents == nil
 		report.Nodes = append(report.Nodes, NodeUsage{
 			NodeID: n.id, Calls: n.calls,
-			InputTokens:  sumTokens(n.calls, inputOf, partial),
-			OutputTokens: sumTokens(n.calls, outputOf, partial),
-			Cost:         sumCost(n.calls, partial),
+			InputTokens:  sumTokens(n.calls, inputOf, report.GraphUnknown),
+			OutputTokens: sumTokens(n.calls, outputOf, report.GraphUnknown),
+			Cost:         sumCost(n.calls, report.GraphUnknown),
 		})
 		all = append(all, n.calls...)
 	}
-	if len(report.Nodes) == 0 {
-		return nil
-	}
-	report.InputTokens = sumTokens(all, inputOf, r.agents == nil)
-	report.OutputTokens = sumTokens(all, outputOf, r.agents == nil)
+	report.InputTokens = sumTokens(all, inputOf, report.GraphUnknown)
+	report.OutputTokens = sumTokens(all, outputOf, report.GraphUnknown)
 	return report
 }

@@ -22,6 +22,10 @@ const (
 // number is unknown, never 0. A run has no cost: costs of different nodes are
 // not added.
 type cliUsage struct {
+	// GraphUnreadable reports that the run's graph cannot be read, so Nodes may
+	// not list every Agent call.
+	GraphUnreadable bool `json:"graph_unreadable,omitempty"`
+
 	InputTokens  cliTokens      `json:"input_tokens"`
 	OutputTokens cliTokens      `json:"output_tokens"`
 	Nodes        []cliNodeUsage `json:"nodes"`
@@ -58,9 +62,9 @@ type cliCallUsage struct {
 	Currency     string           `json:"currency,omitempty"`
 }
 
-// storedUsage reduces the usage of a stored run; nil when it made no Agent
-// call. The graph snapshot says which nodes are Agents; one that does not parse
-// leaves only the calls that recorded usage, and incomplete totals.
+// storedUsage reduces the usage of a stored run; nil for a graph without an
+// Agent node. The graph snapshot says which nodes are Agents; one that does not
+// parse leaves only the calls that recorded usage, and incomplete totals.
 func storedUsage(record store.Record) *usage.Report {
 	def, err := yamlgraph.Parse(record.Graph)
 	if err != nil {
@@ -79,7 +83,7 @@ func usageDocument(report *usage.Report) *cliUsage {
 	if report == nil {
 		return nil
 	}
-	doc := &cliUsage{InputTokens: tokensDocument(report.InputTokens), OutputTokens: tokensDocument(report.OutputTokens)}
+	doc := &cliUsage{GraphUnreadable: report.GraphUnknown, InputTokens: tokensDocument(report.InputTokens), OutputTokens: tokensDocument(report.OutputTokens), Nodes: []cliNodeUsage{}}
 	for _, n := range report.Nodes {
 		node := cliNodeUsage{NodeID: n.NodeID, InputTokens: tokensDocument(n.InputTokens), OutputTokens: tokensDocument(n.OutputTokens), Cost: cliCost(n.Cost)}
 		for _, c := range n.Calls {
@@ -102,11 +106,15 @@ func tokensDocument(t usage.Tokens) cliTokens {
 	return out
 }
 
-// renderUsage prints the usage of each call, node and the run; nothing without
-// an Agent call.
+// renderUsage prints the usage of each call, node and the run; nothing for a
+// graph without an Agent node.
 func renderUsage(w io.Writer, report *usage.Report) error {
 	if report == nil {
 		return nil
+	}
+	if report.GraphUnknown && len(report.Nodes) == 0 {
+		_, err := fmt.Fprintln(w, "usage unknown: the graph of this run cannot be read, so whether it had Agent calls is not known")
+		return err
 	}
 	lines := []string{
 		`usage as each provider's tool reported it, not a bill; "incomplete" means a call with unknown usage is left out`,

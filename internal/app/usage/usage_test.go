@@ -122,8 +122,48 @@ func TestWhatCountsAsACall(t *testing.T) {
 	if want := (Tokens{Known: true, Total: 5, Incomplete: true}); report.InputTokens != want {
 		t.Errorf("input = %+v", report.InputTokens)
 	}
-	if got := Build([]events.Event{started("shell", "s")}, agents); got != nil {
-		t.Errorf("a run without an Agent call = %+v", got)
+	if got := Build([]events.Event{started("shell", "s")}, map[string]Node{}); got != nil {
+		t.Errorf("a run of a graph without an Agent = %+v", got)
+	}
+}
+
+// roadmap: F3.10a-AC3
+func TestAgentNodesThatMadeNoCallLeaveTheRunUnknown(t *testing.T) {
+	report := Build(nil, loop)
+	if report == nil || len(report.Nodes) != 0 || report.GraphUnknown || report.InputTokens != (Tokens{}) {
+		t.Errorf("report = %+v", report)
+	}
+}
+
+// A resume can give a node a new run that stops before any attempt.
+//
+// roadmap: F3.10a-AC3
+func TestANewerNodeRunWithoutAttemptsStillMakesEarlierCallsEarlier(t *testing.T) {
+	recorded := used(1, 1, "1", "USD")
+	evs := join(attempt("work", "r1", "a", "", &recorded), []events.Event{event("work", "r2", "", events.NodeStartedPayload{})})
+	for name, agents := range map[string]map[string]Node{"graph": loop, "no graph": nil} {
+		if calls := Build(evs, agents).Nodes[0].Calls; len(calls) != 1 || !calls[0].Earlier {
+			t.Errorf("%s: calls = %+v", name, calls)
+		}
+	}
+}
+
+// roadmap: F3.10a-AC3
+func TestWithoutTheGraphCostsOfTwoTierAdaptersAreNotAdded(t *testing.T) {
+	one, two := used(1, 1, "1", "USD"), used(1, 1, "2", "USD")
+	evs := join(attempt("work", "r", "a", "claude", &one), attempt("work", "r", "b", "codex", &two))
+	node := Build(evs, nil).Nodes[0]
+	if node.Cost != (Cost{NotAdded: true, Incomplete: true}) || node.Calls[1].Number != 1 {
+		t.Errorf("node = %+v", node)
+	}
+}
+
+// roadmap: F3.10a-AC3
+func TestWithoutTheGraphAndWithoutUsageNothingIsKnown(t *testing.T) {
+	report := Build(attempt("work", "r", "a", "", nil), nil)
+	want := Tokens{Incomplete: true}
+	if !report.GraphUnknown || len(report.Nodes) != 0 || report.InputTokens != want || report.OutputTokens != want {
+		t.Errorf("report = %+v", report)
 	}
 }
 
@@ -133,7 +173,7 @@ func TestWithoutTheGraphEveryTotalIsIncomplete(t *testing.T) {
 	evs := join(attempt("work", "r", "a", "", &recorded), attempt("maybe", "r2", "b", "", nil))
 	report := Build(evs, nil)
 	want := Tokens{Known: true, Total: 4, Incomplete: true}
-	if len(report.Nodes) != 1 || !reflect.DeepEqual(report.InputTokens, want) || !report.Nodes[0].Cost.Incomplete {
+	if !report.GraphUnknown || len(report.Nodes) != 1 || !reflect.DeepEqual(report.InputTokens, want) || !report.Nodes[0].Cost.Incomplete {
 		t.Errorf("report = %+v", report)
 	}
 }

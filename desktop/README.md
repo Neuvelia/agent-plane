@@ -373,7 +373,7 @@ so its single `gate_check`, which carries no attempt ID, is kept on the node and
 there), Approvals (inbox and review panes)
 and New run (graph, inputs, preflight steps). R2 adds the Dashboard (needs attention,
 active runs, 7-day outcomes, quick actions) and, in the inspector, a run summary
-(wall clock, node time, saved, retries, tokens always unknown), a per-second
+(wall clock, node time, saved, retries, input and output tokens, unknown unless recorded), a per-second
 timeline and a filterable event log. Those numbers are computed in the app from
 the event stream (`src/insight.ts`) and carry no authority
 over run state. F2.5b (ADR-0046) replaces the Dashboard with the **Inbox**, named
