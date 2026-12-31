@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   worktree:
     runs-on: windows-latest

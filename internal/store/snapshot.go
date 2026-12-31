@@ -71,15 +71,16 @@ func snapshotTempPath(dir string) (string, error) {
 	return filepath.Join(dir, fmt.Sprintf("%s.%d.%x.tmp", snapshotFile, os.Getpid(), random)), nil
 }
 
-// replaceAttempts bounds how often publishing the snapshot is retried when
-// the target is momentarily busy (Windows only, see transientReplaceError).
+// replaceAttempts bounds how often publishing the snapshot, or reading
+// store.json, is retried when the target is momentarily busy (Windows only, see
+// transientReplaceError).
 // The snapshot is rebuildable from the log, so running out of attempts leaves
 // the previous snapshot in place and is reported, never fatal. The backoff
 // totals at most ~1.2 s; at a terminal event this runs under the run lock and
 // delays the return of that Append.
 const replaceAttempts = 50
 
-// replaceRetry decides which rename failures are worth another attempt and how
+// replaceRetry decides which failures around a replace are worth another attempt and how
 // to wait before it; a seam so the bounded retry is testable on every OS.
 type replaceRetry struct {
 	transient func(error) bool
@@ -89,12 +90,17 @@ type replaceRetry struct {
 // replaceSnapshot renames temp over target, retrying a bounded number of times
 // while the failure is a transient sharing error.
 func replaceSnapshot(fs fsOps, temp, target string, retry replaceRetry) error {
+	return retry.do(func() error { return fs.Rename(temp, target) })
+}
+
+// do runs operation until it succeeds, fails for good or used up its attempts.
+func (r replaceRetry) do(operation func() error) error {
 	for attempt := 1; ; attempt++ {
-		err := fs.Rename(temp, target)
-		if err == nil || !retry.transient(err) || attempt == replaceAttempts {
+		err := operation()
+		if err == nil || !r.transient(err) || attempt == replaceAttempts {
 			return err
 		}
-		retry.sleep(time.Duration(attempt) * time.Millisecond)
+		r.sleep(time.Duration(attempt) * time.Millisecond)
 	}
 }
 
