@@ -139,7 +139,7 @@ before running axe, so the checked frame is the state the story ends in.
 
 Ctrl K (Cmd K on macOS) or the global bar's Search button opens the palette:
 actions (New run Ctrl N, Open graph… Ctrl O, Review approvals Ctrl Shift A),
-recent runs read from `GET /runs` when it opens, and screens (Inbox G I,
+recent runs read from `GET /runs` when it opens, and screens (Home G I,
 Settings Ctrl ,). Type `>` for actions only, `#` for runs by ID prefix; Tab cycles
 those scopes, arrows move, Enter opens, Escape closes. The shortcuts also work
 outside the palette (G I only when no text field has focus). Spec:
@@ -376,12 +376,15 @@ active runs, 7-day outcomes, quick actions) and, in the inspector, a run summary
 (wall clock, node time, saved, retries, tokens always unknown), a per-second
 timeline and a filterable event log. Those numbers are computed in the app from
 the event stream (`src/insight.ts`) and carry no authority
-over run state. F2.5b (ADR-0046) replaces the Dashboard with the **Inbox**, a triage
+over run state. F2.5b (ADR-0046) replaces the Dashboard with the **Inbox**, named
+**Home** in the app since ADR-0105, a triage
 queue (approvals waiting for you, stopped runs, running runs) beside the selected item's
 evidence read from its event stream; an approval is decided in place
 (`src/inbox.ts`, `src/inboxRun.ts`, `src/inboxView.tsx`, `src/InboxDetail.tsx`).
+The button above the side menu collapses it to the icon rail, and the app remembers that
+(`src/sidebarState.tsx`); while Settings is open the menu holds its sections.
 F2.5j (ADR-0084) lets you fold Recent runs and Later in the sidebar. Later
-starts closed. Use the back arrow in the inspector to return to the Inbox,
+starts closed. Use the back arrow in the inspector to return to Home,
 Approvals or the editor. The Runs breadcrumb restores the list filters and
 grouping when you opened the run from that list. These choices last for
 one visit to the inspector. The lists read fresh data on return.

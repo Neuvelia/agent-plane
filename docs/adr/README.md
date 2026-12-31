@@ -163,4 +163,5 @@ F3.7c: [ADR-0100 - Run export route and desktop save path](0100-run-export-route
 F3.8: [ADR-0101 - Secret references on Agent nodes](0101-secret-references-on-agent-nodes.md) (accepted 2026-12-31 by the owner, #740; amends ADR-0029).
 F3.13: [ADR-0102 - Graph chat: an installed agent proposes a graph draft](0102-graph-chat-proposes-a-draft.md) (proposed 2026-12-31; amends ADR-0021, ADR-0036 and ADR-0060 when accepted).
 F2.12: [ADR-0104 - Editor start screen with template cards, and a template with two agents](0104-editor-start-screen-and-two-agent-template.md) (proposed 2026-12-31; amends F2.12 rule S7).
+F2.5j: [ADR-0105 - Collapsible side menu and framed content](0105-collapsible-side-menu-and-framed-content.md) (proposed 2026-12-31; refines ADR-0102 and ADR-0103).
 F3.3: [ADR-0106 - A node's result is recorded when the node ends, not when its batch ends](0106-record-a-node-result-when-the-node-ends.md) (proposed 2026-12-31, #712; amends ADR-0004 and ADR-0024 when accepted).

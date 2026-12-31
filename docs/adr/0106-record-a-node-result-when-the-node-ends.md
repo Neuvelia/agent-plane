@@ -246,6 +246,6 @@ Each step is one pull request that passes the checks alone. T1 changes no behavi
 
 - **#713 (F3.3-Q13, resume without an output value)** changes `internal/domain/resume` and `resume_finish.go`. Its case
   gets more frequent with T2, so it should land before T2. T3 adds a cut where a kept node has no `value_ref`.
-- **#737 and #755 (usage of each attempt, ADR-0105)** write their own event from the worker when the call returns, before
+- **#737 and #755 (usage of each attempt, ADR-0107)** write their own event from the worker when the call returns, before
   the result is recorded. T1 moves code around it in `batch.go` and `accept.go` only; T2 leaves it before the node's
   `attempt_finished`. The later of the two branches merges. No order rule of either ADR changes.

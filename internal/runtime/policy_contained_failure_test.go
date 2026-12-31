@@ -30,6 +30,8 @@ func (s deliveredSeam) Delivered(ctx context.Context, w runtime.Workspace) ([]st
 // A write that lands after the last check and before the snapshot is refused by
 // Integrate. The values the node had already accepted are withdrawn: not in the
 // result, not kept and not seen downstream.
+//
+// roadmap: F3.9-AC1
 func TestIntegrateRefusalWithdrawsAcceptedOutputs(t *testing.T) {
 	src := writtenRepo(t)
 	d := isolatedLoop(src)
@@ -81,6 +83,8 @@ func violationAttempt(result run.Result, id string) events.AttemptID {
 }
 
 // A check that cannot read the worktree accepts nothing.
+//
+// roadmap: F3.9-AC1
 func TestUnreadableChangesFailTheNode(t *testing.T) {
 	d, a := oneWriter(t, writtenRepo(t), func(t *testing.T, dir string) { isoWrite(t, dir, "src/in.txt", "changed\n") })
 	workspaces := newGitWorkspaces(t)

@@ -41,14 +41,14 @@ const noop = () => undefined
 // The run inspector (F2.5g) is full-bleed in the app, beside the sidebar; the stories draw that frame.
 function Frame({ children }: { children: ReactNode }) {
   const entries: NavEntry[] = [
-    { id: 'inbox', icon: 'inbox', label: 'nav.inbox' },
+    { id: 'inbox', icon: 'home', label: 'nav.inbox' },
     { id: 'runs', icon: 'runs', label: 'nav.runs', active: true },
     { id: 'approvals', icon: 'approvals', label: 'nav.approvals' },
     { id: 'editor', icon: 'editor', label: 'nav.editor' },
   ]
   return (
     <div className="app bleed-run" style={{ flex: 1, minHeight: 0 }}>
-      <Sidebar primary={{ id: 'new', icon: 'new', label: 'nav.new' }} entries={entries} deferred={[]} footer={[{ id: 'settings', icon: 'settings', label: 'nav.settings' }]} />
+      <Sidebar title="Runs" primary={{ id: 'new', icon: 'new', label: 'nav.new' }} entries={entries} deferred={[]} footer={[{ id: 'settings', icon: 'settings', label: 'nav.settings' }]} />
       <div className="col">
         <main id="content" tabIndex={-1}>
           {children}

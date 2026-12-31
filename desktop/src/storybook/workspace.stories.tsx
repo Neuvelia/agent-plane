@@ -23,7 +23,7 @@ const bridge: BridgeData = {
 const meta: Meta = {
   title: 'UI/Workspace',
   parameters: { bleed: true, bridge },
-  beforeEach: () => { markWelcomeDone() },
+  beforeEach: () => { markWelcomeDone(); localStorage.removeItem('tarmind.sideMenu') },
   render: () => <div style={{ flex: 1, minWidth: 0 }}><App /></div>,
 }
 export default meta
@@ -78,9 +78,9 @@ function header(route: string, target = '.global-bar', action?: string): S {
       if (action) (await within(root).findAllByTestId(action))[0]!.click()
       await waitFor(() => {
         const bar = root.querySelector<HTMLElement>(target)!
-        const projects = root.querySelector<HTMLElement>('.side-context')!
-        expect(bar.getBoundingClientRect().bottom).toBe(projects.getBoundingClientRect().top)
-        expect(getComputedStyle(bar).backgroundColor).toBe(getComputedStyle(root.querySelector('.side')!).backgroundColor)
+        const frame = root.querySelector<HTMLElement>('.col')!
+        expect(bar.getBoundingClientRect().top).toBe(frame.getBoundingClientRect().top + frame.clientTop)
+        expect(getComputedStyle(frame).borderTopLeftRadius).toBe('14px')
       })
     },
   }
@@ -97,6 +97,29 @@ export const HeaderEditorWrapped: S = {
   ...HeaderEditor,
   render: () => <div style={{ width: 'min(940px, 100%)' }}><App /></div>,
 }
+
+// F2.5j-AC4: the side menu collapses to the icon rail and comes back from every header row.
+function collapsed(route: string, action?: string, theme?: 'light'): S {
+  return {
+    parameters: theme ? { theme } : {},
+    play: async ({ canvasElement: root }) => {
+      await select(root, 'nav-' + route)
+      if (action) (await within(root).findAllByTestId(action))[0]!.click()
+      await waitFor(() => expect(root.querySelector(action === 'editor-open' ? '.er-bar' : action ? '.ri-bar' : '.global-bar')).not.toBeNull())
+      await select(root, 'side-toggle')
+      await waitFor(() => expect(root.querySelector('.side-panel')).not.toBeVisible())
+      const expand = within(root).getByTestId('side-toggle')
+      await expect(expand).toHaveFocus()
+      await expect(expand).toHaveAttribute('aria-expanded', 'false')
+      await expect(root.querySelector('.col')!.contains(expand)).toBe(true)
+    },
+  }
+}
+export const MenuCollapsed = collapsed('inbox')
+export const MenuCollapsedLight = collapsed('inbox', undefined, 'light')
+export const MenuCollapsedSettings = collapsed('settings')
+export const MenuCollapsedEditor = collapsed('editor', 'editor-open')
+export const MenuCollapsedInspector = collapsed('runs', 'run-open')
 
 export const SettingsSectionSearch: S = {
   play: async ({ canvasElement: root }) => {

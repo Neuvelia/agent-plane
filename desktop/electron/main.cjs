@@ -399,6 +399,15 @@ function guardUnsaved(win) {
   contents.on('render-process-gone', () => guard.pageGone())
 }
 
+// macOS hides the window buttons in full screen, and no CSS query tells the page:
+// say it on every change, and again after a load or reload (F2.5j, ADR-0105).
+function reportFullScreen(win) {
+  const report = () => win.webContents.send('ap:fullScreen', win.isFullScreen())
+  win.on('enter-full-screen', report)
+  win.on('leave-full-screen', report)
+  win.webContents.on('did-finish-load', report)
+}
+
 function createWindow() {
   const winIcon = windowIcon(process.platform)
   const win = new BrowserWindow({
@@ -412,7 +421,9 @@ function createWindow() {
     ...(winIcon ? { icon: winIcon } : {}),
     // macOS: hide the native title bar so the window is black edge to edge. The
     // renderer's global bar becomes the drag area (class "mac" in styles.css).
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 16, y: 16 } } : {}),
+    // The three buttons are 60px wide on macOS 26: at x 14 they sit in the middle of the
+    // 88px rail of a collapsed side menu (--rail-width in styles.css).
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 16 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       // The sandboxed preload cannot call app.getVersion(); it reads this one
@@ -424,6 +435,7 @@ function createWindow() {
       webSecurity: true,
     },
   })
+  if (process.platform === 'darwin') reportFullScreen(win)
   guardUnsaved(win)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())
