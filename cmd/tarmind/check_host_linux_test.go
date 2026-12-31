@@ -35,7 +35,10 @@ func TestRequiredCheckOnThisLinuxHost(t *testing.T) {
 		return
 	}
 	if exit != exitOK || markerErr != nil {
-		t.Fatalf("profile available: exit %d, producer marker %v, %s", exit, markerErr, stderr)
+		// The events say which step failed and why. CI is the only place with
+		// this host's restrictions, so the failure has to carry them (#735).
+		t.Fatalf("profile available: exit %d, producer marker %v, stderr %q, localhost probe %v, report %s",
+			exit, markerErr, stderr, confine.LocalhostAvailable(t.Context()), stdout)
 	}
 	requireLocalhostReport(t, document)
 }
