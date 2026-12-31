@@ -82,7 +82,7 @@ Note: Owner decisions (#742, 2026-12-31). D1: Windows is required for the exit; 
 | --- | --- | --- | --- | --- | --- |
 | [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 8/8 | #189, #324, #404, #425, #434, #554, #698, #703, #704 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
-| [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207, #533, #714 |
+| [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207, #533, #714, #716 |
 | [F3.3a](../../docs/features/F3.3a-desktop-resume.md) | Resume in the desktop | P1 | done | 10/10 | #207 |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation and Timeouts | P0 | done | 2/2 | #190, #278, #334, #335, #412, #509, #533, #555 |
 | [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | done | 2/2 | #200, #328, #329, #369 |
@@ -280,7 +280,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F3.1 | `runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Its tests passed on macOS arm64 at 4e573dd8 (Actions run 52770241381, 2026-12-30). | ADR-0095 | #554 |  |
 | F3.2 | The author of PR #394 ran the store tests natively on Windows on a local machine on 2026-12-22 (according to their report; snapshot replacement with retries, closing handles, an injected fsync error; #324 group 3); TestListFiveThousandRunsMeetsTheBudget failed once with a transient sharing error and passed on retries. The store suite and CLI crash proofs passed on windows-latest (run 52798667448, 2df02ea7, 2026-12-30). A run in the CLI continues after a write error (amendment A1 in the spec). | ADR-0027 |  |  |
 | F3.3 | The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16, open). After a SIGHUP it is kept (ADR-0091). |  | #207 |  |
-| F3.3 | Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen). | ADR-0083 |  | F3.4a |
+| F3.3 | Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen). The amendment of 2026-12-31 to ADR-0083 (#716; proposed, option A assumed) plans a second lock file and names the native tests; nothing of it is implemented. | ADR-0083 |  | F3.4a |
 | F3.3 | F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097). | ADR-0097 |  | F3.3a |
 | F3.3 | Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried. | ADR-0070 |  |  |
 | F3.3a | Linux and macOS only, as F3.3; the end-to-end step was run on Linux, macOS is left to CI. | ADR-0083 |  | F3.4a |

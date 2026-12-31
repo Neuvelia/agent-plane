@@ -7,6 +7,8 @@ so and records what it replaces.
 **Amended:** 2026-12-23 by the owner (#454, three points of O5 confirmed as proposed): `leaked` does not settle an
 entry (decision 4), a shifted time namespace reads `unverifiable` (decision 3), exit 130 after an interrupt
 (decision 5).
+**Amended:** 2026-12-31, proposed (#716; assumed: option A, not confirmed by the owner): on Windows a second lock file
+says whether the runner of a run is alive. See "Amendment 2026-12-31" at the end. Not implemented.
 **Features:** F3.4 (#190), durable criterion D3
 **Extends:** [ADR-0027](0027-durable-run-state.md) (one more non-authoritative file in the run directory) and
 [ADR-0028](0028-cancel-timeout-reasons-and-process-ownership.md) (termination of a process group this process did
@@ -273,7 +275,7 @@ not announced.
 - **Windows:** no file is written. The Job Object already ends the children with the runner. `runs orphans` says so
   and exits 0. Resume on Windows therefore cannot see a runner that is alive after a log failure. That gap belongs to
   F3.4a and must be closed before resume is offered on Windows, for example with a second lock file that a runner
-  holds until it exits.
+  holds until it exits. (The proposed amendment of 2026-12-31 below closes it that way.)
 - **Other Unix systems:** a process has no readable identity, so runners and entries are `unverifiable` and
   nothing is signalled.
 
@@ -380,3 +382,236 @@ The owner accepted the recommended option of every question on 2026-12-22: Q1-Q5
    **Recommendation: A.**
 5. **Q5 - Which processes are recorded?** A: Shell, agent CLIs, command Gates and the mutating Git helpers of
    worktree isolation. B: the same without Git helpers, which narrows D3. **Recommendation: A.**
+
+## Amendment 2026-12-31: a live runner on Windows
+
+**Status:** proposed (#716 D1; assumed: option A, not confirmed by the owner). Not implemented. The owner decided on
+2026-12-31 (#742 D1) that resume must work on Windows before Phase 3 ends, so this blocks the exit.
+
+**Rule:** on Windows a runner holds `<store>/<run_id>/runner.lock` from before the first event until nothing of the run
+can be running in it any more. A resume starts only when it holds that lock itself.
+
+Each statement about Windows says where it comes from: **[code]**, **[test]** (a Windows test in this repository),
+**[doc]** (a page of Microsoft's documentation, listed under "Sources"), or **[assumed]** with the test that must confirm
+it. Nothing here was run on Windows for this amendment.
+
+### A1. The file and the lock
+
+- `runner.lock` is an empty regular file beside `run.lock`. Only Windows writes it. Linux and macOS keep
+  `processes.jsonl` and do not change; `processes.jsonl` is still not written on Windows.
+- It is opened for reading and writing with the share mode of Go's `os.OpenFile`: read and write, not delete
+  **[code]** (Go 1.26 `syscall.Open`). While the handle is open nobody can delete, rename or replace the file **[doc 2]**.
+- The lock is `LockFileEx`, exclusive, on byte 0, as for `run.lock` (`internal/store/lock_windows.go`). A range beyond
+  the end of the file can be locked; a second handle conflicts, also in the same process **[doc 1]**.
+- A child does not get the lock: Go opens the handle as not inheritable and passes only listed handles **[code]**, and
+  an inherited handle would give no access to the range **[doc 1]**.
+- The system releases the lock when the process ends, but not necessarily at once **[doc 1]**. A runner that ends by
+  itself therefore unlocks explicitly, and a taker tries for at most 2 s (100 attempts, 20 ms apart, the existing
+  `defaultLockRetry`, with an injected pause) before it says that the lock is held.
+- The order is always `run.lock`, then `runner.lock`. Whoever holds one never waits without a limit for the other.
+
+### A2. When it is made and when it goes
+
+| Moment | What happens |
+| --- | --- |
+| Start of a stored run | created and locked right after `run.lock`, before `graph.yaml` and the log. If that fails, the run does not start, as with `run.lock` |
+| The event log fails | `run.lock` is released as today, `runner.lock` is **kept**. This is the gap of decision 8 |
+| The run ends in this process | released when every process of the run was seen gone. Otherwise kept until the process exits |
+| The runner dies | released by the system |
+| Resume | taken by the check, held through the run, released like that of a first runner. A refusal releases it |
+| Afterwards | the file stays, unlocked. Only the deletion of the run directory removes it |
+
+- It is never deleted alone: a missing file has a meaning of its own (A3).
+- "Every process was seen gone" needs a count. On Windows the record of decision 1 therefore counts its entries in
+  memory and asks each Job Object once more at the end, with no file and no notice. A closed or empty job counts as
+  gone, a job that cannot be queried does not (`Tree.active`) **[code]**. This replaces what
+  `TestWindowsRunHasNoProcessRecord` says about entries; that no file is written stays.
+- **`serve`** holds one `runner.lock` per run, not one for itself. After a run has ended with nothing left, it can be
+  resumed while that `serve` lives, as on Linux. A run that left something, such as an executor that ignored its
+  cancel (ADR-0061) or a background child of a Shell node, stays locked until `serve` exits, which ends its jobs.
+
+### A3. What a resume concludes
+
+Checked under `run.lock`, before anything is appended. Every refusal leaves the log byte-identical.
+
+| `runner.lock` | Conclusion | Resume |
+| --- | --- | --- |
+| held after 2 s | a runner, or a process that it owns, is alive | refused, `E_RESUME_RUNNER_ALIVE`, without a pid: the lock does not name its holder |
+| free | the runner is over | proceeds, holding it. No `record_not_kept` warning |
+| missing | unknown: the run is from an older build or another system, or the file was lost | refused with the new `E_RESUME_RUNNER_UNKNOWN`. A resume that only finishes the run proceeds with the warning `record_not_kept` and creates the file |
+| not a regular file, or cannot be opened (denied, or opened without sharing by another program) after 2 s | unknown | refused with the cause; the operator repairs it and tries again. Exit code as for any refusal without a code of its own |
+
+- **Missing is refused, not only warned about** as on Linux (decision 7). It is the stricter choice, and the owner may
+  prefer the warning. On Linux a warning replaces a refusal that a new container would make permanent. On Windows no
+  resume was ever offered, so runs without the file lose nothing that worked. They stay `interrupted`.
+- **A copied store.** The copy of an unlocked file is free, so a resume from the copy sees no runner of the original.
+  `run.lock` has the same limit. Using one store from two places at once stays unsupported (decision 3).
+- **A stranger that locks the file** makes the resume refuse. That is the safe side.
+- **WSL.** A Linux runner writes no `runner.lock`, so a Windows resume of its run is refused as "missing".
+
+### A4. Processes that outlive the runner
+
+The jobs have `KILL_ON_JOB_CLOSE` and allow no breakaway **[code]**; closing the last handle ends every process in them
+**[doc 4]**, and a killed runner leaves neither child nor grandchild **[test]** `TestWindowsRunnerCrashKillsTree`. Three
+cases remain:
+
+- **A short overlap.** Windows closes all handles of a dying process **[doc 3]**, but documents no order. The lock can be
+  free a moment before the last child is gone. **[assumed]**
+  `TestWindowsKilledRunnerFreesItsLockAndLeavesNoNodeProcess` requires all of them to be gone within the existing 1 s
+  bound of a forced stop after the lock was taken. A test cannot prove that no overlap exists. If it fails, resume is
+  not enabled and this amendment is reopened.
+- **A child that never ran.** A child starts suspended and is resumed only once it is in the job **[code]**. A crash in
+  between leaves a suspended process outside the job. It executes nothing **[doc 5]**, but keeps its working directory
+  from being deleted **[doc 6]**. **[assumed]** `TestWindowsCrashBeforeAdoptionLeavesOnlyASuspendedChild`.
+- **A process outside the job**, for example one started through WMI (`Win32_Process.Create`) **[doc 4]**, a service or a
+  scheduled task. It is not seen, like a `setsid` descendant on Unix (decision 3). The documentation says so.
+
+No resume ends a process, and there is nothing for `runs orphans --terminate` to do.
+
+### A5. Races
+
+- **Two resumes.** `run.lock` admits one; the other gets `E_RESUME_LOCKED`. The winner keeps both locks.
+- **A resume and a start.** A start needs a new run ID and refuses an existing directory **[code]**. While a run is being
+  created, its log has no event, so a resume is refused as for any log without events.
+- **A resume and a runner that is just ending.** The runner holds `runner.lock` until it is done, so the resume waits up
+  to 2 s and then refuses, or proceeds. The runner writes nothing after it has released the lock.
+- **A resume and a reader.** `runs show`, `runs orphans` and `runs worktrees` probe with a shared lock for a moment; the
+  retry absorbs that.
+
+### A6. Where the store may lie
+
+`LockFileEx` works over SMB **[doc 1]**, but the release after a lost client depends on the server, and ADR-0027 does not
+support such stores. A resume on Windows is refused when the canonical path of the store is a network path
+(`canonpath.IsNetwork`; a mapped drive resolves to its share). A start with `--resumable` there prints one warning line
+and runs. That a mapped drive and `\\localhost\C$` are both caught is **[assumed]**
+`TestWindowsResumeRefusesAStoreOnANetworkShare`.
+
+### A7. Prune, summary and reports
+
+- **Status and `summary.json`** do not change. `run.lock` alone decides between `running` and `interrupted` (ADR-0027),
+  so a runner without its log still reads `interrupted`.
+- **`runs prune`** takes `run.lock`, then tries `runner.lock` once. Held: the run is skipped, because the deletion would
+  stop halfway at the open file. Missing: it goes on, so finished runs of older builds are still pruned. Both locks are
+  released before the deletion, as today.
+- **`runs orphans` and `runs show`** report the existing state `runner_alive` when `run.lock` is free and `runner.lock`
+  is held, and `job_object` otherwise. No state is added.
+- An older build ignores the file. It refuses to resume on Windows anyway.
+
+### A8. A closed console and a sign-out
+
+This changes the last item of ADR-0091 decision 8, whose reason was that Windows has no resume.
+
+- Closing the console window sends `CTRL_CLOSE_EVENT` to every process attached to it, and the process is ended after
+  5 s **[doc 7]**. Go delivers it as SIGTERM **[code]**. Nothing else gives a Go process SIGTERM on Windows, so there
+  **SIGTERM is treated as a hangup**: a resumable run is suspended (`run_interrupted`, reason `hangup`, no new schema
+  number), any other run is cancelled as today. Like SIGHUP, it never shortens the grace. Ctrl+C and Ctrl+Break stay a
+  deliberate cancel.
+- The event is written first, so a run whose 5 s run out before its nodes have stopped is still `interrupted`; its
+  processes end with the jobs.
+- **The nodes get the event too**, because they share the console. One can die of it before the runner has seen its own
+  signal, and would then count as failed, which ends the run. So, for a resumable run on Windows, a process that ends
+  with exit code `0xC000013A` is judged only after waiting up to 250 ms for the signal (the wait of ADR-0091 decision 8).
+  If it comes, the node was stopped and is uncertain. **[assumed]**, exit code and order:
+  `TestWindowsClosedConsoleDoesNotFailTheRunningNode`.
+- The end of the input at a closed console must not decide a waiting approval. **[assumed]**
+  `TestWindowsClosedConsoleLeavesAWaitingApprovalUndecided`.
+- **Sign-out, restart and shutdown stay uncertain.** The documentation says that interactive programs are ended at
+  sign-out and do not get `CTRL_LOGOFF_EVENT` or `CTRL_SHUTDOWN_EVENT` **[doc 7]**. Tarmind then sees nothing, and the run
+  reads `interrupted` as after a crash. If the event does arrive, the hangup rule applies. Either way the run can be
+  resumed and an unfinished node needs `--retry`. CI cannot sign out; one manual run is recorded in `docs/validation/`.
+- After a power loss the store directory entry is not guaranteed on Windows (`syncDir` does nothing there) **[code]**.
+
+### A9. The refusal that is lifted
+
+`errResumeWindows` goes from `runs resume` and from `POST /runs/{id}/resume`, and `GET /runs/{id}` answers
+`resume.available` on Windows by the launch manifest, as elsewhere. The reason `unsupported_platform` stays in the API
+contract, but Windows no longer gives it. The desktop shows its Resume button from that answer, enables "Make runs
+resumable" and passes `--resumable` on Windows, and explains `E_RESUME_RUNNER_UNKNOWN`. All of this is **one last step**,
+after the tests of W-R1 to W-R3 have passed on a Windows runner. Agent nodes stay refused on Windows (ADR-0060 decision
+9); a run with isolated units can be resumed there once isolation works (#700, #701).
+
+### Alternatives considered
+
+- **B of #716: no resume on Windows in Phase 3.** No work and no new risk. Contradicts #742 D1.
+- **`processes.jsonl` on Windows, with pid and creation time.** One mechanism for all systems, and the refusal could name
+  a pid. It needs a new identity reader, and a record that failed to be written says nothing. The lock cannot be stale and
+  cannot be taken for another process.
+- **A second byte range of `run.lock`.** No new file. But the handle would have to outlive the release of byte 0, every
+  reader and `runs prune` of older builds would meet a file that looks free and cannot be deleted, and a run from an
+  older build could not be told from one whose runner is over.
+- **A named mutex or a named Job Object.** Not tied to the store, visible per session or per machine, and any program can
+  take the name first.
+
+### Consequences
+
+- A resume on Windows cannot start beside a runner of the same store that lost its log.
+- One more empty file per run. A run that cannot create it does not start.
+- Runs stored on Windows before this change cannot be resumed.
+- A `serve` that keeps a leftover process keeps that run from being resumed until it exits. The operator sees
+  `runner_alive`, without a pid.
+- Closing the window of a resumable run now keeps it, where it was cancelled before.
+
+### Plan
+
+| Step | Change | Depends on |
+| --- | --- | --- |
+| W-R1 | `internal/store`: create, hold, release and probe `runner.lock`; reopen; prune; the in-memory count | - |
+| W-R2 | Planner facts, `E_RESUME_RUNNER_UNKNOWN`, the reports, the network check, `runs worktrees` can ask the store. The Windows refusal stays | W-R1 |
+| W-R3 | A closed console suspends a resumable run | W-R1 |
+| W-R4 | Lift the refusal in the command, the route and the desktop | W-R1 to W-R3 green on Windows |
+| W-R5 | Resume of isolated units on Windows; the manual sign-out record | W-R4, #700, #701 |
+
+### Tests that must pass on a Windows runner
+
+A skip counts as a failure. `internal/store/runnerlock_windows_test.go` (W-R1):
+
+- `TestWindowsRunnerLockIsHeldFromBeforeTheFirstEventUntilClose`
+- `TestWindowsAFailedLogKeepsTheRunnerLock`
+- `TestWindowsRunnerLockRefusesASecondHandleOfTheSameProcess`
+- `TestWindowsAHeldRunnerLockCannotBeDeletedOrReplaced`
+- `TestWindowsCloseKeepsTheRunnerLockWhileAProcessMayBeLeft`
+- `TestWindowsReopenRefusesWhileTheRunnerLockIsHeld`
+- `TestWindowsReopenReportsAMissingRunnerLock`
+- `TestWindowsReopenRefusesARunnerLockItCannotOpen` (opened without sharing, a directory, a junction)
+- `TestWindowsAReaderOnlyDelaysAReopen`
+- `TestWindowsOfTwoReopensOneHoldsTheRun`
+- `TestWindowsPruneSkipsARunWhoseRunnerLockIsHeld`
+- `TestWindowsPruneRemovesAFinishedRunWithoutARunnerLock`
+
+`internal/proctree/proctree_windows_test.go` (W-R1): `TestWindowsCrashBeforeAdoptionLeavesOnlyASuspendedChild`.
+
+`cmd/tarmind/resume_windows_test.go` (W-R2; those that finish a resume run with the platform check injected until W-R4):
+
+- `TestWindowsKilledRunnerFreesItsLockAndLeavesNoNodeProcess`
+- `TestWindowsResumeFinishesARunWhoseRunnerWasKilled` (the finished node ran once, the unfinished one needs `--retry`)
+- `TestWindowsResumeIsRefusedWhileARunnerWithoutItsLogIsAlive` (log unchanged; it proceeds after that runner ended)
+- `TestWindowsOfTwoResumesOneIsRefused`
+- `TestWindowsResumeOfARunWithoutARunnerLock` (refused; one that only finishes the run proceeds)
+- `TestWindowsResumeRefusesAStoreOnANetworkShare`
+- `TestWindowsServeReleasesTheRunnerLockOfAnEndedRun`
+- `TestWindowsOrphansReportsALiveRunner`
+
+`cmd/tarmind/console_windows_test.go` (W-R3). `ClosePseudoConsole` sends the real `CTRL_CLOSE_EVENT` **[doc 8]**:
+
+- `TestWindowsClosedConsoleInterruptsAResumableRun`
+- `TestWindowsClosedConsoleCancelsARunThatIsNotResumable`
+- `TestWindowsClosedConsoleDoesNotFailTheRunningNode`
+- `TestWindowsClosedConsoleLeavesAWaitingApprovalUndecided`
+- `TestWindowsCtrlBreakStillCancelsAResumableRun`
+
+W-R4: `TestWindowsResumeCommandIsOffered`, `TestWindowsResumeRouteFinishesARunWhoseServeWasKilled` and
+`TestWindowsRunDetailOffersAResume` in `cmd/tarmind`, and the vitest cases of F3.3a-AC2, AC3 and AC9 for `windows`.
+W-R5: `TestWindowsResumeRetriesOnlyTheUncertainIsolatedUnit`.
+
+### Sources
+
+Microsoft Learn, read on 2026-12-31:
+
+1. "LockFileEx function (fileapi.h)"
+2. "CreateFileW function (fileapi.h)", `dwShareMode`
+3. "Terminating a Process"
+4. "Job Objects"
+5. "Process Creation Flags", `CREATE_SUSPENDED`
+6. "SetCurrentDirectory function (winbase.h)", note in Remarks
+7. "HandlerRoutine callback function"
+8. "ClosePseudoConsole function"
