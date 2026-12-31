@@ -166,7 +166,8 @@ check` and of `go test -race ./...`:
 Linux-only. It is one job, because an account gets few macOS runners at once and all pull requests
 share them; `TARMIND_CLI_SHARDS=3` runs the three shards as processes at the same time. In one
 process `cmd/tarmind` passes the 10 minute limit of `go test` there. Linux and macOS are required
-targets. Without `TARMIND_CLI_SHARDS`, `make check` runs one plain `go test ./...`.
+targets. Without `TARMIND_CLI_SHARDS`, `make check` runs one plain `go test ./...` with
+a limit of 15 minutes per package.
 
 `.github/workflows/release.yml` runs only for a pushed `v*` tag and creates a draft release
 ([release.md](release.md)). Its scripts are tested by `make check`: `scripts/release` builds
