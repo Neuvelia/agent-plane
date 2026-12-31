@@ -92,7 +92,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 14/15 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
 | [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | done | 1/1 |  |
-| [F3.13](../../docs/features/F3.13-graph-chat.md) | Graph chat: create and correct graphs with an agent | P1 | not_started | 0/10 |  |
+| [F3.13](../../docs/features/F3.13-graph-chat.md) | Graph chat: create and correct graphs with an agent | P1 | not_started | 0/10 | #760 |
 
 ## Phase 4 - Connected Control Plane (v0.5)
 
@@ -212,7 +212,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 - **F3.3-Q13** (F3.3): What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3).
 - **F3.3-Q16** (F3.3): Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit).
 - **F3.13-Q1** (F3.13): Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md).
-- **F3.13-Q2** (F3.13): Where do chat turns appear? Left open by the owner on 2026-12-31 until the UI is thought through; needed before slice T2. Options so far: (a) in Runs like any run, named Graph chat; (b) hidden behind a filter, which needs a durable marker and an event schema bump.
+- **F3.13-Q2** (F3.13): Where do chat turns appear? Left open by the owner on 2026-12-31 until the desktop UI is redesigned (#760); needed before slice T2. Options so far: (a) in Runs like any run, named Graph chat; (b) hidden behind a filter, which needs a durable marker and an event schema bump.
 - **F3.13-Q3** (F3.13): Is the conversation kept after the app closes? (a) no, for v1 [recommended]; (b) stored locally with retention and a delete control, which needs a persistence ADR.
 - **F3.13-Q4** (F3.13): Correcting a graph from the evidence of a failed run? (a) a later derived entry [recommended]; (b) part of F3.13, with its own consent because the evidence can hold repository content.
 

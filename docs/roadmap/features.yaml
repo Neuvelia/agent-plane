@@ -21,7 +21,7 @@ needs_decision:
     text: "Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md)."
   - id: F3.13-Q2
     feature: F3.13
-    text: "Where do chat turns appear? Left open by the owner on 2026-12-31 until the UI is thought through; needed before slice T2. Options so far: (a) in Runs like any run, named Graph chat; (b) hidden behind a filter, which needs a durable marker and an event schema bump."
+    text: "Where do chat turns appear? Left open by the owner on 2026-12-31 until the desktop UI is redesigned (#760); needed before slice T2. Options so far: (a) in Runs like any run, named Graph chat; (b) hidden behind a filter, which needs a durable marker and an event schema bump."
   - id: F3.13-Q3
     feature: F3.13
     text: "Is the conversation kept after the app closes? (a) no, for v1 [recommended]; (b) stored locally with retention and a delete control, which needs a persistence ADR."
@@ -2052,7 +2052,7 @@ features:
       - "Saving or running a graph from the chat; repository content or run data as context; a built-in model or hosted service; conversations kept after the engine stops; writing secret declarations or bindings; a CLI chat."
     decisions: ["ADR-0102"]
     divergences: []
-    tasks: []
+    tasks: [760]
     note: "Not in the source roadmap: added to Phase 3 at the owner's request on 2026-12-31. Spec is a draft and ADR-0102 is proposed; ADR-0102 must be accepted before implementation. P1, so it does not hold the Phase 3 exit."
   - id: F4.1
     name: "Account + Authentication"
