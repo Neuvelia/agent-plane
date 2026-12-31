@@ -3,7 +3,6 @@ package worktree
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -57,9 +56,9 @@ func (m *Manager) deleteUnmounted(ctx context.Context, h *Handle) error {
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}
-	var created fs.FileInfo
+	var created identities
 	if m.backoff != nil {
-		created = identify(h.path)
+		created = identities{root: identify(m.root), worktree: identify(h.path)}
 	}
 	err := h.delete(ctx)
 	switch {

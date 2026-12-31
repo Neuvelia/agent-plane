@@ -5,6 +5,7 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- On Windows, a worktree whose root was replaced during a retried removal is reported as not removed.
 - On Windows, processes a step left running in its worktree are ended before the worktree is removed; if they cannot
   be, the worktree is kept and reported.
 - The desktop graph editor opens with template cards that draw each graph, a blank graph and the recent graphs

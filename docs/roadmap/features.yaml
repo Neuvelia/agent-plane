@@ -1063,6 +1063,8 @@ features:
       - "internal/worktree/mounts_darwin_test.go::TestRemoveNeverDeletesFilesBehindADiskImage"
       - "internal/worktree/confined_test.go::TestFailedGitRemovalIsFinishedWithoutTouchingAnythingElse"
       - "internal/worktree/confined_test.go::TestRetriedRemovalDeletesNothingThatChanged"
+      - "internal/worktree/confined_test.go::TestAReplacedRootIsNeverReportedAsRemoved"
+      - "internal/worktree/confined_test.go::TestNoTargetedRemovalPastAMountOrChangedLinks"
       - "internal/worktree/confined_windows_test.go::TestHeldFileEndsInOneGitRemovalAndAReportedFailure"
       - "internal/worktree/confined_windows_test.go::TestReleasedFileLeavesNoDirectoryAndNoRegistration"
       - "internal/worktree/confined_windows_test.go::TestRemoveLeavesTheTargetOfAJunctionUntouched"

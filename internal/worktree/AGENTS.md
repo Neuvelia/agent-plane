@@ -86,7 +86,9 @@ sandbox.
   adoption, and that directory is a plain one at its place (`links.go`).
 - After a failed Git removal, Windows alone deletes the directory itself
   (`confined.go`): only through `os.Root` on the worktree root, only the created
-  path, after repeating the lock, identity and link checks on every retry. Never
+  path, after repeating the lock, identity and link checks on every retry.
+  Nothing there counts as removed only under the root Git ran in; the root,
+  mount and link checks also precede the targeted removal. Never
   follow a link, never `git worktree prune`; the only other Git command is a
   `worktree remove` of that path while Git still lists it.
 - `Remove` refuses a worktree with a mount in it, over its root or in its

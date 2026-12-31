@@ -160,3 +160,70 @@ func TestOnlyWindowsRetriesARemoval(t *testing.T) {
 		t.Fatal("retries are for Windows alone")
 	}
 }
+
+// A root that is not the one Git ran in proves nothing about the worktree, also
+// when there is nothing at its path there.
+func TestAReplacedRootIsNeverReportedAsRemoved(t *testing.T) {
+	for name, replace := range map[string]func(t *testing.T, root string){
+		"a link": func(t *testing.T, root string) { linkDirectory(t, root, t.TempDir()) },
+		"another directory": func(t *testing.T, root string) {
+			if err := os.Mkdir(root, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"nothing": func(*testing.T, string) {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRemovalFixture(t)
+			restore := f.failGit(t)
+			moved := f.mgr.root + ".moved"
+			f.onWait = func() {
+				restore()
+				if err := os.Rename(f.mgr.root, moved); err != nil {
+					t.Fatal(err)
+				}
+				replace(t, f.mgr.root)
+			}
+			wantCode(t, f.mgr.Remove(context.Background(), f.h), CodeReplaced)
+			if _, err := os.Stat(filepath.Join(moved, filepath.Base(f.h.Path()), "dir", "new.txt")); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.mgr.requireLive(f.h); err != nil || !f.listed(t, f.h.Path()) || f.calls.started != 1 {
+				t.Fatalf("git calls %d, %v", f.calls.started, err)
+			}
+		})
+	}
+}
+
+// The targeted removal follows the mount and link checks, also when the
+// directory was gone before the retry.
+func TestNoTargetedRemovalPastAMountOrChangedLinks(t *testing.T) {
+	for name, test := range map[string]struct {
+		change func(t *testing.T, f *removalFixture)
+		code   Code
+	}{
+		"a mount in the Git directory": {func(_ *testing.T, f *removalFixture) {
+			mounted := filepath.Join(f.h.metadata, "mounted")
+			f.mgr.mountPoints = func() ([]string, error) { return []string{mounted}, nil }
+		}, CodeMounted},
+		"changed links": {func(t *testing.T, f *removalFixture) {
+			writeFile(t, filepath.Join(f.h.metadata, "commondir"), "../..\n\n")
+		}, CodeReplaced},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newRemovalFixture(t)
+			restore := f.failGit(t)
+			f.onWait = func() {
+				restore()
+				if err := os.RemoveAll(f.h.Path()); err != nil {
+					t.Fatal(err)
+				}
+				test.change(t, f)
+			}
+			wantCode(t, f.mgr.Remove(context.Background(), f.h), test.code)
+			if f.calls.started != 1 {
+				t.Fatalf("git calls %d", f.calls.started)
+			}
+		})
+	}
+}
