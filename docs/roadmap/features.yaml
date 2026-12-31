@@ -1042,6 +1042,8 @@ features:
       - "internal/worktree/casefold_test.go::TestCaseCollisionsNameBothPaths"
       - "internal/worktree/casefold_test.go::TestCaseCollisionsFollowTheFoldingOfTheVolume"
       - "internal/worktree/casefold_test.go::TestCaseCollisionsAcceptDistinctPaths"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsOfDotlessIFollowTheVolume"
+      - "internal/worktree/casefold_test.go::TestTreePathChecksRunInTheOrderOfTheADR"
       - "internal/worktree/casefold_test.go::TestPreflightAsksTheVolumeOfTheWorktreeRoot"
       - "internal/worktree/casefold_test.go::TestPreflightReportsACollisionBeforeDirtyStatus"
       - "internal/worktree/casefold_test.go::TestPreflightRefusesAVolumeThatDoesNotAnswer"
@@ -1070,6 +1072,9 @@ features:
       - text: "`runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Its tests passed on macOS arm64 at 4e573dd8 (Actions run 52770241381, 2026-12-30)."
         issue: 554
         adr: ADR-0095
+      - text: "case_collision (#697) differs from ADR-0082 section 5 in two ways: every Windows volume counts as case-insensitive, so the per-directory case-sensitivity flag is not read, and a volume that does not answer about case is refused with worktree_root, which the ADR does not list."
+        issue: 697
+        adr: ADR-0082
     tasks: [189, 324, 404, 425, 434, 554, 697, 703, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"

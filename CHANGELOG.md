@@ -7,6 +7,7 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 - Workspace isolation on Windows and macOS refuses, before the run starts, a commit with files or folders whose
   names differ only by letter case when the disk of the worktree folder cannot hold both (`case_collision`).
+  On macOS the proof of a `golden_patch` refuses such a commit too, also without isolation.
 - The desktop graph editor opens with template cards that draw each graph, a blank graph and the recent graphs
   (ADR-0104). Three templates are new: "AI writes missing tests", "AI updates your docs" and "Two AI reviews at
   once", whose two agents each work in their own copy of the last commit.
