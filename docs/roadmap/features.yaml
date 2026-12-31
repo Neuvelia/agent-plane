@@ -4020,6 +4020,7 @@ features:
         evidence:
           - "desktop/e2e/demo.cjs::F2.5j-AC3"
           - "desktop/test/shell.test.tsx::F2.5j-AC3"
+          - "desktop/test/icons.test.tsx::F2.5j-AC3"
           - "desktop/src/storybook/workspace.stories.tsx"
           - "desktop/test/contrast.test.ts::F2.5j-AC3"
           - "desktop/src/screens.stories.tsx"

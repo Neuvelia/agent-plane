@@ -1,43 +1,25 @@
 import { useI18n } from '../i18n'
 import type { NodeStatus } from '../reducer'
+import { Icon } from '../ui/icons'
 
-// Status is always a shape plus a word (the word is next to it or its label),
-// never colour alone.
-
-export function Check({ size = 16, stroke = 'var(--ok)' }: { size?: number; stroke?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 12.5 9 17.5 20 6.5" />
-    </svg>
-  )
+export function Check({ size = 16, stroke = 'var(--ok)' }) {
+  return <Icon name="ok" size={size} color={stroke} />
 }
 
-export function Cross({ size = 16, stroke = 'var(--bad)' }: { size?: number; stroke?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-      <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
-    </svg>
-  )
+export function Cross({ size = 16, stroke = 'var(--bad)' }) {
+  return <Icon name="error" size={size} color={stroke} />
 }
 
-export function Spinner({ size = 16 }: { size?: number }) {
-  return <span className="ri-spin" style={{ width: size, height: size }} aria-hidden="true" />
+export function Spinner({ size = 16 }) {
+  return <Icon name="running" size={size} color="var(--brand)" className="ri-spin" />
 }
 
-function Ring({ stroke = 'var(--muted)' }: { stroke?: string }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="8" />
-    </svg>
-  )
+function Ring({ stroke = 'var(--muted)' }) {
+  return <Icon name="idle" color={stroke} />
 }
 
 function Diamond() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
-      <path d="M6 1 11 6 6 11 1 6z" fill="var(--warn)" />
-    </svg>
-  )
+  return <Icon name="approval" color="var(--warn)" />
 }
 
 const LABEL: Record<NodeStatus, 'ri.state.succeeded' | 'ri.state.failed' | 'ri.state.running' | 'ri.state.waiting' | 'ri.state.notStarted' | 'ri.state.cancelled' | 'ri.state.interrupted'> = {

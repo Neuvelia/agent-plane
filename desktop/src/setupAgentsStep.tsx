@@ -1,3 +1,4 @@
+import { Icon } from './ui/icons'
 import { useId, useState, type ReactNode, type RefObject } from 'react'
 import { toolName, type CapabilityReport, type CapabilityView } from './capabilities'
 import { copyDisplayed } from './clipboard'
@@ -52,7 +53,7 @@ function Body(p: AgentsStepProps) {
   if (view.state === 'loading') {
     return (
       <p className="su-wait" data-testid="setup-checking">
-        <span className="su-spin" aria-hidden="true" />
+        <Icon name="running" size={18} className="su-spin" />
         {t('setup.agents.checking')}
       </p>
     )

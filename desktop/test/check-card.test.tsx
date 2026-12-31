@@ -28,6 +28,8 @@ function card(check: CheckView): HTMLElement {
       <CheckCard check={check} />
     </>,
   )
+  // Static rendering includes PixilUI styles that React hoists out of the card in the app.
+  host.querySelectorAll('style').forEach(style => style.remove())
   return host
 }
 const text = (host: HTMLElement, id: string) => host.querySelector(`[data-testid="${id}"]`)?.textContent ?? ''

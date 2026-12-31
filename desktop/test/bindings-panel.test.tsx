@@ -36,7 +36,7 @@ describe('a refused connection option', () => {
     expect(item).toContain(refused.message!.replace(/"/g, '&quot;'))
     const describedBy = /aria-describedby="([^"]+)"/.exec(item)![1]
     expect(item).toContain(`id="${describedBy}"`)
-    expect(item).toContain('✖')
+    expect(item).toContain('pxi-failed')
     expect(out.split('<li').find((x) => x.includes('b.inputs.text'))).not.toContain('aria-disabled')
   })
 })
@@ -73,9 +73,11 @@ describe('the Bindings panel markup', () => {
 
   it('says status in words and glyphs: ok, error and warning', () => {
     const ok = html(null)
-    expect(ok).toContain('✓ ok')
+    expect(ok).toContain('pxi-check')
+    expect(ok).toContain(' ok')
     const bad = html(null, false, mixed, diagnosticsOf(mixedOpen))
-    expect(bad).toContain('✖ 1 error')
+    expect(bad).toContain('pxi-failed')
+    expect(bad).toContain('1 error')
   })
 
   it('has a Remove button per row named by its binding, disabled while read-only, which is explained', () => {

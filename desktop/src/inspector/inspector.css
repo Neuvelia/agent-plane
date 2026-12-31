@@ -151,7 +151,7 @@ button.ri-step:hover{background:var(--fill-4)}
 .ri-p.small{font-size:13px}
 .ri-skel{padding:14px;display:flex;flex-direction:column;gap:10px}
 .ri-sk{height:14px;border-radius:6px;background:linear-gradient(90deg,var(--fill-6) 0%,var(--fill-8) 50%,var(--fill-6) 100%);background-size:200% 100%;animation:ri-shimmer 1.4s linear infinite}
-.ri-spin{display:block;flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--brand-soft);border-top-color:var(--brand);box-sizing:border-box;animation:ri-rot .8s linear infinite}
+.ri-spin{display:block;flex:none;animation:ri-rot .8s linear infinite}
 .ri-enter{animation:ri-in 240ms var(--ri-ease) both}
 .ri .approval{border:1px solid var(--line);border-radius:var(--radius-12);padding:16px}
 
@@ -175,7 +175,6 @@ button.ri-step:hover{background:var(--fill-4)}
 
 @media (prefers-reduced-motion:reduce){
   .ri *,.ri *::before,.ri *::after{animation:none !important;transition:none !important}
-  .ri-spin{border-top-color:var(--brand);border-right-color:var(--brand)}
 }
 
 /* The approval box inside a step: context rows read left to right, only the decision buttons sit right. */

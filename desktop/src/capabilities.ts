@@ -73,15 +73,15 @@ export const checkCapabilities = (): Promise<CapabilityResult> => read('POST', '
 
 const has = (k: string): k is MessageKey => Object.prototype.hasOwnProperty.call(en, k)
 
-export type Glyph = '✓' | '◇' | '○' | '✕' | '⊘' | '!' | '?'
+export type Glyph = 'ok' | 'about' | 'idle' | 'error' | 'blocked' | 'warning' | 'help'
 const GLYPHS: Record<string, Glyph> = {
-  available: '✓',
-  detected_no_adapter: '◇', // the design's glyph; Geist has no '◐' (audit 2026-11-29)
-  not_configured: '○',
-  missing: '✕',
-  unsupported_platform: '⊘',
-  unsupported_version: '⊘',
-  error: '!',
+  available: 'ok',
+  detected_no_adapter: 'about',
+  not_configured: 'idle',
+  missing: 'error',
+  unsupported_platform: 'blocked',
+  unsupported_version: 'blocked',
+  error: 'warning',
 }
 
 export interface RowText {
@@ -170,7 +170,7 @@ export function rowText(t: CapabilityTool): RowText {
   return {
     name: toolName(t.id),
     status: known ? { key: statusKey } : { raw: t.status },
-    glyph: GLYPHS[t.status] ?? '?',
+    glyph: known ? GLYPHS[t.status] ?? 'help' : 'help',
     known,
     ...meaningOf(t),
   }

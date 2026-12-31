@@ -1,3 +1,4 @@
+import { Icon } from '../ui/icons'
 import type { CSSProperties } from 'react'
 import { useI18n } from '../i18n'
 import { displayText } from '../editor/valueText'
@@ -104,10 +105,7 @@ function StepRow({ s, selection, onSelect, runActive }: { s: Step; selection: Se
           )}
           {s.exhausted && (
             <li className="ri-stop ri-enter" data-testid="ri-stop">
-              <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
-                <circle cx="6" cy="6" r="5.5" fill="currentColor" />
-                <path d="M6 3.2v3.4M6 8.6v.1" stroke="var(--bg)" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="error" size={14} />
               {t('ri.stopped')}
             </li>
           )}
@@ -142,9 +140,7 @@ export function Timeline({ list, selection, onSelect, note, runActive }: { list:
       )}
       <button type="button" className={`ri-step ri-ov${selection?.kind === 'overview' ? ' sel' : ''}`} aria-current={selection?.kind === 'overview' ? 'step' : undefined} onClick={() => onSelect({ kind: 'overview' })} data-testid="ri-overview">
         <span className="gl">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" />
-          </svg>
+          <Icon name="chart" size={16} />
         </span>
         <span className="tx">
           <span className="nm">{t('ri.overview')}</span>

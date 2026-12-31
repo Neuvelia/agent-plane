@@ -53,8 +53,8 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .side-fold{margin-top:var(--space-18)}
 .side-fold+.side-fold{margin-top:var(--space-8)}
 .side-sec:hover{background:var(--fill-4);color:var(--fg)}
-.side-sec::after{content:"";flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .18s var(--ease-out)}
-.side-fold[open]>.side-sec::after{transform:rotate(45deg)}
+.side-sec>svg{flex:none;transform:rotate(90deg);transition:transform .18s var(--ease-out)}
+.side-fold[open]>.side-sec>svg{transform:rotate(180deg)}
 .side-fold[open]>div{animation:reveal .16s var(--ease-out)}
 .side-fold .side-group{gap:0}
 .side-recent{display:flex;flex-direction:column;gap:1px}
@@ -177,6 +177,7 @@ textarea{min-height:64px;resize:vertical}
 
 /* Pills, tags */
 .pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--radius-pill);font-size:11.5px;font-weight:500;white-space:nowrap}
+.pill>.pxi{flex:none;margin-right:4px}
 .pill.sm{height:20px;padding:0 8px;font-size:11px}
 .t-n{background:var(--fill-8);color:var(--muted)}.t-b{background:var(--brand-soft);color:var(--brand)}.t-p{background:var(--ok-soft);color:var(--ok)}.t-x{background:var(--bad-soft);color:var(--bad-text)}.t-w{background:var(--warn-soft);color:var(--warn)}
 .tag{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:var(--radius-6);background:var(--fill-6);font-family:var(--font-mono);font-size:11px;color:var(--muted)}
@@ -669,7 +670,7 @@ main:has(>.inbox){padding:0}
 .inbox-row-age{margin-left:auto;flex:none;color:var(--muted);font-size:11px}
 .inbox-row.done .inbox-row-name{color:var(--muted)}.inbox-row.done .inbox-row-glyph{opacity:.5}
 .glyph{flex:none;display:block}
-.glyph-spin{transform-origin:6px 6px;animation:spin 1.2s linear infinite}
+.glyph-spin{transform-origin:center;animation:spin 1.2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .inbox-detail{container-type:inline-size;display:flex;flex-direction:column;min-width:0;min-height:0}
 .inbox-item{display:flex;flex-direction:column;flex:1;min-height:0}
@@ -916,9 +917,9 @@ main:has(>.nr){padding:0}
 
 /* Adapter status and configuration, anchored to the connection button. */
 button.conn{font-family:inherit;border:0;border-radius:8px;background:transparent;padding:6px 9px;cursor:pointer;transition:background-color .15s}
-button.conn::after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 2px 0 4px;transition:transform .16s}
+button.conn>svg{transform:rotate(180deg);transition:transform .16s}
 button.conn:hover,.app:has(.agent-popover:popover-open) button.conn{background:var(--raised);color:var(--fg)}
-.app:has(.agent-popover:popover-open) button.conn::after{transform:rotate(225deg);margin-top:3px}
+.app:has(.agent-popover:popover-open) button.conn>svg{transform:rotate(0)}
 .agent-popover.st{display:none;position:fixed;inset:calc(var(--bar-height) + 4px) 18px auto auto;margin:0;width:min(520px,94vw);max-height:calc(100vh - var(--bar-height) - 24px);overflow:auto;overscroll-behavior:contain;color:var(--fg);background:var(--bg);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--shadow-pop);padding:18px}
 .agent-popover.st:popover-open{display:block;animation:reveal .16s var(--ease-out)}
 .agent-popover .st-body{gap:12px}
@@ -930,5 +931,5 @@ button.conn:hover,.app:has(.agent-popover:popover-open) button.conn{background:v
 .agent-popover .st-agent-body[hidden]{display:none}
 .agent-expand{display:flex;align-items:center;gap:10px;padding:5px;border:0;background:transparent;color:var(--fg);font:inherit;font-weight:600;cursor:pointer}
 .agent-expand:hover{color:var(--brand-text)}
-.agent-expand::before{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .16s}
-.agent-expand[aria-expanded=true]::before{transform:rotate(45deg)}
+.agent-expand>svg{flex:none;transform:rotate(90deg);transition:transform .16s}
+.agent-expand[aria-expanded=true]>svg{transform:rotate(180deg)}

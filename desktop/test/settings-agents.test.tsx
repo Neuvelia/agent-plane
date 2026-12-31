@@ -226,7 +226,7 @@ describe('Settings, Agents rows', () => {
     bridge.agentSettings.mockResolvedValue(view(table({ claude: { env: [{ name: 'ANTHROPIC_API_KEY', set: true }, { name: 'HOME', set: false }] } })))
     await openAgents()
     const env = q('agent-env-claude')!
-    expect([...env.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['ANTHROPIC_API_KEY✓ set', 'HOME○ not set in the app\'s environment'])
+    expect([...env.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['ANTHROPIC_API_KEY set', 'HOME not set in the app\'s environment'])
     expect(q('agent-env-help-claude')?.textContent).toContain('launchctl setenv NAME')
     expect(q('agent-env-help-claude')?.textContent).toContain('environment.d')
     expect(host.innerHTML).not.toContain(MARKER)
