@@ -1,6 +1,8 @@
 package gate
 
 import (
+	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -58,5 +60,15 @@ func TestInputResolutionErrorsNeverQuoteAuthorText(t *testing.T) {
 	_, err := decodeInput(config{Input: pastedValue}, map[string]graph.Value{})
 	if err == nil || err.Error() != "input named by config.input must resolve to JSON" {
 		t.Errorf("error = %v", err)
+	}
+}
+
+// The decoder of Go 1.27 adds the key of a map entry to the field path.
+func TestDecodeErrorNamesTheConfigKeyOnly(t *testing.T) {
+	for _, field := range []string{"env", "env.TOKEN=" + pastedValue, "env.a." + pastedValue} {
+		err := shownDecodeError(&json.UnmarshalTypeError{Value: "number 5", Type: reflect.TypeFor[string](), Struct: "config", Field: field})
+		if want := "json: cannot unmarshal number into Go struct field config.env of type string"; err.Error() != want {
+			t.Errorf("%s: %v, want %s", field, err, want)
+		}
 	}
 }

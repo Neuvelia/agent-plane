@@ -3,6 +3,7 @@ package gate
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -180,11 +181,19 @@ func parse(n graph.NodeDefinition) (config, error) {
 	return c, nil
 }
 
-// shownDecodeError shows the field name the JSON decoder quotes only when it
-// matches the identifier grammar. It is the only author text in the errors of
-// decoding a node's configuration.
+// shownDecodeError keeps author text out of the errors of decoding a node's
+// configuration: an unknown field is shown only when it matches the identifier
+// grammar, and a type error names the config key but not a key inside its value,
+// which the decoder of Go 1.27 adds.
 func shownDecodeError(err error) error {
 	const unknownField = "json: unknown field "
+	var mistyped *json.UnmarshalTypeError
+	if errors.As(err, &mistyped) {
+		shown := *mistyped
+		shown.Field, _, _ = strings.Cut(mistyped.Field, ".")
+		shown.Value, _, _ = strings.Cut(mistyped.Value, " ") // "number 5" is a kind and a literal
+		return &shown
+	}
 	quoted, found := strings.CutPrefix(err.Error(), unknownField)
 	name, unquoteErr := strconv.Unquote(quoted)
 	if !found || unquoteErr != nil {
