@@ -33,7 +33,7 @@
 .ri .v2-soon{margin-left:2px;font-size:11px;font-weight:500;color:var(--muted);padding:0 6px;height:18px;display:inline-flex;align-items:center;border-radius:999px;background:var(--fill-6)}
 
 /* ---- header row ---------------------------------------------------------------- */
-.ri-bar{background:var(--inset);min-height:var(--bar-height);flex:none;display:flex;align-items:center;gap:12px;padding:3px 16px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
+.ri-bar{min-height:var(--bar-height);flex:none;display:flex;align-items:center;gap:12px;padding:3px 16px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
 .mac .ri-bar{-webkit-app-region:drag}
 .mac .ri-bar :is(button,a){-webkit-app-region:no-drag}
 .ri-crumb{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}

@@ -907,8 +907,9 @@ write is one `recorded` violation over the node's scan window, in a shared
 workspace (a Git work tree root) or a worktree, and changes nothing.
 
 Limits: the worktree is no sandbox, and a write to an absolute path outside it
-is not seen; files ignored by Git are not checked in `enforce` because they are
-not integrated, while the `audit` window includes them. The approval
+is not seen. The check is per worktree: what one Agent writes into another node's
+worktree is judged by that node's `paths.write`. Files ignored by Git are not
+integrated, so `enforce` does not check them; the `audit` window includes them. The approval
 level (F3.9d) reads a recorded `out_of_scope_write` of every node run it covers.
 A `policy` holding only `human_gate_at` (below) is not an execution
 policy: it draws no report and no event.

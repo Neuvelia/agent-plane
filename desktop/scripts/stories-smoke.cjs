@@ -31,6 +31,7 @@ const WELCOME_SETTLE_MS = 4000
 const REQUIRED = [
   'ui-workspace--projects', 'ui-workspace--project-selected', 'ui-workspace--project-search',
   'ui-workspace--project-no-results', 'ui-workspace--projects-empty', 'ui-workspace--projects-unavailable',
+  'ui-workspace--menu-collapsed', 'ui-workspace--menu-collapsed-light', 'ui-workspace--menu-collapsed-settings', 'ui-workspace--menu-collapsed-editor', 'ui-workspace--menu-collapsed-inspector',
   'ui-workspace--navigation-tooltip', 'ui-workspace--settings-tooltip', 'ui-workspace--profile-tooltip',
   'ui-workspace--header-inbox', 'ui-workspace--header-runs', 'ui-workspace--header-new-run',
   'ui-workspace--header-approvals', 'ui-workspace--header-settings', 'ui-workspace--header-editor-empty',
@@ -206,7 +207,7 @@ async function checkWorkspace(page, id, fail) {
       if (!await visible(button)) fail('missing hover label on ' + await button.getAttribute('data-testid'))
     }
     await page.mouse.move(600, 400)
-    for (const [from, to] of [['nav-new', 'nav-inbox'], ['nav-settings', 'profile']]) {
+    for (const [from, to] of [['nav-inbox', 'nav-runs'], ['nav-settings', 'profile']]) {
       await page.getByTestId(from).focus()
       await page.keyboard.press('Tab')
       if (!await visible(page.getByTestId(to))) fail('Tab did not reveal the label for ' + to)

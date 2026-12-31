@@ -1,5 +1,6 @@
 import { AgentPopover } from './AgentPopover'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import type { MessageKey } from '../i18n'
 import { useI18n } from '../i18n'
 import { Icon, type IconName } from '../ui/icons'
@@ -42,8 +43,10 @@ export const SECTIONS: readonly Section[] = [
   { id: 'about', label: 'settings.nav.about' },
 ]
 
+// The section list goes into `navHost`, the shell's side menu (ADR-0105); without one, or while
+// the menu is collapsed, it stays beside the page.
 // Keep pending writes and the recording draft above the individual pages.
-export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }: { onPaneChange?: (pane: SettingsPane) => void; visit?: number; lost?: boolean; initialGroup?: SettingsPane }) {
+export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup, navHost = null }: { onPaneChange?: (pane: SettingsPane) => void; visit?: number; lost?: boolean; initialGroup?: SettingsPane; navHost?: HTMLElement | null }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState<SettingsPane>(initialGroup ?? 'general')
@@ -98,34 +101,37 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
 
   const sections = SECTIONS.filter(s => t(s.label).toLowerCase().includes(query.trim().toLowerCase()))
   const agentProps = { view: engine.view, lost, onCheck: engine.check, onRetry: engine.reload, agents }
-  const markY = useMarker(nav, active, query)
+  const markY = useMarker(nav, active, query, navHost)
+  const sectionNav = (
+    <nav className="st-nav" ref={nav} aria-label={t('settings.nav.label')}>
+      {!navHost && <strong>{t('settings.yours')}</strong>}
+      <label className="side-search">
+        <Icon name="search" size={16} />
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('settings.findSection')} aria-label={t('settings.findSection')} />
+      </label>
+      {!sections.length && <span role="status">{t('nav.noMatches')}</span>}
+      <span hidden={!sections.some(s => s.id === active)} className="st-nav-mark" aria-hidden="true" style={{ transform: `translateY(${markY}px)` }} />
+      {sections.map((s) =>
+        !s.soon ? (
+          <button key={s.id} type="button" className={s.id === active ? 'on' : undefined} aria-current={s.id === active ? 'true' : undefined} onClick={() => setActive(s.id)} data-testid={`settings-nav-${s.id}`}>
+            <Icon name={sectionIcons[s.id]} size={17} />{t(s.label)}
+          </button>
+        ) : (
+          // Same pattern as the sidebar's deferred entries (F2.5a requirement 5):
+          // aria-disabled, not focusable, no handler; the Soon tag says why.
+          <div key={s.id} className="st-nav-off" aria-disabled="true" data-testid={`settings-nav-${s.id}`}>
+            <Icon name={sectionIcons[s.id]} size={17} />
+            <span className="st-nav-label">{t(s.label)}</span>
+            <SoonTag />
+          </div>
+        ),
+      )}
+    </nav>
+  )
   return (
     <div className="st" ref={root} data-testid="settings">
       <AgentPopover lost={lost}><AgentsPane {...agentProps} compact /></AgentPopover>
-      <nav className="st-nav" ref={nav} aria-label={t('settings.nav.label')}>
-        <strong>{t('settings.yours')}</strong>
-        <label className="side-search">
-          <Icon name="search" size={16} />
-          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('settings.findSection')} aria-label={t('settings.findSection')} />
-        </label>
-        {!sections.length && <span role="status">{t('nav.noMatches')}</span>}
-        <span hidden={!sections.some(s => s.id === active)} className="st-nav-mark" aria-hidden="true" style={{ transform: `translateY(${markY}px)` }} />
-        {sections.map((s) =>
-          !s.soon ? (
-            <button key={s.id} type="button" className={s.id === active ? 'on' : undefined} aria-current={s.id === active ? 'true' : undefined} onClick={() => setActive(s.id)} data-testid={`settings-nav-${s.id}`}>
-              <Icon name={sectionIcons[s.id]} size={17} />{t(s.label)}
-            </button>
-          ) : (
-            // Same pattern as the sidebar's deferred entries (F2.5a requirement 5):
-            // aria-disabled, not focusable, no handler; the Soon tag says why.
-            <div key={s.id} className="st-nav-off" aria-disabled="true" data-testid={`settings-nav-${s.id}`}>
-              <Icon name={sectionIcons[s.id]} size={17} />
-              <span className="st-nav-label">{t(s.label)}</span>
-              <SoonTag />
-            </div>
-          ),
-        )}
-      </nav>
+      {navHost ? createPortal(sectionNav, navHost) : sectionNav}
       <div key={active} className="st-pane">
         {active === 'general' && <GeneralGroup />}
         {active === 'repositories' && <RepositoriesGroup lost={lost} />}
@@ -140,11 +146,11 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup }
 }
 
 /** The marker's offset: measured from the active entry, so it follows the real row height and gap. */
-function useMarker(nav: RefObject<HTMLElement | null>, active: SectionId, query: string): number {
+function useMarker(nav: RefObject<HTMLElement | null>, active: SectionId, query: string, navHost: HTMLElement | null): number {
   const [y, setY] = useState(0)
   useLayoutEffect(() => {
     const entry = nav.current?.querySelector<HTMLElement>(`[data-testid="settings-nav-${active}"]`)
     if (entry) setY(entry.offsetTop)
-  }, [nav, active, query])
+  }, [nav, active, query, navHost])
   return y
 }

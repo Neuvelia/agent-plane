@@ -21,7 +21,7 @@ describe('Keyboard shortcuts dialog (F2.5c)', () => {
       'Review approvals Ctrl Shift A',
       'Settings Ctrl ,',
       'This list In the YAML editor Ctrl / comments the line instead. Ctrl /',
-      'Go to the Inbox G, then I within a second, when no text field has focus. G I',
+      'Go to Home G, then I within a second, when no text field has focus. G I',
       'Save the graph Ctrl S',
       'Move between menu items ↑ ↓',
       'Close a menu or dialog, cancel an inline edit Esc',

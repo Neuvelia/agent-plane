@@ -347,6 +347,8 @@ declare global {
       engineState: () => Promise<EngineStateName | 'recovering'>
       /** Every change of that state, including planned restarts; returns unsubscribe. */
       onEngineState: (listener: (state: EngineStateName) => void) => () => void
+      /** macOS only: called after a load and on every change of the window's full screen state. */
+      onFullScreen: (listener: (full: boolean) => void) => () => void
       executionSettings: () => Promise<ExecutionSettings>
       setMaxConcurrency: (value: number) => Promise<ExecutionSaveResult>
     }

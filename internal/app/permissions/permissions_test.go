@@ -132,6 +132,8 @@ func TestEveryReportedStateIsInTheClosedVocabulary(t *testing.T) {
 // unenforceable in enforce mode and, in audit mode, detected (writes in a Git
 // work tree), or unobserved (other writes, network). Criterion A15 and #399
 // make detection per node.
+//
+// roadmap: F3.9-AC1
 func TestShellDecisionTable(t *testing.T) {
 	const audit, enforce = events.PolicyModeAudit, events.PolicyModeEnforce
 	git := Facts{GitEvidence: true}
@@ -178,6 +180,8 @@ func TestShellDecisionTable(t *testing.T) {
 
 // The kernel holds exactly what a node requests only for directories of the
 // node's own cwd (ADR-0094).
+//
+// roadmap: F3.9-AC1
 func TestConfinableWrites(t *testing.T) {
 	cases := map[string]struct {
 		rules []string
