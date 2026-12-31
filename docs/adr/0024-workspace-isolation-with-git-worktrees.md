@@ -430,7 +430,7 @@ FUSE or network mount over it looks like a replaced root or blocks.
   reported worktree per removal. The alternative, to delete anyway, risks the user's files.
 - **macOS:** `getfsstat` through `golang.org/x/sys`, already a dependency. The root keeps the letter case and
   the Unicode form the user typed, the kernel reports what is on disk. A mount therefore also counts when its path has a
-  component with the name of the worktree, which is ASCII and holds the random run and node run IDs. It is compiled and vetted, but was not run on macOS with a real mount.
+  component with the name of the worktree, which is ASCII and holds the random run and node run IDs. At first it was only compiled and vetted; since 2026-12-31 a test tries it on macOS with a real disk image (#703).
 - **Windows and other systems:** no check. Junctions and mounted volumes belong to ADR-0082.
 
 **Reporting.** `workspace_released` keeps the reason `cleanup_failed`; its `cleanup_error` is the new class

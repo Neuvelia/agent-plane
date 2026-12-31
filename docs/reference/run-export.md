@@ -34,7 +34,7 @@ there.
 
 ## API route
 
-`GET /runs/{id}/export?format=json|csv` on the loopback API of `serve` (F3.7c, ADR-0100, proposed) answers the
+`GET /runs/{id}/export?format=json|csv` on the loopback API of `serve` (F3.7c, ADR-0100) answers the
 same bytes as the command for the same stored run, with `Content-Type` `application/json` or
 `text/csv; charset=utf-8`, `Content-Disposition: attachment`, `nosniff` and `no-store`. It needs the bearer token,
 takes no path and writes nothing. Refusals use the error envelope: 400 `bad_request` (any query but one `format`

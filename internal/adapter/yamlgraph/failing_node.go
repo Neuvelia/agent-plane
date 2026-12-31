@@ -17,13 +17,14 @@ import (
 // node the way the library would and comparing. The tests of this file and the
 // ParseErrorColumn tests pin the wording.
 const (
-	mismatchWord   = "cannot unmarshal "
-	fieldWord      = "field "
-	mismatchType   = " into "
-	unknownType    = " not found in type "
-	repeatedType   = " already set in type "
-	taggedWord     = "yaml: cannot decode "
-	collectionKeys = "a list or a mapping as a key"
+	mismatchWord    = "cannot unmarshal "
+	fieldWord       = "field "
+	mismatchType    = " into "
+	unknownType     = " not found in type "
+	repeatedType    = " already set in type "
+	repeatedKeyWord = "mapping key "
+	taggedWord      = "yaml: cannot decode "
+	collectionKeys  = "a list or a mapping as a key"
 )
 
 // maxNamedLength bounds the bytes of a path or field name in one message: a file

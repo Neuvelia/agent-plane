@@ -2,11 +2,13 @@ package runtime_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/runtime"
 )
@@ -59,6 +61,49 @@ func TestFinishingResumeDoesNotEndAnAttemptTwice(t *testing.T) {
 	result, appended := finishResume(t, finishGraph(), s.log, nil)
 	if result.State != run.RunFailed || slices.ContainsFunc(appended.accepted, func(e events.Event) bool { return e.Type == events.AttemptFinished }) {
 		t.Fatalf("%s %v", result.State, summary(appended.accepted))
+	}
+}
+
+// Each graph is refused by the preflight of a run. A resume that only finishes
+// the run has none, so it closes the run and evaluates no policy (F3.3 open
+// point 4, decided 2026-12-31).
+func TestFinishingResumeRunsNoPreflight(t *testing.T) {
+	for name, test := range map[string]struct {
+		code     string
+		executor runtime.Executor
+		edit     func(*graph.Definition, *graph.NodeDefinition)
+	}{
+		"policy": {"policy_unenforceable", &scripted{}, func(d *graph.Definition, p *graph.NodeDefinition) {
+			d.Policy = graph.PolicyConfig{"mode": "enforce"}
+			p.Config = graph.NodeConfig{"policy": map[string]any{"network": "off"}}
+		}},
+		"secret": {"secret_provider_unavailable", &recordingExecutor{}, func(d *graph.Definition, p *graph.NodeDefinition) {
+			d.Secrets = map[string]graph.SecretDefinition{"token": {SecretRef: "env/AP_GONE"}}
+			p.Config = graph.NodeConfig{"secret_env": map[string]any{"TOKEN": "token"}}
+		}},
+		"loop": {"E_LOOP_PREFLIGHT", &scripted{}, func(_ *graph.Definition, p *graph.NodeDefinition) {
+			*p = isolatedShell(".", "true", 2)
+			delete(p.Config, "isolation")
+		}},
+		"human": {"E_HUMAN_NO_PROVIDER", &scripted{}, func(*graph.Definition, *graph.NodeDefinition) {}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			definition := finishGraph()
+			pending := definition.Nodes["p"]
+			test.edit(definition, &pending)
+			definition.Nodes["p"] = pending
+			_, err := runtime.Run(context.Background(), definition, nil, test.executor, baseOptions(&failingLog{}, &valueShelf{}))
+			var refused *run.PreflightError
+			if !errors.As(err, &refused) || refused.Diagnostics.Diagnostics[0].Code != test.code {
+				t.Fatalf("a run of this graph: %v, want %s", err, test.code)
+			}
+
+			s := newSynthetic(t, definition).succeed("k").succeed("e")
+			result, appended := finishResume(t, definition, cancelRecorded(s).log, nil)
+			if result.State != run.RunCancelled || appended.count(events.PolicyEvaluated, "") != 0 {
+				t.Fatalf("%s %v", result.State, summary(appended.accepted))
+			}
+		})
 	}
 }
 
