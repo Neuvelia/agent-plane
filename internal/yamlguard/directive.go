@@ -27,7 +27,7 @@ func (e *TagDirectiveError) Error() string {
 // library stops with a syntax error instead. So a line of a text that merely
 // starts like a directive is not refused.
 func CheckDirectives(data []byte) error {
-	rest := bytes.TrimPrefix(asUTF8(data), []byte(byteOrderMark))
+	rest := UTF8(data)
 	pending := 0
 	for number := 1; len(rest) > 0; number++ {
 		var line []byte
@@ -83,6 +83,12 @@ func cutLine(text []byte) (line, rest []byte) {
 		i += size
 	}
 	return text, nil
+}
+
+// UTF8 is the text of data without a byte order mark, as the YAML library reads
+// it.
+func UTF8(data []byte) []byte {
+	return bytes.TrimPrefix(asUTF8(data), []byte(byteOrderMark))
 }
 
 func asUTF8(data []byte) []byte {

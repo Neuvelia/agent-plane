@@ -76,3 +76,17 @@ func TestCheckDirectivesKeepsTextThatOnlyLooksLikeOne(t *testing.T) {
 		})
 	}
 }
+
+func TestUTF8IsTheTextWithoutAByteOrderMark(t *testing.T) {
+	const text = "a: ż\n"
+	for name, data := range map[string]string{
+		"UTF-8":                        text,
+		"UTF-8 with a byte order mark": "\ufeff" + text,
+		"UTF-16, low byte first":       inUTF16(binary.LittleEndian, text),
+		"UTF-16, high byte first":      inUTF16(binary.BigEndian, text),
+	} {
+		if got := string(yamlguard.UTF8([]byte(data))); got != text {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
