@@ -147,7 +147,7 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    reads which port. A resume cut during this finish ends the run the same way
    when repeated. Alternatives: run the remaining nodes and then fail (they cost
    work and side effects for a run that cannot succeed); keep refusing.
-
+   *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
    starts with a new baseline, so `--retry` is refused
    (`E_RESUME_SCOPE_VIOLATION`) while a path that the node's own abandoned,
    red `changed_files_scope` checks cover still differs, in the index or in the
