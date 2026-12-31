@@ -339,9 +339,23 @@ features:
         status: met
         evidence:
           - "internal/archtest/archtest_test.go::TestDependencyRules"
+      - id: F1.1-AC3
+        text: "GET /capabilities reports streaming, structured output and usage reporting of an available adapter as yes, no or unknown, and each yes or no holds in a run of that adapter's fake CLI (ADR-0109)."
+        status: met
+        evidence:
+          - "internal/agent/contract_test.go::TestCapabilitiesV1AreTriState"
+          - "internal/api/capabilities_golden_test.go::TestGetCapabilitiesMatchesTheGolden"
+          - "internal/agent/codex/conformance_test.go::TestCLIConformance"
+          - "internal/agent/claudecode/conformance_test.go::TestCLIConformance"
+          - "internal/agent/cursor/conformance_test.go::TestCLIConformance"
+          - "internal/agent/gemini/conformance_test.go::TestCLIConformance"
+          - "internal/agent/grok/conformance_test.go::TestCLIConformance"
+          - "internal/agent/copilot/conformance_test.go::TestCLIConformance"
+          - "internal/agent/opencode/conformance_test.go::TestCLIConformance"
+          - "desktop/test/capabilities.test.tsx::accepts the capability members of an adapter row"
     out_of_scope:
       - "Do not force away every difference between providers; raw metadata stays available."
-    decisions: ["ADR-0009", "ADR-0034"]
+    decisions: ["ADR-0009", "ADR-0034", "ADR-0109"]
     divergences: []
     tasks: [222, 223]
   - id: F1.2

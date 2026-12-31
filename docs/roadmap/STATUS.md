@@ -42,7 +42,7 @@ Note: Met with a diff-type gate, not a test. The test command as a check in a lo
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F1.1](../../docs/features/F1.1-agent-adapter-contract.md) | Agent Adapter Contract | P0 | done | 2/2 | #222, #223 |
+| [F1.1](../../docs/features/F1.1-agent-adapter-contract.md) | Agent Adapter Contract | P0 | done | 3/3 | #222, #223 |
 | [F1.2](../../docs/features/F1.2-first-coding-agent-adapter.md) | First coding-agent adapter | P0 | done | 3/3 | #182, #253 |
 | [F1.3](../../docs/features/F1.3-unified-streaming.md) | Unified Streaming | P0 | diverged | 3/3 |  |
 | [F1.4](../../docs/features/F1.4-gate-node.md) | Gate Node | P0 | diverged | 3/3 | #183 |
