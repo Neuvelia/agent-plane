@@ -1613,7 +1613,7 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: partial
+    status: done
     owner_package: workspace-manager
     spec: docs/features/F3.8-secrets-references.md
     depends_on: ["F1.1", "F3.1"]
@@ -1726,14 +1726,32 @@ features:
       - "A central cloud secrets vault only in Team/Business."
     decisions: ["ADR-0029", "ADR-0101"]
     divergences:
-      - text: "Only the env provider; the keychain provider is deferred."
+      - text: "Only the env provider; the OS keychain provider is F3.8b, outside the Phase 3 exit (#724 D1)."
         adr: ADR-0029
+        deferred_to: F3.8b
       - text: "Agent secret_env covers login keys only (F3.8-AC3 to F3.8-AC10 met with stand-in CLIs; no real CLI was run); the Codex adapter accepts no secret until its spike."
         adr: ADR-0101
+        issue: 729
       - text: "The workspace search of a resumed run does not cover what an interrupted node run left in the shared workspace, so enforce does not block a key found only there (F3.8-AC8; spec requirement 24)."
         adr: ADR-0101
+        issue: 722
         deferred_to: F3.9
+    tasks: [722, 724, 729]
+    note: "done by the owner's decisions in #724: the source roadmap allows env injected at runtime as the first provider, so the keychain provider is F3.8b (D1), and secrets on Codex nodes stay a divergence with #729 and do not block (D2). The resume workspace search stays open as a recorded limit (ADR-0101, #722)."
+  - id: F3.8b
+    name: "Secrets keychain provider"
+    kind: derived
+    parent: F3.8
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: workspace-manager
+    depends_on: ["F3.8"]
+    out_of_scope: []
+    decisions: ["ADR-0029"]
+    divergences: []
     tasks: []
+    note: "ID reserved by the F3.8 spec (Decision 1) and ADR-0029: the local/OS keychain secret provider, through fixed OS tools. Outside the Phase 3 exit by the owner's decision (#724 D1). No spec; it needs one before implementation."
   - id: F3.9
     name: "Permissions / Execution Policy v0"
     kind: roadmap
