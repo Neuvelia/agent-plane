@@ -17,7 +17,7 @@ const entry = (id: string) => TEMPLATES.find((t) => t.id === id)!
 const onDisk = (id: string) => readFileSync(join(repo, '.agents', 'templates', `${id}.yaml`), 'utf8')
 
 describe('bundled templates', () => {
-  it('are the eleven index entries in the picker order, parallel-shell suggested first', () => {
+  it('are the fourteen index entries in the picker order, parallel-shell suggested first', () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual([
       'parallel-shell',
       'shell-check-loop',
@@ -28,6 +28,9 @@ describe('bundled templates', () => {
       'code-review',
       'dependency-update',
       'repo-audit',
+      'write-tests',
+      'update-docs',
+      'two-reviews',
       'parallel-windows',
       'human-approval-windows',
     ])

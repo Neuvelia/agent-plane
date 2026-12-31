@@ -10,6 +10,9 @@ import parallelShell from '../../.agents/templates/parallel-shell.yaml?raw'
 import parallelWindows from '../../.agents/templates/parallel-windows.yaml?raw'
 import repoAudit from '../../.agents/templates/repo-audit.yaml?raw'
 import shellCheckLoop from '../../.agents/templates/shell-check-loop.yaml?raw'
+import twoReviews from '../../.agents/templates/two-reviews.yaml?raw'
+import updateDocs from '../../.agents/templates/update-docs.yaml?raw'
+import writeTests from '../../.agents/templates/write-tests.yaml?raw'
 import { statusOf, type CapabilityReport, type CapabilityTool } from './capabilities'
 import { graphIdFromLabel } from './editor/doc'
 
@@ -39,6 +42,9 @@ const TEXT: Record<string, string> = {
   'code-review': codeReview,
   'dependency-update': dependencyUpdate,
   'repo-audit': repoAudit,
+  'write-tests': writeTests,
+  'update-docs': updateDocs,
+  'two-reviews': twoReviews,
   'parallel-windows': parallelWindows,
   'human-approval-windows': humanApprovalWindows,
 }
@@ -53,12 +59,15 @@ const FLOW: Record<string, string[]> = {
   'code-review': ['human', 'agent', 'human', 'shell'],
   'dependency-update': ['human', 'agent', 'human', 'shell'],
   'repo-audit': ['human', 'agent', 'human', 'shell'],
+  'write-tests': ['human', 'agent', 'human', 'shell'],
+  'update-docs': ['human', 'agent', 'human', 'shell'],
+  'two-reviews': ['human', 'agent', 'agent', 'human', 'shell'],
   'parallel-windows': ['shell', 'shell', 'shell'],
   'human-approval-windows': ['shell', 'human', 'shell'],
 }
 
 /** Picker order (F2.12 requirement 7); `parallel-shell` is the suggested first graph. */
-export const TEMPLATE_ORDER = ['parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'parallel-windows', 'human-approval-windows'] as const
+export const TEMPLATE_ORDER = ['parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'write-tests', 'update-docs', 'two-reviews', 'parallel-windows', 'human-approval-windows'] as const
 export type TemplateId = (typeof TEMPLATE_ORDER)[number]
 export const SUGGESTED: TemplateId = 'parallel-shell'
 
@@ -88,6 +97,21 @@ export function templateDraft(t: Pick<TemplateEntry, 'id' | 'text'>, label: stri
 export function templatesFor(os: string | undefined): { list: TemplateEntry[]; suggested: string } {
   const here = (t: TemplateEntry) => os === undefined || t.platforms.includes(os)
   return { list: [...TEMPLATES.filter(here), ...TEMPLATES.filter((t) => !here(t))], suggested: os === 'windows' ? 'parallel-windows' : SUGGESTED }
+}
+
+/** The start screen's cards before "Show all templates" (F2.12 requirement 13), in this order. */
+const FEATURED: readonly TemplateId[] = ['fix-issue', 'two-reviews', 'write-tests', 'update-docs', 'code-review', 'human-approval']
+
+/**
+ * The start screen's templates: a few first, the rest on request, those of other
+ * systems last. Where none of the featured ones runs (Windows), the ones that do are first.
+ */
+export function startTemplates(os: string | undefined): { first: TemplateEntry[]; rest: TemplateEntry[] } {
+  const { list } = templatesFor(os)
+  const here = (t: TemplateEntry) => os === undefined || t.platforms.includes(os)
+  const featured = FEATURED.flatMap((id) => list.filter((t) => t.id === id && here(t)))
+  const first = featured.length > 0 ? featured : list.filter(here)
+  return { first, rest: list.filter((t) => !first.includes(t)) }
 }
 
 /** Something that is wrong or missing for a template: another system, a tool that is not ready, no AI agent. */

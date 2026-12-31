@@ -1371,10 +1371,10 @@ async function repositoryList(app, page, graphDir) {
   const filled = path.join(graphDir, 'repo-filled')
   await inMain(app, 'save dialog stub', ({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }) }, filled)
   await page.click('[data-testid="nav-editor"]')
-  await graphMenu('editor-new')
-  await page.check('[data-testid="template-agent-scoped-approval"]')
+  await page.click('[data-testid="start-show-all"]')
+  await page.click('[data-testid="start-agent-scoped-approval"]')
   await page.selectOption('[data-testid="template-repository-select"]', entry.id)
-  await page.click('[data-testid="picker-create"]')
+  await page.click('[data-testid="setup-create"]')
   await page.waitForFunction((p) => document.querySelector('[data-testid="yaml-content"]')?.textContent?.includes(p), marked)
   await page.waitForFunction(() => /adapter/.test(document.querySelector('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]')?.textContent ?? ''), null, { timeout: 15000 })
   assert.equal(await page.locator('[data-testid="issue"][data-code="E_NODE_CONFIG_INVALID"]').count(), 1)
@@ -1744,8 +1744,7 @@ async function secondStart(previous) {
     assert.equal(fs.readFileSync(doc2, 'utf8'), original + '# elsewhere\n', 'discard leaves the file alone')
     // A new graph is create-only and starts from a valid skeleton.
     await stubSave(path.join(graphDir, 'brand-new'))
-    await inGraphMenu('editor-new')
-    await page.click('[data-testid="picker-create"]') // F2.12: "Blank graph" is the default choice
+    await page.click('[data-testid="start-blank"]')
     await page.waitForSelector('[data-testid="yaml-content"]')
     assert.equal(fs.existsSync(path.join(graphDir, 'brand-new.yaml')), false, 'nothing is written before the first save')
     await page.keyboard.press(`${mod}+s`)
@@ -2024,8 +2023,7 @@ async function secondStart(previous) {
     // Round trip: a graph made in the editor is saved, run from the app, and the CLI accepts the same file.
     const made2 = path.join(graphDir, 'roundtrip')
     await stubSave(made2)
-    await inGraphMenu('editor-new')
-    await page.click('[data-testid="picker-create"]')
+    await page.click('[data-testid="start-blank"]')
     await page.waitForSelector('[data-testid="yaml-content"]')
     await page.click('[data-testid="empty-add-shell"]') // a blank graph offers its first step on the canvas
     await page.waitForSelector('[data-testid="node-shell_1"]')
@@ -2088,40 +2086,36 @@ async function secondStart(previous) {
     const readTemplate = (id) => fs.readFileSync(path.join(__dirname, '..', '..', '.agents', 'templates', `${id}.yaml`), 'utf8')
     const activeTestId = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
     await page.click('[data-testid="nav-editor"]')
-    await page.click('[data-testid="editor-new"]')
-    await page.waitForSelector('[data-testid="template-picker"]')
-    assert.equal(await activeTestId(), 'template-blank', 'initial focus is the first entry')
-    assert.deepEqual(
-      await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
-      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'parallel-windows', 'human-approval-windows'],
-    )
-    // With no agent connected the agent entry says so; the report is the engine's, so this is Linux only. The picker
-    // never waits for GET /capabilities (it says nothing until the answer), so the step does.
-    const agentNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
+    // roadmap: F2.12-AC7
+    // The start screen: six templates and a blank graph; an agent graph asks for its choices first and Escape creates nothing.
+    const startCards = () => page.$$eval('.ges-card', (els) => els.map((e) => e.getAttribute('data-testid').replace('start-', '')))
+    await page.waitForSelector('[data-testid="start-blank"]')
+    assert.deepEqual(await startCards(), ['fix-issue', 'two-reviews', 'write-tests', 'update-docs', 'code-review', 'human-approval', 'blank'])
+    // The notice waits for the engine's report; the screen does not.
+    const startNotice = '[data-testid="start-fix-issue"]'
     await page
-      .waitForFunction((sel) => /This graph needs an AI agent\./.test(document.querySelector(sel)?.textContent ?? ''), agentNotice, { timeout: 15000 })
+      .waitForFunction((sel) => /This graph needs an AI agent\./.test(document.querySelector(sel)?.textContent ?? ''), startNotice, { timeout: 15000 })
       .catch(() => undefined)
-    assert.match(await page.textContent(agentNotice), /This graph needs an AI agent\./)
-    // The graphs of other systems are folded at the end of the list.
-    assert.equal(await page.isVisible('[data-testid="template-parallel-windows"]'), false)
-    assert.equal(await page.getAttribute('[data-testid="picker-other"]', 'open'), null)
-    // Tab stays inside the dialog; Escape closes it and creates nothing.
-    for (let i = 0; i < 8; i++) {
+    assert.match(await page.textContent(startNotice), /This graph needs an AI agent\./)
+    await page.focus('[data-testid="start-two-reviews"]')
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('[data-testid="template-setup"]')
+    for (let i = 0; i < 6; i++) {
       await page.keyboard.press('Tab')
-      assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="template-picker"]')), true, 'focus is trapped in the dialog')
+      assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="template-setup"]')), true, 'focus is trapped in the dialog')
     }
     await page.keyboard.press('Escape')
-    await page.waitForFunction(() => !document.querySelector('[data-testid="template-picker"]'))
+    await page.waitForFunction(() => !document.querySelector('[data-testid="template-setup"]'))
     assert.equal(await page.isVisible('[data-testid="editor-empty"]'), true, 'cancel creates nothing')
+    assert.equal(await activeTestId(), 'start-two-reviews', 'Escape returns focus to the card')
 
     // roadmap: F2.1-AC1
-    // Keyboard only: arrow to a template, Enter, save, Save and run. The saved file is the template with only the id line changed.
+    // Keyboard only: show all templates, Enter on one, save, Save and run. The saved file is the template with only the id line changed.
     await stubSave(path.join(graphDir, 'from-template'))
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'editor-new', 'Escape returns focus to the New graph trigger')
+    await page.focus('[data-testid="start-show-all"]')
     await page.keyboard.press('Enter')
-    await page.waitForSelector('[data-testid="template-picker"]')
-    await page.keyboard.press('ArrowDown')
-    assert.equal(await page.isChecked('[data-testid="template-parallel-shell"]'), true)
+    assert.equal((await startCards()).length, 15)
+    await page.focus('[data-testid="start-parallel-shell"]')
     await page.keyboard.press('Enter')
     await page.waitForSelector('[data-testid="yaml-content"]')
     assert.equal(fs.existsSync(path.join(graphDir, 'from-template.yaml')), false, 'nothing is written before the first save')
@@ -2142,13 +2136,41 @@ async function secondStart(previous) {
     const cliRun = JSON.parse(exec(bin, ['run', path.join(graphDir, 'from-template.yaml'), '--store-dir', path.join(work, 'cli-runs'), '--json'], { encoding: 'utf8' }))
     assert.equal(cliRun.outputs[0].value, 'left branch done + right branch done\n')
     await page.click('[data-testid="nav-editor"]')
-    await inGraphMenu('editor-close').catch(() => {})
+
+    // The picker opens from the graph menu while a graph is open.
+    await inGraphMenu('editor-new')
+    await page.waitForSelector('[data-testid="template-picker"]')
+    assert.equal(await activeTestId(), 'template-blank', 'initial focus is the first entry')
+    assert.deepEqual(
+      await page.$$eval('[data-testid^="picker-entry-"]', (els) => els.map((e) => e.getAttribute('data-testid').replace('picker-entry-', ''))),
+      ['blank', 'parallel-shell', 'shell-check-loop', 'human-approval', 'modify-test-approve', 'agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'write-tests', 'update-docs', 'two-reviews', 'parallel-windows', 'human-approval-windows'],
+    )
+    // With no agent connected the agent entry says so; the report is the engine's, so this is Linux only. The picker
+    // never waits for GET /capabilities (it says nothing until the answer), so the step does.
+    const agentNotice = '[data-testid="picker-entry-agent-scoped-approval"]'
+    await page
+      .waitForFunction((sel) => /This graph needs an AI agent\./.test(document.querySelector(sel)?.textContent ?? ''), agentNotice, { timeout: 15000 })
+      .catch(() => undefined)
+    assert.match(await page.textContent(agentNotice), /This graph needs an AI agent\./)
+    // The graphs of other systems are folded at the end of the list.
+    assert.equal(await page.isVisible('[data-testid="template-parallel-windows"]'), false)
+    assert.equal(await page.getAttribute('[data-testid="picker-other"]', 'open'), null)
+    // Tab stays inside the dialog; Escape closes it and creates nothing.
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab')
+      assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="template-picker"]')), true, 'focus is trapped in the dialog')
+    }
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('[data-testid="template-picker"]'))
+    assert.equal(await page.isVisible('[data-testid="editor-empty"]'), false, 'cancel keeps the open graph')
+    await inGraphMenu('editor-close')
+    await page.waitForSelector('[data-testid="editor-empty"]')
 
     // With no agent chosen the agent template has one blocking issue on "implement", and Run stays disabled with the reason.
     await stubSave(path.join(graphDir, 'agent-draft'))
-    await inGraphMenu('editor-new')
-    await page.check('[data-testid="template-agent-scoped-approval"]')
-    await page.click('[data-testid="picker-create"]')
+    await page.click('[data-testid="start-show-all"]')
+    await page.click('[data-testid="start-agent-scoped-approval"]')
+    await page.click('[data-testid="setup-create"]')
     await page.waitForSelector('[data-testid="issue"]')
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="issue"][data-severity="error"]').length === 1)
     assert.equal(await page.locator('[data-testid="issue"]').count(), 1)

@@ -1,22 +1,20 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { copyDisplayed } from '../clipboard'
 import { useI18n } from '../i18n'
-import { GraphIllustration } from '../ui/GraphIllustration'
 import { Button } from '../ui/primitives'
 import { GraphCanvas } from './GraphCanvas'
 import { HeaderBar, VIEWS, type EditorView } from './HeaderBar'
 import { ProblemsDrawer, StatusBar, issuesOf } from './IssuesPanel'
 import { firstError, issueCounts, type FocusReq, type Issue } from './issues'
 import { isDirty, runBlock, type DocState } from './doc'
-import { Glyph } from './glyphs'
 import { selectionFor, useSelection } from './selection'
+import { StartScreen } from './StartScreen'
 import { SidePanel } from './SidePanel'
 import { RunPanel } from './RunPanel'
 import type { GraphDocument, RunReady } from './useGraphDocument'
 import { LoadingState } from '../states'
 import { useValuesPicker } from '../useRunValues'
 import { TemplatePicker } from './TemplatePicker'
-import { chord } from './Menu'
 
 // The graph editor v2: one header row, a full-bleed canvas, the inspector on the
 // right, and problems in a status bar that opens a drawer. The document, its
@@ -84,7 +82,7 @@ export function EditorScreen({ g, onRun }: { g: GraphDocument; onRun?: (runId: s
   return (
     <section className={`editor ev2${doc ? ' open' : ''}`} data-testid="editor">
       <h1 className="sr-only">{doc ? doc.label : t('editor.title')}</h1>
-      {doc ? <Open key={doc.grant} g={g} doc={doc} onRun={onRun} onNew={newGraph} /> : <Start g={g} onNew={newGraph} />}
+      {doc ? <Open key={doc.grant} g={g} doc={doc} onRun={onRun} onNew={newGraph} /> : <StartScreen g={g} banners={<Banners g={g} />} />}
       {picker && (
         <TemplatePicker
           onCancel={() => setPicker(false)}
@@ -98,7 +96,7 @@ export function EditorScreen({ g, onRun }: { g: GraphDocument; onRun?: (runId: s
   )
 }
 
-/** Error and leave banners, shared by the open editor and the start card. */
+/** Error and leave banners, shared by the open editor and the start screen. */
 function Banners({ g }: { g: GraphDocument }) {
   const { t } = useI18n()
   return (
@@ -152,47 +150,6 @@ function CutOff({ doc, typed }: { doc: DocState; typed: boolean }) {
           </Button>
         </span>
       )}
-    </div>
-  )
-}
-
-/** No graph open: open one, start one, or pick a recent one. */
-function Start({ g, onNew }: { g: GraphDocument; onNew: () => void }) {
-  const { t } = useI18n()
-  return (
-    <div className="ev2-start">
-      <Banners g={g} />
-      <div className="er-ecard ev2-start-card" data-testid="editor-empty">
-        <GraphIllustration />
-        <div className="er-ecard-head">
-          <h2>{t('editor.title')}</h2>
-          <p>{t('editor.empty')}</p>
-        </div>
-        <div className="row">
-          <button type="button" className="btn pr" onClick={g.open} disabled={g.busy === 'opening'} data-testid="editor-open">
-            <Glyph name="folder" />
-            {g.busy === 'opening' ? t('editor.opening') : t('editor.open')} <kbd>{chord('O')}</kbd>
-          </button>
-          <button type="button" className="btn" onClick={onNew} data-testid="editor-new">
-            <Glyph name="plus" />
-            {t('editor.new')}
-          </button>
-        </div>
-        <section className="ev2-recent" data-testid="editor-recent" aria-labelledby="ev2-recent-h">
-          <h3 id="ev2-recent-h">{t('editor.recent')}</h3>
-          {g.recent.length === 0 && <p className="er-help">{t('editor.recentEmpty')}</p>}
-          <ul>
-            {g.recent.map((r) => (
-              <li key={r.id}>
-                <button type="button" className="ev2-recent-row" onClick={() => g.openRecent(r.id)} data-testid="recent-graph">
-                  <Glyph name="file" />
-                  <span className="mono">{r.label}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
     </div>
   )
 }

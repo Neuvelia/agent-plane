@@ -60,8 +60,8 @@ func loadTemplateIndex(t *testing.T) templateIndex {
 	if err := d.Decode(&idx); err != nil {
 		t.Fatalf("index.json: %v", err)
 	}
-	if idx.Version != 1 || len(idx.Templates) != 11 {
-		t.Fatalf("index version %d with %d templates, want version 1 with 11", idx.Version, len(idx.Templates))
+	if idx.Version != 1 || len(idx.Templates) != 14 {
+		t.Fatalf("index version %d with %d templates, want version 1 with 14", idx.Version, len(idx.Templates))
 	}
 	return idx
 }
@@ -424,8 +424,8 @@ func TestFilledAgentDraftWithTwoSignInNamesBreaksTheSafetyRules(t *testing.T) {
 	t.Fatal("no template has the fix agent node")
 }
 
-// With "Choose later" for the agent, a chosen repository alone leaves the one
-// declared diagnostic.
+// With "Choose later" for the agent, a chosen repository alone leaves the
+// declared diagnostics, one per agent node.
 // roadmap: F2.13-AC6
 func TestTemplateRepositoryFillAloneLeavesTheAgentToChoose(t *testing.T) {
 	root := jsonValue(t, mustAbs(t))
@@ -438,7 +438,7 @@ func TestTemplateRepositoryFillAloneLeavesTheAgentToChoose(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: fill edit refused: %v", tpl.entry.ID, err)
 		}
-		assertOnlyPlaceholderLinesChanged(t, tpl.entry.ID, draft, res.Text, 1)
+		assertOnlyPlaceholderLinesChanged(t, tpl.entry.ID, draft, res.Text, len(tpl.entry.ExpectedDiagnostics))
 		def, err := yamlgraph.Parse(res.Text)
 		if err != nil {
 			t.Fatalf("%s: filled draft does not parse: %v", tpl.entry.ID, err)
@@ -535,12 +535,12 @@ func TestAgentTemplateScopeIsConsistentAndGuardedByApproval(t *testing.T) {
 	}
 }
 
-// The domain templates (fix issue, code review, dependency update, repo audit)
-// share one shape: a deterministic scope gate inside a bounded loop, and a
+// The domain templates (fix issue, code review, dependency update, repo audit,
+// write tests, update docs, two reviews) share one shape: a deterministic scope gate inside a bounded loop, and a
 // person who sees the agent's output before anything is recorded.
 func TestDomainTemplatesAreBoundedGatedAndReviewedByAPerson(t *testing.T) {
-	readOnly := map[string]bool{"code-review": true, "repo-audit": true}
-	domain := map[string]bool{"fix-issue": true, "code-review": true, "dependency-update": true, "repo-audit": true}
+	readOnly := map[string]bool{"code-review": true, "repo-audit": true, "two-reviews": true}
+	domain := map[string]bool{"fix-issue": true, "code-review": true, "dependency-update": true, "repo-audit": true, "write-tests": true, "update-docs": true, "two-reviews": true}
 	seen := 0
 	for _, tpl := range loadTemplates(t) {
 		id := tpl.entry.ID
@@ -548,12 +548,12 @@ func TestDomainTemplatesAreBoundedGatedAndReviewedByAPerson(t *testing.T) {
 			continue
 		}
 		seen++
-		var agentID string
+		agents := map[string]bool{}
 		for nodeID, n := range tpl.def.Nodes {
 			if n.Type != "agent" {
 				continue
 			}
-			agentID = nodeID
+			agents[nodeID] = true
 			if n.Loop == nil || n.Loop.MaxAttempts != 3 || n.Loop.Gate.Config["kind"] != "reported_file_scope" {
 				t.Errorf("%s: agent %s needs a bounded loop (3) with a reported_file_scope gate", id, nodeID)
 				continue
@@ -566,20 +566,55 @@ func TestDomainTemplatesAreBoundedGatedAndReviewedByAPerson(t *testing.T) {
 				t.Errorf("%s: a changing template must name allowed_paths", id)
 			}
 		}
-		reviewed := false
+		reviewed := map[string]bool{}
 		for _, e := range tpl.def.Edges {
 			src := strings.SplitN(string(e.From), ".", 2)[0]
 			dst := strings.SplitN(string(e.To), ".", 2)[0]
-			if src == agentID && tpl.def.Nodes[dst].Type == "human" {
-				reviewed = true
+			if agents[src] && tpl.def.Nodes[dst].Type == "human" {
+				reviewed[src] = true
 			}
 		}
-		if agentID == "" || !reviewed {
-			t.Errorf("%s: the agent output must reach a human node (agent %q)", id, agentID)
+		if len(agents) == 0 || !reflect.DeepEqual(reviewed, agents) {
+			t.Errorf("%s: every agent's output must reach a human node (agents %v, reviewed %v)", id, agents, reviewed)
 		}
 	}
 	if seen != len(domain) {
 		t.Fatalf("found %d of %d domain templates", seen, len(domain))
+	}
+}
+
+// A template with two agents says they work at the same time. In one checkout the
+// scheduler would run them one after another (ADR-0015), so each must have its
+// own worktree, and neither may depend on the other.
+// roadmap: F2.12-AC8
+func TestTwoAgentTemplatesCanRunTheirAgentsAtTheSameTime(t *testing.T) {
+	found := 0
+	for _, tpl := range loadTemplates(t) {
+		agents := map[string]bool{}
+		for nodeID, n := range tpl.def.Nodes {
+			if n.Type == "agent" {
+				agents[nodeID] = true
+			}
+		}
+		if len(agents) < 2 {
+			continue
+		}
+		found++
+		for nodeID := range agents {
+			if got := tpl.def.Nodes[nodeID].Config["isolation"]; got != "worktree" {
+				t.Errorf("%s: %s has isolation %v, want worktree", tpl.entry.ID, nodeID, got)
+			}
+		}
+		for _, e := range tpl.def.Edges {
+			src := strings.SplitN(string(e.From), ".", 2)[0]
+			dst := strings.SplitN(string(e.To), ".", 2)[0]
+			if agents[src] && agents[dst] {
+				t.Errorf("%s: %s waits for %s", tpl.entry.ID, dst, src)
+			}
+		}
+	}
+	if found == 0 {
+		t.Fatal("no template has two agents")
 	}
 }
 
@@ -665,7 +700,7 @@ func brokenRules(text []byte, def *graph.Definition, rule agentRule) []string {
 			}
 		}
 	}
-	if agents > 1 {
+	if agents > 2 {
 		bad["S7"] = true
 	}
 	if bytes.Contains(text, []byte("://")) || bytes.Contains(text, []byte("git@")) || bytes.Contains(text, []byte("www.")) {
@@ -947,7 +982,7 @@ func TestSafetyRulesRejectUnsafeFixtures(t *testing.T) {
 		{"S7", strings.Replace(agent(""), `adapter: ""`, "adapter: codex", 1)},
 		{"S3", agent("      environment_refs: [ANTHROPIC_API_KEY]\n")},
 		{"S3", agent("      environment_refs: []\n")},
-		{"S7", agent("  b:\n    type: agent\n    config:\n      adapter: \"\"\n      workspace: /tmp\n      task: t\n")},
+		{"S7", agent("  b:\n    type: agent\n    config:\n      adapter: \"\"\n      workspace: /tmp\n      task: t\n  c:\n    type: agent\n    config:\n      adapter: \"\"\n      workspace: /tmp\n      task: t\n")},
 	}
 	for _, c := range cases {
 		def, err := yamlgraph.Parse([]byte(c.text))

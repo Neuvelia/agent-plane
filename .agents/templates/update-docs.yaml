@@ -1,0 +1,81 @@
+# Template: bring the docs in line with the code with an AI agent. A person
+# approves before any agent call; "update" runs the AI agent up to 3 times, and
+# the reported_file_scope gate rejects reported changes outside the docs; a
+# person approves the result before it is recorded. The shell node only prints
+# text. Nothing is staged, committed, pushed or sent by the graph itself.
+# Choose the AI agent and fill the workspace before running. "New graph" in the
+# app fills both for you. From the command line, pass --adapter for the agent in
+# config.adapter and the flag for its program. Name the variables the agent needs
+# to sign in under config.environment_refs, and pass --redact-env for each.
+schema_version: 0
+id: update-docs
+name: AI updates your docs
+inputs:
+  topic: {type: string, required: true}
+nodes:
+  confirm_start:
+    type: human
+    config:
+      prompt: Start the AI agent on these docs? This may use a paid model.
+      context_inputs: [topic]
+    inputs:
+      topic: {type: string, required: true}
+    outputs:
+      decision: {type: string, required: true}
+  update:
+    type: agent
+    inputs:
+      task: {type: string, required: true}
+      start: {type: string, required: true}
+    config:
+      adapter: "" # FILL: id of the AI agent to use
+      workspace: "" # FILL: absolute path of the Git repository the agent may edit
+      allowed_paths: ["docs/", "README.md"] # REVIEW: the paths the agent is meant to change
+    outputs:
+      summary: {type: string}
+      changed_files: {type: json}
+    loop:
+      max_attempts: 3
+      gate:
+        inputs:
+          candidate: {type: json, required: true}
+        config:
+          check_id: reported-scope
+          kind: reported_file_scope
+          input: candidate
+          allowed_paths: ["docs/", "README.md"] # REVIEW: keep equal to config.allowed_paths
+      bindings:
+        - {from: candidate.outputs.changed_files, to: gate.inputs.candidate}
+  approve_docs:
+    type: human
+    config:
+      prompt: Review the summary and changed files. Accept the new docs? An AI can describe code wrongly.
+      context_inputs: [summary]
+    inputs:
+      summary: {type: string, required: true}
+      changed_files: {type: json, required: true}
+    outputs:
+      decision: {type: string, required: true}
+  record:
+    type: shell
+    config:
+      command: /usr/bin/printf
+      args: ["docs accepted\n"]
+    inputs:
+      decision: {type: string, required: true}
+graph_input_bindings:
+  - {from: inputs.topic, to: confirm_start.inputs.topic}
+  - {from: inputs.topic, to: update.inputs.task}
+edges:
+  - {from: confirm_start.outputs.decision, to: update.inputs.start}
+  - {from: update.outputs.summary, to: approve_docs.inputs.summary}
+  - {from: update.outputs.changed_files, to: approve_docs.inputs.changed_files}
+  - {from: approve_docs.outputs.decision, to: record.inputs.decision}
+outputs: {}
+metadata:
+  layout:
+    nodes:
+      confirm_start: {x: 0, y: 0}
+      update: {x: 320, y: 0}
+      approve_docs: {x: 640, y: 0}
+      record: {x: 960, y: 0}

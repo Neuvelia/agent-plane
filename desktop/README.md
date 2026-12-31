@@ -291,7 +291,8 @@ state and conflict handling live in `src/editor/doc.ts` and
 `useGraphDocument.ts`; validation is the engine's (`POST /graphs/validate`), the
 renderer holds no graph rules. Saving sends the hash of the text it opened
 (`base_hash`); a file changed on disk is reported as a conflict and is never
-overwritten silently. A new graph is create-only. "New graph" first opens a
+overwritten silently. A new graph is create-only. With no graph open the
+editor shows the templates as cards (`src/editor/StartScreen.tsx`, ADR-0104); "New graph" in the graph menu opens a
 picker (F2.12, `src/editor/TemplatePicker.tsx`): Blank graph or one of the
 templates of `.agents/templates/`, which the renderer bundles as text at build
 time (`src/templates.ts`). Templates for the current system come first; those of

@@ -63,7 +63,7 @@ describe('what each agent signs in with', () => {
       expect(JSON.stringify(ops)).not.toContain(VALUE)
     }
     expect(agentFill('fix-issue', null)).toEqual([])
-    expect(TEMPLATES.filter((t) => offersAgent(t.id)).map((t) => t.id)).toEqual(['agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit'])
+    expect(TEMPLATES.filter((t) => offersAgent(t.id)).map((t) => t.id)).toEqual(['agent-scoped-approval', 'fix-issue', 'code-review', 'dependency-update', 'repo-audit', 'write-tests', 'update-docs', 'two-reviews'])
     expect(agentFill('parallel-shell', { id: 'claude', envNames: [] })).toEqual([])
   })
 

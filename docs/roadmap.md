@@ -95,7 +95,8 @@ Goal: make long-running local execution durable and safer.
 | F3.7 | Export JSON/CSV | P0 | F3.2 (F3.5 moved to F3.7b, ADR-0075 decision 9) |
 | F3.7b | Run Export: Artifact Bundle and Content | P1 | F3.5, F3.7; includes `runs artifact` deferred by F3.5 (ADR-0074 D5, ADR-0075) |
 | F3.7c | Run Export in the API and Run Inspector | P1 | F3.7 (ADR-0075 decision 6) |
-| F3.8 | Secrets References | P0 | F1.1, F3.1; spec: implemented for the `env` provider and Shell nodes (ADR-0029 accepted; Agent `secret_env` and keychain not included) |
+| F3.8 | Secrets References | P0 | F1.1, F3.1; spec: implemented for the `env` provider, Shell nodes and Agent login keys (ADR-0029, ADR-0101 accepted; Codex secrets not included, #729) |
+| F3.8b | Secrets Keychain Provider | P2 | F3.8; outside the Phase 3 exit (#724) |
 | F3.9 | Permissions / Execution Policy v0 | P0 | F1.2, F3.1, F3.8; F3.9a (checks and detection) is implemented, F3.9b (confinement by the operating system) is started: Shell writes and Shell `network: off` are held on Linux |
 | F3.10 | Cost/Usage Metadata | P1 | F1.1, F3.2 |
 | F3.11 | Local Diagnostics | P1 | F3.2, F3.4 |
