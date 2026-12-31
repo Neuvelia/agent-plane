@@ -64,11 +64,11 @@ func declarations(node Node) Declared {
 	}
 }
 
-// permissionDeclared: F3.9 declares network, secrets or writes outside the
-// workspace (L3).
+// permissionDeclared: the policy record assigns secrets or has a write root
+// that could not be held (L3). network: on is declaredL3's row.
 func permissionDeclared(facts producer) []finding {
 	declared := facts.node.Permissions
-	if declared == nil || !declared.Network && !declared.Secrets && !declared.WritesOutsideWorkspace {
+	if declared == nil || !declared.Secrets && !declared.WritesOutsideWorkspace {
 		return nil
 	}
 	return single(L3, CodePermissionDeclared, facts.node.ID)
