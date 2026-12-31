@@ -34,6 +34,7 @@ func addUntracked(t *testing.T, source string) {
 }
 
 func TestCLIShellIsolationStopsAtAReplacedDirectory(t *testing.T) {
+	t.Parallel()
 	for name, script := range map[string]string{
 		"directory": "mv ../dir ../moved && ln -s %[1]s/sub/dir ../dir",
 		"parent":    "cd ../.. && mv sub moved && ln -s %[1]s/sub sub",
@@ -53,6 +54,7 @@ func TestCLIShellIsolationStopsAtAReplacedDirectory(t *testing.T) {
 }
 
 func TestCLIShellIsolationReportsAReplacementBesideTheExitStatus(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	addUntracked(t, f.source)
 	cwd := filepath.Join(f.source, "sub", "dir")
