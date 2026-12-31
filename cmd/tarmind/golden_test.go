@@ -26,6 +26,7 @@ var (
 	uuidPattern     = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 	timestampFormat = regexp.MustCompile(`"timestamp":"[^"]*"`)
 	durationFormat  = regexp.MustCompile(`"duration_ms":[0-9]+`)
+	textDuration    = regexp.MustCompile(`(?m) [0-9]+ms$`)
 	// Run metadata depends on where the checkout lives (F2.9), not on the engine.
 	runMetadataFormat = regexp.MustCompile(`,"(?:repo_name|repo_id|repo_branch|repo_commit|runtime_version)":"[^"]*"`)
 )
@@ -124,6 +125,25 @@ func TestGoldenRunJSON(t *testing.T) {
 				t.Fatalf("exit=%d stderr=%q", exit, stderr)
 			}
 			compareGolden(t, tc.fixture+".run.golden.json", normalizeGolden(stdout))
+		})
+	}
+}
+
+// The text output of `run` for a graph without secrets (F3.8 criterion 15). The
+// golden files were recorded with the binary built from the commit before F3.8.
+func TestGoldenRunText(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("golden fixtures use POSIX commands")
+	}
+	binary := buildGoldenBinary(t)
+	for fixture, wantExit := range map[string]int{"chain": exitOK, "fail": exitRun} {
+		t.Run(fixture, func(t *testing.T) {
+			stdout, stderr, exit := runGolden(t, binary, "run", filepath.Join("testdata", "golden", fixture+".yaml"))
+			if exit != wantExit {
+				t.Fatalf("exit=%d stderr=%q", exit, stderr)
+			}
+			text := normalizeGolden(fmt.Appendf(nil, "## stdout\n%s## stderr\n%s", stdout, stderr))
+			compareGolden(t, fixture+".run.golden.txt", textDuration.ReplaceAll(text, []byte(" 0ms")))
 		})
 	}
 }

@@ -1,0 +1,9 @@
+## stdout
+## stderr
+Run started: <id-1>
+a ready
+a running
+a failed 0ms
+b skipped
+Run failed
+Failure in a: shell node "a": exit: exit status 1
