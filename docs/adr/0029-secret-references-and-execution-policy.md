@@ -373,9 +373,8 @@ The F3.8 spec said that no F3.8 test had run on Windows. That is out of date:
 - **What the Windows shells print.** For an ASCII value, `cmd.exe` and Windows PowerShell 5.1 write to a pipe the same
   bytes as UTF-8. **[assumed]** `TestWindowsMasksWhatCmdAndPowerShellPrint`, which runs both with the console code page
   of the runner and searches the store, the CLI output and the export for every form.
-- **Other text encodings.** Windows programs also use UTF-16 and legacy code pages **[doc 2]**. The documentation keeps
-  saying which forms are masked and that nothing else is promised. Whether the list grows is a decision of its own
-  (step W-S5), taken before F3.8 calls masking on Windows complete.
+- **The list is the promise.** The documentation says which forms are masked and promises nothing else. Which text
+  encodings the list names is a decision of its own (step W-S5), taken before F3.8 calls masking on Windows complete.
 - **Diffs.** `--record-diffs` records no patch for a file that is not valid UTF-8 **[code]**.
 
 ### S5. What a person is told about the search
@@ -405,9 +404,9 @@ them hold, the search stays unobserved.
   `TestWindowsSearchRefusesAReplacedFile`.
 - **Names.** A name that Windows rewrites makes the whole observation fail **[test]**
   `TestChangedFailsForNamesWindowsRewrites`. A finding names the path as Git lists it, whatever the case or short form.
-- **Named streams** are content **[doc 3]**. Each is searched, or its file is a gap.
+- **Named streams** are content **[doc 2]**. Each is searched, or its file is a gap.
   `TestWindowsSearchCoversNamedStreams`.
-- **A file that another program holds** can refuse to be opened **[doc 4]**. It is tried again for a bounded time and is
+- **A file that another program holds** can refuse to be opened **[doc 3]**. It is tried again for a bounded time and is
   then a gap, `unreadable`. `TestWindowsSearchReportsALockedFile`.
 - **Long paths** beyond 260 characters are searched or are a gap. `TestWindowsSearchReadsLongPaths`.
 - **Value.** It is sought with LF and with CRLF, and in every text encoding that S4 masks by then.
@@ -418,7 +417,7 @@ them hold, the search stays unobserved.
 
 - No listed form of a secret is written to the store. That does not depend on access rights.
 - The modes 0700 and 0600 are Unix modes. On Windows, Go creates a directory without a security descriptor **[code]**, and
-  it then inherits the access list of its parent **[doc 5]**. The desktop keeps its store in the user's application data
+  it then inherits the access list of its parent **[doc 4]**. The desktop keeps its store in the user's application data
   folder **[code]**. With `--store-dir`, the person chooses the folder, and the documentation says to choose a private one.
 - Planned (W-S4): a store directory that Tarmind creates on Windows gets the access list of a worktree root, the current
   user, SYSTEM and Administrators only (`internal/worktree/root_windows.go`, **[test]**
@@ -456,11 +455,13 @@ Tests that must pass on a Windows runner, where a skip counts as a failure:
   `TestScanReportsOtherOSAsUnobservable` and `TestAdmitRefusesASecretWhoseWorkspaceCannotBeScanned`.
 - W-S4: `TestWindowsNewStoreIsPrivate`, `TestWindowsExistingStoreKeepsItsAccessList`.
 
+W-S3 is the same on every system: `TestASearchThatWasNotDoneIsNotShownAsPassed` and
+`TestPermissionsWarnWhereASecretCannotBeSearchedFor` (`cmd/tarmind`), and vitest cases for both reasons in the desktop.
+
 ### Sources
 
-Microsoft Learn, read on 2026-12-31: 1. "Environment Variables" (Win32). 2. "about_Character_Encoding" (PowerShell 5.1).
-3. "File Streams (Local File Systems)". 4. "CreateFileW function (fileapi.h)". 5. "CreateDirectoryW function
-(fileapi.h)", `lpSecurityAttributes`.
+Microsoft Learn, read on 2026-12-31: 1. "Environment Variables" (Win32). 2. "File Streams (Local File
+Systems)". 3. "CreateFileW function (fileapi.h)". 4. "CreateDirectoryW function (fileapi.h)", `lpSecurityAttributes`.
 
 ## Amendment 2026-12-31: what F3.9-AC1 asks of an Agent node (proposed)
 
