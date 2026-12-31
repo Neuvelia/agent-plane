@@ -8,6 +8,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
+// roadmap: F3.9-AC1
 func TestCheckResumedModeRefusesOnlyAWeakerMode(t *testing.T) {
 	enforced := []events.Event{{Payload: events.PolicyEvaluatedPayload{Mode: events.PolicyModeEnforce}}}
 	audited := []events.Event{{Payload: events.PolicyEvaluatedPayload{Mode: events.PolicyModeAudit}}}

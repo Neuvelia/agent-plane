@@ -38,7 +38,7 @@ phases:
     exit_criterion: "A run can be stopped and resumed after a restart, parallel nodes work in isolated workspaces, trace/artifacts are durable, and secrets and permissions have an explicit model."
     exit_status: not_met
     exit_evidence: []
-    note: "Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) exist; policy (F3.9) is in progress, cancellation and timeouts (F3.4) are ready on Linux and macOS, isolation (F3.1) is partial; secrets (F3.8) are done, without the keychain provider (F3.8b, outside the exit)."
+    note: "Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) exist; policy (F3.9) is partial, cancellation and timeouts (F3.4) are ready on Linux and macOS, isolation (F3.1) is partial; secrets (F3.8) are done, without the keychain provider (F3.8b, outside the exit)."
   - id: 4
     name: "Connected Control Plane"
     release: "v0.5"
