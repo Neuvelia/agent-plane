@@ -970,7 +970,9 @@ nodes:
 - `human_gate_at: L2|L3` (F3.9d T2, ADR-0078 decision 4) is a static check that
   validation applies in full; nothing is evaluated or blocked at run time. Each node
   gets a static level from the graph file (`blastradius.StaticLevel`): a Shell node
-  with a non-empty `secret_env` or an Agent with non-empty `environment_refs` is L3;
+  with a non-empty `secret_env`, an Agent with non-empty `environment_refs`, or an
+  Agent or Shell node with `network: on` (its `config.policy`, otherwise
+  `policy.defaults`) is L3;
   any other Agent or Shell node, and a `test_command` Gate, is L2; Human nodes and
   the other Gate kinds are L1; an unknown node type counts as L3. Every node at or
   above the threshold must have a Human node among its transitive dependents. A
