@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
-# Runs the tests of cmd/tarmind in shards. They mostly wait for child processes
-# and use t.Setenv and t.Chdir, so they cannot use t.Parallel; separate
-# processes can overlap. Every top-level test is in exactly one shard.
+# Runs the tests of cmd/tarmind in shards. Most of them use t.Setenv, t.Chdir or
+# package globals, so they cannot use t.Parallel; separate processes can overlap.
+# Every top-level test is in exactly one shard.
 #
 #   scripts/cli-tests.sh 2/3 [go test flags]    one shard (CI: one runner each)
 #   scripts/cli-tests.sh all/3 [go test flags]  all shards at once on this machine

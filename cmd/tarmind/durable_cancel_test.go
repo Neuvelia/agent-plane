@@ -225,6 +225,7 @@ func startDurableRun(t *testing.T, binary, dir string, tc durableCase) liveDoc {
 //
 // roadmap: F3.4-AC2
 func TestCancelAndTerminationFactsRebuildFromTheStoreAlone(t *testing.T) {
+	t.Parallel()
 	binary := builtCLI(t)
 	for _, tc := range durableCases() {
 		t.Run(tc.name, func(t *testing.T) {

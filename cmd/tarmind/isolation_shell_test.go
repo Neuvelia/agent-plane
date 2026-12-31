@@ -93,6 +93,7 @@ func (f shellIsolationFixture) run(t *testing.T, dir, units, nodes, gateCwd stri
 //
 // roadmap: F3.1c-AC5
 func TestCLIShellIsolationMapsARelativeCwdFromTheRepositoryRoot(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	for _, runner := range []string{f.source, filepath.Join(f.source, "sub")} {
 		doc, stdout, exit := f.run(t, runner, "units: [a]\n", shellIsolationNode("a", "sub/dir", "pwd -P >made.txt"), filepath.Join(f.source, "sub", "dir"))
@@ -114,6 +115,7 @@ func TestCLIShellIsolationMapsARelativeCwdFromTheRepositoryRoot(t *testing.T) {
 
 // roadmap: F3.1c-AC3
 func TestCLIShellIsolationConflictExitsFourAndRetainsTheWorktree(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	nodes := shellIsolationNode("a", f.source, "echo a >made.txt") + shellIsolationNode("b", f.source, "echo b >made.txt")
 	doc, stdout, exit := f.run(t, f.source, "units: [a, b]\n", nodes, f.source)
@@ -130,6 +132,7 @@ func TestCLIShellIsolationConflictExitsFourAndRetainsTheWorktree(t *testing.T) {
 
 // roadmap: F3.1c-AC2, F3.1c-AC5
 func TestCLIShellIsolationPreflightFailuresExitThree(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	outside := t.TempDir()
 	for name, tc := range map[string]struct{ runner, units, cwd, mention string }{

@@ -330,6 +330,7 @@ func agentChoices() map[string][][]string {
 // safety rules still hold.
 // roadmap: F2.12-AC5, F2.13-AC6
 func TestFilledAgentDraftsValidateAndKeepTheSafetyRules(t *testing.T) {
+	t.Parallel()
 	root := jsonValue(t, mustAbs(t))
 	choices := agentChoices()
 	if len(choices) != len(installedAdapters()) {

@@ -178,6 +178,7 @@ func TestHangupWithDeadOutputStillStopsTheRun(t *testing.T) {
 // and finishes its run.
 // roadmap: F3.4-AC1
 func TestIgnoredHangupStaysIgnored(t *testing.T) {
+	t.Parallel()
 	testenv.RequireExecutable(t, "/bin/sh")
 	for name, flags := range map[string][]string{"ordinary": nil, "resumable": {"--resumable"}} {
 		t.Run(name, func(t *testing.T) { finishThroughHangup(t, flags...) })

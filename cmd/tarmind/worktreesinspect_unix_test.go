@@ -92,6 +92,7 @@ func TestWorktreesKeepsWhatItCannotInspectAlsoWithTheFlag(t *testing.T) {
 //
 // roadmap: F3.1-AC5
 func TestWorktreesDoesNotFollowALink(t *testing.T) {
+	t.Parallel()
 	f := newCleanupFixture(t)
 	a, _ := f.finishedA(t)
 	outside, precious := outsideFile(t)
@@ -153,6 +154,7 @@ func TestWorktreesSeesChangesThatARepositorySettingWouldHide(t *testing.T) {
 //
 // roadmap: F3.1-AC5
 func TestWorktreesRemovesAnUntouchedCheckoutOfAnySettings(t *testing.T) {
+	t.Parallel()
 	for setting, checkedOut := range map[string]string{"core.autocrlf=true": "base\r\n", "core.eol=crlf": "base\r\n", "core.symlinks=false": "base\n"} {
 		t.Run(setting, func(t *testing.T) {
 			f := newCleanupFixture(t)
@@ -244,6 +246,7 @@ func TestWorktreesCountsACommitThatOnlyAWorktreeRefNames(t *testing.T) {
 
 // roadmap: F3.1-AC6
 func TestWorktreesKeepsARefThatAWorktreeHasCheckedOut(t *testing.T) {
+	t.Parallel()
 	for _, where := range []string{"main", "linked"} {
 		t.Run(where, func(t *testing.T) {
 			f := newCleanupFixture(t)
@@ -292,6 +295,7 @@ func TestWorktreesKeepsARunWithAnIncompleteProcessRecord(t *testing.T) {
 //
 // roadmap: F3.1-AC7
 func TestWorktreesReadsRepositoryAndRunAgainBeforeRemoving(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		change func(t *testing.T, f cleanupFixture, a, integrated cliWorktreeItem)
 		kind   string
@@ -348,6 +352,7 @@ func listOf(t *testing.T, f cleanupFixture) cliWorktrees {
 //
 // roadmap: F3.1-AC7
 func TestWorktreesChecksOnceMoreAtTheDeletion(t *testing.T) {
+	t.Parallel()
 	t.Run("a ref that moved", func(t *testing.T) {
 		f := newCleanupFixture(t)
 		_, integrated := f.finishedA(t)

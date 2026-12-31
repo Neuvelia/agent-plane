@@ -107,6 +107,7 @@ func compareGolden(t *testing.T, name string, got []byte) {
 //
 // roadmap: F3.9d-AC6, F3.1b-AC6
 func TestGoldenRunJSON(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")
 	}
@@ -132,6 +133,7 @@ func TestGoldenRunJSON(t *testing.T) {
 // The text output of `run` for a graph without secrets (F3.8 criterion 15). The
 // golden files were recorded with the binary built from the commit before F3.8.
 func TestGoldenRunText(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")
 	}
@@ -149,6 +151,7 @@ func TestGoldenRunText(t *testing.T) {
 }
 
 func TestGoldenValidateDiagnosticsCorpus(t *testing.T) {
+	t.Parallel()
 	binary := buildGoldenBinary(t)
 	codes := make([]string, 0, len(corpus))
 	for code := range corpus {
