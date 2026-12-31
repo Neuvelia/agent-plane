@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { listApprovals, listRuns } from './api'
 import { ConnectionProvider, useConnectionReport } from './connection'
 import { useEngine } from './engine'
+import { useStartup } from './startup'
+import { StartupLoader } from './ui/startupLoader'
 import { EngineNotice } from './ui/engineNotice'
 import { Inbox, type InboxSelection } from './inboxView'
 import { usePoll } from './hooks'
@@ -48,10 +50,19 @@ export default function App() {
       return next
     })
   }, [])
+  // The first start shows the loader alone; the shell is mounted only once the engine is there, so no
+  // screen asks it anything (or says "Connection lost") before that.
+  const startup = useStartup()
+  const loading = startup === 'waiting' || startup === 'shown'
   return (
-    <ConnectionProvider report={report}>
-      <Shell lost={lostSources.size > 0} />
-    </ConnectionProvider>
+    <>
+      {!loading && (
+        <ConnectionProvider report={report}>
+          <Shell lost={lostSources.size > 0} />
+        </ConnectionProvider>
+      )}
+      {startup !== 'done' && <StartupLoader leaving={startup === 'leaving'} />}
+    </>
   )
 }
 

@@ -1,0 +1,19 @@
+/* Start-up loader: covers the window until the engine is connected, then fades out over the app. */
+.startup{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);animation:startup-in .35s .2s ease-out backwards;transition:opacity .5s ease,transform .5s ease,filter .5s ease}
+.startup.leaving{opacity:0;transform:scale(1.03);filter:blur(6px);pointer-events:none}
+.mac .startup{-webkit-app-region:drag}
+.startup-body{display:flex;flex-direction:column;align-items:center;gap:28px;max-width:100%}
+.startup-icon{border-radius:20px;user-select:none;filter:drop-shadow(0 8px 28px var(--brand-soft))}
+.tt{max-width:90vw;height:auto;overflow:visible;font-family:var(--font-sans);font-weight:600;letter-spacing:-.04em}
+.tt text{font-family:inherit;font-weight:inherit;letter-spacing:inherit}
+.tt-solid tspan{fill:var(--fg);fill-opacity:1;transition:fill-opacity .18s ease}
+.tt-solid tspan.on{fill-opacity:0}
+.tt-outline{fill:none;stroke:var(--brand);stroke-width:1.5;stroke-dasharray:4 2;stroke-linejoin:round}
+.tt-outline tspan{stroke-opacity:0;transition:stroke-opacity .18s ease}
+.tt-outline tspan.on{stroke-opacity:1}
+.tt-frame{transition:transform .2s cubic-bezier(.4,0,.2,1)}
+.tt-frame rect{fill:none;stroke:var(--brand);stroke-width:1}
+.tt-frame .tt-handle{fill:var(--bg);stroke-width:1}
+.tt .tt-label{fill:var(--brand-text);font-family:var(--font-mono);font-weight:500;font-size:11px;letter-spacing:0;stroke:none}
+@keyframes startup-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.startup.leaving{filter:none;transform:none}}

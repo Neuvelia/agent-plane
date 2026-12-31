@@ -297,6 +297,7 @@ export const en = {
   'topbar.profile': 'Profile',
   'topbar.connected': 'Engine connected',
   'topbar.starting': 'Engine starting…',
+  'startup.loading': 'Tarmind is starting',
   'topbar.lost': 'Connection lost',
   'engine.stopped.command': 'A command it had started may still be running.',
   'engine.stopped.title': 'The engine stopped.',
