@@ -87,6 +87,7 @@ func exportedShellLog(t *testing.T, script string, flags ...string) (string, str
 
 // roadmap: F3.7b-AC1
 func TestKeptShellLogIsExportedByID(t *testing.T) {
+	t.Parallel()
 	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
 	const size = 3 << 20
 	data, mismatch := exportedShellLog(t, "head -c 3145728 /dev/zero")

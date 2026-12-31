@@ -28,8 +28,8 @@ func TestRunsArtifactFIFOOutputIsRefused(t *testing.T) {
 	}
 }
 
-// No test of this package runs in parallel with this one, so the process umask
-// changes nothing for another.
+// The umask belongs to the whole process, so this test does not call
+// t.Parallel: a sequential test runs while the parallel ones are paused.
 //
 // roadmap: F3.7b-AC6
 func TestRunsArtifactOutputIsPrivateWhateverTheUmask(t *testing.T) {

@@ -210,6 +210,7 @@ func TestEntryPointJSONIsTheSameOnATerminalAndAPipe(t *testing.T) {
 
 // roadmap: F3.7b-AC7
 func TestRunsArtifactPrintsNoContentOnATerminal(t *testing.T) {
+	t.Parallel()
 	dir, id, file := finishedArtifact(t, binaryContent)
 	args := []string{"runs", "artifact", artifactRunID, id, "--store-dir", dir, "--output"}
 	for name, on := range map[string]onTerminals{
