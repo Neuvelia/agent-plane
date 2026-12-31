@@ -227,3 +227,26 @@ func TestNoTargetedRemovalPastAMountOrChangedLinks(t *testing.T) {
 		})
 	}
 }
+
+// The root is checked after every other check that precedes the targeted
+// removal: here it is replaced while the mounts are listed.
+func TestNoTargetedRemovalOnceTheRootWasReplaced(t *testing.T) {
+	f := newRemovalFixture(t)
+	restore := f.failGit(t)
+	f.onWait = func() {
+		restore()
+		if err := os.RemoveAll(f.h.Path()); err != nil {
+			t.Fatal(err)
+		}
+		f.mgr.mountPoints = func() ([]string, error) {
+			if err := os.Rename(f.mgr.root, f.mgr.root+".moved"); err != nil {
+				t.Fatal(err)
+			}
+			return nil, os.Mkdir(f.mgr.root, 0o700)
+		}
+	}
+	wantCode(t, f.mgr.Remove(context.Background(), f.h), CodeReplaced)
+	if f.calls.started != 1 || !f.listed(t, f.h.Path()) {
+		t.Fatalf("git calls %d", f.calls.started)
+	}
+}

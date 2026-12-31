@@ -83,21 +83,21 @@ func (m *Manager) finishRemoval(ctx context.Context, h *Handle, created identiti
 func (m *Manager) requireSameRoot(created fs.FileInfo) error {
 	info, err := os.Lstat(m.root)
 	if err != nil || created == nil || canonpath.IsLink(info.Mode()) || redirected(m.root) || !os.SameFile(created, info) {
-		return fail(CodeReplaced, "the worktree root was replaced during the removal; nothing more was deleted, and the worktree may still exist elsewhere. Inspect the root yourself", err)
+		return rootReplaced(err)
 	}
 	return nil
 }
 
-// requireRemovable repeats the root, mount and link checks before Git is asked
-// to remove a worktree whose directory is gone.
+// requireRemovable repeats the mount, link and root checks before Git is asked
+// to remove a worktree whose directory is gone. The root is checked last.
 func (m *Manager) requireRemovable(h *Handle, root fs.FileInfo) error {
-	if err := m.requireSameRoot(root); err != nil {
-		return err
-	}
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}
-	return h.checkMetadata()
+	if err := h.checkMetadata(); err != nil {
+		return err
+	}
+	return m.requireSameRoot(root)
 }
 
 // removeDirectory removes exactly the directory the manager created, after
@@ -107,7 +107,14 @@ func (m *Manager) removeDirectory(h *Handle, created identities) error {
 	if err := m.requireSameRoot(created.root); err != nil {
 		return err
 	}
-	if _, err := os.Lstat(h.path); errors.Is(err, fs.ErrNotExist) {
+	// Whether the worktree is there and what is deleted are both decided in the
+	// opened directory, which is the one Git ran in.
+	root, err := m.openRoot(created.root)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }() // a directory handle: nothing to lose
+	if _, err := root.Lstat(filepath.Base(h.path)); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err := m.requireUnchanged(h, created.worktree); err != nil {
@@ -115,12 +122,25 @@ func (m *Manager) removeDirectory(h *Handle, created identities) error {
 	}
 	// os.Root never follows a symlink, junction or mount point out of the root:
 	// it removes the link itself. It also removes read-only files.
+	return root.RemoveAll(filepath.Base(h.path))
+}
+
+// openRoot opens the worktree root and refuses another directory than created.
+func (m *Manager) openRoot(created fs.FileInfo) (*os.Root, error) {
 	root, err := os.OpenRoot(m.root)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer func() { _ = root.Close() }() // a directory handle: nothing to lose
-	return root.RemoveAll(filepath.Base(h.path))
+	info, err := root.Stat(".")
+	if err != nil || !os.SameFile(created, info) {
+		_ = root.Close() // nothing was done with it
+		return nil, rootReplaced(err)
+	}
+	return root, nil
+}
+
+func rootReplaced(cause error) error {
+	return fail(CodeReplaced, "the worktree root was replaced during the removal; nothing more was deleted, and the worktree may still exist elsewhere. Inspect the root yourself", cause)
 }
 
 // requireUnchanged repeats the checks made before Git ran: a process may have
@@ -182,7 +202,7 @@ func identify(path string) fs.FileInfo {
 }
 
 // deregister drops the registration of the removed directory, if Git still has
-// // one, with a removal that names that directory alone, after check allows it.
+// one, with a removal that names that directory alone, after check allows it.
 func (h *Handle) deregister(ctx context.Context, check func() error) error {
 	ctx = h.src.context(ctx)
 	res, err := inspect(ctx, h.src.Root, inspectionOptions(), "worktree", "list", "--porcelain", "-z")
