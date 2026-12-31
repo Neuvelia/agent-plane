@@ -96,8 +96,7 @@ first, then a separate decision about the desktop.
 4. **The key comes from a secret reference and is never stored.** The form is `env/NAME` (F3.8). `local` works when the
    keychain provider exists (F3.8b). A literal key is refused, and the error does not repeat it. The reference is
    resolved after consent, for one read, and is dropped after it; `serve` also resolves it at start for the redaction of
-   decision 15. A key is refused before the network when it is
-   empty, longer than 512 bytes or not visible ASCII.
+   decision 15. A key is refused before the network when it is empty, longer than 512 bytes or not visible ASCII.
 5. **ADR-0029 decision 1 gets a second, separate use.** Only the composition root imports the secret provider, as
    today. The balance read is no run: it takes no reference from a graph, and a run never triggers it.
 6. **Only an explicit request.** One request makes one HTTP exchange. No read happens at start, during a run, in the
