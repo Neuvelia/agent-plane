@@ -30,6 +30,8 @@ type runOutput struct {
 	// decorate adds what only this command reports to every JSON document; nil
 	// adds nothing.
 	decorate func(*cliDocument)
+	// jobs makes the jobs of the worktrees of the run.
+	jobs jobsSource
 }
 
 func (o runOutput) write(document cliDocument, code int) int {
@@ -214,7 +216,7 @@ func (o runOutput) conclude(job runJob, done finishedRun, watch watchView) int {
 func (o runOutput) start(ctx context.Context, job runJob) finishedRun {
 	// The record is switched on before the executors are composed.
 	record := recordProcesses(job.writer, o.stderr)
-	record = record.isolation(job.options.Workspaces)
+	record = record.isolation(job.options.Workspaces, o.jobs)
 	result, err := job.start(ctx, job.executor(record), job.options)
 	if job.writer != nil {
 		if closeErr := job.writer.Close(); closeErr != nil && result.PersistError == nil {

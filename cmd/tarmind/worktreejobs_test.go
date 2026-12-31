@@ -20,15 +20,17 @@ import (
 // fakeTree is a job that empties when it is terminated, unless it is stuck.
 type fakeTree struct {
 	stuck      bool
-	lingers    bool // Terminate reports success and leaves it alive
+	policy     proctree.Policy // the one of the last Terminate
+	lingers    bool            // Terminate reports success and leaves it alive
 	empty      bool
 	terminated int
 }
 
 func (f *fakeTree) Empty() bool { return f.empty }
 
-func (f *fakeTree) Terminate(context.Context, proctree.Policy) (proctree.Outcome, error) {
+func (f *fakeTree) Terminate(_ context.Context, policy proctree.Policy) (proctree.Outcome, error) {
 	f.terminated++
+	f.policy = policy
 	if f.stuck {
 		return proctree.Outcome{Leaked: 1}, &proctree.LeakError{Leaked: 1}
 	}
@@ -60,6 +62,7 @@ func TestWorktreeJobsEndOnlyTheTreesOfTheDirectory(t *testing.T) {
 	worktree := filepath.Join(root, "wt-1")
 	atRoot, below, sibling, source, unproven := &fakeTree{}, &fakeTree{}, &fakeTree{}, &fakeTree{}, &fakeTree{stuck: true}
 	jobs := &worktreeJobs{}
+	jobs.under(root)
 	jobs.keep(worktree, atRoot)
 	jobs.keep(filepath.Join(worktree, "sub"), below)
 	jobs.keep(worktree+"0", sibling)
@@ -90,9 +93,46 @@ func TestWorktreeJobsEndOnlyTheTreesOfTheDirectory(t *testing.T) {
 func TestAJobThatIsNotProvenEmptyFailsTheRemoval(t *testing.T) {
 	jobs := &worktreeJobs{}
 	directory := t.TempDir()
+	jobs.under(directory)
 	jobs.keep(directory, &fakeTree{lingers: true})
 	if err := jobs.End(context.Background(), directory); err == nil {
 		t.Fatal("a live tree passed for ended")
+	}
+}
+
+// A tree elsewhere is not held, and a finished one is let go at the next start.
+//
+// roadmap: F3.1-AC9
+func TestOnlyLiveTreesBelowTheWorktreeRootAreHeld(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "worktrees")
+	jobs := &worktreeJobs{}
+	jobs.keep(filepath.Join(root, "early"), &fakeTree{}) // no root yet
+	jobs.under(root)
+	finished, live := &fakeTree{}, &fakeTree{}
+	jobs.keep(filepath.Dir(root), &fakeTree{})
+	jobs.keep(root+"0", &fakeTree{})
+	jobs.keep(filepath.Join(root, "a"), finished)
+	finished.empty = true
+	jobs.keep(filepath.Join(root, "b"), live)
+	if len(jobs.kept) != 1 || jobs.kept[0].tree != ownedTree(live) {
+		t.Fatalf("held %d trees", len(jobs.kept))
+	}
+}
+
+// A second interrupt reaches the termination of a tree.
+//
+// roadmap: F3.1-AC9
+func TestEndingATreeTakesTheEscalationOfTheRun(t *testing.T) {
+	kill := make(chan struct{})
+	tree, directory := &fakeTree{}, t.TempDir()
+	jobs := &worktreeJobs{}
+	jobs.under(directory)
+	jobs.keep(directory, tree)
+	if err := jobs.End(proctree.WithEscalation(context.Background(), kill), directory); err != nil {
+		t.Fatal(err)
+	}
+	if tree.policy.Escalate != (<-chan struct{})(kill) {
+		t.Fatal("the escalation was not passed on")
 	}
 }
 

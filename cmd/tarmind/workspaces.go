@@ -169,6 +169,9 @@ func (g *gitWorkspaces) open(root string, src worktree.Source) (*worktree.Manage
 	}
 	if g.mgr == nil {
 		mgr.EndProcessesWith(g)
+		if g.record.jobs != nil {
+			g.record.jobs.under(mgr.Root())
+		}
 	}
 	g.mgr = mgr
 	return g.mgr, nil

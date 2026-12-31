@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"io"
-	goruntime "runtime"
 
 	"github.com/Neuvelia/tarmind/internal/agent/cliproc"
 	"github.com/Neuvelia/tarmind/internal/proctree"
@@ -17,7 +16,7 @@ import (
 // keeps nothing.
 type processRecorders struct {
 	record *store.ProcessRecord
-	jobs   *worktreeJobs
+	jobs   runJobs
 }
 
 // recordProcesses switches the record of writer on, before its first event.
@@ -59,9 +58,9 @@ func (p processRecorders) nodes(kind store.ProcessKind) func(string) proctree.Re
 // isolation hands the recorders to the worktree manager of the run, which is
 // composed before the record is switched on, and returns those to compose the
 // executors with. Call it before the run starts.
-func (p processRecorders) isolation(manager runtime.WorkspaceManager) processRecorders {
+func (p processRecorders) isolation(manager runtime.WorkspaceManager, source jobsSource) processRecorders {
 	if workspaces, ok := manager.(*gitWorkspaces); ok {
-		p.jobs = newWorktreeJobs(goruntime.GOOS)
+		p.jobs = source.jobs()
 		workspaces.record = p
 	}
 	return p
