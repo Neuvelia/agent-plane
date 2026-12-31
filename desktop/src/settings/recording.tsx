@@ -188,7 +188,7 @@ export function RecordingGroup({ recording }: { recording: Recording }) {
   const shellLogsChecked = recording.pendingShellLogs ?? current?.shellLogs ?? false
   const dirty = current ? namesDirty(names, current.redactEnv) : false
   return (
-    <Group id="recording" title={t('settings.nav.recording')} description={t('settings.recording.desc')} footer={<RecordingMore />} testId="settings-values">
+    <Group id="recording" title={t('settings.nav.recording')} description={t('settings.recording.desc')} testId="settings-values">
       {recording.loadFailed ? (
         <div className="st-row">
           <p className="err" role="alert" data-testid="values-load-failed">
@@ -225,18 +225,5 @@ export function RecordingGroup({ recording }: { recording: Recording }) {
         </>
       )}
     </Group>
-  )
-}
-
-function RecordingMore() {
-  const { t } = useI18n()
-  return (
-    <details className="st-more st-foot">
-      <summary>{t('settings.values.more')}</summary>
-      <div className="st-more-body">
-        <p>{t('settings.values.explain')}</p>
-        <p>{t('settings.values.redactEnvHelp')}</p>
-      </div>
-    </details>
   )
 }
