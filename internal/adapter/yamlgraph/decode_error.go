@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
 const (
@@ -103,8 +106,8 @@ func expectedWord(kind reflect.Kind) string {
 }
 
 // explainDecodeError rewrites an error of the YAML library for the author of
-// data. Errors that name no Go type or tag, such as syntax errors, are returned
-// as they are.
+// data. Syntax errors are returned as they are: their text is fixed and quotes
+// nothing of the file.
 func explainDecodeError(data []byte, err error) error {
 	var types *yaml.TypeError
 	if !errors.As(err, &types) {
@@ -134,8 +137,8 @@ var entryLine = regexp.MustCompile(`^line \d+: `)
 func explainEntry(places *placeIndex, entry string) string {
 	line := entryLine.FindString(entry)
 	rest := entry[len(line):]
-	if strings.HasPrefix(rest, "mapping key ") {
-		return entry // a repeated key: quoted, and no type is named
+	if key, isRepeated := strings.CutPrefix(rest, repeatedKeyWord); isRepeated {
+		return line + explainRepeatedKey(key)
 	}
 	subject, typeName, ok := splitEntry(entry)
 	if !ok {
@@ -149,18 +152,38 @@ func explainEntry(places *placeIndex, entry string) string {
 	if at != nil {
 		at = at.parent
 	}
-	name := shorten(strings.TrimPrefix(subject[len(line):], fieldWord))
+	name := nameText(strings.TrimPrefix(subject[len(line):], fieldWord))
 	if strings.HasSuffix(entry, repeatedType+typeName) {
-		return fmt.Sprintf("%s%sfield %q is set twice", line, at.prefix(), name)
+		return fmt.Sprintf("%s%sfield %s is set twice", line, at.prefix(), name)
 	}
-	return fmt.Sprintf("%s%sunknown field %q", line, at.prefix(), name)
+	return fmt.Sprintf("%s%sunknown field %s", line, at.prefix(), name)
+}
+
+// explainRepeatedKey rewrites the library's text after repeatedKeyWord: the key
+// as a Go string literal, then the line it was first set on.
+func explainRepeatedKey(text string) string {
+	quoted, err := strconv.QuotedPrefix(text)
+	if err != nil {
+		return "a mapping key is set twice"
+	}
+	key, _ := strconv.Unquote(quoted) // QuotedPrefix returns only what can be unquoted
+	return repeatedKeyWord + nameText(key) + text[len(quoted):]
+}
+
+// nameText quotes a name of the file that matches the identifier grammar. Any
+// other name may be a pasted secret and is not echoed (F3.8 criterion 18).
+func nameText(name string) string {
+	if !graph.ValidIdentifier(name) {
+		return graph.InvalidIdentifierText
+	}
+	return strconv.Quote(shorten(name))
 }
 
 func shorten(name string) string {
 	if len(name) <= maxNamedLength {
 		return name
 	}
-	return strings.ToValidUTF8(name[:maxNamedLength], "") + "..."
+	return name[:maxNamedLength] + "..."
 }
 
 // prefix names a place at the start of a message, as far as it can be named.
@@ -194,6 +217,9 @@ func describeMismatch(tag, quoted, typeName string) string {
 // explainValueError covers the errors the library raises for one value without
 // a line. The line is added when exactly one value of the file fits.
 func explainValueError(data []byte, err error) error {
+	if name, ok := unknownAnchor(err); ok {
+		return explainUnknownAnchor(data, name, err)
+	}
 	text := err.Error()
 	var subject, message string
 	switch {

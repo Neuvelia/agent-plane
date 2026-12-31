@@ -1,6 +1,6 @@
 # ADR-0095 - A command that lists and removes the worktrees and refs runs left
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-31, #740 D2 = A)
 **Date:** 2026-12-29
 
 ## Context

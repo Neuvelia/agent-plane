@@ -145,8 +145,9 @@ Read `docs/features/F3.1-workspace-isolation.md`,
   `gitstate` linked-worktree check: `manager_test.go`.
 - Replaced directories, roots and `.git` files: `replaced_test.go`.
 - Mounts: `mounts_test.go` through the `mountPoints` seam, `mounts_linux_test.go`
-  for the parser and real bind mounts. Mount only throwaway directories, through
-  `testenv.BindMount`, which unmounts before temporary directories are deleted.
+  for the parser and real bind mounts, `mounts_darwin_test.go` for real disk
+  images. Mount only throwaway directories, through `testenv.BindMount` or
+  `attachImage`, which unmount before temporary directories are deleted.
 - Integration, conflicts, bounds and determinism: `integrate_test.go`.
 - Delivered changes and the refusal of out-of-rules units: `delivered_test.go`, `delivered_snapshot_test.go`.
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.

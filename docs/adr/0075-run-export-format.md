@@ -18,7 +18,8 @@ no usage event: usage appears only as a recorded `usage` output value (`internal
 
 ## Decision
 
-Accepted by the owner on 2026-12-20, including its amendments.
+Accepted by the owner on 2026-12-20, including its amendments up to that date; the amendment of 2026-12-27 was
+accepted on 2026-12-31 (#740 D9 = A).
 
 1. **Command.** `agentplane runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]`; stdout
    by default; a `running` run is refused with exit 2 and a clear message. Interrupted and terminal runs
@@ -58,8 +59,8 @@ Accepted by the owner on 2026-12-20, including its amendments.
    `run_finished`) and when the recorded value is outside that closed vocabulary, so no free text reaches it.
    `export_schema_version` stays `1`, and the CSV keeps its 12 columns (decision 3 amendment).
 
-   *Amendment 2026-12-27 (resumed runs, F3.3 / ADR-0070, #207; implemented as recommended, awaiting the
-   owner's confirmation):* a node that a resume retried has several node runs, which this ADR did not foresee.
+   *Amendment 2026-12-27 (resumed runs, F3.3 / ADR-0070, #207; accepted by the owner on
+   2026-12-31, #740 D9 = A):* a node that a resume retried has several node runs, which this ADR did not foresee.
    For such a run, in JSON and CSV:
 
    - attempts are listed node run after node run in log order, then by number, so numbers can repeat;

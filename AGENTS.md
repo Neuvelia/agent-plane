@@ -134,7 +134,7 @@ F3.8 (event schema 14, ADR-0029) adds graph-declared secret references with
 the `env` provider for Shell nodes: per-node environment delivery, redaction of
 resolved values and an after-the-fact workspace scan. It is not a sandbox, does not
 protect a value from the process it is granted to. Agent nodes take their login key
-from `secret_env` with every installed CLI adapter except Codex (ADR-0101, proposed); the
+from `secret_env` with every installed CLI adapter except Codex (ADR-0101); the
 keychain provider and policy enforcement are later work (F3.9).
 F3.9a (event schema 24, ADR-0086) adds the execution policy: `run` and `serve`
 take `--policy-mode audit|enforce`, `run` prints the permissions report in preflight
@@ -151,7 +151,7 @@ Linux with Landlock version 3 or newer, a Shell node's `paths.write` is held by 
 (F3.9b T8, ADR-0094): the command and its descendants can write only below the named
 directories, to a private `TMPDIR` and to `/dev/null`, `/dev/zero` and `/dev/full`, and they get no
 terminal. In enforce mode on Linux, a Shell node with `network: off` starts in new user and network
-namespaces where an ordinary user can create them (F3.9b T9, ADR-0096 proposed). Neither is a sandbox (limits
+namespaces where an ordinary user can create them (F3.9b T9, ADR-0096). Neither is a sandbox (limits
 in the ADRs). An isolated Agent's change outside
 `paths.write` is never integrated in enforce mode (F3.9a T7; a check, not a
 sandbox), and the Windows tests have not been run.
