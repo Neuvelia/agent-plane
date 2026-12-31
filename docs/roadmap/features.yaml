@@ -4182,7 +4182,7 @@ features:
     parent: F3.1
     phase: 3
     priority: P1
-    status: partial
+    status: done
     owner_package: execution-core
     spec: docs/features/F3.1b-downstream-file-visibility.md
     depends_on: ["F3.1"]
@@ -4267,15 +4267,15 @@ features:
           - "internal/runtime/view_preflight_test.go::TestViewPreflightNeedsAViewBuilder"
       - id: F3.1b-AC13
         text: "Works on the platforms supported by F3.1 (Linux and macOS; Windows once ADR-0082 is implemented) and adds no platform rule of its own."
-        status: open
+        status: met
         evidence:
           - "internal/runtime/view_integration_test.go::TestViewShellSeesBothUpstreamWritersAndItsWritesAreDiscarded"
-        note: "Open: tested on Linux; macOS runs the same code and tests in CI, which has not run for this change. No platform rule was added; a view needs an isolated upstream unit, so the F3.1 refusals apply."
+        note: "check (macos-arm64) passed on 4e573dd8 (Actions run 52770241381, 2026-12-30) and on c9def9f7 (run 52944048673, 2026-12-31), with internal/runtime, internal/worktree and cmd/tarmind ok; no view test has a skip that applies to macOS, and the two Landlock and network namespace tests (AC7) are built on Linux only. Windows stays with ADR-0082 (#324). No platform rule was added; a view needs an isolated upstream unit, so the F3.1 refusals apply."
     out_of_scope: ["Isolation and enrolment in units of Shell producers with a loop (F3.1c)", "Sandbox and enforcement of a read-only view, policy (F3.9)", "Windows (ADR-0082)", "runs prune of refs and worktrees (F3.1 follow-up)", "File views for Human nodes (owner decision 2026-12-29)", "Resume of a graph with views (refused with E_RESUME_WORKSPACE_VIEW)", "Applying the result to the user's branch or working tree"]
     decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
-    tasks: []
-    note: "Base = run base + accepted upstream units (ADR-0024, decision 5), opt-in with workspace_view: integrated; no views for Human nodes and no filesystem read-only (owner decisions 2026-12-29; ADR-0077 stays proposed until merged). A graph with views cannot be resumed; a Shell with a loop cannot have a view. AC13 stays open until CI has run on macOS."
+    tasks: [705]
+    note: "Base = run base + accepted upstream units (ADR-0024, decision 5), opt-in with workspace_view: integrated; no views for Human nodes and no filesystem read-only (owner decisions 2026-12-29; ADR-0077 stays proposed until merged). A graph with views cannot be resumed; a Shell with a loop cannot have a view. Verified on Linux and macOS (AC13); Windows is ADR-0082 (#324)."
   - id: F3.1c
     name: "Workspace isolation for Shell loop producers"
     kind: derived
