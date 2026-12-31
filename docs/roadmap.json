@@ -336,7 +336,7 @@
       "title": "Secrets References",
       "phase": 3,
       "priority": "P0",
-      "status": "partial",
+      "status": "done",
       "spec_path": "docs/features/F3.8-secrets-references.md"
     },
     {

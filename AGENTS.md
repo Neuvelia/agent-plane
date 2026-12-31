@@ -135,7 +135,7 @@ the `env` provider for Shell nodes: per-node environment delivery, redaction of
 resolved values and an after-the-fact workspace scan. It is not a sandbox, does not
 protect a value from the process it is granted to. Agent nodes take their login key
 from `secret_env` with every installed CLI adapter except Codex (ADR-0101); the
-keychain provider and policy enforcement are later work (F3.9).
+keychain provider is later work (F3.8b), as is the policy enforcement not built yet (F3.9).
 F3.9a (event schema 24, ADR-0086) adds the execution policy: `run` and `serve`
 take `--policy-mode audit|enforce`, `run` prints the permissions report in preflight
 (`serve` shows none) and each Shell/Agent node run of a graph with a policy records `policy_evaluated`. The Shell launcher resolves
