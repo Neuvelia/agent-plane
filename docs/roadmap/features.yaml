@@ -1769,14 +1769,14 @@ features:
     kind: roadmap
     phase: 3
     priority: P0
-    status: in_progress
+    status: partial
     owner_package: workspace-manager
     spec: docs/features/F3.9-execution-policy-v0.md
     depends_on: ["F1.2", "F3.1", "F3.8"]
     acceptance:
       - id: F3.9-AC1
-        text: "A node cannot write outside allowed paths in enforce mode."
-        status: open
+        text: "In enforce mode a Shell node cannot write outside allowed paths, and a change in an isolated Agent node's own worktree outside that node's patterns is never integrated."
+        status: met
         evidence:
           - "cmd/tarmind/policy_windows_test.go::TestWindowsEnforceRejectsPathsAndNetwork"
           - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfAContainedAgentDuringTheHangup"
@@ -1786,6 +1786,21 @@ features:
           - "internal/runtime/policy_contained_test.go::TestEnforceAgentPathsWriteRequiresIsolation"
           - "internal/runtime/policy_contained_test.go::TestIsolatedAgentOutOfScopeWriteIsNotIntegrated"
           - "cmd/tarmind/policy_contained_test.go::TestCLIIsolatedAgentPathsWriteIsHeldAtIntegration"
+          - "internal/app/permissions/permissions_test.go::TestShellDecisionTable"
+          - "internal/app/permissions/permissions_test.go::TestConfinableWrites"
+          - "internal/app/permissions/admission_test.go::TestAdmitRefusesWhatEnforceCannotHonor"
+          - "internal/runtime/policy_contained_test.go::TestEnforceAgentWritesAreComparedWithTheBaseCommit"
+          - "internal/runtime/policy_contained_test.go::TestFileWrittenByAGreenGateBlocksTheNode"
+          - "internal/runtime/policy_contained_outcome_test.go::TestFileWrittenByARedGateBlocksBeforeARetry"
+          - "internal/runtime/policy_contained_outcome_test.go::TestFileWrittenByARedBaselineBlocksTheNode"
+          - "internal/runtime/policy_contained_outcome_test.go::TestTimedOutAttemptWithAStrayFileIsBlocked"
+          - "internal/runtime/policy_contained_outcome_test.go::TestIntegrateRefusalAfterASiblingRenameSaysSo"
+          - "internal/runtime/policy_contained_failure_test.go::TestIntegrateRefusalWithdrawsAcceptedOutputs"
+          - "internal/runtime/policy_contained_failure_test.go::TestUnreadableChangesFailTheNode"
+          - "internal/runtime/policy_contained_resume_test.go::TestResumeRefusesARunCutAfterAContainedViolation"
+          - "internal/runtime/policy_contained_resume_test.go::TestResumeCutBeforeAnIntegrateRefusalIsRefusedAgain"
+          - "internal/runtime/policy_contained_resume_test.go::TestHangupLeftoverIsNotIntegratedByTheResumedRun"
+          - "internal/app/permissions/resume_test.go::TestCheckResumedModeRefusesOnlyAWeakerMode"
           - "cmd/tarmind/policy_confine_linux_test.go::TestLandlockConfinesShellWrites"
           - "cmd/tarmind/policy_confine_linux_test.go::TestEnforceRefusesWritesItCannotHoldExactly"
           - "cmd/tarmind/policy_confine_linux_test.go::TestNeighbourCannotMoveTheGrantOfAConfinedNode"
@@ -1793,7 +1808,7 @@ features:
           - "internal/adapter/confine/confine_linux_test.go::TestLandlockHelperRejectsTamperedArgv"
           - "internal/adapter/confine/terminal_linux_test.go::TestConfinedStepCannotTypeIntoTheTerminal"
           - "internal/adapter/confine/terminal_linux_test.go::TestStepWithoutControllingTerminalCannotTypeIntoIt"
-        note: "Partial (F3.9a T4 and T7, F3.9b T8): on Linux with Landlock the kernel refuses a Shell node's write outside its directories; enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell that the kernel cannot hold and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking an Agent's write itself needs its sandbox pinned (T10)."
+        note: "Wording by the ADR-0029 amendment 2026-12-31 (#730, D1 = A). Shell: on Linux with Landlock the kernel refuses the write (ADR-0094); where it cannot be held, enforce refuses in preflight (policy_unenforceable, exit 3, no events). Agent: without isolation: worktree enforce refuses in preflight; with it, a change outside paths.write does not reach the integration ref and the node ends policy_blocked. Limits: a worktree is not a sandbox and the check is per worktree, not per writer. A write by absolute path outside the node's own worktree is not blocked; into another node's worktree it is judged by that node's rules and integrated if they allow it. Blocking the write itself is F3.9g."
       - id: F3.9-AC2
         text: "The UI shows requested permissions before the run."
         status: met
@@ -1968,9 +1983,13 @@ features:
       - "A full policy language and organization policies only in F5.9."
     decisions: ["ADR-0029", "ADR-0036", "ADR-0085", "ADR-0086"]
     divergences:
+      - text: "F3.9-AC1 asked that a node cannot write outside allowed paths in enforce mode. An Agent's write itself is not blocked; only its own worktree is checked at integration."
+        adr: ADR-0029
+        issue: 730
+        deferred_to: F3.9g
       - text: "Spec criterion 9 (a command resolved from a PATH entry in the node's own env is checked and launched as the same absolute path) is superseded by criterion 9b, F3.9-AC3: the lookup keeps the runner's PATH and a node's env PATH never changes the checked and launched path (owner decision 2026-12-22 on #407, D1 = A, a spec change without an ADR)."
         issue: 407
-    tasks: [184, 187, 330, 331, 376, 399, 407, 414, 448]
+    tasks: [184, 187, 330, 331, 376, 399, 407, 414, 448, 728, 730]
     note: "F3.9a T7 done: an isolated Agent's change outside paths.write is never integrated (policy_blocked), audit records out-of-scope Agent writes; limits: no sandbox, ignored files unchecked in enforce, the approval level reads these violations since F3.9d T5; contract changes in the ADR-0029 amendment 2026-12-27. F3.9a #448 follow-ups done (owner decisions 1-4 = A, ADR-0086, event schema 24): an F3.8 scan window that cannot be read blocks the node in enforce mode (policy_violation reason scan_unobserved, red execution_policy, policy_blocked) and is recorded in audit mode, also for a write-only Shell node (F3.9-AC12); the permission value secrets and the reason scan_unobserved are read from event schema 24 only (F3.9-AC13); the spec records root-only Shell paths.write detection (decision 3, Open question 10) and extends T7 with audit Agent writes (decision 4, F3.9-AC14, open at that time, met by T7). F3.9a T6b done (second PR on #414, owner decisions 3 and 4 = A; closes #399): the permissions decision table decides Shell and Agent paths.write detected per node (permissions.Machine.WorkTrees from the WorkTreeProber port, answered in the composition root with gitstate.CanonicalWorkspace: the cwd or workspace must be a Git work tree root; isolated nodes are detected in their worktree) and by mode (an unconfined Shell paths.write or network is unenforceable in enforce, detected or unobserved in audit, aligning the T3 table with the spec, which changed the audit network state in the goldens); the runtime reads the F3.8 scan window once for both checks (secrets.ScanReport.Changed): an audit Shell node whose paths.write is detected records its out-of-scope writes as a recorded out_of_scope_write violation (A15), and a red secret_in_workspace result is a policy_violation of the new permission value secrets (ADR-0029 amendment; valid on policy_violation only, with reason secret_in_workspace), recorded in audit and blocked in enforce (red execution_policy Check Result, policy_blocked, no retry, no accepted output, no integration). Attribution keeps the F3.8 rule (every grant holder in a shared window is blocked, documented and tested; isolated nodes exact). The Check Result reason stays secret_found_in_workspace and the schema 14 fixture is aligned. Criteria F3.9-AC6, AC9 (A4), AC10 (A15) and AC11 (criterion 16) met. F3.9a T6a done (first PR on #414, owner decisions 1, 2 and 5 = A): builtMechanisms sets ShellLauncherChecks, so Shell shell/commands are prevented; the runtime hands each Shell node's applied shell/commands to the launcher (runtime.LaunchRestrictions, shell.Request.Launch) and, in audit, the rules it only records (shell.Request.Audit); an enforced refusal or enforcement_unavailable ends the node with a blocked policy_violation, a red execution_policy Check Result (bounded, sorted, redacted evidence) and failure kind policy_blocked (exit 4, --json names it), with no correction retry and accepted siblings untouched; an audit refusal is a recorded policy_violation and changes nothing; an executor without runtime.LaunchEnforcer fails enforce preflight (policy_unenforceable) and the CLI uses the composed executor for every graph with a policy. On POSIX the commands allowlist compares the looked-up path without EvalSymlinks (decision 1 = A: an unlisted alias of a multi-call binary is refused; internal/shell/launch_unix_test.go::TestBusyboxAliasNotListedIsRefused); Windows keeps EvalSymlinks without case. Criteria F3.9-AC4, AC5, AC7, AC8 met; AC6 partly. T6b (Shell paths.write detection A15/#399, secret_in_workspace enforce A4, the secrets permission value, decisions 3 and 4 of #414) follows. F3.9a T5 done (#407): internal/shell/launch.go resolves every Shell command once to an absolute path through the runner's PATH (a PATH in the node's env never takes part, owner decision D1=A of #407; F3.9-AC3) and starts that path with argv[0] unchanged; shell.Request.Launch (LaunchPolicy) refuses shell: off and a commands allowlist that does not match the resolved path (bare entries resolved through the same lookup; T5 compared both sides after EvalSymlinks, which T6a keeps only on Windows, without case and with UNC, verbatim, device, drive-relative and stream forms refused) with FailurePolicy and a *LaunchRefusal (launch_refused) before the process starts, and fails closed with enforcement_unavailable when its Enforcement mechanism is no longer available (A5, fake). Mechanisms.ShellLauncherChecks stays unset and the runtime never sets Request.Launch: T6 does both together with policy_blocked, policy_violation and the red execution_policy Check Result (owner decision D2=A of #407), so enforce still fails preflight with policy_unenforceable for Shell shell/commands. Spec criterion 8 stays open (needs T6). Tests: internal/shell/launch_test.go (TestShellOffNeverStartsProcess, TestCommandOutsideAllowlistNeverStarts, TestCommandInAllowlistStarts, TestLaunchFailsClosedWhenEnforcementDisappears, TestShellOffIsRefusedBeforeACommandIsResolved, TestUnrestrictedLaunchStartsByAbsolutePath, TestRefusalNeverQuotesTheCommand, TestWindowsPathFormsAreRefused), launch_unix_test.go (TestNodeEnvPathDoesNotChangeCheckedAndLaunchedPath, TestRelativeCommandIsResolvedAgainstCwdOnce, TestRelativeCommandWithDotDotFollowsSymlinkedCwd, TestBareAllowlistNameDoesNotMatchALocalFileOfTheSameName, TestAllowlistComparesPathsAfterSymlinks, renamed by T6a to TestAllowlistComparesTheLookedUpPathWithoutFollowingSymlinks), launch_windows_test.go (TestAllowlistComparesWindowsPathsWithoutCase, not run: no Windows machine). F3.9a T4 done (#376): one preflight pipeline before run_started (validate, evaluate policy, probe, decide states, admit or deny secret grants, resolve only admitted secrets, build the redaction set, print the report; internal/runtime/policy_preflight.go, permissions.Admit/BuildForRunner, hostprobe.Roots); enforce-mode preflight failures policy_unenforceable, policy_secret_network_undeclared, secret_policy_denied and policy_root_escapes emit no events and exit 3 (in audit an escaping root is only a report warning with paths_write recorded unenforceable, owner decision 2026-12-22 on PR #401), and a run that fails policy preflight reads no secret; one policy_evaluated per Shell/Agent node run after node_started (secrets-only graphs: nodes with a grant, secrets section only); run --policy-mode and serve --policy-mode (owner decision N3 of #376, second PR on #376 by D1=A: one flag for every run of that sidecar, default audit like run, no POST /runs field; a served run that fails policy preflight is refused by POST /runs with 422 before any store entry exists; serve shows no report); run prints the report on stderr before run_started and --json carries it as permissions; W_POLICY_NOT_EVALUATED removed. Shell shell/commands stay unenforceable until T6 (D2=A of #376 and of #407); Agent paths.write under isolation: worktree was unenforceable until T7 set Mechanisms.AgentWorktreeIntegrationChecks (owner decision 2026-12-22 on PR #401); paths.write detected stays host-level (#399). Tests: internal/runtime/policy_preflight_test.go (TestPolicyPipelineOrderBeforeRunStarted, TestEnforceSecretWithoutDeclaredNetworkFailsPreflight, TestSecretNotAdmittedByPolicyNeverReachesEnvironment, TestEnforceShellPathsWriteWithoutMechanismFailsPreflight, TestEnforceShellLauncherKeysAreUnenforceableBeforeLauncherChecks, TestAuditRunRecordsNoAppliedPermission, TestPolicyEvaluatedCarriesSecretsSectionOnce, TestSecretsOnlyGraphEmitsAuditPolicyEvaluated, TestRunWithoutPolicyEmitsNoPolicyEvents, TestEnforcePreflightFailureEmitsNoEvents, TestPreflightSecretAmbientBypassEnforce, TestPolicyRootEscapingThroughSymlinkFailsPreflight, TestPolicyRootEscapingInAuditIsOnlyAWarning, TestPolicyEvaluatedRecordsAbsoluteShellRoot, TestIsolatedShellScopeRootIsTheWorktree, TestPolicyEventsHoldNoSecretValue, TestPermissionsReportHoldsNoSecretValue), internal/app/permissions/admission_test.go, internal/app/permissions/permissions_test.go::TestAgentWorktreeWritesAreNeverAppliedBeforeIntegrationChecks, internal/adapter/hostprobe/roots_test.go, cmd/tarmind/policy_run_test.go (TestRunWithoutPolicyMatchesMainGoldenStream, TestRunPolicyModeFlagCannotBeLowered, TestRunPrintsPermissionsReportBeforeStart, TestRunEnforceShellPathsWriteNeverStartsProcess, TestRunWithPolicyHoldsNoSecretValue, TestServePolicyModeFlagCannotBeLowered, TestServeRejectsUnknownPolicyMode, TestServeWithPolicyHoldsNoSecretValue, TestServeEnforcePreflightRefusalStartsNothingAndHoldsNoSecret), internal/domain/graph/policy_test.go::TestDeclaredPolicyIsEvaluatedWithoutInterimWarning. F3.9-AC1/AC2 stay open (T5-T7, F3.9b, F3.9c). F3.9a T3 done (#331): internal/app/permissions (platform probe port, enforcement-state decision table, permissions report type), internal/adapter/hostprobe (facts only, root-only package, archtest rule), tarmind graph permissions PATH [--json] (cmd/tarmind/permissions.go); no enforcement mechanism is built in yet (cmd/tarmind builtMechanisms), so Shell paths.write is detected/unobserved and network unenforceable, and Shell shell/commands are unenforceable and never applied until T6 sets Mechanisms.ShellLauncherChecks together with policy_blocked, enabling the launcher check T5 built (owner decision D2=A of #376, 2026-12-21, and D2=A of #407, 2026-12-22). Tests: internal/app/permissions/permissions_test.go (TestPermissionsReportListsEveryNode, TestFailingProbeIsUnenforceable, TestAgentNetworkIsUnenforceableWithoutPin, TestAuditPermissionsAreNeverApplied, TestShellLauncherRestrictionsAreNeverAppliedBeforeLauncherChecks), cmd/tarmind/permissions_test.go (TestGraphPermissionsJSONGolden, TestGraphPermissionsHoldsNoSecretValue). F3.9a T2 done: the F1.8 scope matcher lives in internal/domain/scope; the Gate uses it and policy patterns go through NormalizePolicy. F3.9a T1 done: top-level policy and Shell/Agent config.policy are parsed and validated (E_POLICY_* diagnostics, narrowing, EffectiveMode, EffectivePermissions, editor descriptors); the interim warning W_POLICY_NOT_EVALUATED (owner decision D1 of #330, option A) was removed by T4. T1 tests: internal/domain/graph/policy_test.go (TestPolicyNodeWideningDefaultIsRejected, TestEffectiveModeIsStrongerOfRunnerAndGraph, TestPolicyOnGateOrHumanIsRejected, TestPolicyUnknownKeyAndWrongTypeAreRejected), policy_fields_test.go, author_text_test.go::TestDiagnosticsNeverQuoteInvalidAuthorText, internal/adapter/yamlgraph/secrets_golden_test.go::TestGraphWithoutSecretsOrPolicyIsByteIdentical, internal/adapter/yamlgraph/policy_test.go. F3.9-AC1/AC2 need T4-T7 and F3.9c."
   - id: F3.10
     name: "Cost/Usage Metadata"
@@ -4569,7 +4588,7 @@ features:
     decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: [734]
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI jobs check, cli tests and race require it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI jobs check and cli tests require it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 rests on T8. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI jobs check, cli tests and race require it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI jobs check and cli tests require it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). How the policy on Windows is described is assumed (option A of #731) and still open."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -5081,6 +5100,34 @@ features:
     divergences: []
     tasks: []
     note: "ID assigned by the owner on 2026-12-05 (#177); no spec. AppContainer, restricted tokens and Windows Firewall rules for paths/network on Windows."
+  - id: F3.9g
+    name: "Block the writes of an Agent node outside its paths"
+    kind: derived
+    parent: F3.9
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: workspace-manager
+    depends_on: ["F3.9"]
+    out_of_scope: []
+    decisions: ["ADR-0029"]
+    divergences: []
+    tasks: []
+    note: "Split from F3.9-AC1 (#730, D1 = A; ADR-0029 amendment 2026-12-31). ID proposed, no spec. The agent CLI and what it starts are held to paths.write by the operating system or by a pinned vendor sandbox (spike 15a, #727)."
+  - id: F3.9h
+    name: "Detect Shell writes below the work-tree root"
+    kind: derived
+    parent: F3.9
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: workspace-manager
+    depends_on: ["F3.9"]
+    out_of_scope: []
+    decisions: ["ADR-0029"]
+    divergences: []
+    tasks: []
+    note: "Split from Open question 10 of the F3.9 spec (#732, option A, assumed: not confirmed by the owner). ID proposed, no spec. In audit mode paths.write is detected only when the cwd of the node is the root of a Git work tree; widening it changes F1.8 and the F3.8 scan too."
   - id: F3.7b
     name: "Run export: content of one artifact (runs artifact)"
     kind: derived

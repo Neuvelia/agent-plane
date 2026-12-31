@@ -344,7 +344,7 @@
       "title": "Permissions / Execution Policy v0",
       "phase": 3,
       "priority": "P0",
-      "status": "in_progress",
+      "status": "partial",
       "spec_path": "docs/features/F3.9-execution-policy-v0.md"
     },
     {

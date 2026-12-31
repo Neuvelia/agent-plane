@@ -236,6 +236,8 @@ func TestIsolatedAgentOutOfScopeWriteIsNotIntegrated(t *testing.T) {
 
 // Every way a change reaches integration is held to the patterns, and only
 // that: ignored files and rewrites of the same content are not delivered.
+//
+// roadmap: F3.9-AC1
 func TestEnforceAgentWritesAreComparedWithTheBaseCommit(t *testing.T) {
 	cases := map[string]struct {
 		edit    func(t *testing.T, dir string)
@@ -303,6 +305,8 @@ func TestEnforceAgentWritesAreComparedWithTheBaseCommit(t *testing.T) {
 
 // A test_command Gate runs a graph command in the worktree, and what it writes
 // is integrated like the Agent's own files.
+//
+// roadmap: F3.9-AC1
 func TestFileWrittenByAGreenGateBlocksTheNode(t *testing.T) {
 	d, a := oneWriter(t, writtenRepo(t), func(t *testing.T, dir string) { isoWrite(t, dir, "src/in.txt", "changed\n") })
 	d.Nodes["a"] = withTestCommand(d.Nodes["a"], d.Nodes["a"].Config["workspace"].(string), `echo x >gate.txt`)

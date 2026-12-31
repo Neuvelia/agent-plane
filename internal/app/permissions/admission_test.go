@@ -20,6 +20,8 @@ func admissionCodes(admission Admission) []string {
 // network requests are unenforceable without a built mechanism and its secret
 // is denied; without the integration refusal the isolated Agent's write is
 // unenforceable; nodes that request nothing draw nothing.
+//
+// roadmap: F3.9-AC1
 func TestAdmitRefusesWhatEnforceCannotHonor(t *testing.T) {
 	admission := Admit(build(t, reportGraph, Facts{GitEvidence: true}, Mechanisms{ShellLauncherChecks: true}))
 	want := []string{
