@@ -3,7 +3,7 @@ import { listApprovals, listRuns } from './api'
 import { ConnectionProvider, useConnectionReport } from './connection'
 import { useEngine } from './engine'
 import { useStartup } from './startup'
-import { StartupLoader } from './ui/startupLoader'
+import { revealTiming, StartupLoader } from './ui/startupLoader'
 import { EngineNotice } from './ui/engineNotice'
 import { Inbox, type InboxSelection } from './inboxView'
 import { usePoll } from './hooks'
@@ -53,20 +53,20 @@ export default function App() {
   // The first start shows the loader alone; the shell is mounted only once the engine is there, so no
   // screen asks it anything (or says "Connection lost") before that.
   const startup = useStartup()
-  const loading = startup === 'waiting' || startup === 'shown'
+  const loading = startup === 'waiting' || startup === 'shown' || startup === 'covering'
   return (
     <>
       {!loading && (
         <ConnectionProvider report={report}>
-          <Shell lost={lostSources.size > 0} />
+          <Shell lost={lostSources.size > 0} entering={startup === 'leaving'} />
         </ConnectionProvider>
       )}
-      {startup !== 'done' && <StartupLoader leaving={startup === 'leaving'} />}
+      {startup !== 'done' && <StartupLoader phase={startup} />}
     </>
   )
 }
 
-function Shell({ lost }: { lost: boolean }) {
+function Shell({ lost, entering }: { lost: boolean; entering: boolean }) {
   const { t } = useI18n()
   // First run (F2.11 requirement 10): the welcome screen until one of its actions is chosen.
   const [route, setRoute] = useState<Route>(() => (welcomeDone() ? { name: 'inbox' } : { name: 'welcome' }))
@@ -203,7 +203,7 @@ function Shell({ lost }: { lost: boolean }) {
   const globalBar = !setup && route.name !== 'run' && (route.name !== 'editor' || !editor.doc)
   return (
     // The graph editor (F2.1b) and the run inspector (F2.5g) are full-bleed: their own header row replaces the global bar.
-    <div className={setup ? 'app setup-mode' : route.name === 'editor' ? 'app bleed' : route.name === 'run' ? 'app bleed-run' : 'app'}>
+    <div className={`${setup ? 'app setup-mode' : route.name === 'editor' ? 'app bleed' : route.name === 'run' ? 'app bleed-run' : 'app'}${entering ? ' entering' : ''}`} style={entering ? revealTiming : undefined}>
       <a
         className="skip-link"
         href="#content"
