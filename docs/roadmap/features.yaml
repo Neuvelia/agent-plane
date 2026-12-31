@@ -2170,7 +2170,7 @@ features:
     decisions: ["ADR-0102"]
     divergences: []
     tasks: [760]
-    note: "Not in the source roadmap: added to Phase 3 at the owner's request on 2026-12-31. Spec is a draft and ADR-0102 is proposed; ADR-0102 must be accepted before implementation. P1, so it does not hold the Phase 3 exit."
+    note: "Not in the source roadmap: added to Phase 3 at the owner's request on 2026-12-31. Spec is a draft and ADR-0102 is proposed; ADR-0102 must be accepted before implementation. P1, but it holds the Phase 3 exit: every Phase 3 entry must be done (#742 D2)."
   - id: F4.1
     name: "Account + Authentication"
     kind: roadmap
