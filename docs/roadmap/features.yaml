@@ -1071,6 +1071,8 @@ features:
       - "internal/worktree/confined_test.go::TestAReplacedRootIsNeverReportedAsRemoved"
       - "internal/worktree/confined_test.go::TestNoTargetedRemovalPastAMountOrChangedLinks"
       - "internal/worktree/confined_test.go::TestNoTargetedRemovalOnceTheRootWasReplaced"
+      - "internal/worktree/confined_unix_test.go::TestRemovalDeletesOnlyTheCreatedWorktreeInTheOpenedRoot"
+      - "internal/worktree/confined_test.go::TestOpenRootRefusesAnotherDirectory"
       - "internal/worktree/confined_windows_test.go::TestHeldFileEndsInOneGitRemovalAndAReportedFailure"
       - "internal/worktree/confined_windows_test.go::TestReleasedFileLeavesNoDirectoryAndNoRegistration"
       - "internal/worktree/confined_windows_test.go::TestRemoveLeavesTheTargetOfAJunctionUntouched"

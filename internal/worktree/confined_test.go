@@ -2,6 +2,7 @@ package worktree
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -248,5 +249,13 @@ func TestNoTargetedRemovalOnceTheRootWasReplaced(t *testing.T) {
 	wantCode(t, f.mgr.Remove(context.Background(), f.h), CodeReplaced)
 	if f.calls.started != 1 || !f.listed(t, f.h.Path()) {
 		t.Fatalf("git calls %d", f.calls.started)
+	}
+}
+
+func TestOpenRootRefusesAnotherDirectory(t *testing.T) {
+	f := newRemovalFixture(t)
+	root, err := f.mgr.openRoot(identify(t.TempDir()))
+	if refusal := (*Error)(nil); !errors.As(err, &refusal) || refusal.Code != CodeReplaced {
+		t.Errorf("root %v, error = %v, want %s", root, err, CodeReplaced)
 	}
 }

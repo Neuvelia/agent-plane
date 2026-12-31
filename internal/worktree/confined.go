@@ -114,15 +114,21 @@ func (m *Manager) removeDirectory(h *Handle, created identities) error {
 		return err
 	}
 	defer func() { _ = root.Close() }() // a directory handle: nothing to lose
-	if _, err := root.Lstat(filepath.Base(h.path)); errors.Is(err, fs.ErrNotExist) {
+	base := filepath.Base(h.path)
+	if _, err := root.Lstat(base); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err := m.requireUnchanged(h, created.worktree); err != nil {
 		return err
 	}
+	// The checks above went by path. What is deleted goes by name in the opened
+	// root, so that name must still be the created worktree there too.
+	if info, err := root.Lstat(base); err != nil || !os.SameFile(created.worktree, info) {
+		return worktreeReplaced(err)
+	}
 	// os.Root never follows a symlink, junction or mount point out of the root:
 	// it removes the link itself. It also removes read-only files.
-	return root.RemoveAll(filepath.Base(h.path))
+	return root.RemoveAll(base)
 }
 
 // openRoot opens the worktree root and refuses another directory than created.
@@ -143,6 +149,10 @@ func rootReplaced(cause error) error {
 	return fail(CodeReplaced, "the worktree root was replaced during the removal; nothing more was deleted, and the worktree may still exist elsewhere. Inspect the root yourself", cause)
 }
 
+func worktreeReplaced(cause error) error {
+	return fail(CodeReplaced, "the worktree directory is no longer the one that was created; nothing more was deleted", cause)
+}
+
 // requireUnchanged repeats the checks made before Git ran: a process may have
 // changed the worktree since, and Git may have refused it for good reason.
 func (m *Manager) requireUnchanged(h *Handle, created fs.FileInfo) error {
@@ -154,7 +164,7 @@ func (m *Manager) requireUnchanged(h *Handle, created fs.FileInfo) error {
 		return err
 	}
 	if filepath.Dir(h.path) != m.root || canonpath.IsLink(info.Mode()) || created == nil || !os.SameFile(created, info) {
-		return fail(CodeReplaced, "the worktree directory is no longer the one that was created; nothing more was deleted", nil)
+		return worktreeReplaced(nil)
 	}
 	return h.requireSameRegistration()
 }
