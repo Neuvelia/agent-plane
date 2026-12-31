@@ -1,6 +1,6 @@
 # ADR-0100 - Run export route and desktop save path
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-31, #740 D6 = A)
 **Date:** 2026-12-30
 
 ## Context
@@ -11,7 +11,7 @@ granted graph files, through the engine, and its own settings).
 
 ## Decision
 
-Proposed implementation choices; the owner has not decided them.
+Implementation choices, accepted by the owner on 2026-12-31 (#740 D6 = A).
 
 1. `GET /runs/{id}/export?format=json|csv` returns the export format v1 document with the bytes of
    `tarmind runs export`. One function in `cmd/tarmind` reads and renders for both; `internal/api` gets it as a

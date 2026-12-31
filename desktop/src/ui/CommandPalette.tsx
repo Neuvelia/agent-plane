@@ -162,10 +162,7 @@ export function CommandPalette({ commands, runs, mac, onClose, initialQuery = ''
       onAnimationEnd={onAnimationEnd}
     >
       <div className="cmdk-q">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
-          <circle cx="11" cy="11" r="6.5" />
-          <path d="m20 20-4-4" />
-        </svg>
+        <Icon name="search" size={18} />
         <input
           ref={inputRef}
           type="text"

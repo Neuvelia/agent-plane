@@ -8,7 +8,7 @@ spike in `docs/validation/F1.2d-cursor-cli-spike.md` (NOT RUN) confirms or chang
 amendment.
 **Date:** 2026-11-30
 
-> Later: [ADR-0101](0101-secret-references-on-agent-nodes.md) (proposed) also lets `secret_env` carry this login key.
+> Later: [ADR-0101](0101-secret-references-on-agent-nodes.md) (accepted 2026-12-31) also lets `secret_env` carry this login key.
 
 ## Context
 

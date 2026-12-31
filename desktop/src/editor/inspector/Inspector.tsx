@@ -1,3 +1,4 @@
+import { Icon } from '../../ui/icons'
 import { useId, useState, type ReactNode } from 'react'
 import { useI18n } from '../../i18n'
 import { PermissionsSection } from '../../permissionsView'
@@ -86,7 +87,7 @@ export function Inspector({ g, doc, nodeId, permissions, readOnly, onRenamed }: 
       subtitle={t('inspector.typeLabel', { type: typeKey ? t(`editor.type.${typeKey}`) : node.type })}
       action={
         <span className="row">
-          {errors > 0 ? <Pill tone="x" testId="inspector-status">{'✖ '}{t('editor.nodeErrors', { count: errors })}</Pill> : warnings > 0 ? <Pill tone="w" testId="inspector-status">{'⚠ '}{t('editor.nodeWarnings', { count: warnings })}</Pill> : <Pill tone="p" testId="inspector-status">{t('inspector.valid')}</Pill>}
+          {errors > 0 ? <Pill tone="x" testId="inspector-status"><Icon name="error" size={12} /> {t('editor.nodeErrors', { count: errors })}</Pill> : warnings > 0 ? <Pill tone="w" testId="inspector-status"><Icon name="warning" size={12} /> {t('editor.nodeWarnings', { count: warnings })}</Pill> : <Pill tone="p" testId="inspector-status">{t('inspector.valid')}</Pill>}
         </span>
       }
     >
@@ -207,9 +208,7 @@ function Disclosure({ title, children, testId, initiallyOpen }: { title: string;
       <h3 className="ins-head">
         <button type="button" className="er-disc" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} data-testid={testId ? `${testId}-toggle` : undefined}>
           {title}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <Icon name="chevronDown" size={16} />
         </button>
       </h3>
       <div id={id} className="ins-disc-body" hidden={!open}>

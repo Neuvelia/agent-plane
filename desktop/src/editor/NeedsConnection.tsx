@@ -1,3 +1,4 @@
+import { Icon } from '../ui/icons'
 import { useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { Button, Pill } from '../ui/primitives'
@@ -63,7 +64,8 @@ export function NeedsConnection({ g, def, hints, readOnly, announce }: Props) {
             <li key={h.key} data-testid="hint" data-ref={h.ref} data-kind={h.kind}>
               <div className="row">
                 <Pill tone={h.kind === 'unbound-input' ? 'x' : 'w'} small>
-                  {h.kind === 'unbound-input' ? `✖ ${t('editor.hints.unboundInput')}` : `⚠ ${t('editor.hints.unusedOutput')}`}
+                  <Icon name={h.kind === 'unbound-input' ? 'error' : 'warning'} size={12} />
+                  {h.kind === 'unbound-input' ? t('editor.hints.unboundInput') : t('editor.hints.unusedOutput')}
                 </Pill>
                 <span className="mono">{h.ref}</span>
               </div>

@@ -1,3 +1,4 @@
+import { Icon } from './icons'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { useI18n } from '../i18n'
 import { THEME_CHOICES, useTheme, type ThemeChoice } from '../theme'
@@ -268,56 +269,12 @@ function roveFocus(e: KeyboardEvent<HTMLElement>, container: HTMLElement | null)
 
 type MenuIcon = 'settings' | 'shortcuts' | 'appearance' | 'help' | 'about'
 
-// Stroke glyphs copied from the design's artboard; decorative, the label is beside them.
-const GLYPH: Record<MenuIcon, ReactNode> = {
-  settings: (
-    <>
-      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
-      <circle cx="15" cy="7" r="2" />
-      <circle cx="9" cy="17" r="2" />
-    </>
-  ),
-  shortcuts: (
-    <>
-      <rect x="3" y="6" width="18" height="12" rx="2.5" />
-      <path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" />
-    </>
-  ),
-  appearance: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 3v18" />
-      <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
-    </>
-  ),
-  help: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" />
-    </>
-  ),
-  about: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5M12 8h.01" />
-    </>
-  ),
-}
-
 function Glyph({ name }: { name: MenuIcon }) {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
-      {GLYPH[name]}
-    </svg>
-  )
+  return <Icon name={name} size={15} />
 }
 
 function Chevron() {
-  return (
-    <svg className="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="m9 6 6 6-6 6" />
-    </svg>
-  )
+  return <Icon name="chevronRight" className="chev" size={12} />
 }
 
 function Item({ icon, label, kbd, right, onClick, disabled, testId }: { icon: MenuIcon; label: string; kbd?: string; right?: string; onClick?: () => void; disabled?: boolean; testId: string }) {
@@ -352,9 +309,7 @@ function Radio({ label, checked, onPick, testId }: { label: string; checked: boo
   return (
     <button type="button" className="mi" role="menuitemradio" tabIndex={-1} aria-checked={checked} onClick={onPick} data-testid={testId}>
       {label}
-      <svg className="ck" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-        <path d="M5 12.5 10 17.5 19 7" />
-      </svg>
+      <Icon name="check" size={14} className="ck" />
     </button>
   )
 }

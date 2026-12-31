@@ -1,3 +1,4 @@
+import { Icon } from '../../ui/icons'
 import { useState } from 'react'
 import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
@@ -82,9 +83,9 @@ export function LoopSection(p: Props) {
     <div className="ins-loop" data-testid="loop-on">
       <ol className="ins-strip" aria-label={t('inspector.loop.strip')}>
         <li>{t('inspector.loop.execute')}</li>
-        <li aria-hidden="true">→</li>
+        <li aria-hidden="true"><Icon name="arrowRight" size={14} /></li>
         <li>{t('inspector.loop.check')}</li>
-        <li aria-hidden="true">→</li>
+        <li aria-hidden="true"><Icon name="arrowRight" size={14} /></li>
         <li>{t('inspector.loop.correct')}</li>
       </ol>
       <DiagList diags={rest} refusal={p.edits.refusal(where)} />

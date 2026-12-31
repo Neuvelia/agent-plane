@@ -1,6 +1,6 @@
 # ADR-0099 - Opt-in artifacts of the complete output of a test command check
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-31, #740 D5 = A)
 **Date:** 2026-12-30
 **Features:** F3.5a (#496)
 **Extends:** ADR-0074 (a second producer of the local artifact store), ADR-0013 (the evidence of a Check Result stays bounded), ADR-0042 (`test_command`)
@@ -16,7 +16,8 @@ covers Shell nodes only (ADR-0074 decision 6). F3.5 reserved the artifact type
 The owner decided in #496 (D1 = A) that a new derived entry under F3.5 gets an
 opt-in `test_output` producer, that a spec comes first and names the flag, the
 redaction and the size limits, and that the F1.5 divergence defers to it.
-Everything below is a proposal of the implementation, not an owner decision.
+Everything below was proposed by the implementation; the owner accepted it on
+2026-12-31 (#740 D5 = A).
 
 ## Decision
 

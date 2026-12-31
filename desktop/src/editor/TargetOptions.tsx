@@ -1,3 +1,4 @@
+import { Icon } from '../ui/icons'
 import { useId } from 'react'
 import { useI18n } from '../i18n'
 import { Button } from '../ui/primitives'
@@ -46,7 +47,7 @@ export function TargetOptions({ options, label, onPick, extra, readOnly = false 
             </span>
             {!o.ok && (
               <span className="ed-refusal" id={why} data-testid="target-reason">
-                <span aria-hidden="true">{'✖ '}</span>
+                <span aria-hidden="true"><Icon name="error" size={12} /> </span>
                 {o.message}
               </span>
             )}

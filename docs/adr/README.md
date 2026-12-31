@@ -68,7 +68,7 @@ F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not 
 [ADR-0085 - Windows drive paths in the policy scope root](0085-windows-scope-root-in-policy-events.md) (F3.9, #324; accepted 2026-12-22 by the owner),
 [ADR-0086 - Fail closed on an unobserved scan window; event schema 24 for the widened policy_violation](0086-fail-closed-on-an-unobserved-scan-and-schema-24.md) (F3.9, #448; accepted 2026-12-23 by the owner, decisions 1 and 2 = A; amends ADR-0029).
 
-F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5; amended 2026-12-27 for resumed runs, #207, awaiting the owner's confirmation):
+F3.7 run export JSON/CSV (accepted 2026-12-20 by the owner, including the amendments of decisions 3 and 5; amended 2026-12-27 for resumed runs, #207, accepted 2026-12-31 by the owner, #740):
 [ADR-0075 - Run export format: JSON and CSV from the event log](0075-run-export-format.md).
 
 Owner-decision gaps (Q17, 2026-11-26):
@@ -76,7 +76,7 @@ Owner-decision gaps (Q17, 2026-11-26):
 [ADR-0040 - JSON field selection in data bindings](0040-json-field-selection-in-bindings.md) (F2.3b),
 [ADR-0041 - Workspace isolation for Shell nodes](0041-shell-node-workspace-isolation.md) (F3.1c; accepted 2026-12-22, #189 D1 = A; extends ADR-0024 and amends ADR-0015).
 
-F3.1b downstream file visibility (proposed; opt-in and no Human views proposed, owner to confirm):
+F3.1b downstream file visibility (accepted 2026-12-31 by the owner, #740; opt-in, no Human views):
 [ADR-0077 - Downstream view of integrated units](0077-downstream-view-of-integrated-units.md).
 
 F2.10: [ADR-0043 - Human reject routing and approval context](0043-human-reject-routing-and-gate-context.md) (accepted 2026-11-27).
@@ -142,7 +142,7 @@ F3.9d: [ADR-0078 - Blast radius levels v0](0078-blast-radius-levels-v0.md) (acce
 Adoption analysis against `agent-control-plane` (2026-11-27; all accepted by the owner 2026-12-21 in PR #208, none implemented):
 [ADR-0066 - Tool-less model adapter and tier ladder in the correction loop](0066-tool-less-model-adapter-and-tier-ladder.md) (F1.6b, #203),
 [ADR-0067 - Baseline and golden preflight for loop checks](0067-baseline-and-golden-check-preflight.md) (F1.4c, #204),
-[ADR-0068 - Fail-closed confinement for test_command checks](0068-fail-closed-check-confinement.md) (F3.9f, #205; amendment 2026-12-30 proposed: Landlock for the credential list, a private localhost, the policy entry),
+[ADR-0068 - Fail-closed confinement for test_command checks](0068-fail-closed-check-confinement.md) (F3.9f, #205; amendment 2026-12-30 accepted 2026-12-31 by the owner, #740: Landlock for the credential list, a private localhost, the policy entry),
 [ADR-0069 - Importing agentctl YAML v1 graphs into schema v0](0069-agentctl-v1-graph-import-mapping.md) (F0.1a, #206),
 [ADR-0070 - Resume and recovery semantics for interrupted runs](0070-resume-and-recovery-semantics.md) (F3.3, #207; accepted 2026-12-21; decisions 3, 4 and 6 amended 2026-12-22, F3.3-Q6 to Q8: a pending run cancel is finished `cancelled`, a resumable run stores its launch context, a run without `--resumable` and an uncertain node without `--retry` refuse the resume; decisions 3, 4 and 5 amended 2026-12-23, F3.3-Q9 to Q11: a failed node only finishes the run `failed`, also over a pending run cancel, `--approve` / `--reject` decide a waiting human node and one that has yet to ask (Q10 = b), and a finishing resume checks no value, workspace or ref and leaves the ref; F3.3-Q12: a run whose nodes all succeeded and that has a graph output without a recorded value is finished `failed`; an uncertain unit's worktree in a finishing resume follows `--retain-worktrees`; decisions 3 and 7 amended 2026-12-24, F3.3-Q14 and Q15: `--retry` is refused while what an abandoned node run changed outside its scope still differs from its baseline and those facts raise a later approval level, and secret values are not compared between the two processes, which only warns; decision 3 amended 2026-12-27: a node that the execution policy had blocked in enforce mode is not run again, `E_RESUME_POLICY_BLOCKED`).
 
@@ -154,11 +154,11 @@ F3.4, F3.3: [ADR-0091 - A hangup interrupts a resumable run instead of cancellin
 REL1: [ADR-0092 - The product, command and module are named Tarmind](0092-rename-to-tarmind.md) (accepted 2026-12-29 by the owner, #500; removes `AGENTPLANE_CODEX_BIN`, #544; amends ADR-0025 and ADR-0060).
 F0.6: [ADR-0093 - An attempt records its own duration; event schema 26](0093-attempt-own-duration-and-schema-26.md) (accepted 2026-12-29 by the owner, #534, D1 = A; follows #511).
 F3.9b: [ADR-0094 - Landlock confines the writes of a Shell node](0094-landlock-confines-shell-writes.md) (accepted 2026-12-29; amends ADR-0029).
-F3.1: [ADR-0095 - A command that lists and removes the worktrees and refs runs left](0095-cleanup-of-run-worktrees-and-refs.md) (proposed, #554; follows ADR-0076 decision 6).
-F3.9b: [ADR-0096 - `network: off` starts a Shell step in its own namespaces](0096-network-off-starts-a-shell-step-in-its-own-namespaces.md) (proposed 2026-12-29; amends ADR-0029).
-F3.3a: [ADR-0097 - Resume in the desktop app](0097-resume-in-the-desktop-app.md) (proposed; amends ADR-0070 on the desktop control).
+F3.1: [ADR-0095 - A command that lists and removes the worktrees and refs runs left](0095-cleanup-of-run-worktrees-and-refs.md) (accepted 2026-12-31 by the owner, #740; #554; follows ADR-0076 decision 6).
+F3.9b: [ADR-0096 - `network: off` starts a Shell step in its own namespaces](0096-network-off-starts-a-shell-step-in-its-own-namespaces.md) (accepted 2026-12-31 by the owner, #740; amends ADR-0029).
+F3.3a: [ADR-0097 - Resume in the desktop app](0097-resume-in-the-desktop-app.md) (accepted 2026-12-31 by the owner, #740; amends ADR-0070 on the desktop control).
 REL1: [ADR-0098 - Linux desktop packages keep the Chromium sandbox](0098-linux-desktop-packages-and-chromium-sandbox.md) (proposed, #503).
-F3.5a: [ADR-0099 - Opt-in artifacts of the complete output of a test command check](0099-check-output-artifacts.md) (proposed, #496; amends ADR-0070).
-F3.7c: [ADR-0100 - Run export route and desktop save path](0100-run-export-route-and-desktop-save.md) (proposed).
-F3.8: [ADR-0101 - Secret references on Agent nodes](0101-secret-references-on-agent-nodes.md) (proposed 2026-12-30; amends ADR-0029 when accepted).
+F3.5a: [ADR-0099 - Opt-in artifacts of the complete output of a test command check](0099-check-output-artifacts.md) (accepted 2026-12-31 by the owner, #740; #496; amends ADR-0070).
+F3.7c: [ADR-0100 - Run export route and desktop save path](0100-run-export-route-and-desktop-save.md) (accepted 2026-12-31 by the owner, #740).
+F3.8: [ADR-0101 - Secret references on Agent nodes](0101-secret-references-on-agent-nodes.md) (accepted 2026-12-31 by the owner, #740; amends ADR-0029).
 F3.13: [ADR-0102 - Graph chat: an installed agent proposes a graph draft](0102-graph-chat-proposes-a-draft.md) (proposed 2026-12-31; amends ADR-0021, ADR-0036 and ADR-0060 when accepted).

@@ -1,6 +1,6 @@
 # ADR-0096 - `network: off` starts a Shell step in its own namespaces
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-31, #740 D3 = A)
 **Date:** 2026-12-29
 **Amends:** ADR-0029 (decision 8, `network: off`)
 

@@ -1,3 +1,4 @@
+import { Icon } from '../ui/icons'
 import { useId, useState } from 'react'
 import { reasonKey, rowText, rowTone, toolName, type CapabilityTool, type CapabilityView, type RowText, type RowTone } from '../capabilities'
 import { formatDateTime } from '../i18n'
@@ -169,7 +170,7 @@ function AgentCard({ compact, line, agents, checkAllId, checkedAt, os, busy, onC
       <div className="st-agent-head">
         {compact ? (
           <button type="button" className="agent-expand" id={headId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {name}
+            <Icon name="chevronUp" size={13} />{name}
           </button>
         ) : <b id={headId}>{name}</b>}
         {tool && <ToolHead tool={tool} headId={headId} checkAllId={checkAllId} busy={busy} onCheck={onCheck} />}
@@ -191,7 +192,7 @@ function ToolHead({ tool, headId, checkAllId, busy, onCheck }: { tool: Capabilit
   return (
     <>
       <span className={`st-pl ${r.known ? PILL[rowTone(tool)] : 'nt'}`} data-testid={`agent-status-${tool.id}`}>
-        <span aria-hidden="true">{r.glyph}</span>
+        <Icon name={r.glyph} size={12} />
         {word(t, r.status)}
       </span>
       {tool.version && <span className="st-tg">{t('welcome.version', { version: tool.version })}</span>}
@@ -245,9 +246,7 @@ function AvailableChecks({ checkedAt, codex }: { checkedAt: string; codex: boole
       <ul className="st-checks">
         {(['settings.agents.check.exists', 'settings.agents.check.version', 'settings.agents.check.flags'] as const).map((k) => (
           <li key={k}>
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--ok)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M2 6.5 5 9.5 10 3" />
-            </svg>
+            <Icon name="check" size={12} color="var(--ok)" />
             <b>{t(k)}</b>
           </li>
         ))}

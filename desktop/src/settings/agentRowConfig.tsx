@@ -1,3 +1,4 @@
+import { Icon } from '../ui/icons'
 import { useId, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { AgentRow } from '../types'
@@ -184,7 +185,7 @@ export function EnvLines({ row }: { row: AgentRow }) {
           <li key={e.name} data-set={e.set}>
             <span className="mono">{e.name}</span>
             <span className={e.set ? 'st-env-set' : 'st-env-unset'}>
-              <span aria-hidden="true">{e.set ? '✓' : '○'} </span>
+              <Icon name={e.set ? 'check' : 'idle'} size={12} />{' '}
               {e.set ? t('settings.agents.env.set') : t('settings.agents.env.notSet')}
             </span>
             {!e.set && e.reason && (

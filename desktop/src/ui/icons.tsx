@@ -1,70 +1,152 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties } from 'react'
+import { IconAdd } from '@pixilui/icons/react/add'
+import { IconAgent } from '@pixilui/icons/react/agent'
+import { IconArrowLeft } from '@pixilui/icons/react/arrow-left'
+import { IconArrowRight } from '@pixilui/icons/react/arrow-right'
+import { IconBlocked } from '@pixilui/icons/react/blocked'
+import { IconBlocks } from '@pixilui/icons/react/blocks'
+import { IconBookOpen } from '@pixilui/icons/react/book-open'
+import { IconChart } from '@pixilui/icons/react/chart'
+import { IconCheck } from '@pixilui/icons/react/check'
+import { IconChevronUp } from '@pixilui/icons/react/chevron-up'
+import { IconClipboardCheck } from '@pixilui/icons/react/clipboard-check'
+import { IconClose } from '@pixilui/icons/react/close'
+import { IconComments } from '@pixilui/icons/react/comments'
+import { IconConnector } from '@pixilui/icons/react/connector'
+import { IconContrast } from '@pixilui/icons/react/contrast'
+import { IconCursor } from '@pixilui/icons/react/cursor'
+import { IconDelete } from '@pixilui/icons/react/delete'
+import { IconDone } from '@pixilui/icons/react/done'
+import { IconEdit } from '@pixilui/icons/react/edit'
+import { IconExternalLink } from '@pixilui/icons/react/external-link'
+import { IconFailed } from '@pixilui/icons/react/failed'
+import { IconFile } from '@pixilui/icons/react/file'
+import { IconFileCopy } from '@pixilui/icons/react/file-copy'
+import { IconFlowchart } from '@pixilui/icons/react/flowchart'
+import { IconFolderOpen } from '@pixilui/icons/react/folder-open'
+import { IconFullscreen } from '@pixilui/icons/react/fullscreen'
+import { IconHelp } from '@pixilui/icons/react/help'
+import { IconHistory } from '@pixilui/icons/react/history'
+import { IconHourglass } from '@pixilui/icons/react/hourglass'
+import { IconInbox } from '@pixilui/icons/react/inbox'
+import { IconInfo } from '@pixilui/icons/react/info'
+import { IconKeyboard } from '@pixilui/icons/react/keyboard'
+import { IconLink } from '@pixilui/icons/react/link'
+import { IconLoading } from '@pixilui/icons/react/loading'
+import { IconLock } from '@pixilui/icons/react/lock'
+import { IconMap } from '@pixilui/icons/react/map'
+import { IconMinus } from '@pixilui/icons/react/minus'
+import { IconMore } from '@pixilui/icons/react/more'
+import { IconMove } from '@pixilui/icons/react/move'
+import { IconOrgChart } from '@pixilui/icons/react/org-chart'
+import { IconPauseCircle } from '@pixilui/icons/react/pause-circle'
+import { IconPlay } from '@pixilui/icons/react/play'
+import { IconPlayCircle } from '@pixilui/icons/react/play-circle'
+import { IconRedo } from '@pixilui/icons/react/redo'
+import { IconSearch } from '@pixilui/icons/react/search'
+import { IconServer } from '@pixilui/icons/react/server'
+import { IconSettings } from '@pixilui/icons/react/settings'
+import { IconShield } from '@pixilui/icons/react/shield'
+import { IconShieldUser } from '@pixilui/icons/react/shield-user'
+import { IconSignOut } from '@pixilui/icons/react/sign-out'
+import { IconTerminal } from '@pixilui/icons/react/terminal'
+import { IconUndo } from '@pixilui/icons/react/undo'
+import { IconUser } from '@pixilui/icons/react/user'
+import { IconWarning } from '@pixilui/icons/react/warning'
 
-// Inline SVG glyphs on a 24px grid (no icon font, no remote asset). Decorative:
-// the label is always next to the icon, or the button carries an aria-label.
+const icons = {
+  projects: IconFolderOpen,
+  runners: IconServer,
+  docs: IconBookOpen,
+  play: IconPlay,
+  file: IconFile,
+  shield: IconShield,
+  back: IconArrowLeft,
+  lock: IconLock,
+  inbox: IconInbox,
+  search: IconSearch,
+  runs: IconHistory,
+  approvals: IconClipboardCheck,
+  new: IconAdd,
+  editor: IconFlowchart,
+  settings: IconSettings,
+  person: IconUser,
+  chevronDown: IconChevronUp,
+  chevronUp: IconChevronUp,
+  undo: IconUndo,
+  redo: IconRedo,
+  more: IconMore,
+  minus: IconMinus,
+  plus: IconAdd,
+  fit: IconFullscreen,
+  layout: IconOrgChart,
+  map: IconMap,
+  select: IconCursor,
+  pan: IconMove,
+  comment: IconComments,
+  close: IconClose,
+  check: IconCheck,
+  folder: IconFolderOpen,
+  reveal: IconExternalLink,
+  pencil: IconEdit,
+  copy: IconFileCopy,
+  link: IconLink,
+  trash: IconDelete,
+  connect: IconConnector,
+  runFrom: IconPlayCircle,
+  arrowLeft: IconArrowLeft,
+  logout: IconSignOut,
+  chevronRight: IconChevronUp,
+  shortcuts: IconKeyboard,
+  appearance: IconContrast,
+  help: IconHelp,
+  about: IconInfo,
+  agent: IconAgent,
+  shell: IconTerminal,
+  gate: IconShield,
+  human: IconUser,
+  unknown: IconBlocks,
+  arrowRight: IconArrowRight,
+  error: IconFailed,
+  warning: IconWarning,
+  ok: IconDone,
+  paused: IconPauseCircle,
+  approval: IconShieldUser,
+  running: IconLoading,
+  idle: IconHourglass,
+  blocked: IconBlocked,
+  chart: IconChart,
+}
 
-// Solid glyphs filled with currentColor.
-const FILLED = {
-  projects: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
-  runners: <path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 20 11H4A1.5 1.5 0 0 1 2.5 9.5v-3A1.5 1.5 0 0 1 4 5zm0 8h16a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-3A1.5 1.5 0 0 1 4 13z" />,
-  docs: <path d="M5 4a2 2 0 0 1 2-2h12v17H7a2 2 0 0 0-2 2zm2 15h10V4H7z" />,
-  // Command palette glyphs (F2.5d, design board "Command palette"): run, graph file, approval.
-  play: <path d="M7 4.5v15l12-7.5z" />,
-  file: <path d="M6 2.5h8.5L19 7v14.5H6z" />,
-  shield: <path d="M12 2.5 4.5 5.6v5.6c0 4.7 3.2 8.9 7.5 10.3 4.3-1.4 7.5-5.6 7.5-10.3V5.6z" />,
-  back: <path d="m14 6-6 6 6 6-1.4 1.4L5.2 12l7.4-7.4z" />,
-  lock: <path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z" />,
-} satisfies Record<string, ReactNode>
+export type IconName = keyof typeof icons
 
-// Outline glyphs of the navigation (Tarmind Dashboard UX sidebar), stroked with currentColor.
-const STROKED = {
-  inbox: <path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5" />,
-  search: <><circle cx="10.5" cy="10.5" r="6.8" /><path d="m16 16 5 5" /></>,
-  runs: <path d="M3 10a9 9 0 1 1 2 8M3 5v5h5m4-3v5l3 2" />,
-  approvals: <path d="M12 3 4.5 6v5.5c0 4.5 3.1 8.4 7.5 9.5 4.4-1.1 7.5-5 7.5-9.5V6zM9 12l2 2 4-4" />,
-  new: <path d="M12 5v14M5 12h14" />,
-  editor: (
-    <>
-      <circle cx="6" cy="6" r="2.5" />
-      <circle cx="18" cy="12" r="2.5" />
-      <circle cx="6" cy="18" r="2.5" />
-      <path d="M8.5 6.5 15.5 11M8.5 17.5 15.5 13" />
-    </>
-  ),
-  settings: (
-    <>
-      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
-      <circle cx="15" cy="7" r="2.2" />
-      <circle cx="9" cy="17" r="2.2" />
-    </>
-  ),
-  // A generic person (F2.5h): the avatar of a profile with no name.
-  person: (
-    <>
-      <circle cx="12" cy="8.5" r="3.5" />
-      <path d="M5 20c.6-3.6 3.3-5.5 7-5.5s6.4 1.9 7 5.5" />
-    </>
-  ),
-} satisfies Record<string, ReactNode>
+export function kindIcon(kind: string): IconName {
+  switch (kind) {
+    case 'agent':
+    case 'shell':
+    case 'human':
+    case 'gate':
+      return kind
+    default:
+      return 'unknown'
+  }
+}
 
-export type IconName = keyof typeof FILLED | keyof typeof STROKED
+interface IconProps {
+  name: IconName
+  size?: number
+  width?: number
+  color?: string
+  className?: string
+}
 
-export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
-  const stroked = name in STROKED
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-      fill={stroked ? 'none' : 'currentColor'}
-      stroke={stroked ? 'currentColor' : undefined}
-      strokeWidth={stroked ? 2 : undefined}
-      strokeLinecap={stroked ? 'round' : undefined}
-      strokeLinejoin={stroked ? 'round' : undefined}
-    >
-      {stroked ? STROKED[name as keyof typeof STROKED] : FILLED[name as keyof typeof FILLED]}
-    </svg>
-  )
+export function Icon({ name, size = 16, width, color, className }: IconProps) {
+  const Drawing = icons[name]
+  // Keep the 24-unit artwork legible in small status badges.
+  const style = {
+    '--pxi-stroke': width ?? (size <= 14 ? 2.2 : 1.75),
+    rotate: name === 'chevronDown' ? '180deg' : name === 'chevronRight' ? '90deg' : undefined,
+    color,
+  } as CSSProperties
+  return <Drawing size={size} style={style} className={className} aria-hidden="true" focusable="false" still={name === 'running'} />
 }

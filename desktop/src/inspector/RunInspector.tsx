@@ -44,14 +44,9 @@ function VerdictIcon({ tone }: { tone: Verdict['tone'] }) {
       ) : tone === 'ok' ? (
         <Check size={18} stroke="currentColor" />
       ) : tone === 'warn' ? (
-        <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M6 1 11 6 6 11 1 6z" fill="currentColor" />
-        </svg>
+        <Icon name="approval" size={14} />
       ) : (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="8" />
-          <path d="M12 8v4.5M12 15.5v.1" />
-        </svg>
+        <Icon name="error" size={16} />
       )}
     </span>
   )
@@ -75,10 +70,7 @@ function CopyId({ id }: { id: string }) {
       {done === 'ok' ? (
         <Check size={14} stroke="currentColor" />
       ) : (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="8" y="8" width="12" height="12" rx="2" />
-          <path d="M16 8V4H4v12h4" />
-        </svg>
+        <Icon name="copy" size={14} />
       )}
       <span className="sr-only" role="status">
         {done === 'ok' ? t('ri.copied') : done === 'fail' ? t('ri.copyFailed') : ''}
@@ -123,9 +115,7 @@ export function RunInspector({ runId, onBack, returnToSource, onRunAgain, onOpen
                 {t('ri.openEditor')}
               </button>
               <button type="button" className="btn pr hit" onClick={onRunAgain} data-testid="run-again">
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                  <path d="M3 1.8v8.4L10 6z" fill="currentColor" />
-                </svg>
+                <Icon name="play" size={12} />
                 {t('ri.runAgain')}
               </button>
             </>

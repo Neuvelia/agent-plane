@@ -1,3 +1,4 @@
+import { Icon, type IconName } from '../ui/icons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MessageKey } from '../i18n'
 import { useI18n } from '../i18n'
@@ -42,15 +43,15 @@ const REMEDY: Record<Exclude<RepositoryStatus, 'ready'>, MessageKey> = {
 }
 
 // Same word-and-glyph pattern as the agent rows: the status is always text, never colour alone.
-const LOOK: Record<RepositoryStatus, { glyph: string; pill: string }> = {
-  ready: { glyph: '✓', pill: 'ok' },
-  missing: { glyph: '✕', pill: 'bad' },
-  not_accessible: { glyph: '⊘', pill: 'wn' },
-  not_git_repository: { glyph: '✕', pill: 'wn' },
-  not_repository_root: { glyph: '◐', pill: 'wn' },
-  no_commit: { glyph: '○', pill: 'wn' },
-  git_unavailable: { glyph: '!', pill: 'bad' },
-  unknown: { glyph: '?', pill: 'nt' },
+const LOOK: Record<RepositoryStatus, { glyph: IconName; pill: string }> = {
+  ready: { glyph: 'ok', pill: 'ok' },
+  missing: { glyph: 'error', pill: 'bad' },
+  not_accessible: { glyph: 'blocked', pill: 'wn' },
+  not_git_repository: { glyph: 'error', pill: 'wn' },
+  not_repository_root: { glyph: 'appearance', pill: 'wn' },
+  no_commit: { glyph: 'idle', pill: 'wn' },
+  git_unavailable: { glyph: 'warning', pill: 'bad' },
+  unknown: { glyph: 'help', pill: 'nt' },
 }
 
 const known = (s: string): s is RepositoryStatus => Object.prototype.hasOwnProperty.call(LOOK, s)
@@ -245,7 +246,7 @@ function RepositoryRow({ entry, busy, onRemove }: { entry: RepositoryEntry; busy
       testId={`repository-${entry.id}`}
     >
       <span className={`st-pl ${look.pill}`} data-testid="repository-status" data-status={status}>
-        <span aria-hidden="true">{look.glyph}</span>
+        <Icon name={look.glyph} size={12} />
         {t(STATUS_WORD[status])}
       </span>
       <Button size="sm" onClick={() => !busy && onRemove(entry.id)} aria-disabled={busy || undefined} aria-label={t('settings.repositories.removeLabel', { label })} data-testid="repository-remove">
