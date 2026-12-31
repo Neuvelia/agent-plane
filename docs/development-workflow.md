@@ -151,7 +151,8 @@ check.
 later shows on the next such change, and can turn a pull request red that did not cause it.
 
 The Linux Go evidence is split over runners that work at the same time. The tests of `cmd/tarmind`
-are most of the time and run one after another, mostly waiting for child processes, so
+are most of the time. Most of them set the environment or other process state and run one after
+another (the slow ones that do not call `t.Parallel`), so
 `scripts/cli-tests.sh` deals them out in three shards. Together the jobs run every test of `make
 check` and of `go test -race ./...`:
 
@@ -169,8 +170,8 @@ check` and of `go test -race ./...`:
 Linux-only. It is one job, because an account gets few macOS runners at once and all pull requests
 share them; `TARMIND_CLI_SHARDS=3` runs the three shards as processes at the same time. In one
 process `cmd/tarmind` passes the 10 minute limit of `go test` there. Linux and macOS are required
-targets. Without `TARMIND_CLI_SHARDS`, `make check` runs one plain `go test ./...` with
-a limit of 15 minutes per package.
+targets. Without `TARMIND_CLI_SHARDS`, `make check` uses three shards on Linux and macOS with at
+least 4 CPUs, and otherwise runs one plain `go test ./...` with a limit of 15 minutes per package.
 
 `.github/workflows/release.yml` runs only for a pushed `v*` tag and creates a draft release
 ([release.md](release.md)). Its scripts are tested by `make check`: `scripts/release` builds

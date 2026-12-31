@@ -25,6 +25,7 @@ func exportFresh(t *testing.T, binary, dir, runID, format string) []byte {
 //
 // roadmap: F3.4-AC2
 func TestRunsExportShowsTheReasonOfARealCancelledOrTimedOutRun(t *testing.T) {
+	t.Parallel()
 	binary := builtCLI(t)
 	for _, tc := range durableCases() {
 		t.Run(tc.name, func(t *testing.T) {

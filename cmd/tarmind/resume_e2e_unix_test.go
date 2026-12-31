@@ -173,6 +173,7 @@ func chainDoc(work string, h hold) string {
 //
 // roadmap: F3.3-AC1
 func TestResumeDoesNotRerunSucceededNodes(t *testing.T) {
+	t.Parallel()
 	work, h := t.TempDir(), newHold(t)
 	run := startKilled(t, work, chainDoc(work, h), h)
 	executed(t, work, map[string]int{"a": 1, "b": 1, "c": 1, "d": 1, "e": 0})
@@ -220,6 +221,7 @@ func hasEnded(segments []store.ProcessSegment, node string) bool {
 // still runs, yet the log has no end for them: they are uncertain with d, and
 // nothing runs again without --retry.
 func TestNodesThatEndedBesideARunningOneAreUncertain(t *testing.T) {
+	t.Parallel()
 	work, h := t.TempDir(), newHold(t)
 	doc := "schema_version: 0\nid: resume-batch\ninputs: {}\nnodes:\n" +
 		shellNode(work, "a", "printf a") + shellNode(work, "b", "printf b") + shellNode(work, "c", "printf c") +
@@ -268,6 +270,7 @@ func requireInterrupted(t *testing.T, s store.Store, id string) {
 
 // roadmap: F3.3-AC2
 func TestResumeDoesNotReplayUncertainShellNode(t *testing.T) {
+	t.Parallel()
 	run, holds := twoRunning(t)
 	open(t, holds...)
 	before := logBytes(t, run.s, run.id)
@@ -295,6 +298,7 @@ func TestResumeDoesNotReplayUncertainShellNode(t *testing.T) {
 
 // roadmap: F3.3-AC2
 func TestResumeRetryRunsUncertainNodeAgain(t *testing.T) {
+	t.Parallel()
 	run, holds := twoRunning(t)
 	open(t, holds...)
 	if code, _ := resumeChild(t, run.s, run.id); code != exitRun {
@@ -381,6 +385,7 @@ func valuesDoc(work string, h hold) string {
 // F3.3 criterion 6 for a resumed run: the values it rehydrated and the ones it
 // accepted are in private files and nowhere in the log.
 func TestResumedRunKeepsValuesOutOfTheLog(t *testing.T) {
+	t.Parallel()
 	work, h := t.TempDir(), newHold(t)
 	s := store.Store{Dir: t.TempDir()}
 	args := []string{"run", graphFile(t, valuesDoc(work, h)), "--store-dir", s.Dir, "--resumable", "--input", "job=" + inputSentinel}
