@@ -159,6 +159,12 @@ so one node had two levels. One rule now serves both.
 - A stored run of such a graph is not resumed: the resume refuses the graph kept
   with the run, names the node and asks for a new run, as for any graph this
   program no longer accepts. `runs show` reads it as before.
+- This includes a run waiting for approval: it can no longer be decided with
+  this version, and its finished work is not carried over to the new run. Finish
+  such runs before the upgrade, or with the earlier version.
+- The line of amendment 2026-12-28 that a waiting approval keeps its recorded
+  level holds only for runs whose graph is still accepted. Its line that the
+  static level does not read `network: on` is replaced by this amendment.
 
 ## Alternatives considered
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -148,10 +149,18 @@ func TestGoldenRunText(t *testing.T) {
 	}
 }
 
+// goldenVariants are further messages of codes the corpus already holds, each
+// keyed by the code and what differs.
+var goldenVariants = map[string]string{
+	"E_POLICY_HUMAN_GATE_MISSING_network_on": corpusHead + "policy: {human_gate_at: L3, defaults: {network: on}}\ninputs: {}\nnodes:\n" + nodeShell("a", "") + "edges: []\noutputs: {}\n",
+}
+
 func TestGoldenValidateDiagnosticsCorpus(t *testing.T) {
 	binary := buildGoldenBinary(t)
-	codes := make([]string, 0, len(corpus))
-	for code := range corpus {
+	graphs := maps.Clone(corpus)
+	maps.Copy(graphs, goldenVariants)
+	codes := make([]string, 0, len(graphs))
+	for code := range graphs {
 		codes = append(codes, code)
 	}
 	sort.Strings(codes)
@@ -159,7 +168,7 @@ func TestGoldenValidateDiagnosticsCorpus(t *testing.T) {
 	var doc strings.Builder
 	for _, code := range codes {
 		path := filepath.Join(dir, code+".yaml")
-		if err := os.WriteFile(path, []byte(corpus[code]), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(graphs[code]), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		stdout, stderr, exit := runGolden(t, binary, "graph", "validate", path, "--json")

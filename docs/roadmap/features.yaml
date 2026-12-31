@@ -5057,6 +5057,7 @@ features:
           - "internal/domain/graph/human_gate_network_test.go::TestThresholdCoversANetworkNodeByAHumanNode"
           - "internal/runtime/blastradius_static_parity_test.go::TestThresholdAndApprovalLevelAgreeOnNetwork"
           - "cmd/tarmind/resume_stored_graph_test.go::TestResumeOfARunBelowTheNewNetworkThresholdNeedsANewRun"
+          - "internal/domain/blastradius/inherited_test.go::TestInheritedNetworkOnStaysBesideAScopeViolation"
         issue: 733
         note: "ADR-0078 amendment 2026-12-31 (proposed). Assumed: option A of issue 733, not confirmed by the owner."
     out_of_scope:
