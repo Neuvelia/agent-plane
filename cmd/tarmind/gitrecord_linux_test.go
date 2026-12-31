@@ -41,6 +41,7 @@ func breakRecord(t *testing.T, path string) {
 
 // A record that cannot be written changes nothing in what isolation does.
 func TestGitHelpersRunAsBeforeWhenTheRecordCannotBeWritten(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	dir, h := t.TempDir(), newHold(t)
 	graph := isolatedGraph(t, f, []string{"a"}, map[string]string{"a": "echo x >made.txt; " + h.script()})

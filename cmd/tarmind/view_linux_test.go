@@ -15,6 +15,7 @@ import (
 //
 // roadmap: F3.1b-AC7
 func TestLandlockConfinesAShellInItsView(t *testing.T) {
+	t.Parallel()
 	requireLandlock(t)
 	f := newShellIsolationFixture(t)
 	const policy = `, policy: {paths: {write: ["out/**"]}}`
@@ -53,6 +54,7 @@ func TestLandlockConfinesAShellInItsView(t *testing.T) {
 //
 // roadmap: F3.1b-AC7
 func TestNetworkOffInAView(t *testing.T) {
+	t.Parallel()
 	requireNetworkNamespaces(t)
 	f := newShellIsolationFixture(t)
 	script := "if " + loopbackListener(t) + " 2>/dev/null; then exit 1; fi; test -f made.txt && git status >/dev/null"

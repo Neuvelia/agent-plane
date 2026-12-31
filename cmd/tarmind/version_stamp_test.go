@@ -31,6 +31,7 @@ func versionOf(t *testing.T, buildArgs ...string) string {
 // roadmap: REL1-AC4
 // roadmap: REL1-AC10
 func TestVersionIsStampedAtLinkTime(t *testing.T) {
+	t.Parallel()
 	const variable = "-X github.com/Neuvelia/tarmind/internal/version."
 	for name, test := range map[string]struct {
 		args []string
