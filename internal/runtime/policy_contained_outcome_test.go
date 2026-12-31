@@ -47,6 +47,8 @@ func gatedWriter(t *testing.T, script string, edit func(t *testing.T, dir string
 }
 
 // What a red Gate wrote blocks the node; the block beats the retry.
+//
+// roadmap: F3.9-AC1
 func TestFileWrittenByARedGateBlocksBeforeARetry(t *testing.T) {
 	d, a := gatedWriter(t, reportingGate, func(*testing.T, string) {})
 	result := runContained(t, d, compose(a), containedOptions(newGitWorkspaces(t), graph.PolicyModeEnforce))
@@ -64,6 +66,8 @@ func TestFileWrittenByARedGateBlocksBeforeARetry(t *testing.T) {
 }
 
 // A check before attempt 1 that wrote out of bounds offers no attempt.
+//
+// roadmap: F3.9-AC1
 func TestFileWrittenByARedBaselineBlocksTheNode(t *testing.T) {
 	d, a := oneWriter(t, writtenRepo(t), func(*testing.T, string) {})
 	workspace := d.Nodes["a"].Config["workspace"].(string)
@@ -123,6 +127,8 @@ func timingOut(t *testing.T, edit func(t *testing.T, dir string)) (*graph.Defini
 }
 
 // A timed-out attempt with a stray file stays blocked: it is not retried.
+//
+// roadmap: F3.9-AC1
 func TestTimedOutAttemptWithAStrayFileIsBlocked(t *testing.T) {
 	d, a := timingOut(t, func(t *testing.T, dir string) { isoWrite(t, dir, "stray.txt", "x\n") })
 	options := containedOptions(newGitWorkspaces(t), graph.PolicyModeEnforce)
@@ -237,6 +243,8 @@ func TestNestedRepositoryFailsTheNodeWithItsReason(t *testing.T) {
 }
 
 // A sibling's rename can move a unit's own, permitted change out of its rules.
+//
+// roadmap: F3.9-AC1
 func TestIntegrateRefusalAfterASiblingRenameSaysSo(t *testing.T) {
 	src := writtenRepo(t)
 	d := unitGraph(src, []string{"a", "z"}, "a", "z")
