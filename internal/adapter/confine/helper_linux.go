@@ -25,14 +25,14 @@ func RunHelper() {
 	}
 	err := runHelper(os.Args)
 	if err == nil {
-		os.Exit(0) // a probe: there is no command to become
+		os.Exit(0) // a probe without a command to become
 	}
 	_, _ = fmt.Fprintln(os.Stderr, helperName+":", err)
 	os.Exit(helperFailed)
 }
 
 // runHelper returns only when this process did not become the command: with an
-// error, or with nil after a probe.
+// error, or with nil after a probe without a command.
 func runHelper(argv []string) error {
 	if !slices.Equal(argv, []string{helperName, helperProtocol}) {
 		return errors.New("this command is started by tarmind only")
@@ -73,8 +73,8 @@ func becomeCommand(status *os.File) error {
 	if _, err := status.WriteString(answer); err != nil {
 		return err
 	}
-	if request.Probe {
-		return nil
+	if request.Probe && len(request.Path) == 0 {
+		return nil // a probe of the limits alone
 	}
 	err = unix.Exec(string(request.Path), toStrings(request.Args), toStrings(request.Env))
 	return errors.New(statusExec + err.Error())

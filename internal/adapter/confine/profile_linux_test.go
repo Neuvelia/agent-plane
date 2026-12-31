@@ -14,8 +14,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The probe makes the helper prove the limits and never become a command: this
-// binary, started as one, leaves a mark in the granted directory.
+// The probe makes the helper prove the limits and become only a shell that does
+// nothing: never this binary, which, started as a command, leaves a mark in the
+// granted directory.
 //
 // roadmap: F3.9f-AC4
 func TestProfileProbeStartsNoCommandAndWritesNothing(t *testing.T) {
@@ -76,6 +77,28 @@ func TestProfileProbeUsesTheWriteLimitOfAStart(t *testing.T) {
 	if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
 		t.Errorf("the probe left %v, %v", entries, err)
 	}
+}
+
+// A system can accept every limit and still refuse the exec that follows, as
+// Ubuntu 24.04 did (#735), so the probe runs a command. Here the shell lies on
+// the credential list through a link, which refuses exactly that exec.
+//
+// roadmap: F3.9f-AC4
+func TestProfileProbeRefusesWhereNoCommandCanBeExecuted(t *testing.T) {
+	requireLandlock(t)
+	requireNetworkNamespaces(t)
+	home, root := dirs(t)
+	shell, err := filepath.EvalSymlinks(probeShell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link(t, shell, filepath.Join(home, ".netrc"))
+	noChildLeft(t)
+	err = ProfileAvailable(context.Background(), home, root)
+	if err == nil || !strings.Contains(err.Error(), "a confined command cannot be started: exec: permission denied") {
+		t.Fatalf("err = %v", err)
+	}
+	noChildLeft(t)
 }
 
 func TestProfileProbeEndsWithItsContext(t *testing.T) {
