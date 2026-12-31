@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 const (
@@ -39,7 +40,8 @@ func (e *FormatError) Error() string {
 
 // ReadFormat loads store.json. A missing file or store directory is format 0.
 func (s Store) ReadFormat() (Format, error) {
-	data, err := os.ReadFile(filepath.Join(s.Dir, formatFile))
+	retry := replaceRetry{transient: transientReplaceError, sleep: time.Sleep}
+	data, err := readReplacedFile(filepath.Join(s.Dir, formatFile), retry)
 	if errors.Is(err, os.ErrNotExist) {
 		return Format{}, nil
 	}
@@ -47,6 +49,18 @@ func (s Store) ReadFormat() (Format, error) {
 		return Format{}, fmt.Errorf("read %s: %w", formatFile, err)
 	}
 	return parseFormat(data)
+}
+
+// readReplacedFile reads a file that a concurrent first writer may be renaming
+// into place: Windows refuses to open it at that moment.
+func readReplacedFile(path string, retry replaceRetry) ([]byte, error) {
+	var data []byte
+	err := retry.do(func() error {
+		var err error
+		data, err = os.ReadFile(path)
+		return err
+	})
+	return data, err
 }
 
 // parseFormat checks the content of store.json; a newer format is returned
