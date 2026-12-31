@@ -71,7 +71,7 @@ describe('the start screen', () => {
   const openRecent = vi.fn()
   const q = <T extends HTMLElement = HTMLElement>(testId: string) => host.querySelector<T>(`[data-testid="${testId}"]`)
   const click = (testId: string) => act(() => void q(testId)!.click())
-  const cards = () => [...host.querySelectorAll('.st-card')].map((c) => c.getAttribute('data-testid')!.replace('start-', ''))
+  const cards = () => [...host.querySelectorAll('.ges-card')].map((c) => c.getAttribute('data-testid')!.replace('start-', ''))
   const call = () => create.mock.calls[0]! as [DraftMaker | undefined, Op[]]
   const claude: AgentRow = { id: 'claude', display: 'Claude Code', file: 'claude', source: 'chosen', option: null, model: null, extraNames: [], env: [{ name: 'ANTHROPIC_API_KEY', set: true }], providerNames: ['ANTHROPIC_API_KEY'], invalid: false }
   const settings = (...adapters: AgentRow[]): AgentSettings => ({ catalogue: 'ok', ignored: false, pending: false, adapters })
@@ -167,7 +167,7 @@ describe('the start screen', () => {
     expect(cards()).toEqual(['parallel-windows', 'human-approval-windows', 'blank'])
     click('start-show-all')
     expect(q('start-fix-issue')!.textContent).toContain('This one runs on Linux and macOS only.')
-    expect(host.querySelector('.st-card:disabled')).toBeNull()
+    expect(host.querySelector('.ges-card:disabled')).toBeNull()
   })
 
   it('stays usable without a report', async () => {

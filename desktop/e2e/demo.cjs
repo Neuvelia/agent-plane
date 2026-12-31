@@ -2089,7 +2089,7 @@ async function secondStart(previous) {
     await page.click('[data-testid="nav-editor"]')
     // roadmap: F2.12-AC7
     // The start screen: six templates and a blank graph; an agent graph asks for its choices first and Escape creates nothing.
-    const startCards = () => page.$$eval('.st-card', (els) => els.map((e) => e.getAttribute('data-testid').replace('start-', '')))
+    const startCards = () => page.$$eval('.ges-card', (els) => els.map((e) => e.getAttribute('data-testid').replace('start-', '')))
     await page.waitForSelector('[data-testid="start-blank"]')
     assert.deepEqual(await startCards(), ['fix-issue', 'two-reviews', 'write-tests', 'update-docs', 'code-review', 'human-approval', 'blank'])
     // The notice waits for the engine's report; the screen does not.

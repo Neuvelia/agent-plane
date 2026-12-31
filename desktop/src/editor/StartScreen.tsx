@@ -31,16 +31,16 @@ export function StartScreen({ g, banners }: { g: GraphDocument; banners: ReactNo
   return (
     <div className="ev2-start" data-testid="editor-empty">
       {banners}
-      <div className="st-top">
+      <div className="ges-top">
         <button type="button" className="btn" onClick={g.open} disabled={g.busy === 'opening'} data-testid="editor-open">
           <Glyph name="folder" />
           {g.busy === 'opening' ? t('editor.opening') : t('editor.open')} <kbd>{chord('O')}</kbd>
         </button>
       </div>
-      <div className="st-body">
+      <div className="ges-body">
         <h2>{t('start.title')}</h2>
         <Cards templates={all ? [...first, ...rest] : first} report={report} onPick={pick} onBlank={() => create(undefined, [])} />
-        <button type="button" className="btn ghost st-more" aria-expanded={all} aria-controls="start-cards" onClick={() => setAll(!all)} data-testid="start-show-all">
+        <button type="button" className="btn ghost ges-more" aria-expanded={all} aria-controls="start-cards" onClick={() => setAll(!all)} data-testid="start-show-all">
           {t(all ? 'start.showLess' : 'start.showAll')}
         </button>
         <Recent g={g} />
@@ -72,21 +72,21 @@ function Cards({ templates, report, onPick, onBlank }: CardsProps) {
   const agent = useAgentChoice(report)
   const agents = agent.status === 'ready' && report && agentsRunOn(report.engine.os) ? agent.agents.length : null
   return (
-    <ul id="start-cards" className="st-cards">
+    <ul id="start-cards" className="ges-cards">
       {templates.map((e) => (
         <li key={e.id}>
           <TemplateCard entry={e} notices={noticesFor(e, report, agents)} onPick={() => onPick(e)} />
         </li>
       ))}
       <li>
-        <button type="button" className="st-card" onClick={onBlank} data-testid="start-blank">
-          <span className="st-preview blank">
-            <span className="st-plus">
+        <button type="button" className="ges-card" onClick={onBlank} data-testid="start-blank">
+          <span className="ges-preview blank">
+            <span className="ges-plus">
               <Glyph name="plus" />
             </span>
           </span>
-          <span className="st-name">{t('picker.blank.title')}</span>
-          <span className="st-desc">{t('picker.blank.description')}</span>
+          <span className="ges-name">{t('picker.blank.title')}</span>
+          <span className="ges-desc">{t('picker.blank.description')}</span>
         </button>
       </li>
     </ul>
@@ -96,16 +96,16 @@ function Cards({ templates, report, onPick, onBlank }: CardsProps) {
 function TemplateCard({ entry, notices, onPick }: { entry: TemplateEntry; notices: Notice[]; onPick: () => void }) {
   const { t } = useI18n()
   return (
-    <button type="button" className="st-card" onClick={onPick} disabled={!usable(entry)} data-testid={`start-${entry.id}`}>
+    <button type="button" className="ges-card" onClick={onPick} disabled={!usable(entry)} data-testid={`start-${entry.id}`}>
       <Drawing entry={entry} />
-      <span className="st-name">
+      <span className="ges-name">
         {t(`templates.${entry.id}.title` as MessageKey)}
       </span>
-      <span className="st-desc">
+      <span className="ges-desc">
         {t(`templates.${entry.id}.description` as MessageKey)}
         {!usable(entry) && <span className="picker-notice">{t('picker.unavailable')}</span>}
         {notices.map((n, i) => (
-          <span key={i} className={n.kind === 'requires' ? 'picker-notice' : 'st-note'} data-testid="start-notice">
+          <span key={i} className={n.kind === 'requires' ? 'picker-notice' : 'ges-note'} data-testid="start-notice">
             <NoticeText n={n} />
           </span>
         ))}
@@ -118,7 +118,7 @@ function TemplateCard({ entry, notices, onPick }: { entry: TemplateEntry; notice
 function Drawing({ entry }: { entry: TemplateEntry }) {
   const drawing = previewOf(entry)
   return (
-    <span className="st-preview" aria-hidden="true">
+    <span className="ges-preview" aria-hidden="true">
       {drawing && (
         <svg viewBox={`0 0 ${PREVIEW.width} ${PREVIEW.height}`} focusable="false">
           {drawing.lines.map((d) => (
