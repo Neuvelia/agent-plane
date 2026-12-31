@@ -58,6 +58,7 @@ func jobRepo(t *testing.T) string {
 
 // roadmap: F3.1-AC9
 func TestWorktreeJobsEndOnlyTheTreesOfTheDirectory(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	worktree := filepath.Join(root, "wt-1")
 	atRoot, below, sibling, source, unproven := &fakeTree{}, &fakeTree{}, &fakeTree{}, &fakeTree{}, &fakeTree{stuck: true}
@@ -91,6 +92,7 @@ func TestWorktreeJobsEndOnlyTheTreesOfTheDirectory(t *testing.T) {
 //
 // roadmap: F3.1-AC9
 func TestAJobThatIsNotProvenEmptyFailsTheRemoval(t *testing.T) {
+	t.Parallel()
 	jobs := &worktreeJobs{}
 	directory := t.TempDir()
 	jobs.under(directory)
@@ -104,6 +106,7 @@ func TestAJobThatIsNotProvenEmptyFailsTheRemoval(t *testing.T) {
 //
 // roadmap: F3.1-AC9
 func TestOnlyLiveTreesBelowTheWorktreeRootAreHeld(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join(t.TempDir(), "worktrees")
 	jobs := &worktreeJobs{}
 	jobs.keep(filepath.Join(root, "early"), &fakeTree{}) // no root yet
@@ -123,6 +126,7 @@ func TestOnlyLiveTreesBelowTheWorktreeRootAreHeld(t *testing.T) {
 //
 // roadmap: F3.1-AC9
 func TestEndingATreeTakesTheEscalationOfTheRun(t *testing.T) {
+	t.Parallel()
 	kill := make(chan struct{})
 	tree, directory := &fakeTree{}, t.TempDir()
 	jobs := &worktreeJobs{}
@@ -138,6 +142,7 @@ func TestEndingATreeTakesTheEscalationOfTheRun(t *testing.T) {
 
 // roadmap: F3.1-AC9
 func TestOnlyWindowsKeepsTreesForWorktrees(t *testing.T) {
+	t.Parallel()
 	if newWorktreeJobs("linux") != nil || newWorktreeJobs("darwin") != nil || newWorktreeJobs("windows") == nil {
 		t.Fatal("wrong systems")
 	}
@@ -174,6 +179,7 @@ func requireProcessAdvice(t *testing.T, refusal error, path string) {
 //
 // roadmap: F3.1-AC9
 func TestAStuckJobKeepsTheWorktreeOfARun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	jobs := &worktreeJobs{}
 	manager := &gitWorkspaces{root: filepath.Join(t.TempDir(), "worktrees")}

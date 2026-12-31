@@ -115,6 +115,7 @@ func resumeServed(t *testing.T, runStore store.Store, config serveRunOptions, id
 //
 // roadmap: F3.1-AC9
 func TestRunHandsItsJobsToExecutorsAndWorktrees(t *testing.T) {
+	t.Parallel()
 	def, err := readDefinition(wiredGraph(t, wiredRepo(t), "echo x >made.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -145,6 +146,7 @@ func TestRunHandsItsJobsToExecutorsAndWorktrees(t *testing.T) {
 //
 // roadmap: F3.1-AC9
 func TestServedRunAndResumeHandTheirJobsToExecutorsAndWorktrees(t *testing.T) {
+	t.Parallel()
 	ready := filepath.Join(t.TempDir(), "ready")
 	graphPath := wiredGraph(t, wiredRepo(t), "test -f "+strconv.Quote(ready)+" && echo x >made.txt")
 	dir := t.TempDir()

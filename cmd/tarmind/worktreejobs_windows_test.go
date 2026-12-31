@@ -38,6 +38,7 @@ func TestWorktreeJobHelper(t *testing.T) {
 //
 // roadmap: F3.1-AC9
 func TestAGrandchildIsEndedAndItsWorktreeRemoved(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	record := processRecorders{jobs: newWorktreeJobs("windows")}
 	manager := &gitWorkspaces{root: filepath.Join(t.TempDir(), "wt")}
