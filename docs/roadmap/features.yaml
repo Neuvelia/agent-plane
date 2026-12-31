@@ -5163,6 +5163,7 @@ features:
           - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactRefusesADamagedArtifact"
           - "internal/store/artifact_content_test.go::TestReadArtifactRefusesWhatTheContentRouteRefuses"
           - "internal/store/artifact_content_test.go::TestReadArtifactNeverReturnsBytesChangedAfterTheCheck"
+          - "internal/store/artifact_content_test.go::TestReadArtifactRefusesAFileAboveTheSizeCap"
       - id: F3.7b-AC4
         text: "Running and interrupted runs can be read; a starting, unknown, corrupt or newer-schema run exits 4; a store older than event schema 18 has no artifact and is not changed."
         status: met
@@ -5179,6 +5180,8 @@ features:
           - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactRefusesAnOutputThatIsNotAFile"
           - "cmd/tarmind/runsartifact_unix_test.go::TestRunsArtifactFIFOOutputIsRefused"
           - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactRefusesAnOutputInsideTheStore"
+          - "cmd/tarmind/runsartifact_output_test.go::TestOutputInsideTheStoreIsRefusedAtTheCleanedStorePath"
+          - "cmd/tarmind/runsartifact_output_test.go::TestOutputInsideALinkedRunDirectoryIsRefused"
       - id: F3.7b-AC6
         text: "A failed write keeps the previous file and leaves no temporary file; the new file has mode 0600 on Linux and macOS."
         status: met
@@ -5187,6 +5190,7 @@ features:
           - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactOutputIsPrivate"
           - "cmd/tarmind/runsartifact_unix_test.go::TestRunsArtifactOutputIsPrivateWhateverTheUmask"
           - "cmd/tarmind/runsartifact_output_test.go::TestWriteFileAtomicRemovesItsTemporaryFileWhenTheRenameFails"
+          - "cmd/tarmind/runsartifact_output_test.go::TestWriteFileAtomicRemovesItsTemporaryFileWhenAPrepareStepFails"
       - id: F3.7b-AC7
         text: "--output is required, and the content never reaches stdout or stderr, on a terminal or a pipe."
         status: met
@@ -5202,11 +5206,13 @@ features:
           - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWarnsAboutACutArtifact"
           - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWithoutANoticeWritesNothing"
           - "cmd/tarmind/runsartifact_test.go::TestExportedArtifactHoldsTheMaskedLog"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactDoesNotWarnAboutAnotherCutArtifact"
       - id: F3.7b-AC9
         text: "No text from the graph, a node or the log is used as a path or printed."
         status: met
         evidence:
           - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactUsesNoNameFromTheRun"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactQuotesTheOutputPathOfAFailedWrite"
       - id: F3.7b-AC10
         text: "Help and usage errors follow the other runs commands, and the text form of runs show prints the artifact ID."
         status: met
