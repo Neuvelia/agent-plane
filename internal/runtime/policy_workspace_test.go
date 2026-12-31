@@ -158,7 +158,7 @@ func (w *sharedWorkspace) Begin(context.Context, string) (runtime.ScanWindow, er
 }
 
 // SearchWorkTree is for a resume, which these runs are not.
-func (w *sharedWorkspace) SearchWorkTree(context.Context, string, []secrets.ScanTarget) (secrets.ScanReport, error) {
+func (*sharedWorkspace) SearchWorkTree(context.Context, string, []secrets.ScanTarget) (secrets.ScanReport, error) {
 	return secrets.ScanReport{}, secrets.ErrUnobservable
 }
 

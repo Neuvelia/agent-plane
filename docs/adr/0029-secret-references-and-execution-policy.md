@@ -350,9 +350,9 @@ block a secret that only the interrupted node run wrote (F3.8 requirement 24).
 2. **What is searched.** In the Git work tree of the node: every file that differs from `HEAD` (in the index or in the
    work tree) and every untracked file, ignored files included, because a written token often lands in an ignored
    `.env`. The content searched is that of the work tree, and file names are searched as in item 6 of the amendment
-   2026-12-26. A file Git cannot compare is searched. The bounds of requirement 13 (256 files, 8 MiB a file, 32 MiB,
-   30 s) apply once to the files that are not ignored and once to the ignored ones, so that ignored files never use up
-   the bounds of the others.
+   2026-12-26. A file Git cannot compare is searched. The bounds of requirement 13 on files and bytes (256 files, 8 MiB
+   a file, 32 MiB) apply once to the files that are not ignored and once to the ignored ones, so that ignored files
+   never use up the bounds of the others. The whole search has the 30 s of one scan.
 3. **A file with the value.** Enforce mode blocks the retried node before its command starts: the red
    `secret_in_workspace` Check Result, `policy_violation` (`secrets`, `secret_in_workspace`, `blocked`), the red
    `execution_policy` Check Result and failure kind `policy_blocked`. Audit mode runs the node and records the finding
