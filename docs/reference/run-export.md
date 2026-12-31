@@ -115,11 +115,14 @@ duration than its own attempt.
 
 `usage`: `input_tokens`, `output_tokens` (non-negative integers), `provider_cost` (non-negative plain decimal
 string), `currency` (3 to 8 ASCII letters), `model_name` (at most 128 bytes). Each member is validated on its
-own; a failing member is omitted and the others are kept.
+own; a failing member is omitted and the others are kept. A token count above 2^40 (1099511627776) and a cost
+above 1e9 or longer than 32 bytes are unknown too.
 
 Usage comes from the attempt's `usage_recorded` event (event schema 29, ADR-0107), which every Agent attempt
 whose adapter reports usage has, whatever its outcome; no production adapter reports it yet. A recorded `usage`
-output (`--record-values` and a declared output) then adds only `model_name`, so nothing is counted twice. An
+output (`--record-values` and a declared output) then adds only `model_name`, so nothing is counted twice. The
+event holds a cost that the adapter reported with an exponent (`9.5e-05`) as the same value in plain form
+(`0.000095`); in a recorded output such a cost is unknown. An
 attempt without the event, as in every older log, has the usage of that output, if the run recorded one.
 
 ## Resumed runs
