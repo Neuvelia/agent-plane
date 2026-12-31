@@ -20,8 +20,9 @@ func TestAFormatFileHeldByAnotherWriterOnWindowsOnlyDelaysTheRead(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Share mode 0: every other open fails with a sharing violation.
-	handle, err := windows.CreateFile(name, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	// A rename holds the file with DELETE access, which os.Open does not share.
+	share := uint32(windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE)
+	handle, err := windows.CreateFile(name, windows.DELETE, share, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
