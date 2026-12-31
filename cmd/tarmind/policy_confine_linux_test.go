@@ -45,6 +45,7 @@ func writeState(t *testing.T, document cliDocument) events.PolicyPermission {
 //
 // roadmap: F3.9-AC1
 func TestLandlockConfinesShellWrites(t *testing.T) {
+	t.Parallel()
 	requireLandlock(t)
 	binary := buildGoldenBinary(t)
 	for name, tc := range map[string]struct {

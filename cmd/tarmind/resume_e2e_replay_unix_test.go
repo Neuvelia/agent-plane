@@ -213,6 +213,7 @@ func requireSameOutput(t *testing.T, s store.Store, live liveDocument, hash stri
 }
 
 func TestResumedRunReplaysToLiveState(t *testing.T) {
+	t.Parallel()
 	work, b, c := t.TempDir(), newHold(t), newHold(t)
 	s := store.Store{Dir: t.TempDir()}
 	graph := graphFile(t, lineageDoc(work, b, c))
@@ -229,6 +230,7 @@ func TestResumedRunReplaysToLiveState(t *testing.T) {
 }
 
 func TestSecondInterruptionAndResume(t *testing.T) {
+	t.Parallel()
 	work, b, c := t.TempDir(), newHold(t), newHold(t)
 	s := store.Store{Dir: t.TempDir()}
 	graph := graphFile(t, lineageDoc(work, b, c))

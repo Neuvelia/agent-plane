@@ -197,6 +197,7 @@ func startHeld(t *testing.T, h hold, doc string, extra ...string) (*crashChild, 
 // Ctrl+C, then kill -9 before the node ended: the resume is refused while the
 // node's process lives, and afterwards only ends the run.
 func TestResumeAfterRunCancelRequestedStartsNoNode(t *testing.T) {
+	t.Parallel()
 	work, h := t.TempDir(), newHold(t)
 	runner, s, id := startHeld(t, h, cancelDoc(work, stubbornHold(h)))
 	interruptAndKill(t, s, id, runner)
@@ -214,6 +215,7 @@ func TestResumeAfterRunCancelRequestedStartsNoNode(t *testing.T) {
 
 // A cancel that only the second process recorded counts like one of the first.
 func TestResumeHonoursACancelRecordedByTheResumedProcess(t *testing.T) {
+	t.Parallel()
 	work, h := t.TempDir(), newHold(t)
 	runner, s, id := startHeld(t, h, cancelDoc(work, stubbornHold(h)))
 	runner.kill()
@@ -268,6 +270,7 @@ func cancelledServe(t *testing.T) (store.Store, string, string) {
 
 // No flag brings a cancelled run back: the command says so and ends the run.
 func TestResumeFlagsDoNotReviveAUserCancelledRun(t *testing.T) {
+	t.Parallel()
 	for _, decision := range []string{"--approve", "--reject"} {
 		t.Run(decision, func(t *testing.T) {
 			s, work, id := cancelledServe(t)
@@ -297,6 +300,7 @@ func TestResumeAPIFinishesAUserCancelledRun(t *testing.T) {
 // A node timeout is not a cancel of the run: its node stays uncertain, and a
 // retry has the whole node limit again.
 func TestResumeAfterNodeCancelRequestedNeedsRetry(t *testing.T) {
+	t.Parallel()
 	const limit = 3
 	work, h := t.TempDir(), newHold(t)
 	mark := filepath.Join(t.TempDir(), "started")
@@ -337,6 +341,7 @@ func TestResumeAfterNodeCancelRequestedNeedsRetry(t *testing.T) {
 // The run limit ends while a node of a resumed run executes, and that runner is
 // killed too: the recorded run_timeout cancel is final.
 func TestResumeAfterTheRunLimitEndedInAResumedProcess(t *testing.T) {
+	t.Parallel()
 	work, h := t.TempDir(), newHold(t)
 	runner, s, id := startHeld(t, h, cancelDoc(work, stubbornHold(h)), "--run-timeout", "1h")
 	runner.kill()

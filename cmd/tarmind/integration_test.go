@@ -260,6 +260,7 @@ func TestInvalidGraphDoesNotStartShellProcess(t *testing.T) {
 
 // roadmap: F0.7-AC2
 func TestBuiltBinaryExitAndJSON(t *testing.T) {
+	t.Parallel()
 	binary := filepath.Join(t.TempDir(), "tarmind"+executableSuffix())
 	build := exec.Command("go", "build", "-o", binary, ".")
 	if output, err := build.CombinedOutput(); err != nil {
@@ -327,6 +328,7 @@ func runWithClosedOutputPipe(t *testing.T, command *exec.Cmd, closeStderr bool) 
 }
 
 func TestBuiltBinaryClosedOutputPipesReturnInternalStatus(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("broken-pipe signal behavior is Unix-specific")
 	}
@@ -361,6 +363,7 @@ func TestBuiltBinaryClosedOutputPipesReturnInternalStatus(t *testing.T) {
 }
 
 func TestBuiltBinaryWatchOutputFailureCancelsShellChild(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("broken-pipe signal and process checks are Unix-specific")
 	}
@@ -399,6 +402,7 @@ func TestBuiltBinaryWatchOutputFailureCancelsShellChild(t *testing.T) {
 
 // roadmap: F0.3-AC2, F0.4-AC1
 func TestBuiltCLIStartsIndependentShellProcessesBeforeEitherFinishes(t *testing.T) {
+	t.Parallel()
 	binary := filepath.Join(t.TempDir(), "tarmind"+executableSuffix())
 	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, output)
@@ -499,6 +503,7 @@ outputs:
 
 // roadmap: F3.4a-AC3
 func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
+	t.Parallel()
 	binary := filepath.Join(t.TempDir(), "tarmind"+executableSuffix())
 	build := exec.Command("go", "build", "-o", binary, ".")
 	if output, err := build.CombinedOutput(); err != nil {
@@ -581,6 +586,7 @@ func TestBuiltBinaryInterruptCancelsRun(t *testing.T) {
 }
 
 func TestBuiltBinarySIGTERMCancelsRun(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("SIGTERM cannot be sent to a process on Windows; Go raises it only for console close, logoff and shutdown (F3.4a)")
 	}
