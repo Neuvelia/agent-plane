@@ -47,6 +47,18 @@ to a remote model and has the network. [How to give an agent its key](cli.md#giv
 protected and what is not. The execution policy (F3.9a) refuses some launches and changes, listed in
 `docs/graph-spec.md`; it is not a sandbox either.
 
+What enforce mode holds differs by node type and platform:
+
+| Permission | Shell node, Linux | Shell node, macOS or Windows | Agent node with `isolation: worktree` |
+| --- | --- | --- | --- |
+| `shell`, `commands` | a refused command never starts | a refused command never starts | not enforceable: the run does not start |
+| `paths.write` | the kernel refuses the write, or the run does not start | not enforceable: the run does not start | a change outside the paths is never integrated; the write itself is not blocked, and one outside the worktree is not seen |
+| `network: off` | no network, or the run does not start | not enforceable: the run does not start | not enforceable: the run does not start |
+
+An Agent node with `paths.write` and no `isolation: worktree` does not start in enforce mode. Audit mode blocks none of
+these; on Windows it records `paths.write` and `network: off` as `unobserved`. Stronger limits on Windows are the later
+entry F3.9e, and blocking an Agent's write itself is F3.9g.
+
 A node's `shell` and `commands` policy governs the command the runner starts for it, including its loop's
 `test_command` Gate; it does not confine what that process does or starts. In enforce mode on Linux, `paths.write` of a
 Shell node does confine where that command and its descendants write (F3.9b T8, ADR-0094), and `network: off` gives

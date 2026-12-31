@@ -304,3 +304,26 @@ item 4 applies in audit mode.
 - A node can be refused for a rename that another unit made.
 - No event type, field, value or schema version changes, and neither does the graph schema.
 - If the owner decides otherwise on an item, the code and this amendment change together.
+
+## Amendment 2026-12-31: what F3.9-AC1 asks of an Agent node (proposed)
+
+The owner chose option A on #730. The text below is proposed.
+
+**Why.** F3.9-AC1 said "A node cannot write outside allowed paths in enforce mode". For a Shell node on Linux the
+kernel holds that (ADR-0094). For an Agent node decision 8 gives containment, not prevention, so the sentence could not
+be met as written and did not say what an Agent node owes.
+
+**Change.** In enforce mode F3.9-AC1 asks:
+
+1. of a Shell node with `paths.write`: the write itself is refused, or the run does not start;
+2. of an Agent node with `paths.write`: nothing it changed outside `paths.write` is integrated. Such a node needs
+   `isolation: worktree`, or the run does not start.
+
+**What this does not promise.** A worktree is not a sandbox. The agent CLI runs with the user's rights. A write outside
+the worktree is neither blocked nor recorded, whatever `paths.write` says. Files that Git ignores are not checked in
+enforce mode; they are not integrated either. The permissions report keeps the state `contained` and never says
+`prevented` for an Agent node.
+
+Blocking the write itself is the separate later entry F3.9g. Pinning the network of the Codex sandbox stays F3.9b T10.
+
+**Consequences.** Only the wording of the criterion changes. No code, event, graph or report changes.

@@ -1757,8 +1757,8 @@ features:
     depends_on: ["F1.2", "F3.1", "F3.8"]
     acceptance:
       - id: F3.9-AC1
-        text: "A node cannot write outside allowed paths in enforce mode."
-        status: open
+        text: "In enforce mode a Shell node cannot write outside allowed paths, and nothing an Agent node changed outside them is integrated."
+        status: met
         evidence:
           - "cmd/tarmind/policy_windows_test.go::TestWindowsEnforceRejectsPathsAndNetwork"
           - "internal/runtime/suspend_finding_test.go::TestGitControlChangeOfAContainedAgentDuringTheHangup"
@@ -1775,7 +1775,7 @@ features:
           - "internal/adapter/confine/confine_linux_test.go::TestLandlockHelperRejectsTamperedArgv"
           - "internal/adapter/confine/terminal_linux_test.go::TestConfinedStepCannotTypeIntoTheTerminal"
           - "internal/adapter/confine/terminal_linux_test.go::TestStepWithoutControllingTerminalCannotTypeIntoIt"
-        note: "Partial (F3.9a T4 and T7, F3.9b T8): on Linux with Landlock the kernel refuses a Shell node's write outside its directories; enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell that the kernel cannot hold and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking an Agent's write itself needs its sandbox pinned (T10)."
+        note: "Wording by the ADR-0029 amendment 2026-12-31 (#730, D1 = A). Shell: on Linux with Landlock the kernel refuses the write (ADR-0094); where it cannot be held, enforce refuses in preflight (policy_unenforceable, exit 3, no events). Agent: without isolation: worktree enforce refuses in preflight; with it, a change outside paths.write does not reach the integration ref and the node ends policy_blocked. Limit: a worktree is not a sandbox, so a write to an absolute path outside it is neither blocked nor seen; blocking the write itself is F3.9g."
       - id: F3.9-AC2
         text: "The UI shows requested permissions before the run."
         status: met
@@ -4543,7 +4543,7 @@ features:
     decisions: ["ADR-0029", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: [734]
-    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI jobs check, cli tests and race require it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI jobs check and cli tests require it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). The Windows support decision remains open."
+    note: "Tasks T8-T11 of the F3.9 spec: Landlock for Shell writes, namespaces for Shell network, Codex network pinning and the Windows checks. F3.9-AC1 needs it. Added on 2026-12-29 (#495 D5 = A). T8 done (ADR-0094): Landlock holds a Shell node's paths.write in enforce mode; proven locally on Linux 6.6 (Landlock version 3) and 6.18 (version 7), the Linux CI jobs check, cli tests and race require it (TARMIND_REQUIRE_LANDLOCK=1). T9 done (ADR-0096): a Shell node with network: off starts in new user and network namespaces in enforce mode; proven locally on Linux 6.6, the Linux CI jobs check and cli tests require it (TARMIND_REQUIRE_NETNS=1). T10 remains open. T11 criterion 17 verified: .github/workflows/windows-policy.yml passed native launcher, enforce preflight and audit checks without skips on 0b20a3c8 (Windows job 163564881192, run 52838226653). How the policy on Windows is described is answered as recommended (#731, option A, assumed: not confirmed by the owner)."
   - id: F3.9c
     name: "Requested permissions in the desktop"
     kind: derived
@@ -5054,6 +5054,34 @@ features:
     divergences: []
     tasks: []
     note: "ID assigned by the owner on 2026-12-05 (#177); no spec. AppContainer, restricted tokens and Windows Firewall rules for paths/network on Windows."
+  - id: F3.9g
+    name: "Block the writes of an Agent node outside its paths"
+    kind: derived
+    parent: F3.9
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: workspace-manager
+    depends_on: ["F3.9"]
+    out_of_scope: []
+    decisions: ["ADR-0029"]
+    divergences: []
+    tasks: []
+    note: "Split from F3.9-AC1 (#730, D1 = A; ADR-0029 amendment 2026-12-31). ID proposed, no spec. The agent CLI and what it starts are held to paths.write by the operating system or by a pinned vendor sandbox (spike 15a, #727)."
+  - id: F3.9h
+    name: "Detect Shell writes below the work-tree root"
+    kind: derived
+    parent: F3.9
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: workspace-manager
+    depends_on: ["F3.9"]
+    out_of_scope: []
+    decisions: ["ADR-0029"]
+    divergences: []
+    tasks: []
+    note: "Split from Open question 10 of the F3.9 spec (#732, option A, assumed: not confirmed by the owner). ID proposed, no spec. In audit mode paths.write is detected only when the cwd of the node is the root of a Git work tree; widening it changes F1.8 and the F3.8 scan too."
   - id: F3.7b
     name: "Run export: artifact bundle and content export"
     kind: derived
