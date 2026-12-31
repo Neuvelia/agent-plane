@@ -15,6 +15,7 @@ import { RunInspector } from '../src/inspector/RunInspector'
 import { EXPLAINED_CODES, refusalKey, resumeOutcome, type ResumeAvailability } from '../src/resumeModel'
 import { RunResume } from '../src/RunResume'
 import { RecordingGroup, useRecording } from '../src/settings/recording'
+import { ToastStack } from '../src/ui/toast'
 import { createBridge } from '../src/storybook/bridge'
 import { summaryOf } from '../src/storybook/fixtures'
 import type { ApEvent, GraphSummary } from '../src/types'
@@ -417,7 +418,13 @@ describe('the Make runs resumable switch', () => {
   const stored = { enabled: false, redactEnv: ['A'], diffs: false, shellLogs: false, resumable: true, active: false, diffsActive: false, shellLogsActive: false, resumableActive: false, resumableSupported: true, missing: [] as string[] }
 
   function Pane() {
-    return <RecordingGroup recording={useRecording()} />
+    const recording = useRecording()
+    return (
+      <>
+        <RecordingGroup recording={recording} />
+        <ToastStack toasts={recording.toasts} onDismiss={recording.dismissToast} />
+      </>
+    )
   }
   async function pane(settings: Partial<typeof stored>) {
     const saved: unknown[] = []
@@ -426,7 +433,7 @@ describe('the Make runs resumable switch', () => {
       recordingSettings: async () => current,
       setRecordingSettings: async (next: Record<string, unknown>) => {
         saved.push(next)
-        return { ok: true, settings: next }
+        return { ok: true, settings: { ...current, ...next } }
       },
       onEngineBack: () => () => undefined,
     } as unknown as typeof window.tarmind
@@ -451,9 +458,11 @@ describe('the Make runs resumable switch', () => {
     expect(toggle().checked).toBe(false)
   })
 
-  it('[F3.3a-AC9] says which unset variable keeps it off for this session', async () => {
+  it('[F3.3a-AC9] says in a toast which unset variable keeps recording off', async () => {
     await pane({ missing: ['A'] })
-    expect(at('resumable-session')!.textContent).toBe(en['settings.resumable.sessionMissing'].replace('{names}', 'A'))
+    await click('resumable-record')
+    await click('values-record')
+    expect(at('values-waiting')!.textContent).toContain('A')
   })
 
   it('[F3.3a-AC9] reaches the engine on a supported platform only', () => {

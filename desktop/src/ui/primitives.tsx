@@ -100,12 +100,12 @@ export function SegmentedControl<T extends string>({ value, onChange, segments, 
 }
 
 /** The "?" help tip: the explanation is hidden until hover or keyboard focus, and Escape closes it. */
-export function HelpTip({ children }: { children: ReactNode }) {
+export function HelpTip({ children, align = 'end' }: { children: ReactNode; align?: 'start' | 'end' }) {
   const { t } = useI18n()
   const id = useId()
   const [dismissed, setDismissed] = useState(false)
   return (
-    <span className={`tip${dismissed ? ' off' : ''}`} onMouseEnter={() => setDismissed(false)}>
+    <span className={`tip${align === 'start' ? ' start' : ''}${dismissed ? ' off' : ''}`} onMouseEnter={() => setDismissed(false)}>
       <button type="button" aria-label={t('help.label')} aria-describedby={id}
         onFocus={() => setDismissed(false)}
         onKeyDown={(e) => e.key === 'Escape' && setDismissed(true)}
