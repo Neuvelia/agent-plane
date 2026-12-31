@@ -142,11 +142,13 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    recorded run cancel and a used-up run limit still come first. A recorded
    entry whose file is missing or corrupt, and a value that only a remaining
    node reads, refuse the resume as before. `--retry`, `--approve` and
-   `--reject` are checked as usual and have no effect. Before anything is
-   appended the operator is warned (`graph_output_unrecorded`) which output
-   reads which port. A resume cut during this finish ends the run the same way
-   when repeated. Alternatives: run the remaining nodes and then fail (they cost
-   work and side effects for a run that cannot succeed); keep refusing.
+   `--reject` are checked as usual and have no effect. A warning
+   (`graph_output_unrecorded`) names which output reads which port: the command
+   prints it before anything is appended, and the API returns it with its `202`,
+   after `run_resumed` is durable. A resume cut during this finish ends the run
+   the same way when repeated, unless the run limit is used up by then.
+   Alternatives: run the remaining nodes and then fail (they cost work and side
+   effects for a run that cannot succeed); keep refusing.
    *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
    starts with a new baseline, so `--retry` is refused
    (`E_RESUME_SCOPE_VIOLATION`) while a path that the node's own abandoned,

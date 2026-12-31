@@ -69,6 +69,19 @@ func requireEndedForEarly(t *testing.T, s store.Store, id string) {
 	if p, ok := last.Payload.(events.RunFinishedPayload); !ok || p.Status != "failed" || p.FailureKind != "graph_output" {
 		t.Fatalf("last event %+v", last)
 	}
+	// No node failed and nothing asked the run to stop: no cancel has a reason.
+	cancelled := 0
+	for _, e := range record.Events {
+		if p, ok := e.Payload.(events.NodeFinishedPayload); ok && p.Status == "cancelled" {
+			cancelled++
+			if p.Reason != "" {
+				t.Fatalf("node %s cancelled with reason %q", e.NodeID, p.Reason)
+			}
+		}
+	}
+	if cancelled != 1 {
+		t.Fatalf("%d cancelled nodes", cancelled)
+	}
 	for _, c := range []struct {
 		args []string
 		want string

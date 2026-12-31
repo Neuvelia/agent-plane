@@ -197,7 +197,7 @@ once its event log cannot be written. `run` then exits 1 and the run ends failed
 with `E_EVENT_LOG_LOST`, unless every node had already succeeded; `serve` cancels
 the run, as it does for every run. If a value file cannot be
 written, the node's result is unchanged and a warning on stderr says that a resume
-may be refused.
+may be refused, or may only end the run as failed.
 
 If a human-output write fails, the CLI reports the error on stderr when
 possible and exits 1, except that a run cancelled by a signal still exits 130.

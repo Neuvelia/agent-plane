@@ -441,8 +441,9 @@ instead of failing on an unknown field.
   `E_RESUME_UNCERTAIN_NODES` before any append and the run stays `interrupted`
   (ADR-0070, amendment 2026-12-22). The exception is a resume that only finishes
   the run (a failed node, a recorded run cancel, a used-up run limit, or a graph
-  output without a recorded value after every node succeeded): it starts no node
-  and needs no `--retry` (amendment 2026-12-23).
+  output that reads a succeeded node without a `value_ref` entry, also while other
+  nodes are unfinished, F3.3-Q13, proposed): it starts no node and needs no
+  `--retry` (amendment 2026-12-23).
 - **Runtime resume (F3.3 T4b-1).** `runtime.Resume` shares the run loop with
   `Run`. It takes the recorded log, the `resume.Plan` and the typed values from
   its caller and does no store I/O. It restores what a live run holds in memory
