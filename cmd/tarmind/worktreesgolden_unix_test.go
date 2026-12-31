@@ -83,7 +83,6 @@ func resumeLeftover(t *testing.T, f cleanupFixture, runID string) {
 
 // roadmap: F3.1-AC4, F3.1-AC5
 func TestWorktreesRemovesALeftoverGoldenWorktreeOnlyWhenAsked(t *testing.T) {
-	t.Parallel()
 	f := newCleanupFixture(t)
 	runID, _ := killDuringGoldenProof(t, f, true)
 	listed, _ := f.report(t)

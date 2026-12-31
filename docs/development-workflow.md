@@ -151,9 +151,9 @@ check.
 later shows on the next such change, and can turn a pull request red that did not cause it.
 
 The Linux Go evidence is split over runners that work at the same time. The tests of `cmd/tarmind`
-are most of the time. Most of them set the environment or other process state and run one after
-another (the slow ones that do not call `t.Parallel`), so
-`scripts/cli-tests.sh` deals them out in three shards. Together the jobs run every test of `make
+are most of the time. Some call `t.Parallel`, but most set the environment or other process
+state and therefore run one after another, so `scripts/cli-tests.sh` deals them out in three
+shards. Together the jobs run every test of `make
 check` and of `go test -race ./...`:
 
 - `check (linux-x64)`: `golangci-lint` (findings new since the merge base, so it checks out the full
