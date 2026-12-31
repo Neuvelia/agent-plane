@@ -1044,12 +1044,17 @@ features:
       - "internal/worktree/symlinks_test.go::TestPreflightChecksSymlinkSupportOnlyOnWindows"
       - "internal/worktree/symlinks_windows_test.go::TestCreateRefusesDisabledSymlinksInLinkedWorktree"
       - "internal/worktree/mounts_darwin_test.go::TestRemoveNeverDeletesFilesBehindADiskImage"
+      - "internal/worktree/confined_test.go::TestFailedGitRemovalIsFinishedWithoutTouchingAnythingElse"
+      - "internal/worktree/confined_test.go::TestRetriedRemovalDeletesNothingThatChanged"
+      - "internal/worktree/confined_windows_test.go::TestHeldFileEndsInOneGitRemovalAndAReportedFailure"
+      - "internal/worktree/confined_windows_test.go::TestReleasedFileLeavesNoDirectoryAndNoRegistration"
+      - "internal/worktree/confined_windows_test.go::TestRemoveLeavesTheTargetOfAJunctionUntouched"
     divergences:
       - text: "Isolation only for Agent units in a loop (opt-in); the result is on an integration ref, with no merge into a branch."
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. W-T5 adds .github/workflows/windows-worktree.yml for native checks of worktree prerequisites."
+      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); case collisions of W-T3 and the Job Object step (#699) are not. W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. W-T5 adds .github/workflows/windows-worktree.yml for native checks of worktree prerequisites."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
@@ -1060,7 +1065,7 @@ features:
       - text: "`runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Its tests passed on macOS arm64 at 4e573dd8 (Actions run 52770241381, 2026-12-30)."
         issue: 554
         adr: ADR-0095
-    tasks: [189, 324, 404, 425, 434, 554, 703, 704]
+    tasks: [189, 324, 404, 425, 434, 554, 698, 703, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
@@ -2168,7 +2173,7 @@ features:
     decisions: ["ADR-0102"]
     divergences: []
     tasks: [760]
-    note: "Not in the source roadmap: added to Phase 3 at the owner's request on 2026-12-31. Spec is a draft and ADR-0102 is proposed; ADR-0102 must be accepted before implementation. P1, so it does not hold the Phase 3 exit."
+    note: "Not in the source roadmap: added to Phase 3 at the owner's request on 2026-12-31. Spec is a draft and ADR-0102 is proposed; ADR-0102 must be accepted before implementation. P1, but it holds the Phase 3 exit: every Phase 3 entry must be done (#742 D2)."
   - id: F4.1
     name: "Account + Authentication"
     kind: roadmap
@@ -4921,7 +4926,7 @@ features:
     decisions: ["ADR-0068", "ADR-0094", "ADR-0096"]
     divergences: []
     tasks: [205]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8)."
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8). Recorded 2026-12-31 (#736): CI run https://github.com/Neuvelia/agent-plane/actions/runs/52985273960 (87dff2d2) passed both T6 proofs, restricted on Ubuntu 24.04 (preflight refusal) and private localhost on Ubuntu 26.04 (spec, implementation notes, T6); every criterion is met and the change to done is left to the owner."
   - id: F0.1a
     name: "Import agentctl YAML v1 graphs"
     kind: derived
