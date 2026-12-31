@@ -75,7 +75,7 @@ func checkGitVersion(output string) error {
 // Preflight validates the source repository and worktree root before a run
 // starts and resolves the base commit. It changes nothing on disk.
 func Preflight(ctx context.Context, sourceWorkspace, worktreeRoot string) (Source, error) {
-	return preflight(ctx, sourceWorkspace, worktreeRoot, "", rejectUnusableSource("HEAD"))
+	return preflight(ctx, sourceWorkspace, worktreeRoot, baseRules{unusable: rejectUnusableSource("HEAD")})
 }
 
 // PreflightAt is Preflight for a resumed run (F3.3): the same checks, but the
@@ -85,17 +85,24 @@ func PreflightAt(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA str
 	if !shaPattern.MatchString(baseSHA) {
 		return Source{}, fail(CodeInvalidInput, "the recorded base commit is not a full commit id", nil)
 	}
-	return preflight(ctx, sourceWorkspace, worktreeRoot, baseSHA, rejectUnusableSource("the base commit of the run"))
+	return preflight(ctx, sourceWorkspace, worktreeRoot, baseRules{baseSHA: baseSHA, unusable: rejectUnusableSource("the base commit of the run")})
 }
 
-// preflight takes HEAD as the base commit when baseSHA is empty. unusable
-// refuses a source by its contents or configuration.
-func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA string, unusable func(ctx context.Context, root string) error) (Source, error) {
+// baseRules is what differs between the kinds of preflight.
+type baseRules struct {
+	baseSHA string // empty takes HEAD as the base commit
+	// unusable refuses a source by its contents or configuration.
+	unusable func(ctx context.Context, root string) error
+	// caseRules asks the volume of a directory; nil is volumeCaseRules.
+	caseRules func(dir string) (caseRules, error)
+}
+
+func preflight(ctx context.Context, sourceWorkspace, worktreeRoot string, rules baseRules) (Source, error) {
 	root, err := preflightSourceRoot(ctx, sourceWorkspace)
 	if err != nil {
 		return Source{}, err
 	}
-	resolvedRoot, err := checkWorktreeRoot(root, worktreeRoot, verifyVolume)
+	location, err := checkWorktreeRoot(root, worktreeRoot, verifyVolume)
 	if err != nil {
 		return Source{}, err
 	}
@@ -107,11 +114,15 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 	if err := rejectSubmodules(ctx, root); err != nil {
 		return Source{}, err
 	}
-	sha, err := baseCommit(ctx, root, baseSHA)
+	sha, err := baseCommit(ctx, root, rules.baseSHA)
 	if err != nil {
 		return Source{}, err
 	}
-	if err := checkBasePaths(ctx, root, sha, resolvedRoot); err != nil {
+	names, err := rootCaseRules(location, rules.caseRules)
+	if err != nil {
+		return Source{}, err
+	}
+	if err := checkBasePaths(ctx, Source{Root: root, BaseSHA: sha}, location.path, names); err != nil {
 		return Source{}, err
 	}
 	links, err := checkBaseSymlinks(ctx, root, sha)
@@ -119,7 +130,7 @@ func preflight(ctx context.Context, sourceWorkspace, worktreeRoot, baseSHA strin
 		return Source{}, err
 	}
 	// A path that cannot be checked out can itself make status look dirty.
-	if err := unusable(ctx, root); err != nil {
+	if err := rules.unusable(ctx, root); err != nil {
 		return Source{}, err
 	}
 	return Source{Root: root, BaseSHA: sha, LineEndings: lineEndings, needsLinkProbe: links}, nil
@@ -184,17 +195,39 @@ func hasCommit(ctx context.Context, root, sha string) bool {
 	return err == nil
 }
 
-// checkBasePaths checks names and the path budget on Windows.
-func checkBasePaths(ctx context.Context, root, sha, worktreeRoot string) error {
-	if maxPathUnits == 0 {
+// rootCaseRules asks about the deepest existing directory of the worktree
+// root. The source's core.ignorecase is not used: the source can be on another
+// volume (ADR-0082 §5).
+func rootCaseRules(root rootLocation, ask func(string) (caseRules, error)) (caseRules, error) {
+	if ask == nil {
+		ask = volumeCaseRules
+	}
+	rules, err := ask(root.ancestor)
+	if err != nil {
+		return caseRules{}, fail(CodeWorktreeRoot, "cannot ask whether the volume of the worktree root tells names apart by case; choose another one with --worktree-root", err)
+	}
+	return rules, nil
+}
+
+// checkBasePaths checks the paths of the base commit: on Windows that they can
+// be checked out and fit below the worktree root, and on a case-insensitive
+// volume that no two of them are one there.
+func checkBasePaths(ctx context.Context, src Source, worktreeRoot string, names caseRules) error {
+	if maxPathUnits == 0 && names.fold == nil {
 		return nil
 	}
-	files, err := gitstate.Run(ctx, root, gitstate.RunOptions{Timeout: preflightTimeout}, "ls-tree", "-r", "-z", "--name-only", sha)
+	files, err := gitstate.Run(ctx, src.Root, gitstate.RunOptions{Timeout: preflightTimeout}, "ls-tree", "-r", "-z", "--name-only", src.BaseSHA)
 	if err != nil {
 		return fail(CodeWorkspace, "cannot list the files of the base commit", err)
 	}
 	paths := string(files.Stdout)
+	if maxPathUnits == 0 {
+		return checkCaseCollisions(paths, names)
+	}
 	if err := checkRepresentablePaths(paths); err != nil {
+		return err
+	}
+	if err := checkCaseCollisions(paths, names); err != nil {
 		return err
 	}
 	return checkPathLength(worktreeRoot, paths, maxPathUnits)
@@ -203,29 +236,29 @@ func checkBasePaths(ctx context.Context, root, sha, worktreeRoot string) error {
 // checkWorktreeRoot requires an absolute root that, once symlinks are resolved
 // (even for a root that does not exist yet), lies outside the source. A
 // worktree nested in the source would be observed by F1.8 snapshots and by the
-// source guard as the agent's own changes. It returns the resolved root.
-func checkWorktreeRoot(sourceRoot, worktreeRoot string, probe func(string) error) (string, error) {
+// source guard as the agent's own changes. It returns where the root resolves.
+func checkWorktreeRoot(sourceRoot, worktreeRoot string, probe func(string) error) (rootLocation, error) {
 	if err := probe(sourceRoot); err != nil {
-		return "", fail(CodeWorkspace, "cannot verify the source workspace is on a local NTFS or ReFS volume; choose a checkout on one", err)
+		return rootLocation{}, fail(CodeWorkspace, "cannot verify the source workspace is on a local NTFS or ReFS volume; choose a checkout on one", err)
 	}
 	if !filepath.IsAbs(worktreeRoot) || strings.ContainsAny(worktreeRoot, "\x00\n\r") {
-		return "", fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
+		return rootLocation{}, fail(CodeWorktreeRoot, "worktree root must be an absolute path", nil)
 	}
 	location, err := resolveLoose(filepath.Clean(worktreeRoot))
 	if err != nil {
-		return "", fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
+		return rootLocation{}, fail(CodeWorktreeRoot, "cannot resolve the worktree root", err)
 	}
 	resolved := location.path
 	if canonpath.IsNetwork(resolved) {
-		return "", fail(CodeWorktreeRoot, "worktree root must be on a local drive, not a network share", nil)
+		return rootLocation{}, fail(CodeWorktreeRoot, "worktree root must be on a local drive, not a network share", nil)
 	}
 	if err := probe(location.ancestor); err != nil {
-		return "", fail(CodeWorktreeRoot, "cannot verify the worktree root is on a local NTFS or ReFS volume; choose one with --worktree-root", err)
+		return rootLocation{}, fail(CodeWorktreeRoot, "cannot verify the worktree root is on a local NTFS or ReFS volume; choose one with --worktree-root", err)
 	}
 	if within(sourceRoot, resolved) {
-		return "", fail(CodeWorktreeRoot, "worktree root must not be inside the source workspace; choose a directory outside the repository", nil)
+		return rootLocation{}, fail(CodeWorktreeRoot, "worktree root must not be inside the source workspace; choose a directory outside the repository", nil)
 	}
-	return resolved, nil
+	return location, nil
 }
 
 type rootLocation struct {

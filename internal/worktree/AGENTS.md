@@ -16,6 +16,7 @@ sandbox.
 | Root directory, `Create`, `Snapshot`, handle ownership | `worktree.go` |
 | Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | `Remove` and the report of its failure | `remove.go` |
+| Base paths that the volume of the worktree root holds as one (`case_collision`, ADR-0082 §5): folding in `casefold.go`, the volume question in `volumecase_*.go` | `casefold.go` |
 | The temporary worktree of a golden patch: its preflight and `ApplyPatch` (F1.4c) | `golden.go` |
 | The `.git` file and metadata links `Remove` compares with what was stored | `links.go` |
 | Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
