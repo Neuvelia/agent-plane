@@ -87,9 +87,10 @@ field name, and the location points at the enclosing collection (`nodes`, `input
 and `--input`/`--redact-env`/`--approve`/`--reject` text that is not a declared name are never echoed, even when it looks like an identifier. Text that
 matches the grammar is graph structure and is still quoted, so a secret that happens to be a valid identifier can
 appear in a diagnostic; `run` and `serve` then refuse the graph with `secret_value_in_graph`, `graph validate` does
-not resolve secrets and cannot. Not yet covered: YAML syntax errors from the parser library, Agent and Gate
-configuration errors (`environment_refs`, `allowed_paths`, Gate inputs), and graph edit operation errors served to the
-desktop editor (`internal/adapter/yamlgraph/edit`), which quote the ids and names in the requested operation.
+not resolve secrets and cannot. YAML parse errors (#719), Agent and Gate configuration errors (#720) and the messages of
+refused graph edit operations (`internal/adapter/yamlgraph/edit`, #721) follow the same rule; the `node`, `edge` and
+`path` fields of an edit error still hold what the operation named. Not yet covered: the `serve` refusal of an
+unregistered adapter shows the adapter name, only shortened.
 
 ## Resume of an interrupted run
 

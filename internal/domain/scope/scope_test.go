@@ -33,8 +33,11 @@ func TestNormalizeAndAllows(t *testing.T) {
 
 func TestNormalizeRejectsUnsupportedPatterns(t *testing.T) {
 	for _, bad := range []string{"../src", "/src", "src/../other", "C:/src", "src\\file", "src/*.go", "src/**/more", "", "a?b", "a[b]"} {
-		if _, err := Normalize([]string{bad}); err == nil {
+		_, err := Normalize([]string{bad})
+		if err == nil {
 			t.Errorf("accepted %q", bad)
+		} else if bad != "" && strings.Contains(err.Error(), bad) {
+			t.Errorf("error echoes rule %q: %v", bad, err)
 		}
 	}
 }

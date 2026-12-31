@@ -3,6 +3,7 @@ package gate
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -57,10 +58,10 @@ func parse(n graph.NodeDefinition) (config, error) {
 	if strings.TrimSpace(c.CheckID) == "" || len(c.CheckID) > 256 {
 		return c, fmt.Errorf("check_id must be nonempty and at most 256 bytes")
 	}
-	port := func(name string, t graph.ValueType) error {
+	port := func(field, name string, t graph.ValueType) error {
 		p, ok := n.Inputs[name]
 		if name == "" || !ok || p.Type != t || !p.Required {
-			return fmt.Errorf("input %q must be a required %s port", graph.ShownName(name), t)
+			return fmt.Errorf("%s must be a required %s port", inputText(field, name), t)
 		}
 		return nil
 	}
@@ -72,8 +73,8 @@ func parse(n graph.NodeDefinition) (config, error) {
 		if err = graph.ValidateWorkspaceView(n.Config); err != nil {
 			return c, err
 		}
-		if err = port(c.Left, graph.ValueTypeString); err == nil {
-			err = port(c.Right, graph.ValueTypeString)
+		if err = port("left_input", c.Left, graph.ValueTypeString); err == nil {
+			err = port("right_input", c.Right, graph.ValueTypeString)
 		}
 	case "json_predicate":
 		_, hasExpected := n.Config["expected"]
@@ -114,7 +115,7 @@ func parse(n graph.NodeDefinition) (config, error) {
 		default:
 			return c, fmt.Errorf("expected must be scalar/null")
 		}
-		err = port(c.Input, graph.ValueTypeJSON)
+		err = port("input", c.Input, graph.ValueTypeJSON)
 	case "reported_file_scope":
 		if _, ok := n.Config["allowed_paths"]; !ok || c.Allowed == nil {
 			return c, fmt.Errorf("allowed_paths must be a list")
@@ -122,14 +123,14 @@ func parse(n graph.NodeDefinition) (config, error) {
 		for i, p := range c.Allowed {
 			q, e := normalize(p)
 			if e != nil {
-				return c, e
+				return c, fmt.Errorf("allowed_paths[%d]: %w", i, e)
 			}
 			if strings.HasSuffix(p, "/") {
 				q += "/"
 			}
 			c.Allowed[i] = q
 		}
-		err = port(c.Input, graph.ValueTypeJSON)
+		err = port("input", c.Input, graph.ValueTypeJSON)
 	case "changed_files_scope":
 		if c.Mode != "warn" && c.Mode != "deny" {
 			return c, fmt.Errorf("changed_files_scope mode must be warn or deny")
@@ -140,18 +141,18 @@ func parse(n graph.NodeDefinition) (config, error) {
 		if _, ok := n.Config["allowed_paths"]; !ok || c.Allowed == nil {
 			return c, fmt.Errorf("changed_files_scope allowed_paths must be a list")
 		}
-		c.Allowed, err = scoperules.Normalize(c.Allowed)
+		c.Allowed, err = normalizeScope(c.Allowed)
 		if err != nil {
 			return c, err
 		}
 		candidate, ok := n.Inputs[c.Input]
 		if c.Input == "" || !ok || !candidate.Required || (candidate.Type != graph.ValueTypeString && candidate.Type != graph.ValueTypeJSON) {
-			return c, fmt.Errorf("changed_files_scope input %q must be a required string or JSON port", graph.ShownName(c.Input))
+			return c, fmt.Errorf("changed_files_scope %s must be a required string or JSON port", inputText("input", c.Input))
 		}
 	case KindTestCommand:
 		err = validateTestCommand(c, n)
 	default:
-		return c, fmt.Errorf("unsupported gate kind %q", graph.ShownName(c.Kind))
+		return c, fmt.Errorf("unsupported gate kind %s", graph.QuotedIdentifier(c.Kind))
 	}
 	keys := make([]string, 0, len(n.Config))
 	for k := range n.Config {
@@ -180,16 +181,35 @@ func parse(n graph.NodeDefinition) (config, error) {
 	return c, nil
 }
 
-// shownDecodeError shortens the field name the JSON decoder quotes. It is the
-// only author text in the errors of decoding a node's configuration.
+// shownDecodeError keeps author text out of the errors of decoding a node's
+// configuration: an unknown field is shown only when it matches the identifier
+// grammar, and a type error names the config key but not a key inside its value,
+// which the decoder of Go 1.27 adds.
 func shownDecodeError(err error) error {
 	const unknownField = "json: unknown field "
+	var mistyped *json.UnmarshalTypeError
+	if errors.As(err, &mistyped) {
+		shown := *mistyped
+		shown.Field, _, _ = strings.Cut(mistyped.Field, ".")
+		shown.Value, _, _ = strings.Cut(mistyped.Value, " ") // "number 5" is a kind and a literal
+		return &shown
+	}
 	quoted, found := strings.CutPrefix(err.Error(), unknownField)
 	name, unquoteErr := strconv.Unquote(quoted)
 	if !found || unquoteErr != nil {
 		return err
 	}
-	return fmt.Errorf("%s%q", unknownField, graph.ShownName(name))
+	return fmt.Errorf("%s%s", unknownField, graph.QuotedIdentifier(name))
+}
+
+// normalizeScope is scoperules.Normalize with the position of a refused entry.
+func normalizeScope(allowed []string) (scoperules.Rules, error) {
+	for i, rule := range allowed {
+		if _, err := scoperules.Normalize([]string{rule}); err != nil {
+			return nil, fmt.Errorf("changed_files_scope allowed_paths[%d]: %w", i, err)
+		}
+	}
+	return scoperules.Normalize(allowed)
 }
 
 func normalize(p string) (string, error) {

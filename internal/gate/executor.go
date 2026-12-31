@@ -145,7 +145,7 @@ func (e Executor) evaluate(ctx context.Context, c config, in map[string]graph.Va
 func changedFilesCheck(ctx context.Context, c config, in map[string]graph.Value, o runtime.ExecutionObservation) (events.GateCheckPayload, error) {
 	var p events.GateCheckPayload
 	if _, ok := in[c.Input]; !ok {
-		return p, fmt.Errorf("changed-files scope requires candidate input %q", graph.ShownName(c.Input))
+		return p, fmt.Errorf("changed-files scope requires candidate %s", inputText("input", c.Input))
 	}
 	if o.ScopeBaselineError != nil && c.Mode == "warn" {
 		p = indeterminateChangedFiles(c.Allowed, c.CheckID, "")
@@ -166,7 +166,7 @@ func changedFilesCheck(ctx context.Context, c config, in map[string]graph.Value,
 func decodeInput(c config, in map[string]graph.Value) (any, error) {
 	b, ok := in[c.Input].AsJSON()
 	if !ok {
-		return nil, fmt.Errorf("input %q must resolve to JSON", graph.ShownName(c.Input))
+		return nil, fmt.Errorf("%s must resolve to JSON", inputText("input", c.Input))
 	}
 	var v any
 	d := json.NewDecoder(bytes.NewReader(b))
