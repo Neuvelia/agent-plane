@@ -24,6 +24,10 @@ func quotedKey(key string) string {
 	return InvalidIdentifierText
 }
 
+// QuotedIdentifier is author text as adapters' messages carry it: quoted,
+// shortened when it is long, or InvalidIdentifierText outside the grammar.
+func QuotedIdentifier(text string) string { return quotedKey(text) }
+
 // mapPath addresses key under prefix. An invalid or long key is not echoed, so
 // the path names the enclosing collection.
 func mapPath(prefix, key string) string {

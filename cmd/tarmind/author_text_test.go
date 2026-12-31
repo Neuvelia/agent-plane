@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -39,6 +40,53 @@ func TestGraphValidateNeverEchoesInvalidAuthorText(t *testing.T) {
 			}
 		}
 		requireNoAuthorText(t, "graph validate", out+errout)
+	}
+}
+
+// Agent and Gate configuration errors follow the same rule: each row types
+// author text in one field and names what the message says instead.
+func TestGraphValidateNeverEchoesAgentOrGateConfigText(t *testing.T) {
+	const pasted, assigned = "sk-" + authorMarker, "TOKEN=sk-" + authorMarker
+	const agentNode = "type: agent\n    config: {adapter: codex, workspace: DIR, task: x, "
+	const gateNode = "type: gate\n    inputs: {candidate: {type: json, required: true}}\n    config: {check_id: c, "
+	const predicate = gateNode + "kind: json_predicate, field: [a], operator: eq, expected: true, "
+	const reported = gateNode + "kind: reported_file_scope, input: candidate, "
+	const changed = gateNode + "kind: changed_files_scope, mode: deny, workspace: DIR, "
+	const command = gateNode + "kind: test_command, command: make, cwd: DIR, side_effects: none, "
+	for name, tc := range map[string]struct{ node, inform string }{
+		"agent unknown field":              {agentNode + "\"" + assigned + "\": 1}", "unknown agent config field <invalid identifier>"},
+		"agent environment_refs empty":     {agentNode + "environment_refs: [\"" + assigned + "\", \"\"]}", "config.environment_refs[1] must be a nonempty string"},
+		"agent environment_refs type":      {agentNode + "environment_refs: [\"" + assigned + "\", 5]}", "config.environment_refs[1] must be a nonempty string"},
+		"agent allowed_paths empty":        {agentNode + "allowed_paths: [\"" + pasted + "\", \"\"]}", "config.allowed_paths[1] must be a nonempty string"},
+		"agent output":                     {agentNode + "allowed_paths: []}\n    outputs: {\"" + pasted + "\": {type: string}}", "unsupported agent output <invalid identifier>"},
+		"gate kind":                        {gateNode + "kind: \"" + pasted + "\"}", "unsupported gate kind <invalid identifier>"},
+		"gate unknown field":               {predicate + "input: candidate, \"" + assigned + "\": 1}", "json: unknown field <invalid identifier>"},
+		"gate left_input":                  {gateNode + "kind: command, command: /usr/bin/diff, cwd: DIR, left_input: \"" + pasted + "\", right_input: candidate}", "input named by config.left_input must be a required string port"},
+		"json_predicate input":             {predicate + "input: \"" + assigned + "\"}", "input named by config.input must be a required json port"},
+		"reported_file_scope input":        {gateNode + "kind: reported_file_scope, allowed_paths: [a], input: \"" + pasted + "\"}", "input named by config.input must be a required json port"},
+		"reported_file_scope path":         {reported + "allowed_paths: [a, \"../" + pasted + "\"]}", "allowed_paths[1]: parent traversal is forbidden"},
+		"changed_files_scope input":        {changed + "allowed_paths: [a], input: \"" + pasted + "\"}", "changed_files_scope input named by config.input must be a required string or JSON port"},
+		"changed_files_scope pattern":      {changed + "input: candidate, allowed_paths: [a, \"" + pasted + "*\"]}", "changed_files_scope allowed_paths[1]: unsupported scope pattern"},
+		"changed_files_scope path":         {changed + "input: candidate, allowed_paths: [a, \"/" + pasted + "\"]}", "changed_files_scope allowed_paths[1]: unit scope requires portable relative paths"},
+		"test_command input":               {command + "input: \"" + assigned + "\"}", "test_command input named by config.input must be a required string or JSON port"},
+		"test_command env_allowlist":       {command + "input: candidate, env_allowlist: [PATH, \"" + assigned + "\"]}", "env_allowlist[1] is not a valid environment name"},
+		"test_command env name":            {command + "input: candidate, env: {\"" + assigned + "\": x}}", "env entry 0 is not a valid environment name"},
+		"test_command env NUL":             {command + "input: candidate, env: {\"" + pasted + "\": \"a\\0\"}}", "env entry 0 contains a NUL byte"},
+		"test_command env value of a type": {command + "input: candidate, env: {\"" + assigned + "\": 5}}", "cannot unmarshal number"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := writeGraph(t, "schema_version: 0\nid: g\ninputs: {}\nnodes:\n  a:\n    "+strings.ReplaceAll(tc.node, "DIR", strconv.Quote(t.TempDir()))+"\nedges: []\noutputs: {}\n")
+			for _, extra := range [][]string{nil, {"--json"}} {
+				exit, out, errout := cli(t, append([]string{"graph", "validate", path}, extra...)...)
+				shown := strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(out + errout)
+				for _, want := range []string{"E_NODE_CONFIG_INVALID", "nodes.a.config", tc.inform} {
+					if exit != 3 || !strings.Contains(shown, want) {
+						t.Errorf("exit=%d, output lacks %q: %s", exit, want, shown)
+					}
+				}
+				requireNoAuthorText(t, "graph validate", out+errout)
+			}
+		})
 	}
 }
 
