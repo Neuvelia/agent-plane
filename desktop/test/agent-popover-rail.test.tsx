@@ -80,6 +80,58 @@ describe('agent popover rail', () => {
   })
 })
 
+describe('agent popover content', () => {
+  it('has no title, lede, notes, connected sentence or sign-in note, and checks with an icon button', async () => {
+    await render(report)
+    expect(host.querySelector('h1')).toBeNull()
+    expect(host.textContent).not.toContain('is connected')
+    expect(host.textContent).not.toContain('signed in')
+    expect(host.textContent).not.toContain('looks at all your agents')
+    const check = host.querySelector<HTMLElement>('[data-testid="agent-check-codex"]')!
+    expect(check.textContent).toBe('')
+    expect(check.getAttribute('aria-label')).toBe('Check again')
+    expect(check.querySelector('svg')).not.toBeNull()
+  })
+
+  it('shows the status as an icon, the version under the name, and the status word on hover', async () => {
+    await render(report)
+    const ready = host.querySelector<HTMLElement>('[data-testid="agent-status-codex"]')!
+    expect(ready.textContent).toBe('')
+    expect(ready.getAttribute('aria-label')).toBe('Ready')
+    expect(host.querySelector('.agent-titles')?.textContent).toContain('version 0.163.0')
+    await act(async () => void tab(2).click())
+    const off = host.querySelector<HTMLElement>('[data-testid="agent-status-gemini"]')!
+    expect(off.textContent).toBe('')
+    // Without agent settings there is no "nothing chosen" sentence, so the hover text is the status word.
+    expect(off.title).toBe('Not installed')
+    expect(host.textContent).not.toContain('We didn')
+  })
+})
+
+describe('agent popover while checking', () => {
+  it('freezes the view behind a loading overlay and keeps the check button focusable', async () => {
+    await act(async () =>
+      root.render(
+        <ThemeProvider initialChoice="dark">
+          <AgentsPane compact view={{ state: 'loaded', report, refreshing: true }} onCheck={vi.fn()} onRetry={vi.fn()} />
+        </ThemeProvider>,
+      ),
+    )
+    expect(host.querySelector('.agent-main.busy')).not.toBeNull()
+    const overlay = host.querySelector<HTMLElement>('[data-testid="agents-refreshing"]')!
+    expect(overlay.getAttribute('role')).toBe('status')
+    expect(overlay.textContent).toBe('')
+    const check = host.querySelector<HTMLElement>('[data-testid="agent-check-codex"]')!
+    expect(check.getAttribute('aria-disabled')).toBe('true')
+    expect(check.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('shows no overlay when idle', async () => {
+    await render(report)
+    expect(host.querySelector('[data-testid="agents-refreshing"]')).toBeNull()
+  })
+})
+
 describe('monogram', () => {
   it('uses the design letters for known agents and the name for others', () => {
     expect(monogram('codex', 'Codex')).toBe('Cx')

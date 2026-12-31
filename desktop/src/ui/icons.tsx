@@ -42,6 +42,7 @@ import { IconOrgChart } from '@pixilui/icons/react/org-chart'
 import { IconPauseCircle } from '@pixilui/icons/react/pause-circle'
 import { IconPlay } from '@pixilui/icons/react/play'
 import { IconPlayCircle } from '@pixilui/icons/react/play-circle'
+import { IconRetry } from '@pixilui/icons/react/retry'
 import { IconRedo } from '@pixilui/icons/react/redo'
 import { IconSearch } from '@pixilui/icons/react/search'
 import { IconServer } from '@pixilui/icons/react/server'
@@ -94,6 +95,7 @@ const icons = {
   trash: IconDelete,
   connect: IconConnector,
   runFrom: IconPlayCircle,
+  refresh: IconRetry,
   arrowLeft: IconArrowLeft,
   logout: IconSignOut,
   chevronRight: IconChevronUp,

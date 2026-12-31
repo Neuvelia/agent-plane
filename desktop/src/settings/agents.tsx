@@ -32,15 +32,22 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
   // Said once: where agents do not run, only a program chosen earlier is left to act on.
   const windows = view.state === 'loaded' && !agentsRunOn(view.report.engine.os)
   const lines = agentLines(agents?.settings ?? null, view.state === 'loaded' ? view.report : null)
-  return (
-    <div className="st-body" data-testid="settings-agents">
-      <h1 tabIndex={-1}>{t('settings.nav.agents')}</h1>
+  const [pick, setPick] = useState('')
+  const picked = lines.find((l) => lineKey(l) === pick) ?? lines[0]
+  const showRail = compact && !windows && !!picked
+  const checkedAt = view.state === 'loaded' ? view.report.checked_at : ''
+  const os = view.state === 'loaded' ? view.report.engine.os : ''
+  // The popover has no notes under the list, so nothing for a button to point to.
+  const noteId = compact ? '' : checkAllId
+  const main = (
+    <>
+      {!compact && <h1 tabIndex={-1}>{t('settings.nav.agents')}</h1>}
       {windows ? (
         <p className="st-card-state" data-testid="agents-windows">
           {t('setup.agents.windows')}
         </p>
       ) : (
-        <p className="st-lede">{t('settings.agents.lede')}</p>
+        !compact && <p className="st-lede">{t('settings.agents.lede')}</p>
       )}
       {agents && <AgentsNotices agents={agents} windows={windows} />}
       {view.state === 'loading' && (
@@ -58,22 +65,24 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
       )}
       {(view.state === 'loaded' || lines.length > 0) && (
         <div className="st-agents" aria-busy={busy}>
-          {busy && (
+          {busy && !compact && (
             <p className="mu st-note" role="status" data-testid="agents-refreshing">
               {t('welcome.refreshing')}
             </p>
           )}
           {windows && agents && lines.map((line) => line.config?.source === 'chosen' && <ChosenCard key={line.id} row={line.config} agents={agents} />)}
-          {!windows && compact && lines.length > 0 && (
-            <AgentSplit lines={lines} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
+          {showRail && picked && (
+            <div className="agent-panel" key={lineKey(picked)}>
+              <AgentCard compact line={picked} agents={agents} checkAllId={noteId} checkedAt={checkedAt} os={os} busy={busy} onCheck={onCheck} />
+            </div>
           )}
           {!windows && !compact && lines.map((line) => (
-            <AgentCard key={lineKey(line)} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
+            <AgentCard key={lineKey(line)} line={line} agents={agents} checkAllId={noteId} checkedAt={checkedAt} os={os} busy={busy} onCheck={onCheck} />
           ))}
           {!windows && lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
         </div>
       )}
-      {!windows && (
+      {!windows && !compact && (
         <>
           <p className="st-note">{t('settings.agents.order')}</p>
           <p className="st-note" id={checkAllId}>
@@ -81,6 +90,25 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
           </p>
         </>
       )}
+    </>
+  )
+  if (!compact) return <div className="st-body" data-testid="settings-agents">{main}</div>
+  const items: RailItem[] = lines.map((l) => {
+    const r = l.tool && rowText(l.tool)
+    return { key: lineKey(l), id: l.id, name: word(t, nameOf(l.id, l.config)), tone: l.tool && r?.known ? PILL[rowTone(l.tool)] : 'nt', status: r ? word(t, r.status) : '' }
+  })
+  return (
+    <div className={`st-body agent-pop${showRail ? ' railed' : ''}`} data-testid="settings-agents">
+      {showRail && picked && <AgentRail items={items} selected={lineKey(picked)} onSelect={setPick} label={t('settings.nav.agents')} />}
+      <div className={`agent-main${busy ? ' busy' : ''}`}>
+        <div className="agent-scroll">{main}</div>
+        {/* While the engine checks again the view is frozen and blurred behind a spinner. */}
+        {busy && (
+          <div className="agent-loading" role="status" aria-label={t('welcome.checking')} data-testid="agents-refreshing">
+            <Icon name="running" size={28} />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -161,33 +189,9 @@ function nameOf(id: string, config: AgentRow | undefined): RowText['name'] {
 
 const lineKey = (line: AgentLine) => `${line.tool?.kind ?? 'agent_adapter'}:${line.id}`
 
-interface CardProps { line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; os: string; busy: boolean; onCheck: () => void }
+interface CardProps { compact?: boolean; line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; os: string; busy: boolean; onCheck: () => void }
 
-/**
- * The popover's layout: a rail of one tile per agent and the picked agent's card.
- * The pick is only presentation state; it falls back to the first agent when the
- * picked one is no longer in the list.
- */
-function AgentSplit({ lines, ...card }: Omit<CardProps, 'line'> & { lines: AgentLine[] }) {
-  const { t } = useI18n()
-  const [pick, setPick] = useState('')
-  const line = lines.find((l) => lineKey(l) === pick) ?? lines[0]
-  if (!line) return null
-  const items: RailItem[] = lines.map((l) => {
-    const r = l.tool && rowText(l.tool)
-    return { key: lineKey(l), id: l.id, name: word(t, nameOf(l.id, l.config)), tone: l.tool && r?.known ? PILL[rowTone(l.tool)] : 'nt', status: r ? word(t, r.status) : '' }
-  })
-  return (
-    <div className="agent-split">
-      <AgentRail items={items} selected={lineKey(line)} onSelect={setPick} label={t('settings.nav.agents')} />
-      <div className="agent-panel">
-        <AgentCard key={lineKey(line)} line={line} {...card} />
-      </div>
-    </div>
-  )
-}
-
-function AgentCard({ line, agents, checkAllId, checkedAt, os, busy, onCheck }: CardProps) {
+function AgentCard({ compact = false, line, agents, checkAllId, checkedAt, os, busy, onCheck }: CardProps) {
   const { t } = useI18n()
   // The id comes from the engine and may hold any character: not used in an element id.
   const headId = useId()
@@ -198,14 +202,19 @@ function AgentCard({ line, agents, checkAllId, checkedAt, os, busy, onCheck }: C
   const absent = !!agents && config?.source === 'none' && tool?.reason === 'no_binary_configured'
   return (
     <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${line.id}`} data-status={tool?.status}>
-      <div className="st-agent-head">
-        <b id={headId}>{name}</b>
-        {tool && <ToolHead tool={tool} headId={headId} checkAllId={checkAllId} busy={busy} onCheck={onCheck} />}
+      <div className={compact ? 'st-agent-head agent-head' : 'st-agent-head'}>
+        {compact ? (
+          <div className="agent-titles">
+            <b id={headId}>{name}</b>
+            {tool?.version && <span className="agent-ver">{t('welcome.version', { version: tool.version })}</span>}
+          </div>
+        ) : <b id={headId}>{name}</b>}
+        {tool && <ToolHead compact={compact} tool={tool} hint={absent ? t('settings.agents.absent', { agent: name }) : ''} headId={headId} checkAllId={checkAllId} busy={busy} onCheck={onCheck} />}
       </div>
       <div className="st-agent-body">
         {tool && connect && <p className="st-found">{t('settings.agents.found', { agent: word(t, nameOf(line.id, config)) })}</p>}
-        {tool && !connect && absent && <p>{t('settings.agents.absent', { agent: word(t, nameOf(line.id, config)) })}</p>}
-        {tool && !connect && !absent && <ToolBody tool={tool} checkedAt={checkedAt} />}
+        {tool && !connect && absent && !compact && <p>{t('settings.agents.absent', { agent: word(t, nameOf(line.id, config)) })}</p>}
+        {tool && !connect && !absent && <ToolBody compact={compact} tool={tool} checkedAt={checkedAt} />}
         {config && agents && <AgentRowConfig row={config} agents={agents} describedBy={headId} connect={connect} />}
         {tool?.reason && <Technical reason={tool.reason} />}
       </div>
@@ -213,35 +222,53 @@ function AgentCard({ line, agents, checkAllId, checkedAt, os, busy, onCheck }: C
   )
 }
 
-function ToolHead({ tool, headId, checkAllId, busy, onCheck }: { tool: CapabilityTool; headId: string; checkAllId: string; busy: boolean; onCheck: () => void }) {
+/** In the popover the status is only its glyph; `hint` (what to do when nothing was found) or the status word shows on hover. */
+function ToolHead({ compact, tool, hint, headId, checkAllId, busy, onCheck }: { compact: boolean; tool: CapabilityTool; hint: string; headId: string; checkAllId: string; busy: boolean; onCheck: () => void }) {
   const { t } = useI18n()
   const r = rowText(tool)
+  const tone = r.known ? PILL[rowTone(tool)] : 'nt'
+  const status = word(t, r.status)
   return (
     <>
-      <span className={`st-pl ${r.known ? PILL[rowTone(tool)] : 'nt'}`} data-testid={`agent-status-${tool.id}`}>
-        <Icon name={r.glyph} size={12} />
-        {word(t, r.status)}
-      </span>
-      {tool.version && <span className="st-tg">{t('welcome.version', { version: tool.version })}</span>}
+      {compact ? (
+        <span className={`agent-state ${tone}`} role="img" aria-label={status} title={hint || status} data-testid={`agent-status-${tool.id}`}>
+          <Icon name={r.glyph} size={16} />
+        </span>
+      ) : (
+        <>
+          <span className={`st-pl ${tone}`} data-testid={`agent-status-${tool.id}`}>
+            <Icon name={r.glyph} size={12} />
+            {status}
+          </span>
+          {tool.version && <span className="st-tg">{t('welcome.version', { version: tool.version })}</span>}
+        </>
+      )}
       <span className="st-sp" />
       {/* aria-disabled, not disabled, while checking: keyboard focus stays on the button. */}
-      <Button size="sm" onClick={() => !busy && onCheck()} aria-disabled={busy || undefined} aria-describedby={`${headId} ${checkAllId}`} data-testid={`agent-check-${tool.id}`}>
-        {busy ? t('welcome.checking') : t('welcome.check')}
-      </Button>
+      {compact ? (
+        <Button size="sm" className={`agent-refresh${busy ? ' busy' : ''}`} onClick={() => !busy && onCheck()} aria-disabled={busy || undefined} aria-label={busy ? t('welcome.checking') : t('welcome.check')} title={t('welcome.check')} aria-describedby={checkAllId ? `${headId} ${checkAllId}` : headId} data-testid={`agent-check-${tool.id}`}>
+          <Icon name="refresh" size={14} />
+        </Button>
+      ) : (
+        <Button size="sm" onClick={() => !busy && onCheck()} aria-disabled={busy || undefined} aria-describedby={checkAllId ? `${headId} ${checkAllId}` : headId} data-testid={`agent-check-${tool.id}`}>
+          {busy ? t('welcome.checking') : t('welcome.check')}
+        </Button>
+      )}
     </>
   )
 }
 
-function ToolBody({ tool, checkedAt }: { tool: CapabilityTool; checkedAt: string }) {
+/** The popover leaves out the sentence that says an agent is connected and the Codex sign-in note: the status pill already says it. */
+function ToolBody({ compact, tool, checkedAt }: { compact: boolean; tool: CapabilityTool; checkedAt: string }) {
   const { t } = useI18n()
   const r = rowText(tool)
   const reason = tool.reason ? reasonKey(tool.reason) : undefined
   return (
     <>
-      {tool.reason === 'found_on_path' ? <p className="st-found">{t(r.meaning)}</p> : <p>{t(r.meaning)}</p>}
+      {tool.reason === 'found_on_path' ? <p className="st-found">{t(r.meaning)}</p> : !(compact && tool.status === 'available') && <p>{t(r.meaning)}</p>}
       {reason && <p>{t(reason)}</p>}
       {tool.reason === 'probe_failed' && <p>{t('settings.agents.standalone')}</p>}
-      {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(checkedAt)} codex={tool.id === 'codex'} />}
+      {tool.status === 'available' && <AvailableChecks checkedAt={formatDateTime(checkedAt)} codex={tool.id === 'codex' && !compact} />}
       {r.still && <p className="st-note">{t(r.still)}</p>}
     </>
   )

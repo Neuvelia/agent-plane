@@ -922,21 +922,38 @@ button.conn:disabled{opacity:.45;cursor:default}
 button.conn>svg{transform:rotate(180deg);transition:transform .16s}
 button.conn:hover,.app:has(.agent-popover:popover-open) button.conn{background:var(--raised);color:var(--fg)}
 .app:has(.agent-popover:popover-open) button.conn>svg{transform:rotate(0)}
-.agent-popover.st{display:none;position:fixed;inset:calc(var(--bar-height) + 4px) 18px auto auto;margin:0;width:min(640px,94vw);max-height:calc(100vh - var(--bar-height) - 24px);overflow:auto;overscroll-behavior:contain;color:var(--fg);background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--shadow-pop);padding:18px}
+.agent-popover.st{display:none;position:fixed;inset:calc(var(--bar-height) + 4px) 18px auto auto;margin:0;width:min(640px,94vw);max-height:calc(100vh - var(--bar-height) - 24px);overflow:auto;overscroll-behavior:contain;color:var(--fg);background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--shadow-pop);padding:0;overflow:hidden}
 .agent-popover.st:popover-open{display:block;animation:reveal .16s var(--ease-out)}
-.agent-popover .st-body{gap:12px}
-.agent-popover .st-body h1{font-size:19px}
-.agent-popover .st-agent{background:color-mix(in srgb,var(--surface) 60%,transparent)}
-
+/* Popover: a rail as tall as the window beside the picked agent's card, which has no box of its own. */
+.agent-pop{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0}
+.agent-pop:not(.railed){grid-template-columns:minmax(0,1fr)}
+.agent-main{position:relative;min-width:0}
+.agent-scroll{display:flex;flex-direction:column;gap:12px;padding:14px 18px 18px;max-height:calc(100vh - var(--bar-height) - 24px);overflow:auto;overscroll-behavior:contain}
+/* With a rail the window is as tall as the rail and only the content scrolls. */
+.railed .agent-scroll{position:absolute;inset:0;max-height:none}
+.agent-rail{min-height:320px}
+.st .btn.agent-refresh{display:inline-grid;place-items:center;width:var(--size-control-sm);padding:0}
+.agent-refresh svg{display:block}
+.agent-head{align-items:flex-start;flex-wrap:nowrap}
+.agent-titles{display:flex;flex-direction:column;gap:2px;min-width:0}
+.agent-popover .agent-head b{font-size:19px;font-weight:600;line-height:1.2}
+.agent-ver{color:var(--muted);font-size:13px}
+.agent-state{display:inline-grid;place-items:center;height:23px;cursor:default}
+.agent-state.ok{color:var(--ok)}.agent-state.wn{color:var(--warn)}.agent-state.nt{color:var(--muted)}.agent-state.bad{color:var(--bad-text)}
+.agent-main.busy .agent-scroll{filter:blur(6px);opacity:.55;pointer-events:none;user-select:none;transition:filter .2s var(--ease-out),opacity .2s var(--ease-out)}
+.agent-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--fg);animation:reveal .2s var(--ease-out)}
+.agent-loading svg{animation:spin .9s linear infinite}
 .agent-popover .st-agents{gap:7px}
-.agent-popover .st-agent-head{padding:9px 12px;gap:8px}
-/* Rail of agents (presentation only): one tile per agent beside the picked agent's card. */
-.agent-split{display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:start}
-.agent-rail{display:flex;flex-direction:column;gap:6px;position:sticky;top:0}
-.agent-tab{position:relative;display:grid;place-items:center;width:44px;height:44px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--muted);font:600 13px/1 var(--font-sans);cursor:pointer;transition:background-color .2s var(--ease-out),border-color .2s var(--ease-out),color .2s var(--ease-out)}
-.agent-tab:hover{background:var(--raised);color:var(--fg)}
-.agent-tab[aria-pressed=true]{background:var(--raised);border-color:var(--card-line);color:var(--fg);box-shadow:var(--ring-selected)}
-.agent-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.agent-popover .st-agent{border:0;border-radius:0;background:transparent;overflow:visible}
+.agent-popover .st-agent-head{padding:0 0 12px;gap:10px}
+.agent-popover .st-agent-body{padding:0}
+.agent-rail{position:relative;display:flex;flex-direction:column;gap:6px;align-self:stretch;padding:12px 10px;background:var(--fill-6)}
+.agent-thumb{position:absolute;top:12px;left:10px;width:44px;height:44px;border-radius:12px;background:var(--raised-hover);transform:translateY(calc(var(--i) * 50px));transition:transform .28s var(--ease-out)}
+.agent-tab{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:var(--muted);font:600 13px/1 var(--font-sans);cursor:pointer;transition:color .2s var(--ease-out),background-color .2s var(--ease-out)}
+.agent-tab:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.agent-tab[aria-pressed=true]{color:var(--fg)}
+.agent-tab>svg~.agent-mono{display:none}
+.agent-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--muted)}
 .agent-dot.ok{background:var(--ok)}.agent-dot.wn{background:var(--warn)}.agent-dot.bad{background:var(--bad-text)}
-.agent-panel{min-width:0}
-@media (prefers-reduced-transparency:reduce){.agent-popover.st{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}.agent-popover .st-agent{background:var(--surface)}}
+.agent-panel{min-width:0;animation:reveal .22s var(--ease-out)}
+@media (prefers-reduced-transparency:reduce){.agent-popover.st{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}.agent-popover .agent-rail{background:var(--inset)}}
