@@ -103,7 +103,8 @@ jobs:
   # most of the time and run one after another, so they have their own jobs, in
   # shards (scripts/cli-tests.sh); together the jobs run every test of
   # `make check` and of `go test -race ./...`. This one holds lint and
-  # everything outside cmd/tarmind. Lint runs first because it fails fastest.
+  # everything outside cmd/tarmind, except the private-localhost proof. Lint runs
+  # first because it fails fastest.
   check-linux:
     name: check (linux-x64)
     needs: detect

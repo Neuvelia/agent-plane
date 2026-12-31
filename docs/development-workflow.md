@@ -137,7 +137,7 @@ A `detect` job picks the jobs a pull request runs from the paths it changes. A
 change made only of Markdown files runs none, except for `README.md`,
 `docs/install.md` (read by the release tests) and files under `docs/roadmap/`,
 `docs/features/` and `docs/adr/`, which `scripts/roadmapcheck` reads: those run the
-Go jobs. The Go jobs (`check`, `cli tests` and `race`) also run for any
+Go jobs. The Go jobs (`check`, `cli tests`, `race` and `restricted check profile`) also run for any
 other non-Markdown path outside `desktop/` and for `desktop/test/fixtures/`,
 `desktop/src/agentVerification.json` and `desktop/electron/knownProviderEnv.json`,
 which Go tests read. `desktop` and `desktop e2e` run for
