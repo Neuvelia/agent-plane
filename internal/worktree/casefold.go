@@ -21,39 +21,42 @@ type caseRules struct {
 	advice string
 }
 
-// foldSimple folds one character to one character, as the NTFS upcase table
-// does. It uses the case mappings of Go's Unicode tables, which pair at least
-// the characters an NTFS volume pairs: where the two differ, more names are
-// refused, never fewer.
-func foldSimple(name string) string {
+// foldUpcase compares character by character in upper case, as the NTFS upcase
+// table does, so dotless i joins "i" and "I". It uses the case mappings of Go's
+// Unicode tables, on the assumption that they pair at least the characters the
+// table of an NTFS volume pairs.
+func foldUpcase(name string) string {
+	return mapRunes(name, func(r rune) rune { return orbitMin(unicode.ToUpper(r)) })
+}
+
+// foldFull is full Unicode case folding, taken as what APFS applies: the
+// characters that map to more than one, then the simple case pairs.
+func foldFull(name string) string { return mapRunes(expansions.Replace(name), orbitMin) }
+
+func mapRunes(name string, fold func(rune) rune) string {
 	// Ranging over other bytes would make different names equal.
 	if !utf8.ValidString(name) {
 		return name
 	}
-	return strings.Map(foldRune, name)
+	return strings.Map(fold, name)
 }
 
-// foldRune returns the smallest character of the case orbit of the upper case
-// of r, so dotless i joins "i" and "I".
-func foldRune(r rune) rune {
-	upper := unicode.ToUpper(r)
-	lowest := upper
-	for next := unicode.SimpleFold(upper); next != upper; next = unicode.SimpleFold(next) {
+// orbitMin returns the smallest character that simple case folding holds equal
+// to r.
+func orbitMin(r rune) rune {
+	lowest := r
+	for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
 		lowest = min(lowest, next)
 	}
 	return lowest
 }
 
-// expansions are the characters that full case folding, as APFS applies it,
-// maps to more than one.
+// expansions are the characters that full case folding maps to more than one.
 var expansions = strings.NewReplacer(
-	"ß", "ss", "ẞ", "ss", "İ", "i\u0307", "ŉ", "ʼn", "և", "եւ",
+	"ß", "ss", "ẞ", "ss", "İ", "i\u0307", "ŉ", "ʼn", "ẚ", "aʾ", "և", "եւ",
 	"ﬀ", "ff", "ﬁ", "fi", "ﬂ", "fl", "ﬃ", "ffi", "ﬄ", "ffl", "ﬅ", "st", "ﬆ", "st",
 	"ﬓ", "մն", "ﬔ", "մե", "ﬕ", "մի", "ﬖ", "վն", "ﬗ", "մխ",
 )
-
-// foldFull is foldSimple after the expansions of full case folding.
-func foldFull(name string) string { return foldSimple(expansions.Replace(name)) }
 
 // checkCaseCollisions reads the NUL separated paths of a tree once and refuses
 // two files or directories whose names rules holds as one.

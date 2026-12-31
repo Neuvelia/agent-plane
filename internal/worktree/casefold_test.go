@@ -14,7 +14,7 @@ import (
 // insensitive and insensitiveFull stand for the answer of a volume, so the
 // rules are tested on every system.
 var (
-	insensitive     = caseRules{fold: foldSimple, advice: "rename one of them"}
+	insensitive     = caseRules{fold: foldUpcase, advice: "rename one of them"}
 	insensitiveFull = caseRules{fold: foldFull, advice: "rename one of them"}
 )
 
@@ -32,7 +32,6 @@ func TestCaseCollisionsNameBothPaths(t *testing.T) {
 		{"a directory and a file", "docs", "DOCS", []string{"docs/a", "DOCS"}},
 		{"not ASCII", "żółw", "ŻÓŁW", []string{"żółw", "ŻÓŁW"}},
 		{"final sigma", "ς", "Σ", []string{"ς", "Σ"}},
-		{"dotless i", "ı", "I", []string{"ı", "I"}},
 		{"quoted", "a\n\u202e", "A\n\u202e", []string{"a\n\u202e", "A\n\u202e"}},
 	}
 	for _, c := range cases {
@@ -49,12 +48,47 @@ func TestCaseCollisionsNameBothPaths(t *testing.T) {
 }
 
 func TestCaseCollisionsFollowTheFoldingOfTheVolume(t *testing.T) {
-	for _, pair := range [][2]string{{"straße", "STRASSE"}, {"ﬁle", "FILE"}, {"İ", "i\u0307"}} {
+	for _, pair := range [][2]string{{"straße", "STRASSE"}, {"ﬁle", "FILE"}, {"İ", "i\u0307"}, {"ẚ", "Aʾ"}} {
 		paths := tree(pair[0], pair[1])
 		wantCode(t, checkCaseCollisions(paths, insensitiveFull), CodeCaseCollision)
 		if err := checkCaseCollisions(paths, insensitive); err != nil {
 			t.Errorf("one character for one character must keep %q apart: %v", pair, err)
 		}
+	}
+}
+
+// Upper case joins dotless i with "i"; case folding keeps them apart.
+func TestCaseCollisionsOfDotlessIFollowTheVolume(t *testing.T) {
+	wantCode(t, checkCaseCollisions(tree("ı", "i"), insensitive), CodeCaseCollision)
+	if err := checkCaseCollisions(tree("ı", "i"), insensitiveFull); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTreePathChecksRunInTheOrderOfTheADR(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "wt")
+	long := strings.Repeat("n", 300)
+	cases := []struct {
+		paths    string
+		maxUnits int
+		want     Code
+	}{
+		{tree("aux.c", "a", "A", long), 259, CodeUnrepresentablePath},
+		{tree("a", "A", long), 259, CodeCaseCollision},
+		{tree("a", long), 259, CodePathTooLong},
+		{tree("aux.c", "a", "A", long), 0, CodeCaseCollision},
+		{tree("aux.c", long), 0, ""},
+		{tree("a", "b"), 259, ""},
+	}
+	for i, c := range cases {
+		err := checkTreePaths(c.paths, root, insensitive, c.maxUnits)
+		if c.want == "" {
+			if err != nil {
+				t.Errorf("case %d: %v", i, err)
+			}
+			continue
+		}
+		wantCode(t, err, c.want)
 	}
 }
 

@@ -209,9 +209,8 @@ func rootCaseRules(root rootLocation, ask func(string) (caseRules, error)) (case
 	return rules, nil
 }
 
-// checkBasePaths checks the paths of the base commit: on Windows that they can
-// be checked out and fit below the worktree root, and on a case-insensitive
-// volume that no two of them are one there.
+// checkBasePaths lists the paths of the base commit and checks them, where
+// this system or the volume of the worktree root has a rule about them.
 func checkBasePaths(ctx context.Context, src Source, worktreeRoot string, names caseRules) error {
 	if maxPathUnits == 0 && names.fold == nil {
 		return nil
@@ -220,17 +219,26 @@ func checkBasePaths(ctx context.Context, src Source, worktreeRoot string, names 
 	if err != nil {
 		return fail(CodeWorkspace, "cannot list the files of the base commit", err)
 	}
-	paths := string(files.Stdout)
-	if maxPathUnits == 0 {
-		return checkCaseCollisions(paths, names)
-	}
-	if err := checkRepresentablePaths(paths); err != nil {
-		return err
+	return checkTreePaths(string(files.Stdout), worktreeRoot, names, maxPathUnits)
+}
+
+// checkTreePaths checks NUL separated tree paths in the order of ADR-0082 §5:
+// that Windows can check them out, that no two are one on the volume, and that
+// they fit below the worktree root. maxUnits is 0 on a system without Windows
+// names and a path limit.
+func checkTreePaths(paths, worktreeRoot string, names caseRules, maxUnits int) error {
+	if maxUnits > 0 {
+		if err := checkRepresentablePaths(paths); err != nil {
+			return err
+		}
 	}
 	if err := checkCaseCollisions(paths, names); err != nil {
 		return err
 	}
-	return checkPathLength(worktreeRoot, paths, maxPathUnits)
+	if maxUnits > 0 {
+		return checkPathLength(worktreeRoot, paths, maxUnits)
+	}
+	return nil
 }
 
 // checkWorktreeRoot requires an absolute root that, once symlinks are resolved
