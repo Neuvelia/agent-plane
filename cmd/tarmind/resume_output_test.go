@@ -74,7 +74,7 @@ func requireEndedForEarly(t *testing.T, s store.Store, id string) {
 		want string
 	}{
 		{[]string{"runs", "show", id}, "Run failed"},
-		{[]string{"runs", "export", id, "--format", "json"}, "graph_output"},
+		{[]string{"runs", "export", id, "--format", "json"}, `"status": "failed"`},
 		{[]string{"runs", "export", id, "--format", "csv"}, id},
 	} {
 		if code, out, errout := cli(t, append(c.args, "--store-dir", s.Dir)...); code != exitOK || !strings.Contains(out+errout, c.want) {
