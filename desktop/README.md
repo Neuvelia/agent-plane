@@ -111,6 +111,12 @@ npm run storybook            # http://127.0.0.1:6006, loopback only, no telemetr
 npm run build-storybook      # static build into storybook-static/ (git-ignored)
 ```
 
+Open **UI / Workspace** for the full app with project filters, keyboard
+tooltips, settings navigation, adapter checks and header alignment. The
+wrapped editor uses a narrow frame. Connect uses a simulated response from
+the in-memory bridge and never changes installed agents. To run just these
+stories after building, use `AP_STORIES_FILTER=ui-workspace npm run stories:test`.
+
 Stories live next to the code: `src/ui/*.stories.tsx` (primitives) and
 `src/screens.stories.tsx` (whole screens in named states). Screen stories run the
 real components, reducer and selectors over **recorded event streams**

@@ -1,8 +1,9 @@
+import { configured, found } from '../storybook/agentFixtures'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BridgeData } from '../storybook/bridge'
 import { allAvailable, codexFoundOnPath, codexMissing, codexUnsupportedVersion, detectionError, linux, withMaxConcurrency, setupWindows } from '../storybook/capabilityFixtures'
 import { Settings } from '.'
-import type { AgentChangeResult, AgentRow, AgentSettings, ExecutionSettings, RepositoryAddResult, RepositoryEntry } from '../types'
+import type { AgentChangeResult, AgentSettings, ExecutionSettings, RepositoryAddResult, RepositoryEntry } from '../types'
 
 // F2.5f Settings. Preferences come from the in-memory bridge; the capability
 // report is the recorded Linux one or a row-level variant of it. Plays wait for
@@ -151,32 +152,8 @@ export const RepositoriesCheckAgain: S = story({ repositories: { items: [repo('r
 
 // F2.14 Settings, Agents: main's agent settings joined with the capability report. Every row
 // shows a base name or "Not chosen", never a path, and environment names as set or not set.
-const agentRow = (id: string, display: string, over: Partial<AgentRow> = {}): AgentRow => ({ id, display, file: null, source: 'none', option: null, model: null, extraNames: [], env: [], invalid: false, ...over })
-const configured: AgentSettings = {
-  catalogue: 'ok',
-  ignored: false,
-  pending: false,
-  adapters: [
-    agentRow('codex', 'Codex', { file: 'codex', source: 'chosen' }),
-    agentRow('claude', 'Claude Code', { file: 'claude', source: 'chosen', env: [{ name: 'ANTHROPIC_API_KEY', set: true }] }),
-    agentRow('cursor-agent', 'Cursor CLI', { env: [{ name: 'CURSOR_API_KEY', set: false }] }),
-    agentRow('gemini', 'Gemini CLI', { env: [{ name: 'GEMINI_API_KEY', set: false }] }),
-    agentRow('grok', 'Grok Build', { file: 'grok', source: 'chosen', invalid: true, env: [{ name: 'XAI_API_KEY', set: true }] }),
-    agentRow('copilot', 'GitHub Copilot', { env: [{ name: 'COPILOT_GITHUB_TOKEN', set: false }, { name: 'GH_TOKEN', set: true }] }),
-    agentRow('opencode', 'OpenCode', { file: 'opencode', source: 'chosen', option: { placeholder: 'PROVIDER/MODEL' }, model: 'openai/gpt-5', extraNames: ['OPENAI_API_KEY'], env: [{ name: 'OPENAI_API_KEY', set: false }] }),
-  ],
-}
 const agentsStory = (settings: AgentSettings, shows: string, change?: AgentChangeResult): S => story({ agents: { settings, change } }, open('agents', shows))
 export const AgentsConfigured: S = agentsStory(configured, '[data-testid="agent-config-opencode"]')
-// "Connect" (ADR-0088): two programs found on this computer, and a connected agent that still needs a key.
-const found: AgentSettings = {
-  ...configured,
-  adapters: configured.adapters.map((r) => {
-    if (r.id === 'codex') return { ...r, file: null, source: 'none' as const }
-    if (r.id === 'claude') return { ...r, providerNames: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'], env: [{ name: 'ANTHROPIC_API_KEY', set: false }, { name: 'CLAUDE_CODE_OAUTH_TOKEN', set: false }] }
-    return r
-  }),
-}
 export const AgentsFoundOnComputer: S = story({ agents: { settings: found }, capabilities: { report: codexFoundOnPath } }, open('agents', '[data-testid="agent-connect-codex"]'))
 // On Windows agents do not run: one sentence, and Disconnect for the program chosen earlier.
 export const AgentsWindows: S = story({ agents: { settings: configured }, capabilities: { report: setupWindows } }, open('agents', '[data-testid="agents-windows"]'))

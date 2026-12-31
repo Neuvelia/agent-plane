@@ -105,7 +105,7 @@ export interface BridgeData {
   /** F2.13 repository list: the stored entries, the one-time "reset" notice, what the folder dialog answers and what "Check again" returns. */
   repositories?: { items?: RepositoryEntry[]; notice?: 'reset'; add?: RepositoryAddResult; recheck?: RepositoryEntry[] }
   /** F2.14 Settings, Agents: main's view and what every change answers (default: the dialog is cancelled). Restart answers ok with the view. */
-  agents?: { settings?: AgentSettings; change?: AgentChangeResult }
+  agents?: { settings?: AgentSettings; change?: AgentChangeResult; reportAfterConnect?: unknown }
   /**
    * F2.5i Settings, Execution: main's view, what a save answers (default: restarted with the value
    * applied) and whether reading the view fails. Restart engine answers ok and clears `pending`.
@@ -303,7 +303,16 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
     // Settings, Agents (F2.14): the story's view; every change answers the story's result. No path, no value.
     agentSettings: async () => structuredClone(data.agents?.settings ?? noAgents),
     chooseAgentBinary: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
-    connectFoundAgent: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
+    connectFoundAgent: async () => {
+      const result = data.agents?.change
+      if (result?.ok) {
+        data.agents = { ...data.agents, settings: result.settings }
+        if (result.applied === 'restarted' && data.agents.reportAfterConnect) {
+          data.capabilities = { report: data.agents.reportAfterConnect }
+        }
+      }
+      return structuredClone(result ?? { ok: false, reason: 'cancelled' })
+    },
     clearAgentBinary: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     setAgentModel: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     setAgentExtraNames: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
