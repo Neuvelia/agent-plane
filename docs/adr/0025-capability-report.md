@@ -7,6 +7,8 @@ no longer holds as "detection only"; `serve --<id>-bin` also registers the adapt
 unchanged.
 **Amended by:** [ADR-0092](0092-rename-to-tarmind.md) decision 7 (2026-12-29, #544): Electron main reads no
 environment variable for Codex; it passes `--codex-bin` only for a program chosen in Settings, Agents (F2.14).
+**Amended by:** [ADR-0109](0109-capabilities-v1-in-the-capability-report.md) (proposed 2026-12-31): an `available`
+agent adapter row may carry `streaming`, `structured_output` and `usage_reporting` (additive within version 1).
 **Amended by:** [ADR-0064](0064-per-run-max-concurrency.md) (2026-12-03): `engine.max_concurrency` (additive within version 1).
 **Amended by:** [ADR-0068](0068-fail-closed-check-confinement.md), amendment of 2026-12-30 (F3.9f): the row
 `check_confinement`, last in `tools` (additive within version 1).
