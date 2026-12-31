@@ -7,7 +7,7 @@ against a running CLI. They are confirmed or changed by the spike in `docs/valid
 (static part run 2026-12-29 without a session; live spike NOT RUN); every change lands here as an amendment.
 **Date:** 2026-11-30
 
-> Later: [ADR-0101](0101-secret-references-on-agent-nodes.md) (proposed) also lets `secret_env` carry this login key.
+> Later: [ADR-0101](0101-secret-references-on-agent-nodes.md) (accepted) also lets `secret_env` carry this login key.
 
 ## Context
 

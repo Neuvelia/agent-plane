@@ -8,7 +8,7 @@ lands before F3.9 it creates the shared helper with exactly the F3.9 FR13/FR14 s
 through a new ADR); no structured `confinement` field on `gate_check` now (waits for F3.9 `policy_evaluated`).
 The owner ticked the same answers on #205, which names this record by its first number, 0049: D1 = A (the read
 masking is accepted), D2 = A (the launcher that lands first is reused), D3 = A (a default is decided later).
-**Amendment 2026-12-30** (section below, **proposed**): how the list is made unreadable, a private localhost, and the
+**Amendment 2026-12-30** (section below, **accepted** by the owner on 2026-12-31, #740): how the list is made unreadable, a private localhost, and the
 execution policy as a second way in. Decision 2 and the capability wording of decision 5 change when it is accepted.
 **Feature:** F3.9f (issue #205)
 **Amends:** ADR-0029 / F3.9 v0 scope (adds read masking of a fixed credential list); ADR-0042 (an opt-in confined mode); with the amendment, ADR-0094 decision 2 and ADR-0096 decisions 1 and 8 for a loop's `test_command` Gate
@@ -141,7 +141,7 @@ fail-closed preflight error.
 
 ## Amendment 2026-12-30: one mechanism for reading, a private localhost, and the policy entry
 
-**Status of this amendment:** proposed.
+**Status of this amendment:** accepted (owner, 2026-12-31, #740).
 
 **Why.** F3.9b built the launcher (ADR-0094, ADR-0096), so D2 is settled: this feature extends it. Experiments on
 Linux 6.6 with Landlock version 3 showed that three parts of the decision need a change before they are built.
@@ -193,7 +193,7 @@ Linux 6.6 with Landlock version 3 showed that three parts of the decision need a
 
 **Owner answers, 2026-12-30.** A machine without a private localhost runs the check and says so. The list includes the
 additions of item 7. No build cache is kept between attempts. Services behind socket files stay reachable in the first
-version, documented. The amendment stays proposed until the change that carries it is merged.
+version, documented. The owner accepted the amendment on 2026-12-31 (#740).
 
 **Alternatives considered.**
 

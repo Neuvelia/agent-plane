@@ -1,6 +1,6 @@
 # ADR-0077 - Downstream view of integrated units
 
-**Status:** proposed; decisions given by the owner on 2026-12-29, confirmed by merging
+**Status:** accepted (owner, 2026-12-31, #740); decisions given by the owner on 2026-12-29
 **Date:** 2026-12-17
 **Feature:** F3.1b (`docs/features/F3.1b-downstream-file-visibility.md`)
 
@@ -133,5 +133,5 @@ writers sees both changes; conflicting writers give exit 4 at the second writer 
 never starts; chain A -> D -> N where D edits a line A changed builds without conflict; a defensive view
 conflict is covered by a unit test on crafted commits; non-ancestor sibling excluded; determinism over 20
 runs; a graph without the key has the same hash and, after normalising IDs and timestamps, the same
-events and CLI output; `go test -race ./...` and `make check`. The ADR stays
-`proposed` until the owner confirms it by merging.
+events and CLI output; `go test -race ./...` and `make check`. The ADR was
+`proposed` until the owner accepted it in #740.

@@ -1,6 +1,6 @@
 # ADR-0099 - Opt-in artifacts of the complete output of a test command check
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-31, #740)
 **Date:** 2026-12-30
 **Features:** F3.5a (#496)
 **Extends:** ADR-0074 (a second producer of the local artifact store), ADR-0013 (the evidence of a Check Result stays bounded), ADR-0042 (`test_command`)
