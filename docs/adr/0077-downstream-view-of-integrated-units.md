@@ -1,6 +1,6 @@
 # ADR-0077 - Downstream view of integrated units
 
-**Status:** proposed; decisions given by the owner on 2026-12-29, confirmed by merging
+**Status:** accepted (owner, 2026-12-31, #740 D1 = A); decisions given by the owner on 2026-12-29
 **Date:** 2026-12-17
 **Feature:** F3.1b (`docs/features/F3.1b-downstream-file-visibility.md`)
 
@@ -22,7 +22,7 @@ changes no unit enrollment.
 ADR-0024 is unchanged for every other node. Decision 3 changes because the unit commit's parent and
 merge base become the node's view commit; decision 4 because the node no longer starts from the run base;
 decision 5 because a standalone `command` Gate or non-loop Shell gets an ephemeral worktree instead of the
-source checkout. ADR-0024 gets a follow-up note pointing here when this ADR is accepted.
+source checkout. ADR-0024 has a follow-up note pointing here.
 
 ## Decision
 
@@ -133,5 +133,4 @@ writers sees both changes; conflicting writers give exit 4 at the second writer 
 never starts; chain A -> D -> N where D edits a line A changed builds without conflict; a defensive view
 conflict is covered by a unit test on crafted commits; non-ancestor sibling excluded; determinism over 20
 runs; a graph without the key has the same hash and, after normalising IDs and timestamps, the same
-events and CLI output; `go test -race ./...` and `make check`. The ADR stays
-`proposed` until the owner confirms it by merging.
+events and CLI output; `go test -race ./...` and `make check`.

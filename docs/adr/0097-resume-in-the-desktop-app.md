@@ -1,6 +1,6 @@
 # ADR-0097 - Resume in the desktop app
 
-**Status:** proposed
+**Status:** accepted (owner, 2026-12-31, #740 D4 = A)
 **Date:** 2026-12-29
 
 ## Context
