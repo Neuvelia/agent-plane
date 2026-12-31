@@ -2006,7 +2006,7 @@ features:
       - "SSO/SAML only in enterprise."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [686]
   - id: F4.2
     name: "Projects"
     kind: roadmap
@@ -2024,7 +2024,7 @@ features:
       - "Organizations/team membership only in phase 5."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [687]
   - id: F4.3
     name: "Runner Enrollment"
     kind: roadmap
@@ -2046,7 +2046,7 @@ features:
       - "Automatic fleet provisioning later."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [688]
   - id: F4.4
     name: "Outbound Secure Connection"
     kind: roadmap
@@ -2068,7 +2068,7 @@ features:
       - "Peer-to-peer transport is not needed in alpha."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [689]
   - id: F4.5
     name: "Runner Presence & Health"
     kind: roadmap
@@ -2090,7 +2090,7 @@ features:
       - "Advanced autoscaling only for managed runners."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [690]
   - id: F4.6
     name: "Remote Run Start"
     kind: roadmap
@@ -2112,7 +2112,7 @@ features:
       - "A remote shell outside the graph runtime is forbidden."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [692]
   - id: F4.7
     name: "Cloud Run Metadata Sync"
     kind: roadmap
@@ -2134,7 +2134,7 @@ features:
       - "The cloud does not need the full code for basic monitoring."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [693]
   - id: F4.8
     name: "Web Human Approval"
     kind: roadmap
@@ -2156,7 +2156,7 @@ features:
       - "A push/mobile app can be added later; responsive web is enough."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [694]
   - id: F4.9
     name: "Cloud Security Baseline"
     kind: roadmap
@@ -2178,7 +2178,7 @@ features:
       - "Formal compliance certifications are outside alpha."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [691]
   - id: F4.10
     name: "Optional Artifact Sync"
     kind: roadmap
@@ -2196,7 +2196,7 @@ features:
       - "OFF by default in the first version."
     decisions: []
     divergences: []
-    tasks: []
+    tasks: [695]
   - id: F5.1
     name: "Plans + Billing"
     kind: roadmap

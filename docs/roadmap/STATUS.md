@@ -99,16 +99,16 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| F4.1 | Account + Authentication | P0 | not_started | 0/2 |  |
-| F4.2 | Projects | P0 | not_started | 0/1 |  |
-| F4.3 | Runner Enrollment | P0 | not_started | 0/2 |  |
-| F4.4 | Outbound Secure Connection | P0 | not_started | 0/2 |  |
-| F4.5 | Runner Presence & Health | P0 | not_started | 0/2 |  |
-| F4.6 | Remote Run Start | P0 | not_started | 0/2 |  |
-| F4.7 | Cloud Run Metadata Sync | P0 | not_started | 0/2 |  |
-| F4.8 | Web Human Approval | P0 | not_started | 0/2 |  |
-| F4.9 | Cloud Security Baseline | P0 | not_started | 0/2 |  |
-| F4.10 | Optional Artifact Sync | P1 | not_started | 0/1 |  |
+| F4.1 | Account + Authentication | P0 | not_started | 0/2 | #686 |
+| F4.2 | Projects | P0 | not_started | 0/1 | #687 |
+| F4.3 | Runner Enrollment | P0 | not_started | 0/2 | #688 |
+| F4.4 | Outbound Secure Connection | P0 | not_started | 0/2 | #689 |
+| F4.5 | Runner Presence & Health | P0 | not_started | 0/2 | #690 |
+| F4.6 | Remote Run Start | P0 | not_started | 0/2 | #692 |
+| F4.7 | Cloud Run Metadata Sync | P0 | not_started | 0/2 | #693 |
+| F4.8 | Web Human Approval | P0 | not_started | 0/2 | #694 |
+| F4.9 | Cloud Security Baseline | P0 | not_started | 0/2 | #691 |
+| F4.10 | Optional Artifact Sync | P1 | not_started | 0/1 | #695 |
 
 ## Phase 5 - Pro / Team (v1.0)
 
