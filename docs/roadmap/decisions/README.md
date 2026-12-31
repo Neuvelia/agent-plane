@@ -43,6 +43,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | F3.3-Q12, uncertain worktree (#207) | A run whose nodes all succeeded and that has a graph output without a recorded value is finished `failed` (`graph_output`); in a finishing resume `--retain-worktrees` decides an uncertain unit's worktree | [ADR-0070](../../adr/0070-resume-and-recovery-semantics.md) (amended 2026-12-23) |
 | F3.1-Q10 (#324) | Worktree isolation on Windows, accepted in full: short hashed root, Windows-only line-endings rule, no new event schema number, four preflight codes (`case_collision` also on macOS), split W-T1..W-T6 | [ADR-0082](../../adr/0082-workspace-isolation-on-windows.md) (accepted 2026-12-22) |
 | #496 (F3.5a) | The complete output of a check: a new derived entry under F3.5 with an opt-in `test_output` producer, spec first; the F1.5 divergence defers to it (D1=A) | [ADR-0099](../../adr/0099-check-output-artifacts.md) (proposed: flag, limits, baseline) |
+| Owner request 2026-12-31 (F3.13) | A graph chat is added to Phase 3, although the source roadmap does not list it; the agent proposes, the engine validates, the person applies | [ADR-0102](../../adr/0102-graph-chat-proposes-a-draft.md) (proposed) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.

@@ -15,7 +15,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
 | 2 | Local IDE | 7/9 (77%) +2 diverged | 2/3 (66%) | - | met |
-| 3 | Local Production Ready | 5/9 (55%) | 2/3 (66%) | - | not_met |
+| 3 | Local Production Ready | 5/9 (55%) | 2/4 (50%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
 | 6 | Managed execution / enterprise | - | - | 0/5 (0%) | not_met |
@@ -92,6 +92,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 14/15 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
 | F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
 | [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | done | 1/1 |  |
+| [F3.13](../../docs/features/F3.13-graph-chat.md) | Graph chat: create and correct graphs with an agent | P1 | not_started | 0/10 |  |
 
 ## Phase 4 - Connected Control Plane (v0.5)
 
@@ -210,6 +211,10 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 - **F3.7-Q1** (F3.10): Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075).
 - **F3.3-Q13** (F3.3): What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3).
 - **F3.3-Q16** (F3.3): Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit).
+- **F3.13-Q1** (F3.13): Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md).
+- **F3.13-Q2** (F3.13): Where do chat turns appear? (a) in Runs like any run, named Graph chat [recommended]; (b) hidden behind a filter, which needs a durable marker and an event schema bump.
+- **F3.13-Q3** (F3.13): Is the conversation kept after the app closes? (a) no, for v1 [recommended]; (b) stored locally with retention and a delete control, which needs a persistence ADR.
+- **F3.13-Q4** (F3.13): Correcting a graph from the evidence of a failed run? (a) a later derived entry [recommended]; (b) part of F3.13, with its own consent because the evidence can hold repository content.
 
 ## Open criteria
 
