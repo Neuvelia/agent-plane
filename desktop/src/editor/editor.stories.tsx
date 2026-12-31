@@ -124,8 +124,7 @@ export const YamlErrorWhileTyping: S = story(base, async (root) => {
   await wait(700)
 })
 export const NewGraph: S = story({ ...base, validate: () => emptyValidate as unknown as ValidateResponse }, async (root) => {
-  await click(root, 'editor-new')
-  await click(root, 'picker-create')
+  await click(root, 'start-blank')
   await until(root, '[data-testid="empty-graph"]')
 })
 export const SaveConflict: S = story({ ...base, save: 'conflict' }, async (root) => {
@@ -219,8 +218,7 @@ export const CanvasYamlBroken: S = story(base, async (root) => {
   await until(root, '[data-testid="canvas-readonly"]')
 })
 export const CanvasEmptyGraph: S = story({ ...base, validate: () => emptyValidate as unknown as ValidateResponse }, async (root) => {
-  await click(root, 'editor-new')
-  await click(root, 'picker-create')
+  await click(root, 'start-blank')
   await until(root, '[data-testid="empty-graph"]')
   await wait(400)
 })
@@ -471,8 +469,7 @@ export const DesignFindStep: S = story(fixIssue, async (root) => {
 export const DesignEmptyGraph: S = story(
   { ...base, validate: () => emptyValidate as unknown as ValidateResponse },
   async (root) => {
-    await click(root, 'editor-new')
-    await click(root, 'picker-create')
+    await click(root, 'start-blank')
     await until(root, '[data-testid="empty-graph"]')
     await wait(400)
   },

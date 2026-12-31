@@ -152,8 +152,8 @@ Linux with Landlock version 3 or newer, a Shell node's `paths.write` is held by 
 directories, to a private `TMPDIR` and to `/dev/null`, `/dev/zero` and `/dev/full`, and they get no
 terminal. In enforce mode on Linux, a Shell node with `network: off` starts in new user and network
 namespaces where an ordinary user can create them (F3.9b T9, ADR-0096). Neither is a sandbox (limits
-in the ADRs). An isolated Agent's change outside
-`paths.write` is never integrated in enforce mode (F3.9a T7; a check, not a
+in the ADRs). A change in an isolated Agent's own worktree
+outside `paths.write` is never integrated in enforce mode (F3.9a T7; a check, not a
 sandbox), and the Windows tests have not been run.
 Read the
 active feature spec before changing execution contracts; do not treat the roadmap as an executable spec.
