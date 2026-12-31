@@ -93,6 +93,9 @@ func unsearched(files gitstate.UncommittedFiles, startKnown bool) secrets.ScanRe
 	if files.Unlisted {
 		add(secrets.GapUnreadable, 1)
 	}
+	if files.Warned {
+		add(secrets.GapListingWarned, 1)
+	}
 	return report
 }
 

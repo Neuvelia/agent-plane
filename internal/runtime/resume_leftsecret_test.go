@@ -198,6 +198,8 @@ func TestResumeKeepsAFindingWhenTheWindowFails(t *testing.T) {
 	for name, scanner := range map[string]*fakeScanner{
 		"at its start": {left: leakReport(".env"), beginErr: secrets.ErrUnobservable},
 		"at its end":   {left: leakReport(".env"), scanErr: secrets.ErrUnobservable},
+		// Here the window finds the value and the search gave no evidence.
+		"at the search": {leftErr: secrets.ErrUnobservable, report: leakReport(".env")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := resumeAfterKill(t, oneGranted(t, auditPolicy), scanner, "a")

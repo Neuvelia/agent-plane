@@ -14,9 +14,10 @@ import (
 type UncommittedFiles struct {
 	Root           string
 	Paths, Ignored []string
-	// Unlisted reports that Git warned while it listed the files, as it does
-	// for a folder it cannot open: the lists may miss files.
-	Unlisted bool
+	// Unlisted reports that Git could not open a folder while it listed the
+	// files: the lists miss what is below it. Warned reports any other warning
+	// of a listing.
+	Unlisted, Warned bool
 	// Moved reports that HEAD is not the compared commit.
 	Moved bool
 	// Staged counts the paths whose indexed content is neither that of the
@@ -69,16 +70,18 @@ func (t *baselineTree) list(ctx context.Context, files *UncommittedFiles) error 
 	for name := range t.entries {
 		known = append(known, name)
 	}
-	files.Unlisted, files.Ignored = warned || warnedIgnored, ignored
+	files.Ignored = ignored
+	files.Unlisted = warned.Unopened || warnedIgnored.Unopened
+	files.Warned = !files.Unlisted && (warned.Warned || warnedIgnored.Warned)
 	files.Paths, err = t.present(ctx, known)
 	return err
 }
 
-// listFiles runs one ls-files listing and reports whether Git warned.
-func listFiles(ctx context.Context, root string, selection ...string) ([]string, bool, error) {
+// listFiles runs one ls-files listing and returns its result for the warnings.
+func listFiles(ctx context.Context, root string, selection ...string) ([]string, RunResult, error) {
 	result, err := Run(ctx, root, OfflineOptions(), append([]string{"ls-files", "-z"}, selection...)...)
 	if err != nil {
-		return nil, false, fail("git", "cannot list the files of the workspace", err)
+		return nil, RunResult{}, fail("git", "cannot list the files of the workspace", err)
 	}
 	names := []string{}
 	for _, name := range bytes.Split(result.Stdout, []byte{0}) {
@@ -86,7 +89,7 @@ func listFiles(ctx context.Context, root string, selection ...string) ([]string,
 			names = append(names, path)
 		}
 	}
-	return names, result.Warned, nil
+	return names, result, nil
 }
 
 // present keeps the candidates that have something in the work tree and are not

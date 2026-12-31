@@ -24,10 +24,10 @@ type cutShellRun struct {
 
 // cut is how one killed run is set up: the value is written to left, then is
 // the shell that runs after it, and graphInside puts the graph file in the
-// repository the node works in.
+// repository the node works in, graphForeign in one of its own.
 type cut struct {
-	mode, left, then string
-	graphInside      bool
+	mode, left, then          string
+	graphInside, graphForeign bool
 }
 
 func newCutShellRun(t *testing.T, how cut) cutShellRun {
@@ -44,6 +44,9 @@ func newCutShellRun(t *testing.T, how cut) cutShellRun {
 	}
 	isolationGit(t, workspace, "add", ".gitignore", "tracked.txt")
 	isolationGit(t, workspace, "commit", "-qm", "base")
+	if how.graphForeign {
+		commitElsewhere(t, filepath.Dir(graph))
+	}
 	markers := t.TempDir()
 	left := how.left
 	run := cutShellRun{store: store.Store{Dir: t.TempDir()}, left: filepath.Join(workspace, left), marker: filepath.Join(markers, "again")}
@@ -62,6 +65,16 @@ func newCutShellRun(t *testing.T, how cut) cutShellRun {
 		t.Fatalf("code=%d %s %s", code, out, errOut)
 	}
 	return run
+}
+
+// commitElsewhere makes dir a repository of its own with a commit the
+// workspace does not have.
+func commitElsewhere(t *testing.T, dir string) {
+	t.Helper()
+	isolationGit(t, dir, "init", "-q")
+	writeTestFile(t, filepath.Join(dir, "other.txt"), "other\n")
+	isolationGit(t, dir, "add", "other.txt")
+	isolationGit(t, dir, "commit", "-qm", "other")
 }
 
 // resume retries the node and returns the exit code, the output and the log.
@@ -147,6 +160,8 @@ func TestRunsResumeReportsAnIncompleteSearchOfWhatOnlyGitHolds(t *testing.T) {
 		reason string
 	}{
 		"the commit of the start is unknown": {cut{left: "new.txt", then: commitLeft}, "run_start_commit_unknown"},
+		"the graph is in another repository": {cut{left: "new.txt", then: "/bin/rm new.txt; ", graphForeign: true}, "run_start_commit_unknown"},
+		"a linked .gitignore":                {cut{left: "new.txt", then: "/bin/rm new.txt; /bin/mkdir s; /bin/ln -s nowhere s/.gitignore; ", graphInside: true}, "git_warned_while_listing"},
 		"committed and removed":              {cut{left: "new.txt", then: commitLeft + "/bin/rm new.txt; ", graphInside: true}, "commits_since_run_start_not_searched"},
 		"staged and removed":                 {cut{left: "new.txt", then: "/usr/bin/git add new.txt; /bin/rm new.txt; ", graphInside: true}, "staged_content_not_searched"},
 	} {

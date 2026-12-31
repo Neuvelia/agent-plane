@@ -139,6 +139,7 @@ const (
 	GapRunStartUnknown  ScanGapReason = "run_start_commit_unknown"
 	GapCommittedContent ScanGapReason = "commits_since_run_start_not_searched"
 	GapStagedContent    ScanGapReason = "staged_content_not_searched"
+	GapListingWarned    ScanGapReason = "git_warned_while_listing"
 )
 
 // RunStart is the commit that HEAD of the repository of the graph named when

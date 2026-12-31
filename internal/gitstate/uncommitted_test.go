@@ -101,7 +101,7 @@ func TestUncommittedReportsAFolderItCannotOpen(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 			files, err := gitstate.Uncommitted(context.Background(), root, "")
-			if err != nil || !files.Unlisted {
+			if err != nil || !files.Unlisted || files.Warned {
 				t.Fatalf("unlisted %t, %v", files.Unlisted, err)
 			}
 		})
@@ -126,5 +126,20 @@ func TestUncommittedReportsWhatTheFilesDoNotShow(t *testing.T) {
 	}
 	if !files.Moved || files.Staged != 1 || !slices.Equal(files.Paths, []string{"committed", "out.go"}) {
 		t.Fatalf("%+v", files)
+	}
+}
+
+// Git warns about a .gitignore that is a link and still lists every file.
+//
+// roadmap: F3.8-AC11
+func TestUncommittedKeepsAnotherWarningApart(t *testing.T) {
+	root, _ := leftoverRepo(t)
+	writeFile(t, root, "linked/inside", "x\n")
+	if err := os.Symlink("nowhere", filepath.Join(root, "linked", ".gitignore")); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	files, err := gitstate.Uncommitted(context.Background(), root, "")
+	if err != nil || files.Unlisted || !files.Warned || !slices.Contains(files.Paths, "linked/inside") {
+		t.Fatalf("%+v, %v", files, err)
 	}
 }
