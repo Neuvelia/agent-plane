@@ -17,6 +17,7 @@ state; it does not run a graph, decide a Gate verdict or isolate a workspace.
 | Read-only working-tree counts (modified, untracked) for the validate preflight (ADR-0073) | `count.go`: `CountWorkingTree`, `CountError` |
 | Git control locations (Git dirs, config-named hooks, exclude/attribute/include files and program paths) for the Git guard | `control.go`: `GitControlPaths` |
 | Git control-file guard shared by every adapter whose agent can write files (ADR-0051 §4): fingerprints before and after a run | `guard.go`: `Guard`, `NewGuard`, `GuardError`; `guardprint.go`: what is hashed and skipped; `guardnested.go`: `.git` entries that appear anywhere below the workspace |
+| Every file HEAD does not hold as it is, ignored ones apart, for the search of a resume (ADR-0029 amendment 2026-12-31) | `uncommitted.go`: `Uncommitted`; `uncommitted_test.go` |
 | Adapter metadata snapshot excluding ignored contents | `snapshot.go`: `SnapshotNow`, `SnapshotAfter`, `IgnoredInventory`, `ChangedSnapshots` |
 | Scope baseline lifetime and Gate verdict | `internal/runtime/loop.go`, `internal/gate/changed_files.go` |
 | What an abandoned node run left that still differs from its baseline commit (F3.3-Q14) | `leftovers.go`: `Leftovers`; `leftovertree.go`: what is read; `leftovercompare.go`: when a path differs; `retryleftovers.go`: `ObserveRetryLeftovers` over `domain/resume` entries |

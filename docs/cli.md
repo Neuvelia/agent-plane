@@ -361,6 +361,9 @@ What Tarmind does:
   `--policy-mode enforce` blocks the step (declare `policy: {network: on}` for it).
 - The key is not stored. `runs resume` reads the variable again and refuses when it is missing; a replaced key
   is used, with the warning `secrets_not_compared`.
+- Before `runs resume` retries a step with a key in a shared folder, it searches the files there that differ from the
+  last commit, untracked and ignored ones included, for the key. A hit is recorded; in enforce mode the step is
+  blocked and does not start. The hit does not say who wrote the file: remove the key from it and start a new run.
 
 What it does not do:
 
