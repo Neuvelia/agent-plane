@@ -5,6 +5,9 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- Resume ends a run as `failed` (`graph_output`) when a graph output reads a step whose value was not stored, also
+  while other steps are unfinished, and starts none of them. Before, every resume was refused and the run could not
+  be removed (ADR-0070, amendment of 2026-12-31).
 - The desktop graph editor opens with template cards that draw each graph, a blank graph and the recent graphs
   (ADR-0104). Three templates are new: "AI writes missing tests", "AI updates your docs" and "Two AI reviews at
   once", whose two agents each work in their own copy of the last commit.

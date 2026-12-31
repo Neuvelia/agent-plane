@@ -29,6 +29,9 @@ enforce mode is not run again (decision 3). This replaces a trade-off of the 202
 **Amendment (2026-12-28, owner decision on #533, [ADR-0091](0091-hangup-interrupts-a-resumable-run.md)):** a hangup (SIGHUP) leaves
 a resumable run `interrupted`, with `run_interrupted` in the log; resume ignores that event and classification is
 unchanged.
+**Amendment (2026-12-31, F3.3-Q13, issue #713; proposed, option A assumed and not confirmed by the owner):** a graph
+output that reads a succeeded node without a recorded value finishes the run `failed` also while other nodes are
+unfinished (decision 3).
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
@@ -126,7 +129,25 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    has no recorded value. This replaces the refusal of decision 4 for this case.
    Reason: the value cannot be recovered either way, so the run could never
    leave `interrupted`.
-   *Amendment 2026-12-24 (owner decision F3.3-Q14 = a):* a retried node run
+   *Amendment 2026-12-31 (F3.3-Q13, #713; status proposed; assumed: option A,
+   not confirmed by the owner):* the F3.3-Q12 finish also applies when a node is
+   pending, waiting or uncertain. This replaces "so does a log with an
+   unfinished node" above. A succeeded node does not run again, so a graph
+   output that reads it without a `value_ref` entry can never be produced, and
+   refusing kept the run `interrupted` and unprunable for good. No node starts.
+   Pending nodes end `skipped`. Waiting and uncertain nodes end `cancelled`,
+   an open attempt first; no approval decision is recorded. They have **no**
+   cancel reason: no node failed and nothing asked the run to stop, so
+   `sibling_failed` would record a failure that did not happen. A failed node, a
+   recorded run cancel and a used-up run limit still come first. A recorded
+   entry whose file is missing or corrupt, and a value that only a remaining
+   node reads, refuse the resume as before. `--retry`, `--approve` and
+   `--reject` are checked as usual and have no effect. Before anything is
+   appended the operator is warned (`graph_output_unrecorded`) which output
+   reads which port. A resume cut during this finish ends the run the same way
+   when repeated. Alternatives: run the remaining nodes and then fail (they cost
+   work and side effects for a run that cannot succeed); keep refusing.
+
    starts with a new baseline, so `--retry` is refused
    (`E_RESUME_SCOPE_VIOLATION`) while a path that the node's own abandoned,
    red `changed_files_scope` checks cover still differs, in the index or in the
