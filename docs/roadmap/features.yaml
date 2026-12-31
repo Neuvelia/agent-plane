@@ -10,9 +10,6 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
-  - id: F3.10b-Q1
-    feature: F3.10b
-    text: "Is the provider API balance built, and for which providers? (a) not in Phase 3, token usage first [recommended]; (b) only providers with a documented balance API, others unknown, after an ADR; (c) dropped (#759)."
   - id: F3.3-Q13
     feature: F3.3
     text: "What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3)."
@@ -2037,7 +2034,7 @@ features:
     decisions: []
     divergences: []
     tasks: [759]
-    note: "Optional, and not every provider has a balance API. Waits for the owner (F3.10b-Q1, #759); it needs an ADR, because Tarmind itself would send a key to a provider."
+    note: "The owner keeps it in Phase 3 (2026-12-31, #759). Only providers with a documented balance API can show one; the others stay unknown. It needs an ADR first, because Tarmind itself would send a key to a provider."
   - id: F3.11
     name: "Local Diagnostics"
     kind: roadmap
