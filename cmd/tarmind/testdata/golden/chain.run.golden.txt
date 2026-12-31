@@ -1,0 +1,12 @@
+## stdout
+[a stdout] alpha
+[b stdout] beta
+## stderr
+Run started: <id-1>
+a ready
+a running
+a succeeded 0ms
+b ready
+b running
+b succeeded 0ms
+Run succeeded
