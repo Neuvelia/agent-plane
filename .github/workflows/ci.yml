@@ -36,6 +36,10 @@ jobs:
     #            Makefile), scripts/versionstamp/ (`make desktop-package` stamps
     #            the sidecar with it), .agents/ (bundled templates and graphs)
     #            and .github/
+    #   package: what only a packaged app shows: the Electron main process, the
+    #            packaging configuration, the sidecar's version and `serve`,
+    #            licences and .github/. macOS runners are few and shared by all
+    #            pull requests; main packages every push
     #   stories: desktop/, .agents/ and .github/ only; stories render the
     #            renderer against recorded fixtures and never start the sidecar
     #   vuln:    what `make vuln` reads: Go sources, go.mod, go.sum, the desktop
@@ -50,6 +54,7 @@ jobs:
     outputs:
       go: ${{ steps.lanes.outputs.go }}
       desktop: ${{ steps.lanes.outputs.desktop }}
+      package: ${{ steps.lanes.outputs.package }}
       stories: ${{ steps.lanes.outputs.stories }}
       vuln: ${{ steps.lanes.outputs.vuln }}
     steps:
@@ -76,6 +81,7 @@ jobs:
           if [[ "$EVENT_NAME" != "pull_request" ]]; then
             lane go all
             lane desktop all
+            lane package all
             lane stories all
             lane vuln all
             exit 0
@@ -89,21 +95,21 @@ jobs:
           roadmap="$(grep -E '^(docs/(roadmap|features|adr)/|README\.md$|docs/install\.md$)' <<<"$changed" || true)"
           lane go "$outside_desktop$fixtures$roadmap"
           lane desktop "$(grep -E '^(desktop/|cmd/|internal/|scripts/versionstamp/|\.agents/|\.github/|go\.(mod|sum)$|Makefile$)' <<<"$code" || true)"
+          lane package "$(grep -E '^(desktop/(electron|build|linux)/|desktop/e2e/(mac-|package-rules)|desktop/(package(-lock)?\.json|electron-builder\.cjs|vite\.config\.ts|index\.html)$|cmd/tarmind/(main|serve|version)|internal/version/|scripts/(versionstamp|release)/|\.github/|go\.(mod|sum)$|Makefile$|LICENSE$|NOTICE$|THIRD_PARTY_NOTICES)' <<<"$code" || true)"
           lane stories "$(grep -E '^(desktop/|\.agents/|\.github/)' <<<"$code" || true)"
           lane vuln "$(grep -E '(\.go$|^go\.(mod|sum)$|^desktop/package(-lock)?\.json$|^Makefile$|^\.github/)' <<<"$code" || true)"
 
-  # One job for all Linux Go evidence: lint, `make check`, the race detector
-  # and the build share one checkout, one Go setup and one build cache instead
-  # of three. Lint runs first because it fails fastest. Plain `go test` (inside
-  # check.sh) still runs before `-race`: it is the `make check` contract and
-  # runs the wall-clock tests that skip under the race detector.
+  # The Linux Go evidence is split over runners. The tests of cmd/tarmind are
+  # most of the time and run one after another, so they have their own jobs, in
+  # shards (scripts/cli-tests.sh); together the jobs run every test of
+  # `make check` and of `go test -race ./...`. This one holds lint and
+  # everything outside cmd/tarmind. Lint runs first because it fails fastest.
   check-linux:
     name: check (linux-x64)
     needs: detect
     if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.go == 'true') }}
     runs-on: ubuntu-latest
-    # Check, race and the namespace step together pass 20 minutes.
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -122,20 +128,21 @@ jobs:
       # A lint failure must not hide test evidence: every later step still runs.
       - name: Check
         if: ${{ !cancelled() }}
-        env: # the Landlock tests fail here instead of skipping (ADR-0094)
+        env:
+          TARMIND_CLI_SHARDS: "0" # cli-linux runs cmd/tarmind
+          # The Landlock tests fail here instead of skipping (ADR-0094).
           TARMIND_REQUIRE_LANDLOCK: "1"
         run: ./scripts/check.sh
-      - name: Race
+      - name: Build CLI
         if: ${{ !cancelled() }}
-        env: # the Landlock tests fail here instead of skipping (ADR-0094)
-          TARMIND_REQUIRE_LANDLOCK: "1"
-        run: go test -race ./...
+        run: make build
       # The steps above run under the runner's own user namespace rule: Ubuntu
       # 24.04's AppArmor gives an ordinary user namespaces without powers in
       # them, so the tests that need powers skip there. This step lifts the rule
-      # (where the kernel has it) and runs the packages with namespace tests,
-      # as the ordinary runner user, so that a skip is a failure (ADR-0096).
-      # Keep it after the steps above: they cover the restricted machine.
+      # (where the kernel has it) and runs the package with namespace tests
+      # again, as the ordinary runner user, so that a skip is a failure
+      # (ADR-0096). Keep it last: the steps above cover the restricted machine.
+      # cli-linux does the same for cmd/tarmind.
       - name: Network namespaces
         if: ${{ !cancelled() }}
         env:
@@ -144,13 +151,75 @@ jobs:
         run: |
           key=kernel.apparmor_restrict_unprivileged_userns
           if sysctl -n "$key" >/dev/null 2>&1; then sudo sysctl -w "$key=0"; fi
-          go test -count=1 ./internal/adapter/confine ./cmd/tarmind
-      - name: Build CLI
+          go test -count=1 ./internal/adapter/confine
+
+  # cmd/tarmind without the race detector (it runs the wall-clock tests that
+  # skip under -race), first on the restricted machine, then with network
+  # namespaces allowed and required (see check-linux).
+  cli-linux:
+    name: cli tests (linux-x64, ${{ matrix.shard }}/3)
+    needs: detect
+    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.go == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: CLI tests
+        env:
+          TARMIND_REQUIRE_LANDLOCK: "1"
+        run: ./scripts/cli-tests.sh ${{ matrix.shard }}/3
+      - name: CLI tests with network namespaces
         if: ${{ !cancelled() }}
-        run: make build
+        env:
+          TARMIND_REQUIRE_NETNS: "1"
+          TARMIND_REQUIRE_LANDLOCK: "1"
+        run: |
+          key=kernel.apparmor_restrict_unprivileged_userns
+          if sysctl -n "$key" >/dev/null 2>&1; then sudo sysctl -w "$key=0"; fi
+          ./scripts/cli-tests.sh ${{ matrix.shard }}/3
+
+  # `go test -race ./...` in parts: cmd/tarmind in shards, then all the others.
+  race-linux:
+    name: race (linux-x64, ${{ matrix.part }})
+    needs: detect
+    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.go == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: cli 1/3, run: ./scripts/cli-tests.sh 1/3 -race }
+          - { part: cli 2/3, run: ./scripts/cli-tests.sh 2/3 -race }
+          - { part: cli 3/3, run: ./scripts/cli-tests.sh 3/3 -race }
+          - { part: other packages, run: ./scripts/other-tests.sh -race }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Race
+        env: # the Landlock tests fail here instead of skipping (ADR-0094)
+          TARMIND_REQUIRE_LANDLOCK: "1"
+        run: ${{ matrix.run }}
 
   # `make check` and the build on macOS, a required target. It runs for the same
-  # paths as the Linux job; lint and -race stay Linux-only.
+  # paths as the Linux jobs; lint and -race stay Linux-only. One job, because
+  # macOS runners are the scarce ones: cmd/tarmind runs in three processes at
+  # once, as one process it passes the 10 minute limit of `go test`.
   check-macos:
     name: check (macos-arm64)
     needs: detect
@@ -166,6 +235,8 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Check
+        env:
+          TARMIND_CLI_SHARDS: "3"
         run: ./scripts/check.sh
       - name: Build CLI
         run: make build
@@ -194,19 +265,39 @@ jobs:
       - name: Check for known vulnerabilities
         run: make vuln
 
-  # `npm run check` (typecheck, reducer tests, build, Storybook build, bundle
-  # scan), then the real Electron app against the real sidecar under a virtual
-  # display and the Storybook smoke, reusing the dist/ and storybook-static/
-  # that the check already built. The smoke (about 2 minutes, every story in
-  # two languages) runs only when the `stories` lane changed: a sidecar-only
-  # change cannot alter a story. The e2e and smoke steps do not fail the job
-  # (they were never a required check): a failure shows as a failed step and a
-  # warning, and uploads the e2e screenshots.
+  # `npm run check`: typecheck, reducer tests, build, Storybook build, bundle
+  # scan. The two slow browser suites below have their own jobs.
   desktop:
     needs: detect
     if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.desktop == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      # No dependency lifecycle scripts (desktop/AGENTS.md).
+      - name: Install desktop dependencies
+        run: npm ci --ignore-scripts
+        working-directory: desktop
+      - name: Check
+        run: npm run check
+        working-directory: desktop
+
+  # The real Electron app against the real sidecar under a virtual display. Not
+  # blocking (it was never a required check): a failure shows as a failed step
+  # and a warning, and uploads the screenshots.
+  desktop-e2e:
+    name: desktop e2e
+    needs: detect
+    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.desktop == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -230,16 +321,15 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
-      # No dependency lifecycle scripts (desktop/AGENTS.md). Electron fetches
-      # its binary on first launch, into the cached ~/.cache/electron.
+      # No dependency lifecycle scripts (desktop/AGENTS.md).
       - name: Install desktop dependencies
         run: npm ci --ignore-scripts
         working-directory: desktop
-      - name: Check
-        run: npm run check
-        working-directory: desktop
-      - name: Build sidecar
-        run: make build
+      # Electron fetches its binary on first launch, into ~/.cache/electron.
+      - name: Build the app and the sidecar
+        run: |
+          make build
+          npm --prefix desktop run build
       # The locked Playwright version comes from `npm ci`, never from a fresh
       # npx download; --with-deps also installs xvfb.
       - name: Install Chromium and system dependencies
@@ -250,15 +340,9 @@ jobs:
         continue-on-error: true
         run: xvfb-run -a node e2e/demo.cjs e2e-shots
         working-directory: desktop
-      - name: Storybook smoke
-        id: stories
-        if: needs.detect.result == 'failure' || needs.detect.outputs.stories == 'true'
-        continue-on-error: true
-        run: npm run stories:test
-        working-directory: desktop
-      - name: Report non-blocking failures
-        if: steps.e2e.outcome == 'failure' || steps.stories.outcome == 'failure'
-        run: echo "::warning title=Desktop e2e::Electron e2e ${{ steps.e2e.outcome }}, Storybook smoke ${{ steps.stories.outcome }}"
+      - name: Report a non-blocking failure
+        if: steps.e2e.outcome == 'failure'
+        run: echo "::warning title=Desktop e2e::Electron e2e failed"
       - name: Upload e2e screenshots
         if: steps.e2e.outcome == 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -267,6 +351,56 @@ jobs:
           path: desktop/e2e-shots
           if-no-files-found: ignore
           retention-days: 7
+
+  # Every story in a real browser, one runner for each theme. It runs only when
+  # the `stories` lane changed: a sidecar-only change cannot alter a story. Not
+  # blocking, like the e2e.
+  desktop-stories:
+    name: desktop stories (${{ matrix.theme }})
+    needs: detect
+    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.stories == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [dark, light]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Cache Playwright browsers
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
+      # No dependency lifecycle scripts (desktop/AGENTS.md).
+      - name: Install desktop dependencies
+        run: npm ci --ignore-scripts
+        working-directory: desktop
+      - name: Build Storybook
+        run: npm run build-storybook
+        working-directory: desktop
+      # The locked Playwright version comes from `npm ci`, never from a fresh
+      # npx download; --with-deps also installs xvfb.
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+        working-directory: desktop
+      - name: Storybook smoke
+        id: stories
+        continue-on-error: true
+        env:
+          AP_STORIES_THEMES: ${{ matrix.theme }}
+        run: npm run stories:test
+        working-directory: desktop
+      - name: Report a non-blocking failure
+        if: steps.stories.outcome == 'failure'
+        run: echo "::warning title=Desktop stories::Storybook smoke (${{ matrix.theme }}) failed"
 
   # Advisory native DMG checks (REL1-AC17 to AC19). On Apple silicon we
   # additionally test LaunchServices and the version refusal from #384.
@@ -280,7 +414,7 @@ jobs:
           - { runner: macos-latest, arch: arm64, suffix: arm64 }
           - { runner: macos-15-intel, arch: amd64, suffix: x64 }
     needs: detect
-    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.desktop == 'true') }}
+    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.package == 'true') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     continue-on-error: true

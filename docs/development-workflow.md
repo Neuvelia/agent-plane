@@ -137,10 +137,10 @@ A `detect` job picks the jobs a pull request runs from the paths it changes. A
 change made only of Markdown files runs none, except for `README.md`,
 `docs/install.md` (read by the release tests) and files under `docs/roadmap/`,
 `docs/features/` and `docs/adr/`, which `scripts/roadmapcheck` reads: those run the
-two `check` jobs. `check (linux-x64)` and `check (macos-arm64)` also run for any
+Go jobs. The Go jobs (`check`, `cli tests` and `race`) also run for any
 other non-Markdown path outside `desktop/` and for `desktop/test/fixtures/`,
 `desktop/src/agentVerification.json` and `desktop/electron/knownProviderEnv.json`,
-which Go tests read. `desktop` runs for
+which Go tests read. `desktop` and `desktop e2e` run for
 `desktop/`, the sidecar sources (`cmd/`, `internal/`, `go.mod`, `go.sum`,
 `Makefile`), `scripts/versionstamp/` (it stamps the packaged sidecar), `.agents/` and `.github/`. Pushes to `main`, manual runs and a
 failed `detect` run every job. A skipped job counts as passed for a required
@@ -150,12 +150,23 @@ check.
 `desktop/package-lock.json`, `Makefile` and `.github/`. There is no scheduled run, so an advisory published
 later shows on the next such change, and can turn a pull request red that did not cause it.
 
-`check (linux-x64)` holds all Linux Go evidence in one job: `golangci-lint`
-(findings new since the merge base, so it checks out the full history), then
-`scripts/check.sh` (the body of `make check`), `go test -race ./...` and
-`make build`. A lint failure does not stop the later steps.
-`check (macos-arm64)` (`macos-latest`) runs `scripts/check.sh` and `make
-build`; lint and `-race` stay Linux-only. Linux and macOS are required targets.
+The Linux Go evidence is split over runners that work at the same time. The tests of `cmd/tarmind`
+are most of the time and run one after another, mostly waiting for child processes, so
+`scripts/cli-tests.sh` deals them out in three shards. Together the jobs run every test of `make
+check` and of `go test -race ./...`:
+
+- `check (linux-x64)`: `golangci-lint` (findings new since the merge base, so it checks out the full
+  history), `scripts/check.sh` without `cmd/tarmind` (`TARMIND_CLI_SHARDS=0`), `make build` and the
+  namespace tests of `internal/adapter/confine`. A lint failure does not stop the later steps.
+- `cli tests (linux-x64, n/3)`: the shard on the runner as it is, then again with network namespaces
+  allowed and required (ADR-0096).
+- `race (linux-x64, ...)`: the same three shards and all other packages with `-race`.
+
+`check (macos-arm64)` (`macos-latest`) runs `scripts/check.sh` and `make build`; lint and `-race` stay
+Linux-only. It is one job, because an account gets few macOS runners at once and all pull requests
+share them; `TARMIND_CLI_SHARDS=3` runs the three shards as processes at the same time. In one
+process `cmd/tarmind` passes the 10 minute limit of `go test` there. Linux and macOS are required
+targets. Without `TARMIND_CLI_SHARDS`, `make check` runs one plain `go test ./...`.
 
 `.github/workflows/release.yml` runs only for a pushed `v*` tag and creates a draft release
 ([release.md](release.md)). Its scripts are tested by `make check`: `scripts/release` builds
@@ -170,25 +181,27 @@ the action's own repository:
 `git ls-remote https://github.com/actions/checkout 'refs/tags/v4.4.0*'`. If a line ending
 in `^{}` is listed, use its SHA: the other one is the tag object, not the commit.
 
-`desktop` runs `npm ci --ignore-scripts` (Electron fetches its binary on
-first launch) and `npm run check` (typecheck, reducer tests, build, Storybook
-build, bundle scan), builds `bin/tarmind`, installs the Playwright Chromium
-system dependencies (which also provide xvfb), then runs the real Electron app
-against the sidecar under `xvfb-run` (`e2e/demo.cjs`) and the Storybook smoke
-(`npm run stories:test`) on the `dist/` and `storybook-static/` the check
-built. The smoke renders every story in the dark and light themes, four at a time
-(`AP_STORIES_WORKERS` overrides), and waits for the fit-view fade only on React
-Flow stories; it runs only when a pull request changes `desktop/`, `.agents/`
-or `.github/`, because stories use recorded fixtures and never start the
-sidecar. It pins Node 24, caches the npm cache,
-`~/.cache/electron` and `~/.cache/ms-playwright`, and uploads
-`desktop/e2e-shots` as the `desktop-e2e-screenshots` artifact (kept 7 days)
-when the e2e fails. The e2e and smoke steps are not blocking: a failure shows
-as a failed step and a warning, not a failed job. If the e2e flakes, capture a
-Playwright trace rather than retrying silently.
+Three desktop jobs run at the same time, each after `npm ci --ignore-scripts` with Node 24 and the npm
+cache:
+
+- `desktop`: `npm run check` (typecheck, reducer tests, build, Storybook build, bundle scan).
+- `desktop e2e`: builds the app and `bin/tarmind`, installs the Playwright Chromium system
+  dependencies (which also provide xvfb) and runs the real Electron app against the sidecar under
+  `xvfb-run` (`e2e/demo.cjs`). Electron fetches its binary on first launch. A failure uploads
+  `desktop/e2e-shots` as the `desktop-e2e-screenshots` artifact (kept 7 days).
+- `desktop stories (dark)` and `(light)`: build Storybook and run its smoke (`npm run stories:test`)
+  for one theme (`AP_STORIES_THEMES`), four stories at a time (`AP_STORIES_WORKERS` overrides). It
+  waits for the fit-view fade only on React Flow stories. They run only when a pull request changes
+  `desktop/`, `.agents/` or `.github/`, because stories use recorded fixtures and never start the
+  sidecar.
+
+The e2e and smoke steps are not blocking: a failure shows as a failed step and a warning, not a
+failed job. If the e2e flakes, capture a Playwright trace rather than retrying silently.
 
 `desktop package (macos-arm64)` on `macos-latest` and `desktop package (macos-amd64)`
-on `macos-15-intel` run for the same paths as `desktop`. Both are advisory
+on `macos-15-intel` run on every push to `main`. A pull request runs them only when it changes what a
+packaged app alone shows (the `package` lane of `detect`): the Electron main process, the packaging
+configuration, the sidecar's version or `serve`, licences or `.github/`. Both are advisory
 (`continue-on-error`). Each builds a native DMG, verifies the commit and checks
 the installed copy's signature, licenses, archive, architecture and versions.
 The smoke test checks the UI, the bundled engine's listener and shutdown.
