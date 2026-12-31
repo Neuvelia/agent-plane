@@ -54,7 +54,7 @@ func TestCheckRefusesAPlanThatIsNotTheOneOfTheLog(t *testing.T) {
 			p.Finish, p.Retried = finishCancelled(run.CancelUserCancel), []string{}
 			return l.events
 		},
-		"unrecorded outputs before every node is kept": func(p *Plan) []events.Event {
+		"unrecorded outputs that the log does not show": func(p *Plan) []events.Event {
 			p.Finish, p.Retried = finishUnrecorded([]AffectedValue{{NodeID: "c", Port: "out"}}), []string{}
 			return l.events
 		},
@@ -70,6 +70,22 @@ func TestCheckRefusesAPlanThatIsNotTheOneOfTheLog(t *testing.T) {
 			t.Errorf("%s was accepted", name)
 		} else if name == "no events" && !errors.Is(err, ErrInconsistentLog) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// A plan that would run nodes although a graph output has no recorded value is
+// not the one of the log.
+func TestCheckRefusesAPlanThatIgnoresAnUnrecordedGraphOutput(t *testing.T) {
+	l := lostC()
+	good := mustBuild(t, l, goodFacts(), Selection{})
+	ignoring := good
+	ignoring.Finish = Finish{}
+	other := good
+	other.Finish = finishUnrecorded([]AffectedValue{{NodeID: "review", Port: "decision"}})
+	for name, plan := range map[string]Plan{"executes": ignoring, "names another output": other} {
+		if _, err := Check(l.events, chainGraph(), plan, nil); err == nil {
+			t.Errorf("%s was accepted", name)
 		}
 	}
 }

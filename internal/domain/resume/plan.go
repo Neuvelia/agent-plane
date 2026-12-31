@@ -101,6 +101,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	}
 	if plan.Finish.Ends() {
 		plan.Untouched = untouchedIntegration(h, classes, facts.Integration)
+		plan.Warnings = append(plan.Warnings, unrecordedWarnings(plan.Finish, facts.Definition.Outputs)...)
 		return plan, nil
 	}
 	if err := checkValues(plan, h, bindings, facts); err != nil {
