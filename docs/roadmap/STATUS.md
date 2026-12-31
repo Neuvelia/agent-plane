@@ -90,7 +90,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | [F3.7](../../docs/features/F3.7-export.md) | Export JSON/CSV | P0 | done | 2/2 | #326, #327 |
 | [F3.8](../../docs/features/F3.8-secrets-references.md) | Secrets References | P0 | partial | 10/10 |  |
 | [F3.9](../../docs/features/F3.9-execution-policy-v0.md) | Permissions / Execution Policy v0 | P0 | in_progress | 14/15 | #184, #187, #330, #331, #376, #399, #407, #414, #448 |
-| F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 |  |
+| F3.10 | Cost/Usage Metadata | P1 | partial | 1/2 | #737, #738 |
 | [F3.11](../../docs/features/F3.11-local-diagnostics.md) | Local Diagnostics | P1 | done | 1/1 |  |
 | [F3.13](../../docs/features/F3.13-graph-chat.md) | Graph chat: create and correct graphs with an agent | P1 | not_started | 0/10 | #760 |
 
@@ -157,6 +157,8 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | ID | Name | Kind | Parent | Status | Note |
 | --- | --- | --- | --- | --- | --- |
 | [F3.5a](../../docs/features/F3.5a-check-output-artifacts.md) | Complete output of test command checks as artifacts | derived | F3.5 | done | Decided by the owner in #496 (D1 = A): a derived entry with an opt-in producer, spec first. ADR-0099 accepted by the owner on 2026-12-31. |
+| F3.10a | Token usage tracking | derived | F3.10 | not_started |  |
+| F3.10b | Provider API balance | derived | F3.10 | not_started | The owner keeps it in Phase 3 (2026-12-31, #759). Only providers with a documented balance API can show one; the others stay unknown. It needs an ADR first, because Tarmind itself would send a key to a provider. |
 | [F1.4b](../../docs/features/F1.4b-test-command-loop-check.md) | Test command as a loop check | derived | F1.4 | done | ADR-0042 accepted by the owner on 2026-11-27; a new check kind from schema 15 (ADR-0044). AC10: exit 126 or 127 in the loop is check_broken (owner decision 2026-12-21 in F1.4c, ADR-0042 amendment 2026-12-30), no schema change. |
 | [F1.2b](../../docs/features/F1.2b-claude-code-adapter.md) | Adapter Claude Code | derived | F1.2 | in_progress | The CLI protocol (D3-D6, the shape of stream-json records) is assumed from claude --help 2.1.332 and unconfirmed; live spike and smoke not performed. Criteria AC1-AC9 and AC11-AC14 are met only against a stand-in CLI (fake) that encodes the same assumptions. ADR-0081 (2026-12-22, #382) adds the Claude account token; the help of CLI 2.1.355 confirms statically that --bare does not read OAuth. Static part of the spike on 2.1.358 (2026-12-29, no session): Detect accepts the real binary and no contradiction was found. |
 | [F1.2c](../../docs/features/F1.2c-gemini-cli-adapter.md) | Gemini CLI adapter | derived | F1.2 | in_progress | The CLI protocol (flags, system settings file and its precedence, record shapes, tool names, exit codes, version format) is assumed from the issue plan and is unconfirmed; the live spike and the smoke were not run. AC1-AC9, AC11 and AC12 are met against the fake CLI only, which encodes the same assumptions. Static part of the spike on 0.74.1 (2026-12-29, no session): no run can succeed yet; the npm install needs node, -p needs a value, and an untrusted folder stops a headless run. Owner decisions pending (#262). |
