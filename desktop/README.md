@@ -395,3 +395,10 @@ Approvals (IA-17/18), New run with preflight (IA-12/13) and the YAML view of the
 graph (IA-07-11, read-only), plus Settings with Appearance and the opt-in "Record run values" switch, and the profile menu with Keyboard shortcuts and About (F2.5c). Not
 implemented (greyed out in the sidebar where they would live): Manage projects, Runners,
 Docs; also mobile approval, onboarding, attempt compare and graph editing.
+
+### Interface icons
+
+Use the semantic names in `src/ui/icons.tsx` for [PixilUI Icons](https://github.com/pixilui/pixilui-icons).
+Per-icon React imports bundle the artwork and motion styles locally. Keep a text label
+or accessible name on the control. The SVGs are decorative. The MIT notice ships
+in `../THIRD_PARTY_NOTICES`.

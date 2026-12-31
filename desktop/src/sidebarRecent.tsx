@@ -1,3 +1,4 @@
+import { Icon } from './ui/icons'
 import { ageMs, formatAge, newestRuns } from './inbox'
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n'
@@ -47,7 +48,7 @@ export function RecentRuns({ runs, approvals, failed, onOpen, onAll, nowOverride
   const waiting = new Set(approvals.map((a) => a.run_id))
   return (
     <details className="side-fold" open>
-      <summary className="side-sec" data-testid="side-recent-toggle">{t('nav.recent')}</summary>
+      <summary className="side-sec" data-testid="side-recent-toggle">{t('nav.recent')}<Icon name="chevronUp" size={13} /></summary>
       <div className="side-recent">
         {failed ? (
           <div className="side-note">{t('nav.recentUnavailable')}</div>

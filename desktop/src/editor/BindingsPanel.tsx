@@ -1,3 +1,4 @@
+import { Icon } from '../ui/icons'
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { Diagnostic } from '../types'
@@ -139,7 +140,7 @@ function Row({ row, selected, readOnly, onSelect, onRemove }: { row: BindingRow;
     <tr className={selected ? 'sel' : undefined} data-testid="binding-row" data-kind={row.kind} data-from={row.from} data-to={row.to}>
       <th scope="row">
         <button type="button" className="ed-binding-select" aria-pressed={selected} onClick={onSelect} data-testid="binding-select" data-from={row.from} data-to={row.to}>
-          <span className="mono">{row.from}</span> <span aria-hidden="true">→</span>
+          <span className="mono">{row.from}</span> <span aria-hidden="true"><Icon name="arrowRight" size={14} /></span>
           <span className="sr-only"> {t('editor.bindings.to')} </span> <span className="mono">{row.to}</span>
           {row.select && (
             <span className="mu" data-testid="binding-select-pointer">
@@ -165,7 +166,7 @@ function Row({ row, selected, readOnly, onSelect, onRemove }: { row: BindingRow;
 // Words and glyphs, never colour alone.
 function Status({ row }: { row: BindingRow }) {
   const { t } = useI18n()
-  if (row.errors > 0) return <Pill tone="x" small>{'✖ '}{t('editor.nodeErrors', { count: row.errors })}</Pill>
-  if (row.warnings > 0) return <Pill tone="w" small>{'⚠ '}{t('editor.nodeWarnings', { count: row.warnings })}</Pill>
-  return <span className="mu">{'✓ '}{t('editor.bindings.statusOk')}</span>
+  if (row.errors > 0) return <Pill tone="x" small><Icon name="error" size={12} /> {t('editor.nodeErrors', { count: row.errors })}</Pill>
+  if (row.warnings > 0) return <Pill tone="w" small><Icon name="warning" size={12} /> {t('editor.nodeWarnings', { count: row.warnings })}</Pill>
+  return <span className="mu"><Icon name="check" size={12} /> {t('editor.bindings.statusOk')}</span>
 }

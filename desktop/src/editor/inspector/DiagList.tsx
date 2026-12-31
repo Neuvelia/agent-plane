@@ -1,3 +1,4 @@
+import { Icon } from '../../ui/icons'
 import { useI18n } from '../../i18n'
 import type { Diagnostic } from '../../types'
 
@@ -10,7 +11,7 @@ export function DiagList({ diags, refusal, id }: { diags: Diagnostic[]; refusal?
       {refusal && <li className="err">{t('inspector.refused', { message: refusal })}</li>}
       {diags.map((d, i) => (
         <li key={i} className={d.severity === 'error' ? 'err' : 'warn'}>
-          <span aria-hidden="true">{d.severity === 'error' ? '✖ ' : '⚠ '}</span>
+          <Icon name={d.severity === 'error' ? 'error' : 'warning'} size={12} />
           {d.message}
         </li>
       ))}

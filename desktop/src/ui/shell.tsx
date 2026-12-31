@@ -75,7 +75,7 @@ export function Sidebar({ primary, entries, projects, recent, deferred, footer =
         {recent}
         {deferred.length > 0 && (
           <details className="side-fold">
-            <summary className="side-sec" data-testid="side-later-toggle" id="side-later">{t('nav.later')}</summary>
+            <summary className="side-sec" data-testid="side-later-toggle" id="side-later">{t('nav.later')}<Icon name="chevronUp" size={13} /></summary>
             <div className="side-group" role="group" aria-labelledby="side-later">
               {deferred.map((e) => (
                 <Entry key={e.id} e={{ ...e, disabled: true }} />
@@ -145,6 +145,7 @@ export function GlobalBar({ lost, starting = false, crumbs, search }: { lost: bo
         <button type="button" popoverTarget="agent-popover" aria-haspopup="dialog" title={t('settings.nav.agents')} className={`conn ${lost ? 'bad' : starting ? '' : 'ok'}`} data-testid="connection-indicator">
           <span className="dot sm" aria-hidden="true" />
           {t(starting ? 'topbar.starting' : lost ? 'topbar.lost' : 'topbar.connected')}
+          <Icon name="chevronUp" size={12} />
         </button>
         {search && (
           <span className="search-trigger">
