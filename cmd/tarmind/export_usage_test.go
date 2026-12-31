@@ -211,6 +211,7 @@ const (
 //
 // roadmap: F3.10a-AC1, F3.10-AC2, F3.7-AC2
 func TestRunsExportCarriesUsageOfTheRejectedAndTheAcceptedAttempt(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		name         string
 		recordValues bool
@@ -242,6 +243,7 @@ func TestRunsExportCarriesUsageOfTheRejectedAndTheAcceptedAttempt(t *testing.T) 
 
 // roadmap: F3.10a-AC1, F3.10-AC2
 func TestRunsExportOfAFailedAgentNodeCarriesWhatTheAdapterReported(t *testing.T) {
+	t.Parallel()
 	storeDir := t.TempDir()
 	adapter := &adaptertest.MockAdapter{AdapterID: usageAdapterID, Report: usageReport(),
 		Output: agent.AgentExecutionOutput{Usage: greenAttemptUsage}, ExecuteErr: errors.New("provider refused the task")}
@@ -263,6 +265,7 @@ func TestRunsExportOfAFailedAgentNodeCarriesWhatTheAdapterReported(t *testing.T)
 
 // roadmap: F3.10a-AC1
 func TestRunsExportWithoutReportedUsageIsUnknownNeverZero(t *testing.T) {
+	t.Parallel()
 	storeDir := t.TempDir()
 	adapter := loopUsageAdapter()
 	adapter.Output.Usage, adapter.corrected.Usage = nil, &agent.UsageMetadata{OutputTokens: int64Ref(5)}
