@@ -125,7 +125,7 @@ func (s serveResumer) execute(ctx context.Context, job servedResume) error {
 		return job.resumed.Sink(e)
 	}
 	record := recordProcesses(writer, warnings)
-	record.isolation(opts.Workspaces)
+	record = record.isolation(opts.Workspaces)
 	if s.hooks.beforeBegin != nil {
 		s.hooks.beforeBegin(ctx)
 	}

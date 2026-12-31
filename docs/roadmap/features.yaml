@@ -1033,6 +1033,19 @@ features:
           - "internal/worktree/linkprobe_test.go::TestLinkProbeLeavesNoLink"
           - "internal/worktree/linkprobe_test.go::TestLinkProbeRefusesMissingCachedRoot"
           - "internal/worktree/links_windows_test.go::TestLinkProbeRefusesRedirectedCachedRoot"
+      - id: F3.1-AC9
+        text: "On Windows no worktree is removed while a process job started in it cannot be proven empty: the job is ended first, and when that fails the worktree is kept and reported as cleanup_failed with the path (ADR-0082 section 4)."
+        status: open
+        issue: 699
+        evidence:
+          - "internal/worktree/processes_test.go::TestAWorktreeWhoseProcessesCannotBeEndedIsKept"
+          - "internal/worktree/processes_test.go::TestProcessesEndBeforeTheWorktreeIsRemoved"
+          - "internal/proctree/keeper_test.go::TestAKeeperGetsEveryStartedTreeAndNoOther"
+          - "cmd/tarmind/worktreejobs_test.go::TestWorktreeJobsEndOnlyTheTreesOfTheDirectory"
+          - "cmd/tarmind/worktreejobs_test.go::TestAJobThatIsNotProvenEmptyFailsTheRemoval"
+          - "cmd/tarmind/worktreejobs_test.go::TestAStuckJobKeepsTheWorktreeOfARun"
+          - "cmd/tarmind/worktreejobs_windows_test.go::TestAGrandchildIsEndedAndItsWorktreeRemoved"
+        note: "The port and its composition are tested on Linux with a fake job. Open until the native test has run on Windows."
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]

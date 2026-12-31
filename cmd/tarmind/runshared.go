@@ -214,7 +214,7 @@ func (o runOutput) conclude(job runJob, done finishedRun, watch watchView) int {
 func (o runOutput) start(ctx context.Context, job runJob) finishedRun {
 	// The record is switched on before the executors are composed.
 	record := recordProcesses(job.writer, o.stderr)
-	record.isolation(job.options.Workspaces)
+	record = record.isolation(job.options.Workspaces)
 	result, err := job.start(ctx, job.executor(record), job.options)
 	if job.writer != nil {
 		if closeErr := job.writer.Close(); closeErr != nil && result.PersistError == nil {

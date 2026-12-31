@@ -152,6 +152,10 @@ a base tree whose longest tracked path does not fit (`path_too_long`).
   Removal never runs while the job is alive: if the job cannot be emptied within its bound, removal is skipped, the
   worktree is retained and `cleanup_failed` is reported with the path.
 
+Implementation note (#699): the jobs that are ended are those of the process trees the run started with the worktree,
+or a directory in it, as working directory. `internal/worktree` reaches them through its `Processes` port, which
+`cmd/tarmind` implements. Assumed: option A of #699, not confirmed by the owner.
+
 ### 5. Preflight errors
 
 Names are platform-neutral and reuse the taxonomy of `internal/worktree/errors.go` (root problems are

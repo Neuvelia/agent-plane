@@ -26,6 +26,9 @@ func (m *Manager) Remove(ctx context.Context, h *Handle) error {
 	if err := m.requireLive(h); err != nil {
 		return err
 	}
+	if err := m.endProcesses(ctx, h); err != nil {
+		return err
+	}
 	if err := m.refuseMounts(h); err != nil {
 		return err
 	}

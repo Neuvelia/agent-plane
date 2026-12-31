@@ -80,7 +80,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 8/8 | #189, #324, #404, #425, #434, #554, #703, #704 |
+| [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 8/9 | #189, #324, #404, #425, #434, #554, #703, #704 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
 | [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207, #533, #714 |
 | [F3.3a](../../docs/features/F3.3a-desktop-resume.md) | Resume in the desktop | P1 | done | 10/10 | #207 |
@@ -225,6 +225,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
+| F3.1-AC9 | On Windows no worktree is removed while a process job started in it cannot be proven empty: the job is ended first, and when that fails the worktree is kept and reported as cleanup_failed with the path (ADR-0082 section 4). | #699 | The port and its composition are tested on Linux with a fake job. Open until the native test has run on Windows. |
 | F3.9-AC1 | A node cannot write outside allowed paths in enforce mode. |  | Partial (F3.9a T4 and T7, F3.9b T8): on Linux with Landlock the kernel refuses a Shell node's write outside its directories; enforce refuses in preflight (policy_unenforceable, exit 3, no events) a write by a Shell that the kernel cannot hold and by an Agent without isolation: worktree; a change by an isolated Agent outside paths.write does not reach the integration ref, and the node ends policy_blocked. The criterion stays open: a worktree is not a sandbox (a write to an absolute path outside it is not seen), and blocking an Agent's write itself needs its sandbox pinned (T10). |
 | F3.10-AC2 | The export contains usage metadata. |  | Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. The private F1.6b model adapter reports usage in a stored run against a loopback test provider. No registered adapter reports usage. If any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first registered adapter that reports usage; docs/features/F3.7-export.md, ADR-0075. |
 | F1.2b-AC10 | A smoke with the real CLI (version, run/node ID, changed path, node_evidence, correction loop, isolation: worktree). |  | Not performed: no CLI and no API key; needs the spike docs/validation/F1.2b-claude-code-spike.md. |
