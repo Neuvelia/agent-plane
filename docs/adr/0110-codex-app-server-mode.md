@@ -405,8 +405,10 @@ D1 and D2 are answered. Open:
    choice asks nothing about commands, which leaves almost nothing to approve.
 3. **Versions.** An exact list, or also a version whose generated excerpt is identical? Recommended: the list first; the
    comparison after S5 has shown what it costs.
-4. **Command text in the log.** May a question store the command it is about? Recommended: yes, redacted and
-   bounded. Without it the log cannot show what was approved.
+4. **Command text in the log.** May a question store the command it is about? This would be an exception to a decision
+   you already made: #222 D2 = A keeps raw vendor payload, tool content included, out of the trace (ADR-0011).
+   Recommended: yes, only for a question a person is asked, redacted and bounded. Without it the log cannot show what
+   was approved. If not, the log stores that a command was asked about and the answer, and only the prompt shows it.
 5. **Rejection.** Should a rejected command let the turn go on, or fail the node as a human node does? Recommended:
    go on.
 6. **Smoke tests.** Who runs S5 and S8, with which key, and when?
