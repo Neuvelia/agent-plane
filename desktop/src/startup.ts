@@ -1,22 +1,32 @@
 import { useEffect, useState } from 'react'
 import type { EngineStateName } from './types'
+import { prefersReducedMotion } from './ui/presence'
 
 // The first start of the app (the engine is still connecting): the person sees the loader and
-// nothing else, then the app fades in. Only Electron main knows when the engine is there; the
+// nothing else, then blue columns cover the window and leave it to the app. Only Electron main knows when the engine is there; the
 // renderer is told its state (see engine.ts). A later restart is not a start: it is never a loader.
 
 /**
  * waiting: the first answer has not come, nothing is drawn yet (the loader fades in after a short delay).
  * shown: the engine is starting, the loader is up and the app is not mounted.
- * leaving: the engine runs; the app is mounted and the loader fades out over it.
+ * covering: the engine runs; the columns rise over the loader, the app is still not mounted.
+ * leaving: the app is mounted under the columns; they move off while it comes into focus.
  * done: only the app.
  */
-export type StartupPhase = 'waiting' | 'shown' | 'leaving' | 'done'
+export type StartupPhase = 'waiting' | 'shown' | 'covering' | 'leaving' | 'done'
 
 /** The loader stays at least this long once it is up, so it never reads as a flash. */
 export const STARTUP_MIN_SHOWN_MS = 1400
-/** How long the loader takes to fade out; the stylesheet uses the same figure. */
-export const STARTUP_EXIT_MS = 500
+/** The columns that cover the window, one step after another from the left; startup.css reads these figures. */
+export const STARTUP_COLUMNS = 10
+export const STARTUP_COLUMN_MS = 620
+export const STARTUP_STEP_MS = 45
+/** Until the last column has covered the window, and again until it has left. */
+export const STARTUP_SWEEP_MS = STARTUP_COLUMN_MS + STARTUP_STEP_MS * (STARTUP_COLUMNS - 1)
+/** The app comes into focus while the columns leave, and ends a little after the last one. */
+export const STARTUP_REVEAL_DELAY_MS = 300
+export const STARTUP_REVEAL_MS = 900
+export const STARTUP_EXIT_MS = Math.max(STARTUP_SWEEP_MS, STARTUP_REVEAL_DELAY_MS + STARTUP_REVEAL_MS)
 
 type Answer = EngineStateName | 'recovering'
 
@@ -58,8 +68,14 @@ export function useStartup(): StartupPhase {
       if (phaseNow === 'shown' && state === 'running') {
         const wait = Math.max(0, STARTUP_MIN_SHOWN_MS - (Date.now() - shownAt))
         later(wait, () => {
-          move('leaving')
-          later(STARTUP_EXIT_MS, () => move('done'))
+          // The engine stopped in the meantime: the app is already there and says so.
+          if (phaseNow !== 'shown') return
+          if (prefersReducedMotion()) return move('done')
+          move('covering')
+          later(STARTUP_SWEEP_MS, () => {
+            move('leaving')
+            later(STARTUP_EXIT_MS, () => move('done'))
+          })
         })
         return
       }

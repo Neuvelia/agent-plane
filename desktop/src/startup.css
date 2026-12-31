@@ -1,6 +1,15 @@
-/* Start-up loader: covers the window until the engine is connected, then fades out over the app. */
-.startup{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);animation:startup-in .35s .2s ease-out backwards;transition:opacity .5s ease,transform .5s ease,filter .5s ease}
-.startup.leaving{opacity:0;transform:scale(1.03);filter:blur(6px);pointer-events:none}
+/* Start-up loader: covers the window until the engine is connected. Blue columns then rise over it, the
+   app is mounted under them, and they move off the top while the app comes into focus. The timings
+   (--startup-*) come from startup.ts through ui/startupLoader.tsx. */
+.startup{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);overflow:hidden;animation:startup-in .35s .2s ease-out backwards}
+.startup.leaving{background:none;pointer-events:none}
+.startup.leaving .startup-body{visibility:hidden}
+/* The blue of the app icon, the same in both themes. */
+.startup-columns{--startup-blue:#0B3BFF;position:absolute;inset:0;display:flex}
+.startup-columns i{flex:1;margin-right:-1px;background:var(--startup-blue);will-change:transform;animation:startup-cover var(--startup-column) calc(var(--i)*var(--startup-step)) cubic-bezier(.76,0,.24,1) both}
+.startup-columns i:last-child{margin-right:0}
+.startup.leaving .startup-columns i{animation-name:startup-uncover}
+.app.entering{animation:startup-reveal var(--startup-reveal) var(--startup-reveal-delay) cubic-bezier(.22,1,.36,1) both}
 .mac .startup{-webkit-app-region:drag}
 .startup-body{display:flex;flex-direction:column;align-items:center;gap:28px;max-width:100%}
 .startup-icon{border-radius:20px;user-select:none;filter:drop-shadow(0 8px 28px var(--brand-soft))}
@@ -16,4 +25,6 @@
 .tt-frame .tt-handle{fill:var(--bg);stroke-width:1}
 .tt .tt-label{fill:var(--brand-text);font-family:var(--font-mono);font-weight:500;font-size:11px;letter-spacing:0;stroke:none}
 @keyframes startup-in{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.startup.leaving{filter:none;transform:none}}
+@keyframes startup-cover{from{transform:translateY(101%)}to{transform:none}}
+@keyframes startup-uncover{from{transform:none}to{transform:translateY(-101%)}}
+@keyframes startup-reveal{from{opacity:0;filter:blur(16px)}to{opacity:1;filter:blur(0)}}
