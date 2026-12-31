@@ -163,16 +163,19 @@ describe('a page that loaded while the engine was being started', () => {
     expect(q('connection-indicator')!.textContent).toBe('Engine connected')
   })
 
-  it('during an ordinary start: starting, with no notice', async () => {
+  it('during an ordinary start: the loader alone, with no notice and no shell', async () => {
     now = 'starting'
     await open()
+    expect(q('startup-loader')).not.toBeNull()
     expect(q('engine-notice')).toBeNull()
-    expect(q('connection-indicator')!.textContent).toBe('Engine starting…')
+    expect(q('connection-indicator')).toBeNull()
   })
 
   it('a change heard before the answer wins over it', async () => {
     let say: (s: EngineStateName) => void = () => undefined
-    window.tarmind.engineState = () => new Promise((resolve) => (say = resolve))
+    // The first ask (the start-up loader's) stays open; the shell, mounted later, asks again and is told what is true now.
+    let asked = 0
+    window.tarmind.engineState = () => (asked++ === 0 ? new Promise((resolve) => (say = resolve)) : Promise.resolve('running'))
     await open()
     await engine('running')
     await act(async () => say('stopped'))
