@@ -1730,9 +1730,8 @@ async function secondStart(previous) {
     // roadmap: F2.5j-AC3
     await page.waitForFunction(() => {
       const header = document.querySelector('.er-bar')
-      const projects = document.querySelector('.side-context')
-      return header && projects && header.getBoundingClientRect().bottom === projects.getBoundingClientRect().top &&
-        getComputedStyle(header).backgroundColor === getComputedStyle(document.querySelector('.side')).backgroundColor
+      const frame = document.querySelector('.app > .col')
+      return header && frame && header.getBoundingClientRect().top === frame.getBoundingClientRect().top + frame.clientTop
     })
     // Leaving with unsaved edits asks first.
     await typeInEditor('# draft\n')
@@ -2525,6 +2524,16 @@ async function secondStart(previous) {
     assert.match(await page.textContent('[data-testid="nav-runs"]'), /Runs/)
     assert.match(await page.textContent('[data-testid="profile"]'), /^Local user\s*Local$/)
     assert.equal(await page.isVisible('[data-testid="nav-approvals"]'), true)
+
+    // roadmap: F2.5j-AC4
+    await page.click('[data-testid="side-toggle"]')
+    await page.waitForSelector('.side-panel', { state: 'hidden' }) // after the slide
+    assert.equal(await page.isVisible('[data-testid="nav-inbox"]'), true, 'the icon rail stays')
+    await page.reload()
+    await page.waitForSelector('[data-testid="nav-inbox"]')
+    assert.equal(await page.isVisible('.side-panel'), false, 'the collapsed menu survives a reload')
+    await page.click('[data-testid="side-toggle"]')
+    assert.equal(await page.isVisible('.side-panel'), true, 'the side menu is open again')
 
     // roadmap: F2.5c-AC4
     // F2.5c profile menu in the real app: Appearance paints the theme at once and keeps it after a reload.

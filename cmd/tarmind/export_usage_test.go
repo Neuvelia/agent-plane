@@ -21,7 +21,7 @@ import (
 
 // The F3.7 criterion 6 and F3.10a tests run the real runtime with a test
 // adapter, persist the run through the store writer and export it with the runs
-// export command. Usage travels as usage_recorded (ADR-0105); a declared Agent
+// export command. Usage travels as usage_recorded (ADR-0107); a declared Agent
 // `usage` output, when values are recorded, adds only the model name.
 
 const usageAdapterID = "mock"

@@ -11,7 +11,7 @@
 // status stays derived.
 // Schema 26 adds attempt_finished.duration_ms (ADR-0093), the time of an attempt
 // without the wait for its batch; the timeline draws that wait separately.
-// Schema 29 adds usage_recorded (ADR-0105), which the event log lists by type;
+// Schema 29 adds usage_recorded (ADR-0107), which the event log lists by type;
 // no view reads its numbers yet (F3.10a-AC3).
 export interface ApEvent {
   event_schema_version: number
@@ -349,6 +349,8 @@ declare global {
       engineState: () => Promise<EngineStateName | 'recovering'>
       /** Every change of that state, including planned restarts; returns unsubscribe. */
       onEngineState: (listener: (state: EngineStateName) => void) => () => void
+      /** macOS only: called after a load and on every change of the window's full screen state. */
+      onFullScreen: (listener: (full: boolean) => void) => () => void
       executionSettings: () => Promise<ExecutionSettings>
       setMaxConcurrency: (value: number) => Promise<ExecutionSaveResult>
     }

@@ -28,6 +28,8 @@ case "${1:-}" in
     key=kernel.apparmor_restrict_unprivileged_userns
     sysctl "$key"
     [[ $(sysctl -n "$key") == 1 ]] || { echo "Expected restricted user namespaces" >&2; exit 1; }
+    # The rule that restricts them, to read a refusal of this run against.
+    cat /etc/apparmor.d/unprivileged_userns || true
     prove ./cmd/tarmind TestRequiredCheckOnThisLinuxHost
     ;;
   private)

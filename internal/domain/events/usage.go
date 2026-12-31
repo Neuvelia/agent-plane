@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-// SchemaUsageRecorded is the first event schema (29, ADR-0105, F3.10a) with
+// SchemaUsageRecorded is the first event schema (29, ADR-0107, F3.10a) with
 // usage_recorded. A reader of schema 28 or older rejects a newer log as an
 // unsupported schema (ADR-0027 decision 3).
 const SchemaUsageRecorded = 29

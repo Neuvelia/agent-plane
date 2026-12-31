@@ -103,7 +103,8 @@ jobs:
   # most of the time and run one after another, so they have their own jobs, in
   # shards (scripts/cli-tests.sh); together the jobs run every test of
   # `make check` and of `go test -race ./...`. This one holds lint and
-  # everything outside cmd/tarmind. Lint runs first because it fails fastest.
+  # everything outside cmd/tarmind, except the private-localhost proof. Lint runs
+  # first because it fails fastest.
   check-linux:
     name: check (linux-x64)
     needs: detect
@@ -141,8 +142,8 @@ jobs:
       # them, so the tests that need powers skip there. This step lifts the rule
       # (where the kernel has it) and runs the package with namespace tests
       # again, as the ordinary runner user, so that a skip is a failure
-      # (ADR-0096). Keep it last: the steps above cover the restricted machine.
-      # cli-linux does the same for cmd/tarmind.
+      # (ADR-0096). Keep it and the step after it last: the steps before them
+      # cover the restricted machine. cli-linux does the same for cmd/tarmind.
       - name: Network namespaces
         if: ${{ !cancelled() }}
         env:
@@ -152,6 +153,35 @@ jobs:
           key=kernel.apparmor_restrict_unprivileged_userns
           if sysctl -n "$key" >/dev/null 2>&1; then sudo sysctl -w "$key=0"; fi
           go test -count=1 ./internal/adapter/confine
+      # F3.9f T6: needs the rule lifted by the step above. The script requires
+      # Landlock, the namespaces and a private localhost, and fails when one of
+      # its named tests skips or does not run.
+      - name: Full check profile with a private localhost
+        if: ${{ !cancelled() }}
+        run: scripts/check-confinement.sh private
+
+  # F3.9f T6 (ADR-0068): Ubuntu 24.04 with its own user namespace rule, which
+  # this job never changes: it uses no sudo. The script refuses root, another
+  # distribution or release and a lifted rule, and fails when its named test
+  # skips or does not run. The proof with a private localhost is a step of
+  # check-linux.
+  check-restricted:
+    name: restricted check profile (Ubuntu 24.04)
+    needs: detect
+    if: ${{ !cancelled() && (needs.detect.result == 'failure' || needs.detect.outputs.go == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: scripts/check-confinement.sh restricted
 
   # cmd/tarmind without the race detector (it runs the wall-clock tests that
   # skip under -race), first on the restricted machine, then with network

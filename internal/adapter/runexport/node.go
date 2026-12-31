@@ -32,7 +32,7 @@ type nodeLevel struct {
 	checks   []Check
 	decision string
 	usage    *Usage
-	// reported is the usage of a usage_recorded event (ADR-0105).
+	// reported is the usage of a usage_recorded event (ADR-0107).
 	reported *Usage
 }
 

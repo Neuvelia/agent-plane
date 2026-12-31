@@ -318,6 +318,7 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
     setAgentExtraNames: async () => structuredClone(data.agents?.change ?? { ok: false, reason: 'cancelled' }),
     engineState: async () => 'running' as const,
     onEngineState: () => () => undefined,
+    onFullScreen: () => () => undefined,
     restartEngine: async () => {
       if (data.execution?.settings) data.execution.settings = { ...data.execution.settings, used: data.execution.settings.saved, pending: false }
       return { ok: true, settings: structuredClone({ ...(data.agents?.settings ?? noAgents), pending: false }) }

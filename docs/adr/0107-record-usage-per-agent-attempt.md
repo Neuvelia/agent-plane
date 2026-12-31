@@ -1,4 +1,4 @@
-# ADR-0105 - An event records the usage of every Agent attempt; event schema 29
+# ADR-0107 - An event records the usage of every Agent attempt; event schema 29
 
 **Status:** proposed
 **Date:** 2026-12-31

@@ -56,7 +56,7 @@ func usageFromEvent(p events.UsageRecordedPayload) *Usage {
 	return u
 }
 
-// preferReported is the usage of one attempt (ADR-0105 decision 7). The numbers
+// preferReported is the usage of one attempt (ADR-0107 decision 7). The numbers
 // and the currency come from the usage_recorded event alone when there is one,
 // so a recorded usage output is never counted again; the model name, which the
 // event does not carry, still comes from that output.

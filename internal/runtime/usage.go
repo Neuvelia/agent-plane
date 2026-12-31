@@ -7,7 +7,7 @@ import (
 )
 
 // usageObserver records the first usage report of one executor call of an Agent
-// node, at once: a run that stops later keeps it (F3.10a, ADR-0105). The
+// node, at once: a run that stops later keeps it (F3.10a, ADR-0107). The
 // caller serializes the reports and drops those that arrive after the call.
 func (m *runMachine) usageObserver(scope eventScope, nodeType string, redaction *logRedactor) func(events.UsageRecordedPayload) {
 	reported := false

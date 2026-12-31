@@ -1610,7 +1610,7 @@ features:
           - "internal/runtime/attempt_duration_test.go::TestAttemptDurationsAcrossAHangupAndAResume"
           - "internal/adapter/runexport/build_test.go::TestBuildAttemptDurationIsTheRecordedOne"
           - "internal/adapter/runexport/duration_test.go::TestExportDistinguishesUnknownAttemptTimeFromZero"
-        note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries each attempt's usage in the usage_* cells; usage is 'if available' (it needs an adapter that reports usage, see F3.10-AC2 and ADR-0105). The export of a run with a Shell secret holds no form of it."
+        note: "Writer level (T3) on hand-built event fixtures: duration, attempts, verdict (incl. the standalone Gate row) and human decision against goldens. T5: a runtime run with a test adapter, stored and exported by runs export, carries each attempt's usage in the usage_* cells; usage is 'if available' (it needs an adapter that reports usage, see F3.10-AC2 and ADR-0107). The export of a run with a Shell secret holds no form of it."
     out_of_scope:
       - "Exporting raw secrets is forbidden."
     decisions: ["ADR-0075"]
@@ -1995,10 +1995,10 @@ features:
           - "cmd/tarmind/export_usage_test.go::TestRunsExportCarriesUsageOfTheRejectedAndTheAcceptedAttempt"
           - "cmd/tarmind/export_usage_test.go::TestRunsExportOfAFailedAgentNodeCarriesWhatTheAdapterReported"
           - "internal/agent/model/export_test.go::TestModelUsageSurvivesStoredRunExport"
-        note: "Since ADR-0105 (F3.10a) the export (JSON and the usage_* CSV columns) holds the usage of every Agent attempt whose adapter reports it, with no --record-values and no declared output; proven with test adapters and the private F1.6b model adapter. No registered adapter reports usage, so the export of a real run holds none. Stays open until the first registered adapter reports usage (#738, #756); docs/features/F3.10a-usage-tracking.md, ADR-0105."
+        note: "Since ADR-0107 (F3.10a) the export (JSON and the usage_* CSV columns) holds the usage of every Agent attempt whose adapter reports it, with no --record-values and no declared output; proven with test adapters and the private F1.6b model adapter. No registered adapter reports usage, so the export of a real run holds none. Stays open until the first registered adapter reports usage (#738, #756); docs/features/F3.10a-usage-tracking.md, ADR-0107."
     out_of_scope:
       - "Do not promise an identical cost model across providers."
-    decisions: ["ADR-0009", "ADR-0105"]
+    decisions: ["ADR-0009", "ADR-0107"]
     divergences: []
     tasks: [737, 738]
     note: "Token usage tracking is planned in F3.10a and the provider API balance in F3.10b."
@@ -2033,7 +2033,7 @@ features:
           - "internal/store/read_test.go::TestSchemaFixturesRoundTrip"
           - "desktop/test/reducer.test.ts::F3.10a-AC1"
         issue: 755
-        note: "The engine records what an adapter reports, proven with test adapters (event usage_recorded, schema 29, ADR-0105). No registered adapter reports usage yet (#738, #756, #757), so a real run records no usage event. An executor that returns nothing with its error, or is abandoned, leaves that attempt unknown."
+        note: "The engine records what an adapter reports, proven with test adapters (event usage_recorded, schema 29, ADR-0107). No registered adapter reports usage yet (#738, #756, #757), so a real run records no usage event. An executor that returns nothing with its error, or is abandoned, leaves that attempt unknown."
       - id: F3.10a-AC2
         text: "Registered installed adapters report the token counts their CLI provides; an adapter whose CLI provides none stays unknown. At least the Claude Code and Codex adapters report them."
         status: open
@@ -2048,7 +2048,7 @@ features:
     out_of_scope:
       - "Do not promise an identical cost model across providers."
       - "Budgets and limits on usage (F5.11)."
-    decisions: ["ADR-0105"]
+    decisions: ["ADR-0107"]
     divergences: []
     tasks: [737, 738, 755, 756, 757, 758]
   - id: F3.10b
@@ -4129,8 +4129,16 @@ features:
           - "desktop/test/contrast.test.ts::F2.5j-AC3"
           - "desktop/src/screens.stories.tsx"
           - "desktop/scripts/stories-smoke.cjs"
-    out_of_scope: ["Execution, persistent history, new preferences and new IPC."]
-    decisions: ["ADR-0084", "ADR-0102", "ADR-0103"]
+      - id: F2.5j-AC4
+        text: "The side menu collapses to the icon rail and reopens from every header row, focus follows, and the choice survives a restart. The content is framed on every screen but setup."
+        status: met
+        evidence:
+          - "desktop/test/side-menu.test.tsx::F2.5j-AC4"
+          - "desktop/test/shell.test.tsx::F2.5j-AC4"
+          - "desktop/src/storybook/workspace.stories.tsx"
+          - "desktop/e2e/demo.cjs::F2.5j-AC4"
+    out_of_scope: ["Execution, persistent history, new preferences other than the collapsed side menu, and new IPC other than the macOS full screen state (both ADR-0105)."]
+    decisions: ["ADR-0084", "ADR-0102", "ADR-0103", "ADR-0105"]
     divergences: []
     tasks: []
 
@@ -4789,6 +4797,7 @@ features:
         evidence:
           - "cmd/tarmind/check_host_linux_test.go::TestRequiredCheckOnThisLinuxHost"
           - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeStartsNoCommandAndWritesNothing"
+          - "internal/adapter/confine/profile_linux_test.go::TestProfileProbeRefusesWhereNoCommandCanBeExecuted"
           - "internal/runtime/check_confinement_test.go::TestCheckThatCannotBeHeldStopsTheRunBeforeItStarts"
           - "internal/runtime/check_confinement_test.go::TestRunnerThatDoesNotConfineChecksStopsTheRun"
           - "cmd/tarmind/check_confinement_run_linux_test.go::TestRunWhoseCheckCannotBeConfinedDoesNotStart"

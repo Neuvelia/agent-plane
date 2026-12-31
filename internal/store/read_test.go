@@ -115,7 +115,7 @@ func TestUnsupportedSchemaIsTypedAndListedUnsupported(t *testing.T) {
 // workspace_prepared and workspace_released, the facts schema 27 adds
 // (ADR-0077, F3.1b); v28 records a red baseline_check with a green golden
 // result, the one fact schema 28 adds (ADR-0067, F1.4c); v29 records the
-// usage_recorded of an Agent node, the one fact schema 29 adds (ADR-0105,
+// usage_recorded of an Agent node, the one fact schema 29 adds (ADR-0107,
 // F3.10a).
 // Tests never rewrite them; a schema bump
 // must add the next fixture or TestSchemaFixturesRoundTrip fails.

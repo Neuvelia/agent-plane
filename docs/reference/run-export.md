@@ -117,7 +117,7 @@ duration than its own attempt.
 string), `currency` (3 to 8 ASCII letters), `model_name` (at most 128 bytes). Each member is validated on its
 own; a failing member is omitted and the others are kept.
 
-Usage comes from the attempt's `usage_recorded` event (event schema 29, ADR-0105), which every Agent attempt
+Usage comes from the attempt's `usage_recorded` event (event schema 29, ADR-0107), which every Agent attempt
 whose adapter reports usage has, whatever its outcome; no production adapter reports it yet. A recorded `usage`
 output (`--record-values` and a declared output) then adds only `model_name`, so nothing is counted twice. An
 attempt without the event, as in every older log, has the usage of that output, if the run recorded one.

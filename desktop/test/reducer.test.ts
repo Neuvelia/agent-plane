@@ -332,7 +332,7 @@ describe('timestamps and identity kept for the run overview', () => {
   })
 })
 
-describe('usage_recorded (event schema 29, ADR-0105)', () => {
+describe('usage_recorded (event schema 29, ADR-0107)', () => {
   it('accepts the event without changing any node [F3.10a-AC1]', () => {
     const at = firstIndex(approve, (e) => e.type === 'node_finished')
     const finished = approve[at]!

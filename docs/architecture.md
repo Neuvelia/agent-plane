@@ -496,7 +496,7 @@ instead of failing on an unknown field.
   had started may follow. Readers reject it below 25.
 - **`attempt_finished.duration_ms` (F0.6, schema 26, ADR-0093).** The attempt's own
   time, without the wait for its batch. Readers reject it below 26.
-- **`usage_recorded` (F3.10a, schema 29, ADR-0105).** What one Agent call reported it used, written when the call
+- **`usage_recorded` (F3.10a, schema 29, ADR-0107).** What one Agent call reported it used, written when the call
   returns, for every outcome. Numbers and a currency code only; an absent member is unknown. Readers reject it
   below 29.
 

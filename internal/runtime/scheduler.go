@@ -53,7 +53,7 @@ type ExecutionObservation struct {
 	Log                func(string, []byte)
 	Progress           func(events.Type, events.Payload)
 	Check              func(events.GateCheckPayload)
-	// Usage takes what an Agent call reported it used (F3.10a, ADR-0105), also
+	// Usage takes what an Agent call reported it used (F3.10a, ADR-0107), also
 	// for a call that then fails. The first report of a call counts.
 	Usage           func(events.UsageRecordedPayload)
 	NewCheckCapture func() *CheckCapture

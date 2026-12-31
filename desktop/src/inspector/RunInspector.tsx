@@ -1,4 +1,4 @@
-import { syncHeaderHeight } from '../ui/headerHeight'
+import { ExpandMenu } from '../sidebarState'
 import { useMemo, useState } from 'react'
 import { Icon } from '../ui/icons'
 import { copyDisplayed } from '../clipboard'
@@ -88,8 +88,9 @@ export function RunInspector({ runId, onBack, returnToSource, onRunAgain, onOpen
   const active = run.status === 'running' && lost === null
 
   const bar = (
-    <header ref={syncHeaderHeight} className="ri-bar">
+    <header className="ri-bar">
       <nav className="ri-crumb" aria-label={t('ri.breadcrumb')}>
+        <ExpandMenu />
         {returnToSource && (
           <button type="button" className="ri-return" onClick={returnToSource.onSelect} aria-label={returnToSource.label} title={returnToSource.label} data-testid="run-return">
             <Icon name="back" />

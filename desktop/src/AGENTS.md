@@ -31,7 +31,7 @@ spec before changing a screen, API wrapper or event view. The sibling
 | Check before attempt 1 of a loop (F1.4c): read from `baseline_check` (schema 23; its golden proof from schema 28), shown as text in the step's Summary, absent without the event | `baselineCheck.ts` (pure), `inspector/BaselineSection.tsx` |
 | Inbox triage queue (F2.5b): queue, detail, decision in place | `inbox.ts`, `inboxRun.ts`, `inboxView.tsx`, `InboxDetail.tsx`, `ui/glyphs.tsx` |
 | Recorded blast radius of an approval request (F3.9d T4, ADR-0078): read from `approval_requested` or `GET /approvals`, shown as text in the approval panel and the Inbox, never computed | `blastRadius.ts` (pure), `blastRadiusView.tsx` |
-| Sidebar (F2.5b): New run, navigation, recent runs, Later, profile | `ui/shell.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx` |
+| Icon rail and side menu (F2.5j, ADR-0105): brand mark, Home (route `inbox`), titled menu with New run, Projects, Recent, Later; the collapsed preference and its button; Settings portals its section list into the menu (`navHost`) | `ui/shell.tsx`, `sidebarState.tsx`, `ui/Projects.tsx`, `sidebarRecent.tsx`, `ui/icons.tsx`; test `desktop/test/side-menu.test.tsx` |
 | Event-derived run insight | `insight.ts` |
 | Edits made faster than the engine answers: which wait and which are refused (F2.2 requirement 8, #535) | `editor/opQueue.ts`, `applyOps` in `editor/useGraphDocument.ts`; test `desktop/test/edit-queue.test.tsx` |
 | Graph draft, canvas and YAML presentation | `editor/doc.ts`, `editor/useGraphDocument.ts`, `editor/GraphCanvas.tsx` |

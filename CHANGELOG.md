@@ -6,7 +6,7 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 ## Unreleased
 
 - The event log records the tokens and cost an agent reports for every attempt, also a rejected or failed one,
-  without `--record-values` (`usage_recorded`, event schema 29, ADR-0105), and the run export reads it. An older
+  without `--record-values` (`usage_recorded`, event schema 29, ADR-0107), and the run export reads it. An older
   Tarmind cannot read such a log. No installed agent adapter reports usage yet, so real runs show none.
 - The desktop graph editor opens with template cards that draw each graph, a blank graph and the recent graphs
   (ADR-0104). Three templates are new: "AI writes missing tests", "AI updates your docs" and "Two AI reviews at
