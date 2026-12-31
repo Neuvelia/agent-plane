@@ -6,7 +6,7 @@ package blastradius
 // held, so that a graph without a policy reads as before.
 func inheritedPermissions(facts producer) []finding {
 	recorded, own := facts.node.Inherited.Permissions, facts.node.Permissions
-	if recorded == nil || secretAssigned(facts) != nil || environmentRef(facts) != nil {
+	if recorded == nil || declaredL3(facts) != nil {
 		return nil
 	}
 	abandoned := facts.node
