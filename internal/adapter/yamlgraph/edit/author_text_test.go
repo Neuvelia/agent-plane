@@ -55,6 +55,7 @@ nodes:
     config: {command: "true", "SECRET": plain}
     inputs: {"SECRET": {type: string}}
     outputs: {"SECRET": {type: string}, count: {type: "SECRET"}}
+  "null-SECRET": null
   typed:
     type: "SECRET"
   a:
@@ -63,7 +64,7 @@ nodes:
     outputs: {out: {type: string}, "SECRET": {type: string}, odd: {type: "SECRET"}}
     loop:
       gate:
-        inputs: {seen: {type: string}, "SECRET": {type: string}}
+        inputs: {seen: {type: string}, "SECRET": {type: string}, odd: {type: "SECRET"}}
         config: {check_id: c, kind: json_predicate}
       bindings:
         - {from: candidate.outputs.out, to: "gate.inputs.SECRET"}
@@ -150,11 +151,13 @@ func fileRefusals() []refusal {
 	str := json.RawMessage(`"x"`)
 	return []refusal{
 		{"set_config below a scalar", Op{Op: OpSetConfig, Node: s, Path: []string{s, "k"}, Value: str}, CodeConfigPath},
+		{"set_config on a null node", Op{Op: OpSetConfig, Node: "null-" + s, Path: []string{"k"}, Value: str}, CodeParse},
 		{"set_loop_config without a loop", Op{Op: OpSetLoopConfig, Node: s, Path: []string{"k"}, Value: str}, CodeLoopInvalid},
 		{"set_loop_attempts without a loop", Op{Op: OpSetLoopAttempts, Node: s}, CodeLoopInvalid},
 		{"set_loop on another type", Op{Op: OpSetLoop, Node: "typed", Gate: gateWith("g", "string")}, CodeLoopInvalid},
 		{"set_units twice", Op{Op: OpSetUnits, Units: []string{s, s}}, CodeUnitsInvalid},
 		{"set_loop_bindings types", Op{Op: OpSetLoopBindings, Node: "a", Bindings: []LoopBinding{{From: "candidate.outputs.odd", To: "gate.inputs." + s}}}, CodeLoopInvalid},
+		{"set_loop_bindings reference and target type", Op{Op: OpSetLoopBindings, Node: "a", Bindings: []LoopBinding{{From: "candidate.outputs." + s, To: "gate.inputs.odd"}}}, CodeLoopInvalid},
 		{"set_loop_bindings twice", Op{Op: OpSetLoopBindings, Node: "a", Bindings: []LoopBinding{
 			{From: "candidate.outputs." + s, To: "gate.inputs." + s}, {From: "candidate.outputs.out", To: "gate.inputs." + s},
 		}}, CodeLoopInvalid},
@@ -190,6 +193,22 @@ func TestRefusedOperationsNeverQuoteTextOutsideTheGrammar(t *testing.T) {
 				}
 				assertNoSecretInText(t, e)
 			})
+		}
+	}
+}
+
+// An operation added later must join the tables above.
+func TestEveryOperationIsCheckedForQuotedText(t *testing.T) {
+	covered := map[string]bool{
+		OpCanConnect: true, OpListConnections: true, // TestQueryAnswersNeverQuoteTextOutsideTheGrammar
+		OpSetName: true, // takes free text and refuses none
+	}
+	for _, r := range append(requestRefusals(), fileRefusals()...) {
+		covered[r.op.Op] = true
+	}
+	for _, name := range opNames {
+		if !covered[name] {
+			t.Errorf("no case sends a secret-like value through %s", name)
 		}
 	}
 }
