@@ -118,10 +118,10 @@ function adapters(data: Partial<BridgeData>, outcome: string, actions: string[] 
       await select(root, 'connection-indicator')
       const panel = await within(root).findByRole('dialog', { name: 'Agents' })
       for (const id of actions) {
-        if (id === 'expand') (await within(panel).findByRole('button', { name: 'Codex' })).click()
-        else await select(panel, id)
+        await select(panel, id)
       }
-      await expect(await within(panel).findByTestId(outcome)).toBeVisible()
+      // The card fades in, so it is not visible for the first frames.
+      await waitFor(async () => expect(await within(panel).findByTestId(outcome)).toBeVisible())
       if (outcome === 'agents-restart-applied') {
         await waitFor(() => expect(within(panel).getByTestId('agent-codex')).toHaveAttribute('data-status', 'available'))
         await expect(within(panel).queryByTestId('agent-connect-codex')).toBeNull()
@@ -131,17 +131,17 @@ function adapters(data: Partial<BridgeData>, outcome: string, actions: string[] 
 }
 const detected = { capabilities: { report: codexFoundOnPath }, agents: { settings: found } }
 export const AdaptersOverview = adapters({}, 'agent-status-codex')
-export const AdapterExpanded = adapters({}, 'agent-choose-codex', ['expand'])
-export const AdapterConnect = adapters(detected, 'agent-connect-codex', ['expand'])
+export const AdapterExpanded = adapters({}, 'agent-choose-codex')
+export const AdapterConnect = adapters(detected, 'agent-connect-codex')
 export const AdapterConnected: S = adapters({
   ...detected, agents: { settings: found, change: { ok: true, applied: 'restarted', settings: configured }, reportAfterConnect: allAvailable },
-}, 'agents-restart-applied', ['expand', 'agent-connect-codex'])
+}, 'agents-restart-applied', ['agent-connect-codex'])
 export const AdapterConnectFailed = adapters({
   ...detected, agents: { settings: found, change: { ok: false, reason: 'not_saved' } },
-}, 'agent-notice-codex', ['expand', 'agent-connect-codex'])
+}, 'agent-notice-codex', ['agent-connect-codex'])
 export const AdapterPendingRestart = adapters({
   ...detected, agents: { settings: found, change: { ok: true, applied: 'pending', settings: { ...configured, pending: true } } },
-}, 'agents-pending', ['expand', 'agent-connect-codex'])
+}, 'agents-pending', ['agent-connect-codex'])
 export const AdaptersLoading = adapters({ capabilities: { getHangs: true } }, 'agents-loading')
 export const AdaptersChecking = adapters({ capabilities: { checkHangs: true } }, 'agents-refreshing', ['agent-check-codex'])
 export const AdaptersFailed = adapters({ capabilities: { status: 503 } }, 'agents-failed')
