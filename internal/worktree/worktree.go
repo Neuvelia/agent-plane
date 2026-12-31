@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,6 +35,9 @@ type Manager struct {
 	root string // canonical, mode 0700, outside any source repository
 	// mountPoints lists what is mounted now; tests replace it.
 	mountPoints func() ([]string, error)
+	// backoff waits before a retry of a failed removal; nil means no retries
+	// (removalRetry). Tests replace it.
+	backoff func(context.Context) error
 
 	mu   sync.Mutex
 	live map[*Handle]struct{}
@@ -97,7 +101,7 @@ func newManager(root string, probe func(string) error) (*Manager, error) {
 			return nil, linkProbeError(errors.Join(err, setup.rollback()))
 		}
 	}
-	return &Manager{root: real, mountPoints: readMountPoints, live: map[*Handle]struct{}{}, registry: &sync.Mutex{}}, nil
+	return &Manager{root: real, mountPoints: readMountPoints, backoff: removalRetry(runtime.GOOS), live: map[*Handle]struct{}{}, registry: &sync.Mutex{}}, nil
 }
 
 // ensureRoot creates a missing root private to the user and rejects a root that is
