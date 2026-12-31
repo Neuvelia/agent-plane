@@ -280,3 +280,78 @@ func TestRunsArtifactUsageErrorsExitTwo(t *testing.T) {
 	}
 	assertEntries(t, filepath.Dir(output))
 }
+
+// outputCommands are the two commands that write a stored run's data to a file,
+// each with the arguments before --output.
+func outputCommands(id string) map[string][]string {
+	return map[string][]string{
+		"runs artifact": {"runs", "artifact", artifactRunID, id},
+		"runs export":   {"runs", "export", artifactRunID, "--format", "json"},
+	}
+}
+
+// assertStoreRefusal runs each command against output and checks that it is
+// refused and that the store at storeAt stays as it was.
+func assertStoreRefusal(t *testing.T, id, storeAt, storeFlag, output string) {
+	t.Helper()
+	before := storeState(t, storeAt)
+	for name, args := range outputCommands(id) {
+		t.Run(name, func(t *testing.T) {
+			code, stdout, stderr := cli(t, append(args, "--output", output, "--store-dir", storeFlag)...)
+			if code != exitUsage || stdout != "" || !strings.Contains(stderr, "--output must not be inside --store-dir") {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+			}
+			if after := storeState(t, storeAt); after != before {
+				t.Fatalf("the store changed:\n%s\nwas:\n%s", after, before)
+			}
+		})
+	}
+}
+
+// storeIn writes a finished run with one artifact into a new directory dir.
+func storeIn(t *testing.T, dir string) string {
+	t.Helper()
+	p := recordOf(binaryContent, events.ArtifactLog)
+	if err := writeArtifactRun(t, dir, true, p).Close(); err != nil {
+		t.Fatal(err)
+	}
+	putArtifact(t, dir, binaryContent)
+	return p.ArtifactID
+}
+
+// The store is read at the cleaned --store-dir, so the boundary is checked
+// there too.
+//
+// roadmap: F3.7b-AC5
+func TestOutputInsideTheStoreIsRefusedAtTheCleanedStorePath(t *testing.T) {
+	t.Run("empty --store-dir", func(t *testing.T) {
+		dir := t.TempDir()
+		id := storeIn(t, dir)
+		t.Chdir(dir)
+		assertStoreRefusal(t, id, dir, "", filepath.Join(artifactRunID, "events.jsonl"))
+	})
+	t.Run("link and dot dot", func(t *testing.T) {
+		base := t.TempDir()
+		storeAt := filepath.Join(base, "runs")
+		id := storeIn(t, storeAt)
+		if err := os.MkdirAll(filepath.Join(base, "other", "deep"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		symlink(t, filepath.Join(base, "other", "deep"), filepath.Join(base, "lnk"))
+		t.Chdir(base)
+		flag := "lnk" + string(filepath.Separator) + ".." + string(filepath.Separator) + "runs"
+		assertStoreRefusal(t, id, storeAt, flag, filepath.Join(storeAt, artifactRunID, "events.jsonl"))
+	})
+}
+
+// roadmap: F3.7b-AC5
+func TestOutputInsideALinkedRunDirectoryIsRefused(t *testing.T) {
+	storeAt := t.TempDir()
+	id := storeIn(t, storeAt)
+	moved := filepath.Join(t.TempDir(), artifactRunID)
+	if err := os.Rename(filepath.Join(storeAt, artifactRunID), moved); err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, moved, filepath.Join(storeAt, artifactRunID))
+	assertStoreRefusal(t, id, moved, storeAt, filepath.Join(moved, "graph.yaml"))
+}

@@ -7,6 +7,8 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 - `tarmind runs artifact RUN_ID ARTIFACT_ID --output FILE` writes one stored artifact, such as a complete Shell
   log, to a file after checking its size and hash. `runs show` now starts each artifact line with the ID.
+- `runs export` and `diagnostics` now also refuse an `--output` inside the store when `--store-dir` is empty or
+  holds `..` after a link, and `runs export` also when the run's directory is a link.
 - The desktop graph editor opens with template cards that draw each graph, a blank graph and the recent graphs
   (ADR-0104). Three templates are new: "AI writes missing tests", "AI updates your docs" and "Two AI reviews at
   once", whose two agents each work in their own copy of the last commit.

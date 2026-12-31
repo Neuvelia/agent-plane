@@ -86,7 +86,7 @@ func parseArtifactArgs(args []string) (artifactRequest, error) {
 	return req, nil
 }
 
-// resolveArtifactOutput is resolveOutput with one rule more: the last element
+// resolveArtifactOutput is resolveRunOutput with one rule more: the last element
 // must be a local name, which on Windows refuses a reserved device name and a
 // stream or drive. On Linux and macOS the rule changes nothing.
 func resolveArtifactOutput(req artifactRequest) (string, error) {
@@ -97,7 +97,7 @@ func resolveArtifactOutput(req artifactRequest) (string, error) {
 	if !filepath.IsLocal(base) {
 		return "", fmt.Errorf("--output %q must name a file", req.output)
 	}
-	return resolveOutput(req.output, req.storeDir)
+	return resolveRunOutput(req.output, req.storeDir, req.runID)
 }
 
 // verifiedArtifact returns the bytes of an artifact that the run's events name.

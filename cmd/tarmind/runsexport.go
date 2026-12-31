@@ -36,7 +36,7 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return usageError(runsExportName, err, false, stdout, stderr)
 	}
-	output, err := resolveOutput(req.output, req.storeDir)
+	output, err := resolveRunOutput(req.output, req.storeDir, req.runID)
 	if err != nil {
 		return usageError(runsExportName, err, false, stdout, stderr)
 	}
@@ -192,7 +192,9 @@ func resolveOutput(output, storeDir string) (string, error) {
 		dir = filepath.Clean(dir) // a missing directory: the write reports it
 	}
 	target := filepath.Join(dir, base)
-	storeInfo, err := os.Stat(storeDir)
+	// The store is read at the cleaned path (filepath.Join), so that one is
+	// checked: "" is the current directory, and ".." drops the name before it.
+	storeInfo, err := os.Stat(filepath.Clean(storeDir))
 	if err != nil {
 		return target, nil // no store directory: nothing to write into; Read reports it
 	}
@@ -200,6 +202,20 @@ func resolveOutput(output, storeDir string) (string, error) {
 		return "", errOutputInStore
 	}
 	return target, nil
+}
+
+// resolveRunOutput is resolveOutput for a command that reads one run. The run's
+// directory may be a link, so what it leads to is part of the store too.
+func resolveRunOutput(output, storeDir, runID string) (string, error) {
+	target, err := resolveOutput(output, storeDir)
+	if err != nil || target == "" || !store.ValidRunID(runID) {
+		return target, err
+	}
+	runInfo, err := os.Stat(filepath.Join(storeDir, runID))
+	if err == nil && insideDirectory(target, runInfo) {
+		return "", errOutputInStore
+	}
+	return target, nil // an absent run: Read reports it
 }
 
 // splitOutput splits an --output path into its absolute, uncleaned directory
