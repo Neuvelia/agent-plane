@@ -40,7 +40,7 @@ function Entry({ e }: { e: NavEntry }) {
 }
 
 export interface SidebarProps {
-  /** The primary action under the brand ("New run"). */
+  /** The primary action on the rail ("New run"). */
   primary?: NavEntry
   entries: NavEntry[]
   /** Recent runs, supplied by the app (the shell holds no data). */
@@ -52,15 +52,13 @@ export interface SidebarProps {
   profile?: ReactNode
 }
 
-/** Sidebar of the Tarmind Dashboard UX canvas (F2.5b): brand, New run, navigation, recent runs, later surfaces, footer with the profile. */
+/** Sidebar of the Tarmind Dashboard UX canvas (F2.5b): New run, navigation, recent runs, later surfaces, footer with the profile. */
 export function Sidebar({ primary, entries, projects, recent, deferred, footer = [], profile }: SidebarProps) {
   const { t } = useI18n()
   const me = useProfileDisplay()
   return (
     <nav className="side" aria-label={t('nav.main')}>
-      {/* Brand: left-aligned, except on macOS, where the top-left corner belongs
-          to the window's traffic lights and this strip is draggable (styles.css). */}
-      <div className="side-brand">{t('app.name')}</div>
+      <div className="side-drag" aria-hidden="true" />
       {primary && (
         <button type="button" className={primary.active ? 'side-new on' : 'side-new'} aria-current={primary.active ? 'page' : undefined} onClick={primary.onSelect} data-testid={`nav-${primary.id}`}>
           <Icon name={primary.icon} size={21} />
@@ -137,17 +135,17 @@ export interface SearchTrigger {
 
 /** Bar above the page content: connection state and Search (F2.5d) at the right (the profile sits in the sidebar footer).
  *  On macOS the window has no native title bar, so this bar (with the sidebar's
- *  brand strip) is the drag area (see styles.css `.mac`). */
+ *  drag strip) is the drag area (see styles.css `.mac`). */
 export function GlobalBar({ lost, starting = false, crumbs, search }: { lost: boolean; starting?: boolean; crumbs?: ReactNode[]; search?: SearchTrigger }) {
   const { t } = useI18n()
   return (
     <header className="global-bar">
       {crumbs ? <TopBar crumbs={crumbs} /> : <span />}
       <div className="g-right">
-        <span className={`conn ${lost ? 'bad' : starting ? '' : 'ok'}`} data-testid="connection-indicator">
+        <button type="button" popoverTarget="agent-popover" aria-haspopup="dialog" title={t('settings.nav.agents')} className={`conn ${lost ? 'bad' : starting ? '' : 'ok'}`} data-testid="connection-indicator">
           <span className="dot sm" aria-hidden="true" />
           {t(starting ? 'topbar.starting' : lost ? 'topbar.lost' : 'topbar.connected')}
-        </span>
+        </button>
         {search && (
           <span className="search-trigger">
             <button type="button" className="ib-btn ghost sm" onClick={search.onOpen} aria-label={t('palette.triggerLabel')} aria-keyshortcuts={search.ariaKeys} aria-haspopup="dialog" title={`${t('palette.triggerLabel')} (${search.keys})`} data-testid="palette-open">

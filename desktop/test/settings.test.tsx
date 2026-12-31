@@ -28,6 +28,8 @@ describe('Settings sections', () => {
     expect(SECTIONS.map((s) => s.id)).toEqual(['general', 'repositories', 'recording', 'execution', 'agents', 'engine', 'secrets', 'policy', 'about'])
     const out = render(<Settings />)
     expect(out).toContain('aria-label="Search sections"')
+    expect(out).not.toContain('id="st-recording"')
+    expect(out).not.toContain('id="st-engine"')
     for (const id of ['secrets', 'policy']) {
       const entry = new RegExp(`<(\\w+)[^>]*data-testid="settings-nav-${id}"[^>]*>`).exec(out)
       expect(entry?.[1], id).toBe('div')
@@ -37,7 +39,7 @@ describe('Settings sections', () => {
     expect(out).toMatch(/<button[^>]*aria-current="true"[^>]*data-testid="settings-nav-general"/)
   })
   it('shows the default number of attempts of the engine', () => {
-    expect(render(<Settings />)).toContain('3 attempts')
+    expect(render(<Settings initialGroup="execution" />)).toContain('3 attempts')
   })
   it('opened for the Recording group marks it as the current section (F2.7 Data tab link)', () => {
     expect(render(<Settings initialGroup="recording" />)).toMatch(/<button[^>]*aria-current="true"[^>]*data-testid="settings-nav-recording"/)
@@ -46,7 +48,7 @@ describe('Settings sections', () => {
 
 describe('rows without a backing contract', () => {
   it('are disabled and say Soon; the retry budget shows the loop default [F2.5f-AC2]', () => {
-    const out = render(<Settings />)
+    const out = render(<><Settings /><Settings initialGroup="execution" /><Settings initialGroup="engine" /></>)
     const rows = out.split('<div class="st-row')
     for (const id of ['settings-graph-folder', 'settings-store']) {
       const row = rows.find((r) => r.includes(`data-testid="${id}"`)) ?? ''
@@ -67,7 +69,7 @@ describe('rows without a backing contract', () => {
 
 describe('record run values', () => {
   it('is a native, labelled checkbox that starts off [F2.5f-AC3]', () => {
-    const out = render(<Settings />)
+    const out = render(<Settings initialGroup="recording" />)
     const box = /<input[^>]*data-testid="values-record"[^>]*>/.exec(out)?.[0] ?? ''
     expect(box).toContain('type="checkbox"')
     expect(box).not.toMatch(/\schecked/)
@@ -94,7 +96,7 @@ describe('record run values', () => {
   })
   it('states next to the switch, visibly and in its description, that only listed variables are hidden (ADR-0023) [F2.5f-AC3]', () => {
     const text = 'saved as it is'
-    const out = render(<Settings />)
+    const out = render(<Settings initialGroup="recording" />)
     const box = /<input[^>]*data-testid="values-record"[^>]*>/.exec(out)?.[0] ?? ''
     const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
     expect(described.length).toBe(2)
@@ -110,7 +112,7 @@ describe('record run values', () => {
   })
   it('[F2.10-AC3] offers "Record file diffs" as its own labelled checkbox, off, with the content warning in its description', () => {
     const text = 'saved as it is'
-    const out = render(<Settings />)
+    const out = render(<Settings initialGroup="recording" />)
     const box = /<input[^>]*data-testid="diffs-record"[^>]*>/.exec(out)?.[0] ?? ''
     expect(box).toContain('type="checkbox"')
     expect(box).not.toMatch(/\schecked/)
@@ -130,7 +132,7 @@ describe('record run values', () => {
 describe('keep full Shell logs (F3.5 requirement 10, criterion 15)', () => {
   it('is a native, labelled checkbox that starts off, described with what it stores and that the store grows until runs prune', () => {
     const [label, warning, grows] = ['Keep full Shell logs', 'complete stdout and stderr', 'runs prune']
-    const out = render(<Settings />)
+    const out = render(<Settings initialGroup="recording" />)
     const box = /<input[^>]*data-testid="shell-logs-record"[^>]*>/.exec(out)?.[0] ?? ''
     expect(box).toContain('type="checkbox"')
     expect(box).not.toMatch(/\schecked/)
@@ -152,7 +154,7 @@ describe('keep full Shell logs (F3.5 requirement 10, criterion 15)', () => {
 })
 
 describe('engine status', () => {
-  const status = (view: CapabilityView, lost = false) => /data-state="(\w+)"/.exec(render(<EngineGroup view={view} lost={lost} ring={null} onRingEnd={noop} />))?.[1]
+  const status = (view: CapabilityView, lost = false) => /data-state="(\w+)"/.exec(render(<EngineGroup view={view} lost={lost} />))?.[1]
   it('is not connected once the app reports the connection lost, even after a good read', () => {
     expect(status({ state: 'loaded', report: linux, refreshing: false }, true)).toBe('bad')
   })
@@ -274,7 +276,7 @@ describe('Settings screen-reader announcements (#239)', () => {
 describe('Execution shows the engine max concurrency [#209] [F2.5e-AC3]', () => {
   // F2.5i: the row is enabled; with no saved value it shows the engine's reported default.
   const execution: ExecutionSettingsState = { settings: { saved: null, file: 'none', cores: 8, used: null, clamped: false, pending: false }, loadFailed: false, busy: false, outcome: null, step: noop, restartEngine: noop, reload: noop }
-  const markup = (view: CapabilityView) => /data-testid="settings-concurrency"[\s\S]*?<\/div>/.exec(render(<ExecutionGroup view={view} execution={execution} ring={null} onRingEnd={noop} />))?.[0] ?? ''
+  const markup = (view: CapabilityView) => /data-testid="settings-concurrency"[\s\S]*?<\/div>/.exec(render(<ExecutionGroup view={view} execution={execution} />))?.[0] ?? ''
   const stepperValue = (view: CapabilityView) => />(\d+)<\/span>/.exec(markup(view))?.[1]
   const loaded = (m: unknown): CapabilityView => ({ state: 'loaded', refreshing: false, report: { ...linux, engine: { ...linux.engine, max_concurrency: m as never } } })
   it('uses the engine default when the report has it, in an enabled stepper', () => {

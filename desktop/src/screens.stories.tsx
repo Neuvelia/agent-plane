@@ -1,3 +1,4 @@
+import { allAvailable } from './storybook/capabilityFixtures'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import App from './App'
 import { AttemptCompare } from './AttemptCompare'
@@ -544,7 +545,7 @@ export const ReturnToQueue: S = {
 
 export const ReturnToHistory: S = {
   ...ReturnToQueue,
-  parameters: { bleed: true, bridge: { runs: [
+  parameters: { bleed: true, bridge: { capabilities: { report: allAvailable }, runs: [
     withSource(run(demoReject, 'failed', 'end'), 'tarmind', 'main', '1234567890ab'),
     run(interrupted, 'interrupted', 'end'),
   ] } },

@@ -417,7 +417,7 @@ describe('the Make runs resumable switch', () => {
   const stored = { enabled: false, redactEnv: ['A'], diffs: false, shellLogs: false, resumable: true, active: false, diffsActive: false, shellLogsActive: false, resumableActive: false, resumableSupported: true, missing: [] as string[] }
 
   function Pane() {
-    return <RecordingGroup recording={useRecording()} ring={null} onRingEnd={() => undefined} />
+    return <RecordingGroup recording={useRecording()} />
   }
   async function pane(settings: Partial<typeof stored>) {
     const saved: unknown[] = []

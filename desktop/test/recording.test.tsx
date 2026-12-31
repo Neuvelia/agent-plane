@@ -131,7 +131,7 @@ describe('Settings: record run values', () => {
     renderToStaticMarkup(
       <>
         <ThemeProvider>
-          <Settings />
+          <Settings initialGroup="recording" />
         </ThemeProvider>
       </>,
     )

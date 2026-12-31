@@ -5,19 +5,12 @@ import { useI18n } from '../i18n'
 // rows, and the controls the design draws inside rows. Every control is a
 // native element; animation is CSS only and is removed under reduced motion.
 
-/**
- * A titled group: heading, optional one-line description, its rows, then notes
- * below them. `ring` is a counter that is set when the group was chosen in the
- * section list: each new value restarts the ring (two keyframe names alternate,
- * so the same group can ring again). The heading takes focus after a jump.
- */
-export function Group({ id, title, description, ring, onRingEnd, children, footer, testId }: { id: string; title: ReactNode; description?: ReactNode; ring?: number | null; onRingEnd?: () => void; children: ReactNode; footer?: ReactNode; testId?: string }) {
-  const className = ring ? `st-grp ring-${ring % 2}` : 'st-grp'
+export function Group({ id, title, description, children, footer, testId }: { id: string; title: ReactNode; description?: ReactNode; children: ReactNode; footer?: ReactNode; testId?: string }) {
   return (
-    <section className={className} id={`st-${id}`} aria-labelledby={`st-${id}-h`} data-group={id} data-testid={testId} onAnimationEnd={(e) => e.animationName.startsWith('st-ring') && onRingEnd?.()}>
-      <h2 id={`st-${id}-h`} tabIndex={-1}>
+    <section className="st-grp" id={`st-${id}`} aria-labelledby={`st-${id}-h`} data-group={id} data-testid={testId}>
+      <h1 id={`st-${id}-h`} tabIndex={-1}>
         {title}
-      </h2>
+      </h1>
       {description && <p className="st-desc">{description}</p>}
       <div className="st-list">{children}</div>
       {footer}

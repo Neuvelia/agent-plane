@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { reasonKey, rowText, rowTone, toolName, type CapabilityTool, type CapabilityView, type RowText, type RowTone } from '../capabilities'
 import { formatDateTime } from '../i18n'
 import { useI18n } from '../i18n'
@@ -21,7 +21,7 @@ export { agentRows } from './agentOrder'
 const PILL: Record<RowTone, string> = { ok: 'ok', warn: 'wn', off: 'nt', bad: 'bad' }
 
 /** `agents` is main's agent settings (F2.14); without it the pane shows the report's rows only. */
-export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, agents }: { view: CapabilityView; lost?: boolean; onCheck: () => void; onRetry: () => void; agents?: AgentSettingsState }) {
+export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, agents, compact = false }: { compact?: boolean; view: CapabilityView; lost?: boolean; onCheck: () => void; onRetry: () => void; agents?: AgentSettingsState }) {
   const { t } = useI18n()
   const checkAllId = useId()
   // A report read before the connection was lost is out of date: show the disconnected card instead.
@@ -32,7 +32,7 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
   const lines = agentLines(agents?.settings ?? null, view.state === 'loaded' ? view.report : null)
   return (
     <div className="st-body" data-testid="settings-agents">
-      <h1>{t('settings.nav.agents')}</h1>
+      <h1 tabIndex={-1}>{t('settings.nav.agents')}</h1>
       {windows ? (
         <p className="st-card-state" data-testid="agents-windows">
           {t('setup.agents.windows')}
@@ -63,7 +63,7 @@ export function AgentsPane({ view: reported, lost = false, onCheck, onRetry, age
           )}
           {windows && agents && lines.map((line) => line.config?.source === 'chosen' && <ChosenCard key={line.id} row={line.config} agents={agents} />)}
           {!windows && lines.map((line) => (
-            <AgentCard key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
+            <AgentCard compact={compact} key={`${line.tool?.kind ?? 'agent_adapter'}:${line.id}`} line={line} agents={agents} checkAllId={checkAllId} checkedAt={view.state === 'loaded' ? view.report.checked_at : ''} os={view.state === 'loaded' ? view.report.engine.os : ''} busy={busy} onCheck={onCheck} />
           ))}
           {!windows && lines.length === 0 && <p className="mu">{t('settings.agents.none')}</p>}
         </div>
@@ -154,21 +154,27 @@ function nameOf(id: string, config: AgentRow | undefined): RowText['name'] {
   return 'key' in known || !config ? known : { raw: config.display }
 }
 
-function AgentCard({ line, agents, checkAllId, checkedAt, os, busy, onCheck }: { line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; os: string; busy: boolean; onCheck: () => void }) {
+function AgentCard({ compact, line, agents, checkAllId, checkedAt, os, busy, onCheck }: { compact: boolean; line: AgentLine; agents?: AgentSettingsState; checkAllId: string; checkedAt: string; os: string; busy: boolean; onCheck: () => void }) {
   const { t } = useI18n()
   // The id comes from the engine and may hold any character: not used in an element id.
   const headId = useId()
+  const [expanded, setExpanded] = useState(false)
   const { tool, config } = line
+  const name = word(t, nameOf(line.id, config))
   const connect = !!agents && canConnect(line, os)
   // Nothing was found and nothing is chosen: one sentence instead of the engine's explanation.
   const absent = !!agents && config?.source === 'none' && tool?.reason === 'no_binary_configured'
   return (
     <section className="st-agent" aria-labelledby={headId} data-testid={`agent-${line.id}`} data-status={tool?.status}>
       <div className="st-agent-head">
-        <b id={headId}>{word(t, nameOf(line.id, config))}</b>
+        {compact ? (
+          <button type="button" className="agent-expand" id={headId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {name}
+          </button>
+        ) : <b id={headId}>{name}</b>}
         {tool && <ToolHead tool={tool} headId={headId} checkAllId={checkAllId} busy={busy} onCheck={onCheck} />}
       </div>
-      <div className="st-agent-body">
+      <div className="st-agent-body" hidden={compact && !expanded}>
         {tool && connect && <p className="st-found">{t('settings.agents.found', { agent: word(t, nameOf(line.id, config)) })}</p>}
         {tool && !connect && absent && <p>{t('settings.agents.absent', { agent: word(t, nameOf(line.id, config)) })}</p>}
         {tool && !connect && !absent && <ToolBody tool={tool} checkedAt={checkedAt} />}

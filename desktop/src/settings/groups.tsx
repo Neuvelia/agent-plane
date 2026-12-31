@@ -13,17 +13,12 @@ const ENGINE_DEFAULTS = Object.freeze({ maxAttempts: 3 })
 
 const THEME_LABEL = { system: 'theme.system', light: 'theme.light', dark: 'theme.dark' } as const satisfies Record<ThemeChoice, string>
 
-interface Ring {
-  ring: number | null
-  onRingEnd: () => void
-}
-
-export function GeneralGroup({ ring, onRingEnd }: Ring) {
+export function GeneralGroup() {
   const { t } = useI18n()
   const { choice: themeChoice, setChoice: setThemeChoice } = useTheme()
   const themes = THEME_CHOICES.map((c) => ({ value: c, label: t(THEME_LABEL[c]), testId: `settings-theme-${c}` }))
   return (
-    <Group id="general" title={t('settings.nav.general')} description={t('settings.general.desc')} ring={ring} onRingEnd={onRingEnd} testId="settings-application">
+    <Group id="general" title={t('settings.nav.general')} description={t('settings.general.desc')} testId="settings-application">
       <ProfileNameRow />
       <Row title={t('settings.appearance')} hint={t('settings.appearanceHint')}>
         <SegmentedControl label={t('settings.appearance')} value={themeChoice} segments={themes} onChange={setThemeChoice} />
@@ -69,10 +64,10 @@ function ProfileNameRow() {
 // Execution defaults: the default max concurrency is main's setting passed to
 // `tarmind serve` (F2.5i); the retry budget and workspace are graph fields
 // and show today's values, read only.
-export function ExecutionGroup({ view, execution, ring, onRingEnd }: Ring & { view: CapabilityView; execution: ExecutionSettingsState }) {
+export function ExecutionGroup({ view, execution }: { view: CapabilityView; execution: ExecutionSettingsState }) {
   const { t } = useI18n()
   return (
-    <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} ring={ring} onRingEnd={onRingEnd} footer={<ConcurrencyNotices execution={execution} />} testId="settings-execution">
+    <Group id="execution" title={t('settings.nav.execution')} description={t('settings.execution.desc')} footer={<ConcurrencyNotices execution={execution} />} testId="settings-execution">
       <ConcurrencyRow view={view} execution={execution} />
       <Row title={t('settings.retry')} hint={t('settings.retryHint')}>
         <span className="st-pill" data-testid="settings-retry">
@@ -111,14 +106,14 @@ function ProtectedChecksRow({ tool }: { tool: CapabilityTool | undefined }) {
   )
 }
 
-export function EngineGroup({ view, lost, ring, onRingEnd }: Ring & { view: CapabilityView; lost: boolean }) {
+export function EngineGroup({ view, lost }: { view: CapabilityView; lost: boolean }) {
   const { t } = useI18n()
   // Any HTTP answer means the engine is reachable; an unreachable engine, or the
   // app reporting the connection lost since (`lost`), is "not connected".
   const state = lost || view.state === 'disconnected' ? 'bad' : view.state === 'loading' ? 'checking' : 'ok'
   const label = state === 'ok' ? t('settings.engine.connected') : state === 'checking' ? t('welcome.checking') : t('settings.engine.lost')
   return (
-    <Group id="engine" title={t('settings.nav.engine')} ring={ring} onRingEnd={onRingEnd} testId="settings-engine">
+    <Group id="engine" title={t('settings.nav.engine')} testId="settings-engine">
       <Row title={t('settings.engine.status')} hint="tarmind serve · 127.0.0.1" hintMono>
         <span className={`st-pill ${state}`} data-testid="engine-status" data-state={state}>
           <span className="dot" aria-hidden="true" />

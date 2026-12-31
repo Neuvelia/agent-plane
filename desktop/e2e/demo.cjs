@@ -1063,6 +1063,7 @@ async function keptShellLog(app, page, graphDir) {
   const shellLogsSaved = (want) => until(`shellLogs ${want} saved`, () => JSON.parse(fs.readFileSync(recordingFile, 'utf8')).shellLogs === want)
   const setShellLogs = async (want) => {
     await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-recording"]')
     await page.waitForSelector('[data-testid="shell-logs-record"]:not([disabled])')
     assert.equal(await page.isChecked('[data-testid="shell-logs-record"]'), !want)
     await page.focus('[data-testid="shell-logs-record"]')
@@ -1076,6 +1077,7 @@ async function keptShellLog(app, page, graphDir) {
   // No listed --redact-env name is unset, so this session's serve keeps the logs (criterion 15).
   assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')).redactEnv, [])
   await page.click('[data-testid="nav-settings"]')
+  await page.click('[data-testid="settings-nav-recording"]')
   assert.equal(await page.textContent('[data-testid="shell-logs-session"]'), 'Full Shell logs are kept in this session.')
   const printNode = (id, text) => `  ${id}:\n    type: shell\n    config: {command: /usr/bin/printf, args: [${q(text + '\\n')}]}\n`
   const logGraph = path.join(graphDir, 'kept-shell-log.yaml')
@@ -1725,6 +1727,13 @@ async function secondStart(previous) {
     await page.click('[data-testid="reload"]')
     await page.waitForFunction(() => !document.querySelector('[data-testid="conflict-banner"]'))
     assert.match(await page.textContent('[data-testid="doc-state"]'), /^Saved/i)
+    // roadmap: F2.5j-AC3
+    await page.waitForFunction(() => {
+      const header = document.querySelector('.er-bar')
+      const projects = document.querySelector('.side-context')
+      return header && projects && header.getBoundingClientRect().bottom === projects.getBoundingClientRect().top &&
+        getComputedStyle(header).backgroundColor === getComputedStyle(document.querySelector('.side')).backgroundColor
+    })
     // Leaving with unsaved edits asks first.
     await typeInEditor('# draft\n')
     await inGraphMenu('editor-close')
@@ -2665,6 +2674,7 @@ async function secondStart(previous) {
     stepReached('F2.3 E6 Record run values')
     const recordingFile = path.join(work, 'user', 'recording.json')
     await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-recording"]')
     await page.waitForSelector('[data-testid="values-record"]:not([disabled])')
     await page.fill('[data-testid="values-redact-env"]', 'NOT_SAVED_YET')
     assert.equal(await page.isVisible('[data-testid="values-unsaved"]'), true)
@@ -2682,27 +2692,28 @@ async function secondStart(previous) {
     // Panes keep the recording draft; the breadcrumb names the pane; choosing
     // Settings in the sidebar opens the main pane again without losing the draft.
     await page.fill('[data-testid="values-redact-env"]', 'KEPT_DRAFT')
+    await page.click('[data-testid="connection-indicator"]')
+    await page.click('#agent-popover [data-testid="agent-codex"] .agent-expand')
+    await page.waitForSelector('#agent-popover [data-testid="agent-choose-codex"]')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#agent-popover', { state: 'hidden' })
+    assert.equal(await page.inputValue('[data-testid="values-redact-env"]'), 'KEPT_DRAFT')
     await page.click('[data-testid="settings-nav-agents"]')
     await page.waitForSelector('[data-testid="settings-agents"]')
     assert.match(await page.textContent('.topbar'), /Settings\s*\/?\s*Agents/)
     await page.click('[data-testid="nav-settings"]')
+    await page.click('[data-testid="settings-nav-recording"]')
     await page.waitForSelector('[data-testid="values-redact-env"]')
-    assert.equal(await page.locator('.crumb').count(), 1, 'the breadcrumb is back to Settings only')
+    assert.match(await page.textContent('.topbar'), /Recording/)
     assert.equal(await page.inputValue('[data-testid="values-redact-env"]'), 'KEPT_DRAFT')
     // Choosing a group in the section list moves focus to its heading.
     await page.click('[data-testid="settings-nav-engine"]')
     await page.waitForFunction(() => document.activeElement?.id === 'st-engine-h')
     assert.equal(await page.getAttribute('[data-testid="settings-nav-engine"]', 'aria-current'), 'true')
-    // Scrolled by hand to the end, the short last group is the active one, once the click's lock has expired.
+    // Scroll cannot switch settings pages.
     await page.click('[data-testid="settings-nav-general"]')
-    await page.waitForFunction(() => document.querySelector('[data-testid="settings-nav-general"]')?.getAttribute('aria-current') === 'true')
-    // Each poll nudges the scroll position, so a scroll event arrives after the lock expires (no sleep).
-    await page.waitForFunction(() => {
-      const m = document.getElementById('content')
-      m.scrollTop = m.scrollTop > 0 ? 0 : m.scrollHeight
-      m.scrollTop = m.scrollHeight
-      return document.querySelector('[data-testid="settings-nav-engine"]')?.getAttribute('aria-current') === 'true'
-    })
+    await page.waitForSelector('#st-general')
+    assert.equal(await page.locator('#st-engine, #st-recording').count(), 0)
     await closeApp(app, 'settings: restart after Record run values')
 
     // roadmap: F2.9-AC1, F2.5-AC2

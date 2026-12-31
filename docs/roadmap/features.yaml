@@ -3725,7 +3725,7 @@ features:
     out_of_scope:
       - "New Electron preferences or serve flags (graph folder, record file diffs, max concurrency, workspace default, Codex path): drawn disabled with Soon."
       - "Paths in the renderer (narrowed by F2.13, ADR-0063: listed repository paths as display text only); Secrets and Policy sections."
-    decisions: ["ADR-0023", "ADR-0025"]
+    decisions: ["ADR-0023", "ADR-0025", "ADR-0103"]
     divergences: []
     tasks: [220, 238, 239, 240, 241]
     note: "#220, owner decisions of 2026-12-03: D1 = A (missing is a warning for an agent adapter, neutral for an agent CLI without adapter and for Docker, one mapping rowTone in capabilities.ts for Welcome and Settings) and D2 = A (ui/primitives SegmentedControl has the sliding thumb and a disabled prop, Settings uses it; editor/HeaderBar.tsx's own thumb is a follow-up). Rows without a contract are visible but disabled; enabling them needs F2.8b (diffs), F2.14 (Codex path) and a desktop engine-options preference. Change caused by F2.13 (#286 decisions 4 and 6 = A): a Repositories section after General (AC1 becomes nine entries in the F2.13 implementing PR) and repository paths shown as text."
@@ -3947,11 +3947,13 @@ features:
         text: "Both themes pass contrast checks. Navigation and selection respect reduced motion."
         status: met
         evidence:
+          - "desktop/e2e/demo.cjs::F2.5j-AC3"
+          - "desktop/test/shell.test.tsx::F2.5j-AC3"
           - "desktop/test/contrast.test.ts::F2.5j-AC3"
           - "desktop/src/screens.stories.tsx"
           - "desktop/scripts/stories-smoke.cjs"
     out_of_scope: ["Execution, persistent history, new preferences and new IPC."]
-    decisions: ["ADR-0084", "ADR-0102"]
+    decisions: ["ADR-0084", "ADR-0102", "ADR-0103"]
     divergences: []
     tasks: []
 

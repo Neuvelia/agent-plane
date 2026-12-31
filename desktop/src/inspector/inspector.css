@@ -1,5 +1,5 @@
 /* Run inspector, revised (F2.5g). Measurements follow the "Run inspector, revised"
-   artboards (failed light/dark, running): a 56px header row, the verdict, a 360px
+   artboards (failed light/dark, running): a shared header height, the verdict, a 360px
    timeline and the detail column (max 780px). Colours are theme tokens only;
    motion is short and eased and switched off under prefers-reduced-motion. */
 
@@ -10,7 +10,6 @@
 .app.bleed-run{padding:0;gap:0}
 .app.bleed-run>.col{gap:0}
 .app.bleed-run main{padding:0;overflow:hidden;display:flex}
-.app.bleed-run .side{background:var(--inset);border-right:1px solid var(--hairline)}
 
 .ri{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-size:13px;line-height:1.45}
 .ri h1,.ri h2,.ri h3{margin:0}
@@ -34,7 +33,7 @@
 .ri .v2-soon{margin-left:2px;font-size:11px;font-weight:500;color:var(--muted);padding:0 6px;height:18px;display:inline-flex;align-items:center;border-radius:999px;background:var(--fill-6)}
 
 /* ---- header row ---------------------------------------------------------------- */
-.ri-bar{min-height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:8px 16px 8px 24px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
+.ri-bar{background:var(--inset);min-height:var(--bar-height);flex:none;display:flex;align-items:center;gap:12px;padding:3px 16px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
 .mac .ri-bar{-webkit-app-region:drag}
 .mac .ri-bar :is(button,a){-webkit-app-region:no-drag}
 .ri-crumb{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}

@@ -8,6 +8,7 @@ import { usePoll } from './hooks'
 import { useI18n } from './i18n'
 import { EditorScreen } from './editor/EditorScreen'
 import { useGraphDocument } from './editor/useGraphDocument'
+import { AgentPopover } from './settings/AgentPopover'
 import { Settings, type GroupId, type SettingsPane } from './settings'
 import { GlobalBar, Sidebar, type NavEntry } from './ui/shell'
 import { CommandPalette, isMac, usePaletteRuns, type PaletteCommand } from './ui/CommandPalette'
@@ -67,7 +68,7 @@ function Shell({ lost }: { lost: boolean }) {
   // Settings reports which of its panes shows, for the breadcrumb.
   // Choosing Settings in the sidebar always opens its main pane, also from one of its own panes
   // (`visit`), without remounting it, so a save in flight and a typed draft are kept.
-  const [settingsPane, setSettingsPane] = useState<SettingsPane>('main')
+  const [settingsPane, setSettingsPane] = useState<SettingsPane>('general')
   const [settingsVisit, setSettingsVisit] = useState(0)
   /** The group Settings opens at; only the run inspector's Data tab asks for one (Recording). */
   const [settingsGroup, setSettingsGroup] = useState<GroupId | undefined>(undefined)
@@ -102,7 +103,7 @@ function Shell({ lost }: { lost: boolean }) {
   const go = (name: Route['name']) => () => {
     if (name === 'settings') {
       setSettingsGroup(undefined)
-      setSettingsPane('main')
+      setSettingsPane('general')
       setSettingsVisit((n) => n + 1)
     }
     setRoute({ name } as Route)
@@ -188,6 +189,7 @@ function Shell({ lost }: { lost: boolean }) {
   const crumb = route.name === 'approvals' ? t('nav.approvals') : route.name === 'new' ? t('nav.new') : route.name === 'settings' ? t('nav.settings') : route.name === 'editor' ? t('nav.editor') : route.name === 'inbox' ? t('nav.inbox') : t('nav.runs')
   // Setup takes the whole window: no sidebar, profile or global bar, only its own header and footer.
   const setup = route.name === 'welcome'
+  const globalBar = !setup && route.name !== 'run' && (route.name !== 'editor' || !editor.doc)
   return (
     // The graph editor (F2.1b) and the run inspector (F2.5g) are full-bleed: their own header row replaces the global bar.
     <div className={setup ? 'app setup-mode' : route.name === 'editor' ? 'app bleed' : route.name === 'run' ? 'app bleed-run' : 'app'}>
@@ -219,14 +221,15 @@ function Shell({ lost }: { lost: boolean }) {
         <p className="sr-only" role="status" data-testid="engine-announce">
           {engine.restored ? t('engine.back') : ''}
         </p>
-        {!setup && route.name !== 'editor' && route.name !== 'run' && (
+        {globalBar && (
           <GlobalBar
             starting={engine.starting && !engine.down}
             lost={offline}
-            crumbs={[crumb, ...(route.name === 'settings' && settingsPane !== 'main' ? [t(settingsPane === 'agents' ? 'settings.nav.agents' : 'settings.nav.about')] : [])]}
+            crumbs={[crumb, ...(route.name === 'settings' && settingsPane !== 'general' ? [t(`settings.nav.${settingsPane}`)] : [])]}
             search={{ onOpen: openPalette, keys: shortcutText(SHORTCUTS.palette, mac), ariaKeys: mac ? 'Meta+K' : 'Control+K' }}
           />
         )}
+        {globalBar && route.name !== 'settings' && <AgentPopover key={route.name} lost={offline} />}
         <main id="content" ref={mainRef} tabIndex={-1} className={setup ? 'setup-host' : undefined}>
           {route.name === 'inbox' && (
             <Inbox

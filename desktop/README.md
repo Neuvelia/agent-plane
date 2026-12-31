@@ -169,6 +169,8 @@ the engine is stopped is only saved; the next start uses it.
 - Hover over a navigation icon or focus it with Tab to see its label.
   Projects searches repositories in run history. Pick one to open its runs.
   All projects clears both filters. Settings search filters section names.
+  Each section opens its own page. Click the engine status to check local
+  adapters. Expand an adapter to configure it or connect a detected CLI.
 - Sidebar entries for Manage projects, Runners and Docs are intentionally greyed out
   and inert until those surfaces exist.
 
