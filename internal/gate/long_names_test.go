@@ -30,8 +30,6 @@ func TestConfigErrorsShortenLongNames(t *testing.T) {
 		"command input":      {"kind": "command", "check_id": "c", "command": diffCommand, "cwd": cwd, "left_input": long, "right_input": long},
 		"scope input":        {"kind": "changed_files_scope", "check_id": "c", "mode": "deny", "workspace": cwd, "allowed_paths": []any{"a"}, "input": long},
 		"test_command input": testCommand(graph.NodeConfig{"input": long}),
-		"env NUL":            testCommand(graph.NodeConfig{"env": map[string]any{long: "\x00"}}),
-		"env name":           testCommand(graph.NodeConfig{"env_allowlist": []any{long + "="}}),
 	} {
 		err := (Executor{}).ValidateNodeConfig("check", graph.NodeDefinition{Type: "gate", Config: config, Inputs: inputs})
 		if err == nil || !strings.Contains(err.Error(), "nnn...") || strings.Contains(err.Error(), strings.Repeat("n", graph.MaxNodeIDLength+1)) {

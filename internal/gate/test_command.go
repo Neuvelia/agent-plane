@@ -96,31 +96,33 @@ func validateConfinement(c config, n graph.NodeDefinition) error {
 func validateTestInput(c config, n graph.NodeDefinition) error {
 	candidate, ok := n.Inputs[c.Input]
 	if c.Input == "" || !ok || !candidate.Required || (candidate.Type != graph.ValueTypeString && candidate.Type != graph.ValueTypeJSON) {
-		return fmt.Errorf("test_command input %q must be a required string or JSON port", graph.ShownName(c.Input))
+		return fmt.Errorf("test_command %s must be a required string or JSON port", inputText("input", c.Input))
 	}
 	return nil
 }
 
 func validateTestEnv(c config) error {
-	for _, name := range c.EnvAllowlist {
-		if err := checkEnvName("env_allowlist", name); err != nil {
+	for i, name := range c.EnvAllowlist {
+		if err := checkEnvName("env_allowlist", fmt.Sprintf("env_allowlist[%d]", i), name); err != nil {
 			return err
 		}
 	}
-	for _, name := range sortedKeys(c.Env) {
-		if err := checkEnvName("env", name); err != nil {
+	for i, name := range sortedKeys(c.Env) {
+		if err := checkEnvName("env", fmt.Sprintf("env entry %d", i), name); err != nil {
 			return err
 		}
 		if strings.ContainsRune(c.Env[name], 0) {
-			return fmt.Errorf("env %q contains a NUL byte", graph.ShownName(name))
+			return fmt.Errorf("%s contains a NUL byte", envText(i, name))
 		}
 	}
 	return nil
 }
 
-func checkEnvName(field, name string) error {
+// checkEnvName checks one name of field. A refused name is never quoted: the
+// error says position instead.
+func checkEnvName(field, position, name string) error {
 	if name == "" || strings.ContainsAny(name, "=\x00") {
-		return fmt.Errorf("invalid %s name %q", field, graph.ShownName(name))
+		return fmt.Errorf("%s is not a valid environment name", position)
 	}
 	if strings.EqualFold(name, reservedAttemptEnv) {
 		return fmt.Errorf("%s %s is reserved for the runtime", field, reservedAttemptEnv)

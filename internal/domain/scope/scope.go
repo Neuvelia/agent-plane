@@ -2,7 +2,6 @@ package scope
 
 import (
 	"errors"
-	"fmt"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -15,7 +14,7 @@ type Rules []string
 
 // Normalize validates scope rules with the F1.8 grammar and returns them in
 // canonical form: exact paths, directory prefixes ending in "/" (a trailing
-// "/**" is folded into "/"), or "./" for the whole workspace.
+// "/**" is folded into "/"), or "./" for the whole workspace. Errors never quote a rule.
 func Normalize(allowed []string) (Rules, error) {
 	normalized, err := events.NormalizeUnitScope(allowed)
 	if err != nil {
@@ -26,7 +25,7 @@ func Normalize(allowed []string) (Rules, error) {
 			rule = strings.TrimSuffix(rule, "**")
 		}
 		if strings.ContainsAny(rule, "*?[]") {
-			return nil, fmt.Errorf("unsupported scope pattern %q", allowed[i])
+			return nil, errors.New("unsupported scope pattern")
 		}
 		normalized[i] = rule
 	}

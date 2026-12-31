@@ -57,7 +57,7 @@ func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeCo
 	allowed := fields.AllowedKeys(ConfigFields(), node.Config)
 	for _, key := range keys {
 		if !allowed[key] {
-			return cfg, fmt.Errorf("unknown agent config field %q", graph.ShownName(key))
+			return cfg, fmt.Errorf("unknown agent config field %s", graph.QuotedIdentifier(key))
 		}
 	}
 	adapter, ok := node.Config["adapter"].(string)
@@ -125,7 +125,7 @@ func parseNode(node graph.NodeDefinition, inputs map[string]graph.Value) (nodeCo
 		port := node.Outputs[name]
 		want, ok := portTypes[name]
 		if !ok {
-			return cfg, fmt.Errorf("unsupported agent output %q", graph.ShownName(name))
+			return cfg, fmt.Errorf("unsupported agent output %s", graph.QuotedIdentifier(name))
 		}
 		if port.Type != want {
 			return cfg, fmt.Errorf("agent output %q must have type %s", name, want)
@@ -144,20 +144,25 @@ func configStrings(config graph.NodeConfig, key string) ([]string, error) {
 	case []string:
 		values = append(values, list...)
 	case []any:
-		for _, item := range list {
+		for i, item := range list {
 			value, ok := item.(string)
 			if !ok {
-				return nil, fmt.Errorf("config.%s must be a list of nonempty strings", key)
+				return nil, entryError(key, i)
 			}
 			values = append(values, value)
 		}
 	default:
 		return nil, fmt.Errorf("config.%s must be a list of nonempty strings", key)
 	}
-	for _, value := range values {
+	for i, value := range values {
 		if strings.TrimSpace(value) == "" {
-			return nil, fmt.Errorf("config.%s must be a list of nonempty strings", key)
+			return nil, entryError(key, i)
 		}
 	}
 	return values, nil
+}
+
+// entryError refuses the entry at index of a list field without quoting it.
+func entryError(key string, index int) error {
+	return fmt.Errorf("config.%s[%d] must be a nonempty string", key, index)
 }

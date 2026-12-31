@@ -45,10 +45,21 @@ func (e *ExecutionError) ProcessTermination() *proctree.Outcome {
 
 func (e *ExecutionError) Error() string {
 	if e.Cause == nil {
-		return fmt.Sprintf("agent node %q adapter %q: %s", e.NodeID, graph.ShownName(string(e.AdapterID)), e.Kind)
+		return fmt.Sprintf("agent node %q adapter %s: %s", e.NodeID, adapterText(e.AdapterID), e.Kind)
 	}
-	return fmt.Sprintf("agent node %q adapter %q: %s: %v", e.NodeID, graph.ShownName(string(e.AdapterID)), e.Kind, e.Cause)
+	return fmt.Sprintf("agent node %q adapter %s: %s: %v", e.NodeID, adapterText(e.AdapterID), e.Kind, e.Cause)
 }
+
+// adapterText quotes the adapter a node names. The name is author text, so one
+// outside the identifier grammar is not shown (F3.8); an empty one means that
+// the configuration failed before the adapter was read.
+func adapterText(id AdapterID) string {
+	if id == "" {
+		return `""`
+	}
+	return graph.QuotedIdentifier(string(id))
+}
+
 func (e *ExecutionError) Unwrap() error { return e.Cause }
 
 // DiagnosticCode exposes a finite safe vocabulary to generic event consumers.
