@@ -50,7 +50,11 @@ func TestParseTypeErrorsSpeakToTheGraphAuthor(t *testing.T) {
 		"custom unmarshaler":        {"secrets: [SK-SECRET]", "line 2: secrets must be a mapping of secret names to {secret_ref: provider/name}"},
 		"unknown field":             {"nodes:\n  a:\n    colour: red", `line 4: nodes.a: unknown field "colour"`},
 		"unknown field at the top":  {"colour: red", `line 2: unknown field "colour"`},
-		"field name holds the text": {`"x not found in type y": 1`, `line 2: unknown field "x not found in type y"`},
+		"field name holds the text": {`"x not found in type y": 1`, "line 2: unknown field <invalid identifier>"},
+		"unknown field not a name":  {"nodes:\n  a:\n    SK-SECRET: red", "line 4: nodes.a: unknown field <invalid identifier>"},
+		"repeated key not a name":   {"metadata:\n  SK-SECRET: 1\n  SK-SECRET: 2", "line 4: mapping key <invalid identifier> already defined at line 3"},
+		"repeated key with quotes":  {"metadata:\n  'a\" already': 1\n  'a\" already': 2", "line 4: mapping key <invalid identifier> already defined at line 3"},
+		"names and other text":      {"metadata: {a: 1, a: 2, SK-SECRET: 1, SK-SECRET: 2}\nid: [a]", "3 errors:\n  line 2: mapping key \"a\" already defined at line 2\n  line 2: mapping key <invalid identifier> already defined at line 2\n  line 3: id: expected text, found a list"},
 		"field set twice":           {"id: g\n!!binary aWQ=: h", `line 3: field "id" is set twice`},
 		"key outside the grammar":   {"nodes: {SK-SECRET: 5}", "line 2: expected a mapping, found a whole number"},
 		"two values fit the line":   {"nodes: {a: 5, b: 5}", "2 errors:\n  line 2: expected a mapping, found a whole number\n  line 2: expected a mapping, found a whole number"},
@@ -63,6 +67,46 @@ func TestParseTypeErrorsSpeakToTheGraphAuthor(t *testing.T) {
 				t.Fatalf("got  %v\nwant parse graph definition: %s", err, test.want)
 			}
 		})
+	}
+}
+
+// roadmap: F0.2-AC2
+//
+// The library names no line for an alias without an anchor and quotes its name.
+func TestUnknownAliasIsLocatedAndNamedOnlyWhenItIsAName(t *testing.T) {
+	const head = "schema_version: 0\n"
+	for name, test := range map[string]struct{ text, want string }{
+		"value":                  {head + "id: *worker\n", `line 2: unknown anchor "worker" referenced`},
+		"not a name":             {head + "id: *SK-SECRET\n", "line 2: unknown anchor <invalid identifier> referenced"},
+		"UTF-16":                 {"\xff\xfe" + strings.Join(strings.Split(head+"id: *worker\n", ""), "\x00") + "\x00", `line 2: unknown anchor "worker" referenced`},
+		"byte order mark":        {"\ufeff" + head + "id: *worker\n", `line 2: unknown anchor "worker" referenced`},
+		"explicit document":      {"---\n" + head + "id: *worker\n", `line 3: unknown anchor "worker" referenced`},
+		"other unknown aliases":  {head + "id: *worker\nname: *SK-SECRET\nmetadata: {a: *other}\n", `line 2: unknown anchor "worker" referenced`},
+		"syntax error after it":  {head + "id: *SK-SECRET\nname: [\n", "unknown anchor <invalid identifier> referenced"},
+		"directive before it":    {"%YAML 1.1\n---\n" + head + "id: *SK-SECRET\n", "line 4: unknown anchor <invalid identifier> referenced"},
+		"key":                    {head + "metadata:\n  *SK-SECRET : 1\n", "line 3: unknown anchor <invalid identifier> referenced"},
+		"inside a flow":          {head + "metadata: {a: [1,\n  *SK-SECRET, 'x\n  y']}\n", "line 3: unknown anchor <invalid identifier> referenced"},
+		"merge":                  {head + "nodes:\n  a:\n    <<: *SK-SECRET\n", "line 4: unknown anchor <invalid identifier> referenced"},
+		"text that looks alike":  {head + "# *worker\nname: 'x\n  *worker'\nmetadata: {a: &worker2 1, b: *worker2}\nid: *worker\nx: *worker\n", `line 6: unknown anchor "worker" referenced`},
+		"anchor after its alias": {head + "id: *worker\nname: &worker x\n", `line 2: unknown anchor "worker" referenced`},
+		"second document":        {head + "---\nid: *SK-SECRET\n", "line 3: unknown anchor <invalid identifier> referenced"},
+		"Windows line ends":      {"schema_version: 0\r\nid: *worker\r\n", `line 2: unknown anchor "worker" referenced`},
+		"no line end":            {head + "id: *worker", `line 2: unknown anchor "worker" referenced`},
+		"long name":              {head + "id: *" + strings.Repeat("a", 1000) + "\n", `line 2: unknown anchor "` + strings.Repeat("a", 200) + `..." referenced`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := yamlgraph.Parse([]byte(test.text))
+			if err == nil || err.Error() != "parse graph definition: "+test.want {
+				t.Fatalf("got  %v\nwant parse graph definition: %s", err, test.want)
+			}
+		})
+	}
+}
+
+func TestAliasToItsOwnValueNamesNoAnchor(t *testing.T) {
+	_, err := yamlgraph.Parse([]byte("schema_version: 0\nmetadata: &SK-SECRET {a: *SK-SECRET}\n"))
+	if err == nil || strings.Contains(err.Error(), "SECRET") || !strings.Contains(err.Error(), "line 2:") {
+		t.Fatalf("got %v", err)
 	}
 }
 
@@ -160,9 +204,7 @@ func TestNoParseErrorShowsAGoTypeATagOrTheValue(t *testing.T) {
 				continue
 			}
 			refused++
-			// An unknown field is named: the author has to find it.
-			message := strings.ReplaceAll(err.Error(), `unknown field "SK-SECRET"`, "")
-			if leaked := libraryWords.FindString(message); leaked != "" {
+			if leaked := libraryWords.FindString(err.Error()); leaked != "" {
 				t.Errorf("%q in %q for\n%s", leaked, err, data)
 			}
 		}

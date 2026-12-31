@@ -97,9 +97,10 @@ features:
         evidence:
           - "cmd/tarmind/validation_test.go::TestConfigErrorsBecomeDiagnosticsWithTheNodeAndPath"
           - "internal/adapter/yamlgraph/decode_error_test.go::TestParseTypeErrorsSpeakToTheGraphAuthor"
+          - "internal/adapter/yamlgraph/decode_error_test.go::TestUnknownAliasIsLocatedAndNamedOnlyWhenItIsAName"
           - "internal/api/docs_test.go::TestTypeMismatchIsWordedForTheAuthorAndKeepsItsPosition"
         issue: 499
-        note: "Type errors and unknown fields of a graph file name the line, the field where it is certain, and what was expected and found, without Go types or YAML tags (#499)."
+        note: "Type errors and unknown fields of a graph file name the line, the field where it is certain, and what was expected and found, without Go types or YAML tags (#499). A name outside the identifier grammar is not quoted (#719)."
       - id: F0.2-AC3
         text: "The validator has tests for a cycle, a missing node and a wrong mapping."
         status: met

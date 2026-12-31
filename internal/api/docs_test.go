@@ -292,6 +292,31 @@ func TestParseErrorColumnIsReportedOnlyWhereTheLibraryLocatesIt(t *testing.T) {
 	}
 }
 
+// A name that is not shown keeps its position, on open and on validate.
+func TestParseErrorOfAHiddenNameKeepsItsPosition(t *testing.T) {
+	_, ts, dir := docServer(t)
+	for name, test := range map[string]struct {
+		text         string
+		line, column any
+	}{
+		"field name":   {"schema_version: 0\nid: g\nnodes:\n  a:\n    SK-SECRET: red\n", 5.0, 5.0},
+		"repeated key": {"schema_version: 0\nmetadata:\n  SK-SECRET: 1\n  SK-SECRET: 2\n", 4.0, nil},
+		"alias":        {"schema_version: 0\nid: *SK-SECRET\n", 2.0, nil},
+	} {
+		g := grantFor(t, ts, writeGraph(t, dir, "hidden.yaml", test.text), "open")
+		_, validated := call(t, ts, "POST", "/graphs/validate", map[string]any{"text": test.text})
+		_, opened := call(t, ts, "POST", "/graphs/open", map[string]string{"grant": g})
+		for route, out := range map[string]map[string]any{"validate": validated, "open": opened} {
+			if out["parse_line"] != test.line || out["parse_column"] != test.column {
+				t.Errorf("%s, %s: line %v column %v, want %v and %v", name, route, out["parse_line"], out["parse_column"], test.line, test.column)
+			}
+			if message, _ := out["parse_error"].(string); message == "" || strings.Contains(message, "SECRET") {
+				t.Errorf("%s, %s: parse_error %q", name, route, message)
+			}
+		}
+	}
+}
+
 // roadmap: F0.2-AC2
 func TestTypeMismatchIsWordedForTheAuthorAndKeepsItsPosition(t *testing.T) {
 	_, ts, dir := docServer(t)
