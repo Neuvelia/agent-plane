@@ -28,7 +28,7 @@ func TestAWorktreeWhoseProcessesCannotBeEndedIsKept(t *testing.T) {
 	stuck := errors.New("a process tree is not empty")
 	f.mgr.EndProcessesWith(processes(func(string) error { return stuck }))
 	err := f.mgr.Remove(context.Background(), h)
-	wantCode(t, err, CodeRemove)
+	wantCode(t, err, CodeProcessAlive)
 	if !errors.Is(err, stuck) || git.started != 0 {
 		t.Fatalf("%d Git removals: %v", git.started, err)
 	}
@@ -77,7 +77,7 @@ func TestARetryDeletesNothingWhileAJobCannotBeEnded(t *testing.T) {
 		}
 		return errors.New("a process tree is not empty")
 	}))
-	wantCode(t, f.mgr.Remove(context.Background(), f.h), CodeRemove)
+	wantCode(t, f.mgr.Remove(context.Background(), f.h), CodeProcessAlive)
 	if _, err := os.Stat(filepath.Join(f.h.Path(), "dir", "new.txt")); err != nil {
 		t.Fatal(err)
 	}

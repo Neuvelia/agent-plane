@@ -15,12 +15,15 @@ type Processes interface {
 // first Remove. Without it Remove ends nothing.
 func (m *Manager) EndProcessesWith(p Processes) { m.processes = p }
 
+const processAliveAdvice = "a process that was started in the worktree may still be running, so nothing more was deleted. " +
+	"End that process first, then delete the worktree; do not run git worktree remove --force while it runs"
+
 func (m *Manager) endProcesses(ctx context.Context, h *Handle) error {
 	if m.processes == nil {
 		return nil
 	}
 	if err := m.processes.End(ctx, h.path); err != nil {
-		return fail(CodeRemove, "a process that was started in the worktree could not be stopped, so nothing more was deleted; end it before you delete the worktree", err)
+		return fail(CodeProcessAlive, processAliveAdvice, err)
 	}
 	return nil
 }

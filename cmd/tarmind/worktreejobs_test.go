@@ -7,9 +7,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/proctree"
 	"github.com/Neuvelia/tarmind/internal/store"
 )
@@ -106,6 +109,26 @@ func TestOnlyWindowsKeepsTreesForWorktrees(t *testing.T) {
 	}
 }
 
+// requireProcessAdvice shows the refusal as `run` does: it names the process as
+// the reason and never offers a forced removal of the worktree.
+func requireProcessAdvice(t *testing.T, refusal error, path string) {
+	t.Helper()
+	var advised interface{ CleanupAdvice() string }
+	if !errors.As(refusal, &advised) {
+		t.Fatalf("no advice: %v", refusal)
+	}
+	var human strings.Builder
+	retained := run.RetainedWorkspace{NodeID: "a", Path: path, Reason: events.ReleaseCleanupError, CleanupAdvice: advised.CleanupAdvice()}
+	if err := renderIsolation(&human, &run.IsolationResult{Retained: []run.RetainedWorkspace{retained}}); err != nil {
+		t.Fatal(err)
+	}
+	want := "    not removed: a process that was started in the worktree may still be running, so nothing more was deleted. " +
+		"End that process first, then delete the worktree; do not run git worktree remove --force while it runs\n"
+	if text := human.String(); !strings.Contains(text, want) || strings.Contains(text, "delete it manually") {
+		t.Fatalf("output:\n%s", text)
+	}
+}
+
 // The manager of a run gets the jobs of that run: a job that cannot be emptied
 // keeps the worktree.
 //
@@ -125,9 +148,11 @@ func TestAStuckJobKeepsTheWorktreeOfARun(t *testing.T) {
 	}
 	stuck := &fakeTree{stuck: true}
 	jobs.keep(workspace.Path(), stuck)
-	if err := manager.Remove(ctx, workspace); err == nil {
+	err = manager.Remove(ctx, workspace)
+	if err == nil {
 		t.Fatal("removed while its job is alive")
 	}
+	requireProcessAdvice(t, err, workspace.Path())
 	if _, err := os.Stat(workspace.Path()); err != nil {
 		t.Fatal(err)
 	}
