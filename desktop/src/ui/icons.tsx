@@ -26,6 +26,8 @@ import { IconFlowchart } from '@pixilui/icons/react/flowchart'
 import { IconFolderOpen } from '@pixilui/icons/react/folder-open'
 import { IconFullscreen } from '@pixilui/icons/react/fullscreen'
 import { IconHelp } from '@pixilui/icons/react/help'
+import { IconHome } from '@pixilui/icons/react/home'
+import { IconSidebar } from '@pixilui/icons/react/sidebar'
 import { IconHistory } from '@pixilui/icons/react/history'
 import { IconHourglass } from '@pixilui/icons/react/hourglass'
 import { IconInbox } from '@pixilui/icons/react/inbox'
@@ -64,6 +66,8 @@ const icons = {
   shield: IconShield,
   back: IconArrowLeft,
   lock: IconLock,
+  home: IconHome,
+  sidebar: IconSidebar,
   inbox: IconInbox,
   search: IconSearch,
   runs: IconHistory,

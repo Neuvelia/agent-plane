@@ -4118,8 +4118,16 @@ features:
           - "desktop/test/contrast.test.ts::F2.5j-AC3"
           - "desktop/src/screens.stories.tsx"
           - "desktop/scripts/stories-smoke.cjs"
-    out_of_scope: ["Execution, persistent history, new preferences and new IPC."]
-    decisions: ["ADR-0084", "ADR-0102", "ADR-0103"]
+      - id: F2.5j-AC4
+        text: "The side menu collapses to the icon rail and reopens from every header row, focus follows, and the choice survives a restart. The content is framed on every screen but setup."
+        status: met
+        evidence:
+          - "desktop/test/side-menu.test.tsx::F2.5j-AC4"
+          - "desktop/test/shell.test.tsx::F2.5j-AC4"
+          - "desktop/src/storybook/workspace.stories.tsx"
+          - "desktop/e2e/demo.cjs::F2.5j-AC4"
+    out_of_scope: ["Execution, persistent history, new preferences other than the collapsed side menu, and new IPC other than the macOS full screen state (both ADR-0105)."]
+    decisions: ["ADR-0084", "ADR-0102", "ADR-0103", "ADR-0105"]
     divergences: []
     tasks: []
 

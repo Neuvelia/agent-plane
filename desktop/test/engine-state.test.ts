@@ -113,8 +113,8 @@ describe('stopping the engine process', () => {
 })
 
 describe('the preload', () => {
-  it('passes each engine state to the listener until it unsubscribes', () => {
-    let api!: { onEngineState: (l: (s: string) => void) => () => void }
+  it('passes each engine state, and the full screen state as a boolean, until the listener unsubscribes', () => {
+    let api!: { onEngineState: (l: (s: string) => void) => () => void; onFullScreen: (l: (full: boolean) => void) => () => void }
     const heard = new Map<string, (e: unknown, s: string) => void>()
     const fake = {
       contextBridge: { exposeInMainWorld: (_name: string, value: typeof api) => (api = value) },
@@ -143,5 +143,12 @@ describe('the preload', () => {
     stop()
     expect(states).toEqual(['stopped'])
     expect(heard.has('ap:engine')).toBe(false)
+    const full: boolean[] = []
+    const stopFull = api.onFullScreen((f) => full.push(f))
+    heard.get('ap:fullScreen')!({}, true as never)
+    heard.get('ap:fullScreen')!({}, 'yes')
+    stopFull()
+    expect(full).toEqual([true, false])
+    expect(heard.has('ap:fullScreen')).toBe(false)
   })
 })
