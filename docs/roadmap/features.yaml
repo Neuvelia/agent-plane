@@ -4165,8 +4165,8 @@ features:
     out_of_scope: []
     decisions: ["ADR-0028"]
     divergences: []
-    tasks: []
-    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Codex process ownership on Windows is proven with a fake CLI (W6); open: the real Codex smoke (W8) and removing the adapter guard, git path resolution, and removing experimental from check (windows-x64)."
+    tasks: [709]
+    note: "First slice: Windows Job Object ownership for Shell process trees (W1 to W5, W7). Command Gate on Windows done: in-process compare in internal/gate (open question 1 answered), tests in internal/gate/command_windows_test.go. CLI Ctrl+Break exit 130 proven (W3). Codex process ownership on Windows is proven with a fake CLI (W6); layer P is met (AC9) and git is resolved from PATH (internal/gitlocate, #113). Open: the real Codex smoke (W8), removing the adapter guard, and making check (windows-x64), now the manual ci-other-os.yml, a required job."
   - id: F2.3b
     name: "JSON field selection in data bindings"
     kind: derived
