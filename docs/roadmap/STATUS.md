@@ -82,7 +82,7 @@ Note: Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) 
 | --- | --- | --- | --- | --- | --- |
 | [F3.1](../../docs/features/F3.1-workspace-isolation.md) | Workspace Isolation / Git Worktrees | P0 | partial | 8/8 | #189, #324, #404, #425, #434, #554, #703, #704 |
 | [F3.2](../../docs/features/F3.2-durable-run-state.md) | Durable Run State / Append-only Event Store | P0 | done | 2/2 |  |
-| [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207, #533, #714 |
+| [F3.3](../../docs/features/F3.3-resume-recovery.md) | Resume / Recovery | P0 | in_progress | 2/2 | #207, #533, #712, #714 |
 | [F3.3a](../../docs/features/F3.3a-desktop-resume.md) | Resume in the desktop | P1 | done | 10/10 | #207 |
 | [F3.4](../../docs/features/F3.4-cancellation-and-timeouts.md) | Cancellation and Timeouts | P0 | done | 2/2 | #190, #278, #334, #335, #412, #509, #533, #555 |
 | [F3.5](../../docs/features/F3.5-artifact-store-local.md) | Artifact Store Local | P0 | done | 2/2 | #200, #328, #329, #369 |

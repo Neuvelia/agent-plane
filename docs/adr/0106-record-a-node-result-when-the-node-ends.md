@@ -65,9 +65,10 @@ cut can now differ between two runs. The bounds and the omitted counts hold.
 The Phase 0 exit criterion asks for "a reconstructable event stream" and "a deterministic result". Both hold: the result
 is the list above, and the stream has one sequence. It never promised the same sequence for two runs.
 
-**Tests that rely on today's order.** Found with the experiment below, not by reading alone:
+**Tests that rely on today's order.** Each one was seen to fail in one of the modes of the experiment below, except the
+last, which passes by chance ("A test trap"):
 
-| Test (`internal/runtime`) | Relies on | Becomes |
+| Test (`internal/runtime`, or as named) | Relies on | Becomes |
 |---|---|---|
 | `TestRunResultsAndTransitionsAreStable` | same order of `Transitions` in 20 runs | compares everything else as today, and transitions per node |
 | `TestAcceptedOutputsAreKeptBeforeTheirNodeFinishes` | values kept in ID order | each value before the end of its own node |
@@ -75,18 +76,20 @@ is the list above, and the stream has one sequence. It never promised the same s
 | `TestResumeRunsIndependentNodesConcurrently` | `c` uncertain when the log is cut at the end of `a` | executor ends `a` before `c` |
 | `TestUnitsBarrierScopedRetryAndExhaustion` | accepted siblings recorded before the red one | asserts one acceptance and no rerun, not the order |
 | `TestHangupLeavesTheStoppedNodeUncertainAndTheRunOpen`, `TestFailureBeforeTheStopStillEndsTheRun`, `TestLogFailureDuringTheStop` | a node that ended before the hangup is recorded after `run_interrupted` | recorded before it; cases for both orders |
-| `TestIsolationCancellationReleasesAfterProcessEnds` | no worktree is removed while an agent of the round works | unchanged; decision 1 keeps it |
+| `TestHangupBesideAFailedNodeEndsTheRunAsFailed` (`cmd/tarmind`) | the failed node is recorded after `run_interrupted` | recorded before it |
+| `TestIsolationCancellationReleasesAfterProcessEnds`, `TestGitHelpersOfTwoIsolatedNodesCarryTheirOwnNodeID` (`cmd/tarmind`) | no worktree is removed before the round has ended | unchanged; decision 1 keeps it |
 | `TestIsolationIntegratesInSortedNodeOrderWhateverFinishesFirst`, `TestIsolationConflictNeedsInterventionKeepsAcceptedValues`, `TestIsolationResultReportsRefsCommitsAndRetainedPaths`, `TestShellIsolationParallelProducersWriteTheSameFileWithoutARace` | integration in ID order | unchanged; decision 2 keeps them |
 | `TestNodesThatEndedBesideARunningOneAreUncertain` (`cmd/tarmind`) | the limit itself | replaced (plan, T3) |
 
-`TestIsolationIntegrationDeterministic` (20 runs) and `TestRunChoosesLowestNodeIDWhenConcurrentNodesFail` pass unchanged. The goldens in `cmd/tarmind/testdata/golden` hold chains without two nodes in a batch and do not change.
+`TestIsolationIntegrationDeterministic` (20 runs) and `TestRunChoosesLowestNodeIDWhenConcurrentNodesFail` pass
+unchanged. The goldens in `cmd/tarmind/testdata/golden` hold chains without two nodes in a batch and do not change.
 
 ### 2. Integration order, and what may start
 
 **Isolated units are integrated in today's order.** A result that would integrate waits for its **turn**: until every
 isolated unit of the same round with a lower node ID has returned its result. Then it is recorded as a whole. A result
-that will not integrate (red, failed, stopped, blocked by the policy or by its scan) is recorded at once and gives up its turn. Nodes
-without isolation never wait. The sequence of `Integrate` calls is therefore the one of today, call by call.
+that will not integrate (red, failed, stopped, blocked by the policy or by its scan) is recorded at once and
+gives up its turn. Nodes without isolation never wait. The sequence of `Integrate` calls is therefore the one of today, call by call.
 
 Reason: with completion order, timing decided which of two conflicting units fails (four tests failed in the experiment,
 one with `a` instead of `b` as the failed node). That breaks "deterministic result" and ADR-0024.
@@ -207,17 +210,24 @@ recording orders would double the crash matrix. ADR-0004 and ADR-0024 get a date
 
 ## Validation
 
-**The experiment** (a throwaway change of `batch.go` and `schedule.go`, not committed) had three modes: today's barrier,
-completion order, and the turn of decision 2.
+**The experiment** (a throwaway change of `batch.go` and `schedule.go`, not committed; Linux only) ran the existing tests
+in four modes:
 
-- Barrier: `internal/runtime` passes. Completion order: the tests of decision 1 fail, the four integration tests among
-  them. With the turn, those four pass; the remaining failures assert the old order or the old moment.
-- **Crash at every event** of a run whose four nodes end in the order c, a, d, b: every one of the 13 cuts resumes to
-  `succeeded`, each node with an end is kept, and only nodes without one run (0 to 4 of them).
-- **Riskiest assumption:** integrating a unit and removing its worktree beside a working agent does not trip the Git guard
-  of that agent. Guards on the sibling's worktree and on the source checkout saw no change in 10 of 10 runs under `-race`.
+| Mode | Result |
+|---|---|
+| Today's barrier | `internal/runtime` passes |
+| Completion order for everything | the four integration tests of decision 1 fail as well |
+| Turns, worktree released at the end of the node | those four pass; the two release tests of decision 1 fail |
+| **As decided:** turns, release after the round | only tests that assert the old order or moment fail, all listed in decision 1; no data race in three `-race` runs of `internal/runtime` |
+
+- **Crash at every event** of a run whose four nodes end in the order c, a, d, b: each of the 13 cuts resumes to
+  `succeeded`, every node with an end is kept, and only nodes without one run again.
+- **Riskiest assumption:** integrating a unit beside a working agent does not trip the Git guard of that agent. Guards on
+  the sibling's worktree and on the source checkout saw no change in 100 runs with `-race`, in the harder mode that also
+  removed the worktree meanwhile.
 - **A test trap:** the pin test in `cmd/tarmind` still passed with the change. It waits for the process record, which says
-  "ended" before `node_finished` is durable, and the kill came first. The new tests must wait for the event in the log.
+  "ended" before `node_finished` is durable, and the kill came first. With a pause before the kill, only the running node
+  was uncertain. New tests must wait for the event in the log. The other users of `awaitEnded` need the same look.
 
 ## Plan
 
@@ -226,7 +236,7 @@ Each step is one pull request that passes the checks alone. T1 changes no behavi
 | Step | Content | Tests |
 |---|---|---|
 | T1 | Split `acceptBatchResults` into one function per result and `runBatchWorkers` into start and collect. Still called after the round. | existing suite unchanged |
-| T2 | Record at the end of the node, with the turn of decision 2; release and retries stay after the round. Adapt the tests listed in decision 1. | `TestResultIsRecordedWhileASiblingRuns`, `TestStartsOfARoundPrecedeItsFirstResult`, `TestRedAttemptIsRecordedAtOnceAndRetriedAfterTheRound`, `TestIsolatedUnitWaitsForItsTurn`, `TestRedUnitGivesUpItsTurn`, `TestResultIsStableWhateverTheOrderOfEnds`, `TestNoWorktreeIsReleasedDuringARound`; all with `-race` |
+| T2 | Record at the end of the node, with the turn of decision 2; release and retries stay after the round. Adapt the tests listed in decision 1 and those that use `awaitEnded`. | `TestResultIsRecordedWhileASiblingRuns`, `TestStartsOfARoundPrecedeItsFirstResult`, `TestRedAttemptIsRecordedAtOnceAndRetriedAfterTheRound`, `TestIsolatedUnitWaitsForItsTurn`, `TestRedUnitGivesUpItsTurn`, `TestResultIsStableWhateverTheOrderOfEnds`, `TestNoWorktreeIsReleasedDuringARound`; all with `-race` |
 | T3 | Crash proofs, runtime and command. | `TestCrashAtEveryEventBetweenTwoNodeEnds` (cuts after every event; plain, loop and isolated nodes; the ref is at the kept tip or one merge ahead), `TestNodesThatEndedBesideARunningOneAreKept` (`cmd/tarmind`, `kill -9` after `node_finished` is in the log; replaces the pin test), `TestNodeThatEndedBesideAWaitingHumanIsKept`, `TestUnitWaitingForItsTurnIsUncertainAfterACrash`, `TestLogFailureBetweenTwoNodeEnds` (the log fails at every event) |
 | T4 | Stops and findings. | `TestCrashAfterARecordedFailureOnlyFinishesTheRun`, `TestCancelAfterANodeEndedKeepsItsResult`, `TestHangupBetweenTwoNodeEnds`, `TestPolicyBlockIsDurableWhileASiblingRuns`, `TestRefusedIntegrationWithdrawsOnlyItsNode`, `TestScanWindowSeesTheSameNeighborChanges`, `TestLeftoversProtectASiblingAcceptedAfterTheRedCheck`, `TestBlastRadiusIgnoresNodesOfTheSameBatch`, `TestGitGuardIgnoresTheIntegrationOfASibling` |
 | T5 | Desktop timeline: the wait before the next attempt in new logs; old logs as today. | vitest `draws the wait of a recorded red attempt`, `keeps the wait of an older log`; Storybook state `InspectorBatchWait` |
