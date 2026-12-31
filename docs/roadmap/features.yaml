@@ -21,7 +21,7 @@ needs_decision:
     text: "Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md)."
   - id: F3.13-Q2
     feature: F3.13
-    text: "Where do chat turns appear? (a) in Runs like any run, named Graph chat [recommended]; (b) hidden behind a filter, which needs a durable marker and an event schema bump."
+    text: "Where do chat turns appear? Left open by the owner on 2026-12-31 until the UI is thought through; needed before slice T2. Options so far: (a) in Runs like any run, named Graph chat; (b) hidden behind a filter, which needs a durable marker and an event schema bump."
   - id: F3.13-Q3
     feature: F3.13
     text: "Is the conversation kept after the app closes? (a) no, for v1 [recommended]; (b) stored locally with retention and a delete control, which needs a persistence ADR."

@@ -133,7 +133,8 @@ Cons:
   any Agent run (ADR-0051 to ADR-0057, ADR-0010). The guide tells it not to, which is not enforcement.
 - Without repository content the agent guesses project commands. It must ask, or the person must say them.
 - A valid graph can still be the wrong graph. The check proves form, not intent.
-- Turns appear in Runs and a failed one appears in the Inbox (F3.13-Q2).
+- A turn is a stored run, so by default it appears in Runs and a failed one in the Inbox. Where the UI shows turns is
+  open (F3.13-Q2).
 - The real CLIs behind six of the seven adapters are not verified end to end, and the chat inherits that.
 
 ## Compatibility and migration
