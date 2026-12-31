@@ -15,7 +15,7 @@ needs_decision:
     text: "What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3)."
   - id: F3.3-Q16
     feature: F3.3
-    text: "Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
+    text: "Should each node result be recorded when its node ends? The owner ticked yes (#712, D1 = A). ADR-0106 (proposed) says how and keeps one case for the owner: a finished isolated unit that waits for its turn to be integrated stays uncertain after a crash. Until the ADR is accepted and implemented, results are recorded when the whole batch ends (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
   - id: F3.13-Q1
     feature: F3.13
     text: "Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md)."
@@ -1164,7 +1164,7 @@ features:
       - "Exactly-once side effects are not promised; the goal is explicit recovery semantics."
     decisions: ["ADR-0070", "ADR-0091"]
     divergences:
-      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16, open). After a SIGHUP it is kept (ADR-0091)."
+      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16; ADR-0106, proposed, changes that). After a SIGHUP it is kept (ADR-0091)."
         issue: 207
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen)."
         adr: ADR-0083
