@@ -399,6 +399,15 @@ function guardUnsaved(win) {
   contents.on('render-process-gone', () => guard.pageGone())
 }
 
+// macOS hides the window buttons in full screen, and no CSS query tells the page:
+// say it on every change, and again after a load or reload (F2.5j, ADR-0105).
+function reportFullScreen(win) {
+  const report = () => win.webContents.send('ap:fullScreen', win.isFullScreen())
+  win.on('enter-full-screen', report)
+  win.on('leave-full-screen', report)
+  win.webContents.on('did-finish-load', report)
+}
+
 function createWindow() {
   const winIcon = windowIcon(process.platform)
   const win = new BrowserWindow({
@@ -426,6 +435,7 @@ function createWindow() {
       webSecurity: true,
     },
   })
+  if (process.platform === 'darwin') reportFullScreen(win)
   guardUnsaved(win)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())

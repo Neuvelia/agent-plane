@@ -4126,7 +4126,7 @@ features:
           - "desktop/test/shell.test.tsx::F2.5j-AC4"
           - "desktop/src/storybook/workspace.stories.tsx"
           - "desktop/e2e/demo.cjs::F2.5j-AC4"
-    out_of_scope: ["Execution, persistent history, new preferences other than the collapsed side menu (ADR-0105) and new IPC."]
+    out_of_scope: ["Execution, persistent history, new preferences other than the collapsed side menu, and new IPC other than the macOS full screen state (both ADR-0105)."]
     decisions: ["ADR-0084", "ADR-0102", "ADR-0103", "ADR-0105"]
     divergences: []
     tasks: []

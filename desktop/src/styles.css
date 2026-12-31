@@ -129,9 +129,11 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .mac .global-bar :is(button,a,input,.seg),.mac .side-top button{-webkit-app-region:no-drag}
 /* The macOS window buttons sit over the top of the rail: the brand mark starts below them, and a
    collapsed menu widens the rail so the content panel stays clear of them (main.cjs places them in
-   its middle). Windows and Linux have a native title bar, so their rail keeps its width. */
-.mac .side-rail{padding-top:var(--bar-height)}
-.mac .side-collapsed{--rail-width:88px}
+   its middle). Windows and Linux have a native title bar, so their rail keeps its width, and so does macOS in full screen, where the buttons are hidden. */
+.mac .side-rail{transition:padding-top .2s var(--ease-out)}
+.mac .side-moving .side-rail{transition:width var(--slide)}
+.mac:not(.full-screen) .side-rail{padding-top:var(--bar-height)}
+.mac:not(.full-screen) .side-collapsed{--rail-width:88px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);min-height:36px;padding:0 var(--space-6);flex-wrap:wrap}
 .crumbs{display:flex;gap:var(--space-8);align-items:center;font-size:var(--type-breadcrumb-size);font-weight:var(--type-breadcrumb-weight);color:var(--muted)}
 .crumb.cur{color:var(--fg)}

@@ -100,6 +100,12 @@ contextBridge.exposeInMainWorld('tarmind', {
     ipcRenderer.on('ap:engine', forward)
     return () => ipcRenderer.removeListener('ap:engine', forward)
   },
+  // macOS only (F2.5j): whether the window is in full screen, where it has no window buttons.
+  onFullScreen: (listener) => {
+    const forward = (_e, full) => listener(full === true)
+    ipcRenderer.on('ap:fullScreen', forward)
+    return () => ipcRenderer.removeListener('ap:fullScreen', forward)
+  },
   // Settings, Execution (F2.5i): the default max concurrency, a number only;
   // main validates it against the core bound and keeps the file.
   executionSettings: () => ipcRenderer.invoke('ap:executionSettings'),

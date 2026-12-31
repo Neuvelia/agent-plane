@@ -27,7 +27,9 @@ Refine ADR-0102 and ADR-0103:
 6. The content panel slides over the menu in 260 ms; under reduced motion it moves at once.
    Only a toggle animates, never a window resize. On macOS the collapsed rail is 88px wide
    and the window buttons (60px on macOS 26) sit in its middle, clear of the panel. Windows
-   and Linux have a native title bar and keep the 58px rail.
+   and Linux have a native title bar and keep the 58px rail. macOS hides the buttons in full
+   screen: the brand mark then moves to the top and the rail stays 58px. No CSS query reports
+   that state, so main sends it one way as `ap:fullScreen`, a boolean and nothing else.
 7. The header and the page share one bordered, rounded panel. Setup keeps the whole window.
 
 The collapsed state is a new renderer preference, `tarmind.sideMenu` in `localStorage`,
@@ -49,7 +51,8 @@ screen now named Home, and code identifiers and test ids keep `inbox`.
 
 ## Compatibility and migration
 
-Renderer only. No event, API, IPC, permission or graph change. A missing preference
+No event, API, permission or graph change. One new push-only IPC message, `ap:fullScreen`;
+it widens the F2.5j scope, which excluded new IPC. A missing preference
 means an open menu.
 
 ## Validation
