@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/agent"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -293,5 +294,56 @@ func TestAShellNodeRecordsNoUsage(t *testing.T) {
 	}
 	if found := usageEvents(log.accepted); len(found) != 0 {
 		t.Fatalf("usage events = %+v", found)
+	}
+}
+
+// lateShell ignores the cancel of its run and reports usage only after release,
+// when the run has ended.
+type lateShell struct {
+	scripted
+	started, release, reported chan struct{}
+}
+
+func (l *lateShell) ExecuteNodeObserved(_ context.Context, _ string, _ graph.NodeDefinition, _ map[string]graph.Value, o runtime.ExecutionObservation) (map[string]graph.Value, *events.NodeEvidencePayload, error) {
+	close(l.started)
+	<-l.release
+	o.Usage(events.UsageRecordedPayload{InputTokens: count(1)})
+	close(l.reported)
+	return nil, nil, context.Canceled
+}
+
+// A report that arrives after its call was abandoned is dropped: the run has
+// ended and takes no more events.
+//
+// roadmap: F3.10a-AC1
+func TestAReportAfterTheCallWasAbandonedIsDropped(t *testing.T) {
+	d := resumeGraph()
+	d.Nodes = map[string]graph.NodeDefinition{"a": {Type: "agent"}}
+	d.Edges, d.GraphInputBindings = []graph.EdgeDefinition{}, nil
+	d.Outputs, d.Inputs = map[string]graph.OutputDefinition{}, map[string]graph.InputDefinition{}
+	late := &lateShell{started: make(chan struct{}), release: make(chan struct{}), reported: make(chan struct{})}
+	options := loopOptions()
+	options.TimeLimits = runtime.TimeLimits{AbandonBound: 50 * time.Millisecond}
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	done := make(chan run.Result, 1)
+	go func() {
+		r, err := runtime.Run(ctx, d, nil, late, options)
+		if err != nil {
+			t.Error(err)
+		}
+		done <- r
+	}()
+	select {
+	case <-late.started:
+	case r := <-done:
+		t.Fatalf("the run ended before the call: %+v", r)
+	}
+	cancel(run.CancelCause{Reason: run.CancelUserCancel})
+	r := <-done
+	close(late.release)
+	<-late.reported
+	if found := usageEvents(r.Events); r.State != run.RunCancelled || len(found) != 0 {
+		t.Fatalf("state = %s usage events = %+v", r.State, found)
 	}
 }
