@@ -38,7 +38,7 @@ phases:
     exit_criterion: "A run can be stopped and resumed after a restart, parallel nodes work in isolated workspaces, trace/artifacts are durable, and secrets and permissions have an explicit model."
     exit_status: not_met
     exit_evidence: []
-    note: "Resume (F3.3, in_progress; Linux and macOS) and the artifact store (F3.5) exist; policy (F3.9) is in progress, cancellation and timeouts (F3.4) are ready on Linux and macOS, isolation (F3.1) is partial; secrets (F3.8) are done, without the keychain provider (F3.8b, outside the exit)."
+    note: "Owner decisions (#742, 2026-12-31). D1: Windows is required for the exit; worktree isolation (F3.1), resume (F3.3) and the full CI job must work on Windows first (today isolation and resume are Linux and macOS only, and the full Windows check is the manual ci-other-os.yml). D2: every Phase 3 entry must be done, P1 and P2 included; F3.8b (keychain, #724 D1), F3.9e and F3.12 are not Phase 3 entries (phase null). Not done on 2026-12-31: F3.1, F3.3, F3.4a, F3.7b, F3.9, F3.9b, F3.9f, F3.10, F3.10a, F3.10b, F3.13."
   - id: 4
     name: "Connected Control Plane"
     release: "v0.5"
