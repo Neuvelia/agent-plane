@@ -98,6 +98,11 @@ func validateUsageRecorded(e Event, p UsageRecordedPayload) error {
 	if !p.Known() {
 		return errors.New("usage_recorded requires a token count or a cost")
 	}
+	return validateUsageMembers(p)
+}
+
+// validateUsageMembers refuses a payload that Bounded would change.
+func validateUsageMembers(p UsageRecordedPayload) error {
 	bounded := p.Bounded()
 	if (p.InputTokens != nil && bounded.InputTokens == nil) || (p.OutputTokens != nil && bounded.OutputTokens == nil) {
 		return errors.New("usage_recorded token count is out of bounds")
