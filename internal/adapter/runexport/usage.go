@@ -37,10 +37,25 @@ func usageFromValue(p events.ValueRecordedPayload, nodeType string) *Usage {
 		Currency:     currencyMember(members["currency"]),
 		ModelName:    modelMember(members["model_name"]),
 	}
+	boundNumbers(u)
 	if *u == (Usage{}) {
 		return nil
 	}
 	return u
+}
+
+// boundNumbers holds a recorded output to the bounds of usage_recorded, so the
+// export never shows a number the event would refuse (ADR-0107 decision 7).
+func boundNumbers(u *Usage) {
+	p := events.UsageRecordedPayload{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens}
+	if u.ProviderCost != nil {
+		p.ProviderCost = *u.ProviderCost
+	}
+	bounded := p.Bounded()
+	u.InputTokens, u.OutputTokens = bounded.InputTokens, bounded.OutputTokens
+	if bounded.ProviderCost == "" {
+		u.ProviderCost = nil
+	}
 }
 
 // usageFromEvent maps a usage_recorded payload, which the event schema has

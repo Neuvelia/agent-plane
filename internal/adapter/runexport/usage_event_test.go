@@ -46,3 +46,54 @@ func TestExportTakesUsageFromTheEventAndNeverCountsItTwice(t *testing.T) {
 		})
 	}
 }
+
+// A recorded output is held to the bounds of the event.
+//
+// roadmap: F3.10a-AC1
+func TestExportBoundsARecordedOutputLikeTheEvent(t *testing.T) {
+	output := usageEvent("ag", "a1", "usage", `{"input_tokens":1099511627777,"output_tokens":1099511627776,"provider_cost":"99999999999","model_name":"m"}`)
+	got := mustBuild(t, acceptedAgentRun(output)).Nodes[0].Attempts[0].Usage
+	model := "m"
+	want := runexport.Usage{OutputTokens: i64(events.MaxUsageTokens), ModelName: &model}
+	if got == nil || !reflect.DeepEqual(*got, want) {
+		t.Fatalf("usage = %+v, want %+v", got, want)
+	}
+}
+
+// A retried node gives one row per attempt, each with the usage of its own
+// call: in a loop, outside one, and for a node run that recorded no start.
+//
+// roadmap: F3.10a-AC1
+func TestExportOfAResumedRunKeepsTheUsageOfEveryNodeRun(t *testing.T) {
+	used := func(n int64) events.UsageRecordedPayload { return events.UsageRecordedPayload{InputTokens: i64(n)} }
+	s := &seq{}
+	s.add(events.Event{Type: events.RunStarted, Payload: events.RunStartedPayload{NodeCount: 3}})
+	s.add(node("loop", events.NodeStarted, events.NodeStartedPayload{}))
+	s.add(attempt("loop", events.AttemptStarted, "a1", started(1)))
+	s.add(attempt("loop", events.UsageRecorded, "a1", used(1)))
+	s.add(node("single", events.NodeStarted, events.NodeStartedPayload{}))
+	s.add(node("single", events.UsageRecorded, used(2)))
+	s.add(node("unstarted", events.UsageRecorded, used(3)))
+	s.add(resumed())
+	s.add(inRun("retry-l", node("loop", events.NodeStarted, events.NodeStartedPayload{})))
+	s.add(inRun("retry-l", attempt("loop", events.AttemptStarted, "b1", started(1))))
+	s.add(inRun("retry-l", attempt("loop", events.UsageRecorded, "b1", used(4))))
+	for i, id := range []string{"single", "unstarted"} {
+		s.add(inRun("retry-"+id, node(id, events.NodeStarted, events.NodeStartedPayload{})))
+		s.add(inRun("retry-"+id, node(id, events.UsageRecorded, used(int64(5+i)))))
+	}
+	finish(s, "failed", 9)
+	run := mustBuild(t, runexport.Input{Events: s.list})
+	for id, want := range map[string][]int64{"loop": {1, 4}, "single": {2, 5}, "unstarted": {3, 6}} {
+		var got []int64
+		for _, a := range nodeByID(t, run, id).Attempts {
+			if a.Usage == nil || a.Usage.InputTokens == nil {
+				t.Fatalf("%s: attempt without usage: %+v", id, a)
+			}
+			got = append(got, *a.Usage.InputTokens)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: usage per attempt = %v, want %v", id, got, want)
+		}
+	}
+}
