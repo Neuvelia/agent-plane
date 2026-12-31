@@ -30,9 +30,13 @@ type fakeScanner struct {
 	left          secrets.ScanReport
 	leftErr       error
 	searchedRoots []string
+	searching     func(context.Context)
 }
 
-func (f *fakeScanner) SearchWorkTree(_ context.Context, root string, _ []secrets.ScanTarget) (secrets.ScanReport, error) {
+func (f *fakeScanner) SearchWorkTree(ctx context.Context, root string, _ secrets.RunStart, _ []secrets.ScanTarget) (secrets.ScanReport, error) {
+	if f.searching != nil {
+		f.searching(ctx)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.searchedRoots = append(f.searchedRoots, root)

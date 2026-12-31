@@ -27,10 +27,11 @@ type WorkspaceScanner interface {
 	// depend on ctx outliving the call.
 	Begin(ctx context.Context, root string) (ScanWindow, error)
 	// SearchWorkTree looks for the targets in every file of the work tree at
-	// root that differs from HEAD or is untracked, ignored files included. A
+	// root that differs from the commit of start or is untracked, ignored files
+	// included; its report has a gap for content it does not read. A
 	// resume asks it for what an interrupted node run left (secret_left.go).
 	// It reports "no evidence" as Begin does.
-	SearchWorkTree(ctx context.Context, root string, targets []secrets.ScanTarget) (secrets.ScanReport, error)
+	SearchWorkTree(ctx context.Context, root string, start secrets.RunStart, targets []secrets.ScanTarget) (secrets.ScanReport, error)
 }
 
 // ScanWindow reports which of the granted values the files changed since Begin
@@ -194,13 +195,14 @@ func (m *runMachine) beginScan(ctx context.Context, request nodeWork) scanSessio
 }
 
 // finishScan reads the window once and derives both results from that one
-// observation: the secret check of a granted node and the stray writes of a
+// observation, adding to the secrets what a resume had found before the node
+// started: the secret check of a granted node and the stray writes of a
 // node whose writes the run detects. A window that could not be read gives a
 // green secret_scan_unobserved check, no stray writes, and the permissions it
 // leaves unobserved.
 func (m *runMachine) finishScan(ctx context.Context, session scanSession, plan scanPlan, redactor *logRedactor) workspaceScan {
 	observation := m.observe(ctx, session, plan.targets)
-	searched := observation.with(session.left)
+	searched, missing := observation.with(session.left)
 	var scan workspaceScan
 	if len(plan.targets) > 0 {
 		check := secretScanCheck(searched, pathRedactor(redactor))
@@ -212,7 +214,7 @@ func (m *runMachine) finishScan(ctx context.Context, session scanSession, plan s
 	switch {
 	case observation.err != nil:
 		scan.unobserved = plan.observedPermissions()
-	case searched.err != nil: // only the search of what was left: the writes were seen
+	case missing: // only the search of what was left: the writes were seen
 		scan.unobserved = []string{events.PolicyPermissionSecrets}
 	}
 	return scan
@@ -271,7 +273,7 @@ func (m *runMachine) closeUnscannedWindow(ctx context.Context, id string) {
 		return
 	}
 	if slices.Contains(session.permissions, events.PolicyPermissionSecrets) {
-		m.emitSecretScan(id, unobservedCheck(scanObservation{}, "scan_not_completed"))
+		m.closeSecretCheck(id, session.left)
 	}
 	m.recordUnscannedWindow(id, session.permissions)
 }

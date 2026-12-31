@@ -41,14 +41,15 @@ func TestUncommittedListsWhatHeadDoesNotHold(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "gone")); err != nil {
 		t.Fatal(err)
 	}
-	// Neither can be compared or read; both are listed for the reader to refuse.
+	// A file that cannot be read is listed for the reader to refuse. Git does
+	// not list an untracked FIFO, which holds no content.
 	if err := os.Chmod(filepath.Join(root, "locked"), 0); err != nil {
 		t.Fatal(err)
 	}
 	if err := syscall.Mkfifo(filepath.Join(root, "pipe"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	files, err := gitstate.Uncommitted(context.Background(), root)
+	files, err := gitstate.Uncommitted(context.Background(), root, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,8 +74,57 @@ func TestUncommittedNeedsAWorkTreeRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{sub, t.TempDir()} {
-		if _, err := gitstate.Uncommitted(context.Background(), dir); err == nil {
+		if _, err := gitstate.Uncommitted(context.Background(), dir, ""); err == nil {
 			t.Fatalf("%s: want an error", dir)
 		}
+	}
+}
+
+// Git skips a folder it cannot open, warns and exits zero.
+//
+// roadmap: F3.8-AC11
+func TestUncommittedReportsAFolderItCannotOpen(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root opens every folder")
+	}
+	for name, folder := range map[string]string{"untracked": "new", "ignored": "out.log"} {
+		t.Run(name, func(t *testing.T) {
+			root, _ := leftoverRepo(t)
+			writeFile(t, root, folder+"/inside", "x\n")
+			before, err := gitstate.Uncommitted(context.Background(), root, "")
+			if err != nil || before.Unlisted {
+				t.Fatalf("an open folder: unlisted %t, %v", before.Unlisted, err)
+			}
+			dir := filepath.Join(root, folder)
+			if err := os.Chmod(dir, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+			files, err := gitstate.Uncommitted(context.Background(), root, "")
+			if err != nil || !files.Unlisted {
+				t.Fatalf("unlisted %t, %v", files.Unlisted, err)
+			}
+		})
+	}
+}
+
+// Content that only Git holds is reported: a commit after the compared one, and
+// an index entry that the file does not hold.
+//
+// roadmap: F3.8-AC11
+func TestUncommittedReportsWhatTheFilesDoNotShow(t *testing.T) {
+	root, start := leftoverRepo(t)
+	writeFile(t, root, "committed", "x\n")
+	leftoverGitRun(t, root, "add", "committed")
+	leftoverGitRun(t, root, "commit", "-qm", "later")
+	writeFile(t, root, "out.go", "staged\n")
+	leftoverGitRun(t, root, "add", "out.go")
+	writeFile(t, root, "out.go", "out")
+	files, err := gitstate.Uncommitted(context.Background(), root, start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !files.Moved || files.Staged != 1 || !slices.Equal(files.Paths, []string{"committed", "out.go"}) {
+		t.Fatalf("%+v", files)
 	}
 }

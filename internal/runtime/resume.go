@@ -12,6 +12,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/resume"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
 
 // Resumption is an interrupted run as its caller read it (F3.3, ADR-0070). The
@@ -253,10 +254,17 @@ func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPr
 		m.close()
 		return schedule{}, &ResumeStoppedError{cause: err}
 	}
-	if !m.logLost() { // before any node starts, so that no node of this process is in it
-		m.searchLeft(m.ctx, r.Plan.Retried)
+	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies,
+		retried: r.Plan.Retried, runStart: recordedStart(r.Log)}, nil
+}
+
+// recordedStart is the commit run_started names, zero when it names none.
+func recordedStart(log []events.Event) secrets.RunStart {
+	started, ok := log[0].Payload.(events.RunStartedPayload)
+	if !ok {
+		return secrets.RunStart{}
 	}
-	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies}, nil
+	return secrets.RunStart{RepoID: started.RepoID, Commit: started.RepoCommit}
 }
 
 // unrecordedInputs picks the graph inputs whose value_recorded the log lacks

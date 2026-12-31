@@ -331,7 +331,7 @@ func TestFileWrittenByAGreenGateBlocksTheNode(t *testing.T) {
 type gitScanner struct{}
 
 // SearchWorkTree is not used: no node of these tests holds a secret.
-func (gitScanner) SearchWorkTree(context.Context, string, []secrets.ScanTarget) (secrets.ScanReport, error) {
+func (gitScanner) SearchWorkTree(context.Context, string, secrets.RunStart, []secrets.ScanTarget) (secrets.ScanReport, error) {
 	return secrets.ScanReport{}, secrets.ErrUnobservable
 }
 
