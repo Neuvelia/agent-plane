@@ -76,7 +76,7 @@ function headline(item: InboxItem, run: RunView, t: T): { title: string; lede: s
     return { title, lede }
   }
   const stopped = stopNode(run)
-  if (!stopped) return { title: t('inbox.head.failed', { graph }), lede: t('inbox.lede.runFailed') }
+  if (!stopped) return { title: t('inbox.head.failed', { graph }), lede: t(run.failureKind === 'graph_output' ? 'inbox.lede.graphOutput' : 'inbox.lede.runFailed') }
   const last = lastAttempt(stopped)
   // A check that could not run (check_broken) ends the step for that reason, not for its budget.
   const lede = stopped.failureKind !== 'check_broken' && last && last.max > 1 && stopped.attempts.length >= last.max ? t('inbox.lede.attemptsUsed', { used: stopped.attempts.length, max: last.max }) : t('inbox.lede.nodeFailed', { node: stopped.id })
