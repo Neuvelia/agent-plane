@@ -300,7 +300,10 @@ type runMachine struct {
 	cancelMu     sync.Mutex
 	cancelSent   bool
 	cancelReason run.CancelReason
-	runEnded     bool
+	// noCancelCause is set by a resume that fails the run while no node failed
+	// and nothing asked it to stop: a node it cancels has no reason (F3.3-Q13).
+	noCancelCause bool
+	runEnded      bool
 	// suspended: a hangup stops the run without ending it (suspend.go).
 	suspended bool
 	// grants is the in-memory secret environment per assigned node; read only by

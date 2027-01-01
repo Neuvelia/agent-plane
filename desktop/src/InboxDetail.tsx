@@ -76,7 +76,7 @@ function headline(item: InboxItem, run: RunView, t: T): { title: string; lede: s
     return { title, lede }
   }
   const stopped = stopNode(run)
-  if (!stopped) return { title: t('inbox.head.failed', { graph }), lede: t('inbox.lede.runFailed') }
+  if (!stopped) return { title: t('inbox.head.failed', { graph }), lede: t(run.failureKind === 'graph_output' ? 'inbox.lede.graphOutput' : 'inbox.lede.runFailed') }
   const last = lastAttempt(stopped)
   // A check that could not run (check_broken) ends the step for that reason, not for its budget.
   const lede = stopped.failureKind !== 'check_broken' && last && last.max > 1 && stopped.attempts.length >= last.max ? t('inbox.lede.attemptsUsed', { used: stopped.attempts.length, max: last.max }) : t('inbox.lede.nodeFailed', { node: stopped.id })
@@ -356,7 +356,7 @@ export function InboxDetail({ item, age, onOpenRun, onOpenSettings, onResumeRequ
   // A run that was resumed, here or elsewhere, keeps its row: follow it again.
   const kindBefore = useRef(item.kind)
   useEffect(() => {
-    if (kindBefore.current === 'interrupted' && item.kind === 'running') reconnect()
+    if (kindBefore.current === 'interrupted' && (item.kind === 'running' || item.kind === 'approval')) reconnect()
     kindBefore.current = item.kind
   }, [item.kind, reconnect])
   const unreadable = notFound || unsupported
@@ -376,8 +376,8 @@ export function InboxDetail({ item, age, onOpenRun, onOpenSettings, onResumeRequ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Decided in this detail instance: only then does the recorded decision move focus and get announced.
-  const [submitted, setSubmitted] = useState(false)
-  const decidedNow = submitted && decidedHere
+  const [submitted, setSubmitted] = useState<string | null>(null)
+  const decidedNow = submitted === item.key && decidedHere
   const announcement = decidedNow && decision ? `${t(decision === 'approved' ? 'status.approval.approved' : 'status.approval.rejected')}. ${t('inbox.decided')}` : ''
   return (
     <article className="inbox-item" data-testid="inbox-detail" data-kind={item.kind}>
@@ -399,9 +399,8 @@ export function InboxDetail({ item, age, onOpenRun, onOpenSettings, onResumeRequ
             {item.kind === 'failed' && <FailedBody run={run} />}
             {item.kind === 'interrupted' && <InterruptedBody run={run} />}
             {item.kind === 'running' && <RunningBody run={run} graph={graph} />}
-            {item.kind !== 'approval' && (
-              <RunResume runId={item.runId} interrupted={run.status === 'interrupted'} availability={resume} engineError={engineError} look={RESUME_LOOK} onResumed={reconnect} onOpenSettings={onOpenSettings} onRequest={onResumeRequest} />
-            )}
+            {/* On an approval it only keeps saying what a resume asked for here answered. */}
+            <RunResume runId={item.runId} interrupted={item.kind !== 'approval' && run.status === 'interrupted'} availability={resume} engineError={engineError} look={RESUME_LOOK} onResumed={reconnect} onOpenSettings={onOpenSettings} onRequest={onResumeRequest} />
           </>
         )}
       </div>
@@ -409,12 +408,13 @@ export function InboxDetail({ item, age, onOpenRun, onOpenSettings, onResumeRequ
       <span className="sr-only" role="status" data-testid="inbox-announce">{announcement}</span>
       {item.kind === 'approval' ? (
         <DecisionBar
+          key={item.key}
           item={item}
           decision={decision}
           blocked={unreadable ? 'inbox.cannotDecide' : lost !== null ? 'approval.disabledLost' : undefined}
           focusNext={decidedNow}
           onDecided={() => {
-            setSubmitted(true)
+            setSubmitted(item.key)
             onDecided()
           }}
           onNext={onNext}

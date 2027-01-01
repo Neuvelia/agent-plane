@@ -29,7 +29,7 @@ func PreflightGolden(ctx context.Context, directory, worktreeRoot string) (Sourc
 	if err != nil {
 		return Source{}, err
 	}
-	return preflight(ctx, root, worktreeRoot, "", rejectFilterDrivers)
+	return preflight(ctx, root, worktreeRoot, baseRules{unusable: rejectFilterDrivers})
 }
 
 func requireGoldenPlatform(goos string) error {

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "checked_at": "2026-01-02T03:04:05Z",
+  "engine": {
+    "version": "test",
+    "os": "linux",
+    "arch": "amd64"
+  },
+  "tools": [
+    {
+      "id": "a-known",
+      "kind": "agent_adapter",
+      "status": "available",
+      "version": "1.2.3",
+      "reason": "",
+      "streaming": true,
+      "structured_output": true,
+      "usage_reporting": false
+    },
+    {
+      "id": "b-partly-unknown",
+      "kind": "agent_adapter",
+      "status": "available",
+      "version": "1.2.3",
+      "reason": "",
+      "usage_reporting": false
+    },
+    {
+      "id": "c-missing",
+      "kind": "agent_adapter",
+      "status": "missing",
+      "version": "",
+      "reason": ""
+    },
+    {
+      "id": "d-not-configured",
+      "kind": "agent_adapter",
+      "status": "not_configured",
+      "version": "",
+      "reason": "no_binary_configured"
+    }
+  ]
+}

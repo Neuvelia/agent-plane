@@ -8,6 +8,7 @@ import { AboutPane } from './about'
 import { AgentsPane } from './agents'
 import { EngineGroup, ExecutionGroup, GeneralGroup } from './groups'
 import { SoonTag } from './parts'
+import { ToastStack } from '../ui/toast'
 import { RecordingGroup, useRecording } from './recording'
 import { RepositoriesGroup } from './repositories'
 import { useAgentSettings } from './useAgentSettings'
@@ -141,6 +142,7 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup, 
         {active === 'agents' && <AgentsPane {...agentProps} />}
         {active === 'about' && <AboutPane view={engine.view} lost={lost} />}
       </div>
+      <ToastStack toasts={recording.toasts} onDismiss={recording.dismissToast} />
     </div>
   )
 }

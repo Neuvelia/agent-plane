@@ -227,14 +227,14 @@ terminal `reason` vocabulary is unchanged: `runs resume` with an uncertain node
 and no `--retry` for it is refused with `E_RESUME_UNCERTAIN_NODES` before any
 append, and the run stays `interrupted` (ADR-0070, amendment 2026-12-22, owner
 decision F3.3-Q8 = a). A resume that only finishes the run (a pending run
-cancel, a failed node, a used-up run limit, a graph output without a `value_ref`
-entry after every node succeeded) starts no node, needs no `--retry`,
+cancel, a failed node, a used-up run limit, a graph output that reads a
+succeeded node without a `value_ref` entry) starts no node, needs no `--retry`,
 checks no value, workspace or integration ref and never moves the ref (ADR-0070,
 amendment 2026-12-23, F3.3-Q9 and Q11 = a). Such a resume finishes the run
 `failed` for a failed node, else `cancelled` for a recorded run cancel, else
 `cancelled`/`run_timeout` for a used-up run limit, else `failed`/`graph_output`
-when every node succeeded and a graph output has no `value_ref` entry
-(F3.3-Q12).
+when a graph output reads a succeeded node without a `value_ref` entry, also while
+other nodes are unfinished (F3.3-Q12, F3.3-Q13).
 
 Schema 22 (ADR-0066 decision 7, F1.6b) adds four optional fields to
 `attempt_started` of a loop that declares `loop.tiers`: `tier` (1-based),
@@ -395,6 +395,10 @@ type AgentAdapter interface {
 | cancel | `ctx` cancellation |
 | collect outputs | the `Execute` result: summary, changed files, artifacts, raw metadata, usage |
 | prepare | not present; adding it needs an ADR |
+
+Capabilities v1 (ADR-0109): `GET /capabilities` carries `streaming`, `structured_output` and `usage_reporting` on
+an `available` agent adapter row. Each is yes, no or unknown (absent). Yes needs a recorded run of the real CLI, no
+needs the adapter's own code; anything else is unknown.
 
 Unknown usage is `nil`, never `0`.
 

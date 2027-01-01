@@ -33,6 +33,8 @@ resumable" setting.
 - **Settings.** It takes the other launch settings of the first process (workspace directory, `--redact-env` names,
   whose variables must be set again unless the resume only finishes the run, limits and policy mode), re-reads the
   graph file and refuses when it changed.
+- **Outputs without a value.** When a graph output reads a succeeded node whose value was not stored, the resume
+  starts no node and ends the run `failed` (`graph_output`); the warning `graph_output_unrecorded` names the output.
 - **Refusals** leave the event log unchanged. Exit codes are those of `run`, plus 4 for a refusal.
 - **Human nodes.** A node that waited keeps its request: decide it with `--approve NODE` / `--reject NODE` or at the
   prompt on a terminal. The flags also decide, in advance, a human node that has yet to ask, or one named in
@@ -195,7 +197,7 @@ once its event log cannot be written. `run` then exits 1 and the run ends failed
 with `E_EVENT_LOG_LOST`, unless every node had already succeeded; `serve` cancels
 the run, as it does for every run. If a value file cannot be
 written, the node's result is unchanged and a warning on stderr says that a resume
-may be refused.
+may be refused, or may only end the run as failed.
 
 If a human-output write fails, the CLI reports the error on stderr when
 possible and exits 1, except that a run cancelled by a signal still exits 130.
