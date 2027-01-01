@@ -1,4 +1,4 @@
-// Wire shapes of the Tarmind event stream (event schema 28; older schemas are
+// Wire shapes of the Tarmind event stream (event schema 29; older schemas are
 // still delivered for older stored runs). Payloads are kept loose on purpose:
 // the reducer reads only the fields it needs and ignores the rest, so additive
 // schema changes never break the renderer. Schema 10 adds opt-in
@@ -11,6 +11,8 @@
 // status stays derived.
 // Schema 26 adds attempt_finished.duration_ms (ADR-0093), the time of an attempt
 // without the wait for its batch; the timeline draws that wait separately.
+// Schema 29 adds usage_recorded (ADR-0107), which the event log lists by type;
+// no view reads its numbers yet (F3.10a-AC3).
 export interface ApEvent {
   event_schema_version: number
   type: string

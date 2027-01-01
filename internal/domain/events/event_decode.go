@@ -141,6 +141,8 @@ func attemptDecoder(kind Type) payloadDecoder {
 		return decodeAs[AttemptFinishedPayload]
 	case AttemptDiff:
 		return decodeAs[AttemptDiffPayload]
+	case UsageRecorded:
+		return decodeAs[UsageRecordedPayload]
 	case ReturnEnvelope:
 		return decodeAs[ReturnEnvelopePayload]
 	}

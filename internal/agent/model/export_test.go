@@ -33,7 +33,10 @@ outputs: {}
 
 const meteredReply = `{"model":"m1","choices":[{"finish_reason":"stop","message":{"content":"=== FILE b.txt ===\naccepted\n=== END ===\n"}}],"usage":{"prompt_tokens":0,"completion_tokens":3,"cost":0.0125,"currency":"USD"}}`
 
-// roadmap: F3.10-AC2
+// The usage comes from usage_recorded with or without value recording; the
+// model name only from a recorded usage output.
+//
+// roadmap: F3.10-AC2, F3.10a-AC1
 func TestModelUsageSurvivesStoredRunExport(t *testing.T) {
 	for _, test := range []struct {
 		name         string
@@ -42,7 +45,7 @@ func TestModelUsageSurvivesStoredRunExport(t *testing.T) {
 		columns      []string
 	}{
 		{"recorded", true, &agent.UsageMetadata{InputTokens: new(int64(0)), OutputTokens: new(int64(3)), ProviderCost: new("0.0125"), Currency: new("USD"), ModelName: new("m1")}, []string{"0", "3", "0.0125"}},
-		{"unrecorded", false, nil, []string{"", "", ""}},
+		{"unrecorded", false, &agent.UsageMetadata{InputTokens: new(int64(0)), OutputTokens: new(int64(3)), ProviderCost: new("0.0125"), Currency: new("USD")}, []string{"0", "3", "0.0125"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			exported := exportModelRun(t, runtime.Options{RecordValues: test.recordValues})

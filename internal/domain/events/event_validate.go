@@ -116,6 +116,8 @@ func validateAttemptPayload(e Event) (Type, bool, error) {
 		return AttemptFinished, true, validateAttempt(e)
 	case AttemptDiffPayload:
 		return AttemptDiff, true, validateWith(e, validateAttemptDiffEnvelope, p)
+	case UsageRecordedPayload:
+		return UsageRecorded, true, validateUsageRecorded(e, p)
 	case ReturnEnvelopePayload:
 		return ReturnEnvelope, true, validateReturnEnvelope(e, p)
 	}

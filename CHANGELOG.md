@@ -5,6 +5,9 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- The event log records the tokens and cost an agent reports for every attempt, also a rejected or failed one,
+  without `--record-values` (`usage_recorded`, event schema 29, ADR-0107), and the run export reads it. An older
+  Tarmind cannot read such a log. No installed agent adapter reports usage yet, so real runs show none.
 - Before `runs resume` retries a step that has a secret and works in a shared folder, it searches the changed,
   untracked and ignored files there for the secret. In enforce mode a hit, or a folder that cannot be searched,
   refuses the resume before anything is written (`E_RESUME_SECRET_SEARCH`): the run stays interrupted and keeps its

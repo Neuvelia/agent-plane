@@ -166,6 +166,7 @@ F3.13: [ADR-0102 - Graph chat: an installed agent proposes a graph draft](0102-g
 F2.12: [ADR-0104 - Editor start screen with template cards, and a template with two agents](0104-editor-start-screen-and-two-agent-template.md) (proposed 2026-12-31; amends F2.12 rule S7).
 F2.5j: [ADR-0105 - Collapsible side menu and framed content](0105-collapsible-side-menu-and-framed-content.md) (proposed 2026-12-31; refines ADR-0102 and ADR-0103).
 F3.3: [ADR-0106 - A node's result is recorded when the node ends, not when its batch ends](0106-record-a-node-result-when-the-node-ends.md) (accepted 2027-01-01 by the owner, #712; not implemented; amends ADR-0004 and ADR-0024).
+F3.10a: [ADR-0107 - An event records the usage of every Agent attempt; event schema 29](0107-record-usage-per-agent-attempt.md) (accepted 2027-01-01, #737 D1 = A; #755; amends ADR-0075).
 F3.10b: [ADR-0108 - A link to the provider's billing page instead of an API balance](0108-link-to-the-provider-billing-page.md) (accepted 2027-01-01 by the owner, #759 D1 = C; not implemented).
 F1.1: [ADR-0109 - Capabilities v1: streaming, structured output and usage in GET /capabilities](0109-capabilities-v1-in-the-capability-report.md) (accepted 2027-01-01; amends ADR-0025 and the F1.2 adapter specs).
 F1.2: [ADR-0110 - A second mode of the Codex adapter: `codex app-server`](0110-codex-app-server-mode.md) (accepted 2027-01-01 by the owner, #225; not implemented, coding starts only after a try with the real Codex; amends ADR-0010, ADR-0011, ADR-0017 and ADR-0078).

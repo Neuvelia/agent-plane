@@ -53,7 +53,10 @@ type ExecutionObservation struct {
 	Log                func(string, []byte)
 	Progress           func(events.Type, events.Payload)
 	Check              func(events.GateCheckPayload)
-	NewCheckCapture    func() *CheckCapture
+	// Usage takes what an Agent call reported it used (F3.10a, ADR-0107), also
+	// for a call that then fails. The first report of a call counts.
+	Usage           func(events.UsageRecordedPayload)
+	NewCheckCapture func() *CheckCapture
 	// KeepCheckOutput, when not nil, takes the captures of a test command
 	// before it starts, so that their complete output is kept (F3.5a).
 	KeepCheckOutput func(stdout, stderr *CheckCapture)
@@ -821,6 +824,14 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 			}
 			check = &snapshot
 		}
+		observeUsage := m.usageObserver(eventScope{nodeID: id, nodeRunID: nodeRunID, attemptID: attemptID}, node.Type, redactionTemplate)
+		recordUsage := func(p events.UsageRecordedPayload) {
+			logMu.Lock()
+			defer logMu.Unlock()
+			if !closed {
+				observeUsage(p)
+			}
+		}
 		recordViolation := func(refusal LaunchViolation) {
 			logMu.Lock()
 			defer logMu.Unlock()
@@ -830,7 +841,7 @@ func (m *runMachine) invoke(ctx context.Context, executor Executor, id string, n
 		}
 		if hasObserved {
 			call(func() execOutcome {
-				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation), CheckRoot: m.checkRootFor(id, node), KeepCheckOutput: output.keeper()})
+				o, ev, e := observed.ExecuteNodeObserved(ctx, id, node, resolved, ExecutionObservation{AttemptNumber: attemptNumber, LoopGate: loopGate, ScopeBaseline: baseline, ScopeBaselineError: baselineError, Feedback: run.CloneFeedback(feedback), Correlation: run.ExecutionCorrelation{RunID: m.result.RunID, NodeRunID: nodeRunID, AttemptID: attemptID}, Log: observer, Progress: observerProgress, Check: observeCheck, Usage: recordUsage, NewCheckCapture: func() *CheckCapture { return newCheckCapture(redactionTemplate) }, SecretEnv: m.secretEnvFor(id, node), Launch: m.launchFor(id, node, recordViolation), CheckRoot: m.checkRootFor(id, node), KeepCheckOutput: output.keeper()})
 				return execOutcome{outputs: o, evidence: ev, err: e}
 			})
 		} else {

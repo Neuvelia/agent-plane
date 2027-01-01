@@ -28,6 +28,7 @@ var expectedPayloads = map[Type]Payload{
 	TextDelta: TextDeltaPayload{}, ToolCallStarted: ToolCallPayload{}, ToolCallFinished: ToolCallPayload{},
 	CommandStarted: CommandPayload{}, CommandFinished: CommandPayload{}, FileChanged: FileChangedPayload{},
 	Status: StatusPayload{}, ProgressOmitted: ProgressOmittedPayload{},
+	UsageRecorded:  UsageRecordedPayload{},
 	ReturnEnvelope: ReturnEnvelopePayload{}, DeclaredScopeConflicts: DeclaredScopeConflictsPayload{},
 	ValueRecorded: ValueRecordedPayload{}, RunResumed: RunResumedPayload{}, RunInterrupted: RunInterruptedPayload{}, BaselineCheck: BaselineCheckPayload{},
 	WorkspacePrepared: WorkspacePreparedPayload{}, WorkspaceIntegrated: WorkspaceIntegratedPayload{},

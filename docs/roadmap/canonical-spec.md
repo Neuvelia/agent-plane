@@ -132,6 +132,7 @@ Readers accept every earlier schema and reject newer ones. The code
 | `artifact_recorded` | 18 | F3.5 / ADR-0074 | `ArtifactCreated` |
 | `baseline_check` | 23 (`golden`: 28) | F1.4c / ADR-0067 | none |
 | `run_interrupted` | 25 | F3.4 / ADR-0091 | none |
+| `usage_recorded` | 29 | F3.10a / ADR-0107 | none |
 
 Schema 15 also adds two things to existing types (ADR-0044):
 
@@ -289,6 +290,11 @@ ending it. It is run-scoped, names no node, stands in place of the run-scoped
 and with any other reason.
 
 From schema 26 `attempt_finished` may carry `duration_ms`, the attempt's own time (ADR-0093).
+
+Schema 29 (ADR-0107, F3.10a; accepted by the owner on 2027-01-01, #737 D1 = A) adds `usage_recorded`: the token
+counts, cost and currency one Agent call reported, all optional, numbers and a currency code only. It names the
+node run and, in a loop, the attempt, and is written for every outcome, with no flag. An absent member is unknown,
+never 0. A reader rejects it below schema 29, and a build that knows only schema 28 cannot open such a log.
 
 ## 4. Graph format (ADR-0033)
 

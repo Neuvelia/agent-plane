@@ -61,7 +61,8 @@ behavior.
   artifact references need a nonempty `ref`; raw metadata must be valid JSON.
   Publish only declared output ports. Nil changed-files/artifacts/usage
   means unknown or absent, while explicit empty lists or an empty usage
-  record remain known values. Do not turn unknown usage into zero or
+  record remain known values. An adapter returns the usage it knows beside an
+  error too (ADR-0107). Do not turn unknown usage into zero or
   interpret provider metadata in the runtime. When an observed successful
   execution returns a nonnil changed-files list, its evidence is separate
   from declared graph ports; the runtime decides when to commit and emit it.

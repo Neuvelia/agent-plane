@@ -17,7 +17,7 @@ export interface Kpis {
   savedMs?: number
   /** Extra attempts: attempts numbered above 1, across all nodes. */
   retries: number
-  /** Always unknown: events carry no usage. */
+  /** Always unknown here: usage_recorded is not read yet (F3.10a-AC3). */
   tokens?: undefined
 }
 
