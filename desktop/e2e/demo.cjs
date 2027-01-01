@@ -1076,9 +1076,6 @@ async function keptShellLog(app, page, graphDir) {
   await setShellLogs(true)
   // No listed --redact-env name is unset, so this session's serve keeps the logs (criterion 15).
   assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')).redactEnv, [])
-  await page.click('[data-testid="nav-settings"]')
-  await page.click('[data-testid="settings-nav-recording"]')
-  assert.equal(await page.textContent('[data-testid="shell-logs-session"]'), 'Full Shell logs are kept in this session.')
   const printNode = (id, text) => `  ${id}:\n    type: shell\n    config: {command: /usr/bin/printf, args: [${q(text + '\\n')}]}\n`
   const logGraph = path.join(graphDir, 'kept-shell-log.yaml')
   fs.writeFileSync(logGraph, `schema_version: 0\nid: kept-shell-log\ninputs: {}\nnodes:\n${printNode('first', 'first kept line')}${printNode('second', 'second kept line')}edges: []\noutputs: {}\n`)

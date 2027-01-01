@@ -11,7 +11,7 @@ import { translate } from '../src/i18n'
 import { AgentsPane, agentRows } from '../src/settings/agents'
 import { EngineGroup, ExecutionGroup } from '../src/settings/groups'
 import type { ExecutionSettingsState } from '../src/settings/useExecutionSettings'
-import { diffsSessionKey, draftAfterToggle, namesDirty, noticeOf, sessionKey, shellLogsSessionKey } from '../src/settings/recording'
+import { draftAfterToggle, namesDirty, noticeOf, waitsForVariables } from '../src/settings/recording'
 
 const linux = recorded as CapabilityReport
 const withTools = (tools: Partial<CapabilityTool>[]): CapabilityReport => ({ ...linux, tools: tools.map((t) => ({ id: 'x', kind: 'agent_cli', status: 'missing', version: '', reason: '', ...t })) })
@@ -82,6 +82,13 @@ describe('record run values', () => {
     expect(noticeOf({ ok: false, code: 'save_failed' })).toEqual({ kind: 'failed' })
     expect(noticeOf(null)).toEqual({ kind: 'failed' })
   })
+  it('waits for variables only while a switch is on and a listed variable is unset', () => {
+    const base = { enabled: false, redactEnv: ['A'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['A'] }
+    expect(waitsForVariables(base)).toBe(false)
+    expect(waitsForVariables({ ...base, diffs: true })).toBe(true)
+    expect(waitsForVariables({ ...base, diffs: true, missing: [] })).toBe(false)
+    expect(waitsForVariables({ ...base, resumable: true, resumableSupported: false })).toBe(false)
+  })
   it('tells a typed names draft from the saved list, so a toggle keeps an unsaved draft [F2.5f-AC3]', () => {
     expect(namesDirty('GITHUB_TOKEN', ['GITHUB_TOKEN'])).toBe(false)
     expect(namesDirty(' GITHUB_TOKEN, ', ['GITHUB_TOKEN'])).toBe(false)
@@ -100,15 +107,10 @@ describe('record run values', () => {
     const box = /<input[^>]*data-testid="values-record"[^>]*>/.exec(out)?.[0] ?? ''
     const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
     expect(described.length).toBe(2)
-    const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    const warning = new RegExp(`<span id="${described[1]}" class="st-info">([^<]+)</span>`).exec(out)?.[1] ?? ''
     expect(warning).toContain(text)
     const details = /<details[\s\S]*?<\/details>/.exec(out)?.[0] ?? ''
     expect(details).not.toContain(text)
-  })
-  it('reports the session the running engine has', () => {
-    expect(sessionKey({ enabled: true, redactEnv: [], diffs: false, shellLogs: false, active: true, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] })).toBe('settings.values.sessionOn')
-    expect(sessionKey({ enabled: true, redactEnv: ['A'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['A'] })).toBe('settings.values.sessionMissing')
-    expect(sessionKey({ enabled: false, redactEnv: [], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] })).toBe('settings.values.sessionOff')
   })
   it('[F2.10-AC3] offers "Record file diffs" as its own labelled checkbox, off, with the content warning in its description', () => {
     const text = 'saved as it is'
@@ -118,14 +120,8 @@ describe('record run values', () => {
     expect(box).not.toMatch(/\schecked/)
     expect(out).toContain(`for="${/id="([^"]+)"/.exec(box)?.[1]}"`)
     const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
-    const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    const warning = new RegExp(`<span id="${described[1]}" class="st-info">([^<]+)</span>`).exec(out)?.[1] ?? ''
     expect(warning).toContain(text)
-  })
-  it('[F2.10-AC3] reports the diff recording of the running engine on its own line', () => {
-    expect(diffsSessionKey({ enabled: false, redactEnv: [], diffs: true, shellLogs: false, active: false, diffsActive: true, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] })).toBe('settings.diffs.sessionOn')
-    expect(diffsSessionKey({ enabled: false, redactEnv: ['A'], diffs: true, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['A'] })).toBe('settings.diffs.sessionMissing')
-    expect(diffsSessionKey({ enabled: true, redactEnv: ['A'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['A'] })).toBe('settings.diffs.sessionOff')
-    expect(sessionKey({ enabled: false, redactEnv: ['A'], diffs: true, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['A'] })).toBe('settings.values.sessionOff')
   })
 })
 
@@ -142,14 +138,8 @@ describe('keep full Shell logs (F3.5 requirement 10, criterion 15)', () => {
     expect(described.length).toBe(2)
     const hint = new RegExp(`id="${described[0]}"[^>]*>([^<]+)<`).exec(out)?.[1] ?? ''
     expect(hint).toContain(grows)
-    const warn = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    const warn = new RegExp(`<span id="${described[1]}" class="st-info">([^<]+)</span>`).exec(out)?.[1] ?? ''
     expect(warn).toContain(warning)
-  })
-  it('reports whether the running engine keeps Shell logs on its own line', () => {
-    const base = { enabled: false, redactEnv: ['A'], diffs: false, active: false, diffsActive: false }
-    expect(shellLogsSessionKey({ ...base, shellLogs: true, shellLogsActive: true, resumable: false, resumableActive: false, resumableSupported: true, missing: [] })).toBe('settings.shellLogs.sessionOn')
-    expect(shellLogsSessionKey({ ...base, shellLogs: true, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['A'] })).toBe('settings.shellLogs.sessionMissing')
-    expect(shellLogsSessionKey({ ...base, shellLogs: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['A'] })).toBe('settings.shellLogs.sessionOff')
   })
 })
 
