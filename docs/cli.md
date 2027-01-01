@@ -270,7 +270,9 @@ not a SIGTERM.
 - `--policy-mode audit|enforce` (`run`, `serve`; default `audit`) sets the runner's execution policy mode. A graph
   can raise it, never lower it. `audit` blocks nothing. The policy covers only graphs that declare a `policy` or a
   secret. In `enforce` a node with a secret needs a `cwd` at the root of a Git work tree with a commit, or
-  `isolation: worktree`; otherwise the run is refused before it starts. See [graph-spec](graph-spec.md).
+  `isolation: worktree`; otherwise the run is refused before it starts. In `audit` such a node runs: the
+  permissions report warns first (`secret_search_unobserved`), and its `secret_in_workspace` check says `not searched for
+  secrets`, or `searched in part` when a limit or an unreadable file left gaps. See [graph-spec](graph-spec.md).
 - `--record-diffs` (`run`, `serve`; off by default) records bounded, redacted file diffs of each attempt of Agent
   loop nodes as `attempt_diff` events. See [F2.8](features/F2.8-attempt-compare.md).
 - `--worktree-root ABSOLUTE_PATH` (`run`, `serve`) is where the worktrees of `isolation: worktree` nodes and
