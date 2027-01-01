@@ -2,6 +2,7 @@
 
 **Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425; mounts, #434); 2026-12-26 (what the run's Git commands may run and write)
 **Follow-up:** ADR-0077 (F3.1b) changes decisions 3, 4 and 5 for nodes with `workspace_view: integrated` only
+**Follow-up:** ADR-0106 (accepted 2027-01-01, not implemented) changes in decision 3 when a unit is integrated, not in which order
 **Date:** 2026-11-16
 **Feature:** F3.1 (`docs/features/F3.1-workspace-isolation.md`)
 
