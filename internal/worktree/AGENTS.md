@@ -16,6 +16,7 @@ sandbox.
 | Root directory, `Create`, `Snapshot`, handle ownership | `worktree.go` |
 | Whether a worktree directory was replaced: root, `.git` file, symlinked component (#425) | `replaced.go` |
 | `Remove` and the report of its failure | `remove.go` |
+| Base paths that the volume of the worktree root holds as one (`case_collision`, ADR-0082 §5): folding in `casefold.go`, the volume question in `volumecase_*.go` | `casefold.go` |
 | Windows retries after a failed Git removal: confined delete, targeted deregistration (ADR-0082 section 4) | `confined.go` |
 | The temporary worktree of a golden patch: its preflight and `ApplyPatch` (F1.4c) | `golden.go` |
 | The `.git` file and metadata links `Remove` compares with what was stored | `links.go` |
@@ -158,6 +159,8 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Delivered changes and the refusal of out-of-rules units: `delivered_test.go`, `delivered_snapshot_test.go`.
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
 - Windows owner, access list and path limit: `root_windows_test.go`, `names_test.go`.
+- Base paths that differ only by case: `casefold_test.go` with an injected volume answer, `casefold_native_test.go` and
+  `casefold_darwin_test.go` on a real disk, `casefold_advice_test.go` for the steps the refusal gives.
 - Junctions, letter case and files behind a link: `links_test.go`, `links_windows_test.go`.
 - Which Git commands of a unit are recorded: `record_unix_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.

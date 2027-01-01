@@ -2,6 +2,8 @@
 
 **Status:** accepted for F1.3 implementation
 **Date:** 2026-10-19
+**Amended by:** [ADR-0110](0110-codex-app-server-mode.md) (accepted 2027-01-01, not implemented): one more status code; the command
+text of an approval request
 
 ## Context
 

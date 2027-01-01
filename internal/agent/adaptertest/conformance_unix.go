@@ -43,6 +43,15 @@ type CLIFixture struct {
 	// Unterminated is a run whose output stops at a record boundary before the
 	// final record; the CLI then exits zero.
 	Unterminated string
+	// Claims are the capabilities the adapter's Detect must report.
+	Claims Claims
+	// WithUsage is Success with the vendor's usage numbers in its stream.
+	WithUsage string
+}
+
+// Claims is the tri-state of the reported capabilities; nil is unknown.
+type Claims struct {
+	Streaming, StructuredOutput, UsageReporting *bool
 }
 
 // Emit is the fake CLI script that prints each record on its own line.
@@ -74,6 +83,7 @@ func RunCLIConformance(t *testing.T, fixture CLIFixture) {
 	t.Run("truncated stream", func(t *testing.T) { checkFailure(t, fixture, fixture.Truncated) })
 	t.Run("unterminated stream", func(t *testing.T) { checkFailure(t, fixture, fixture.Unterminated) })
 	t.Run("cancellation", func(t *testing.T) { checkCancellation(t, fixture) })
+	t.Run("claimed capabilities", func(t *testing.T) { checkClaims(t, fixture) })
 }
 
 // execute prefers the normalized progress path, which the runtime uses, so
@@ -178,4 +188,77 @@ func releaseReader(fifo string) {
 	if file, err := os.OpenFile(fifo, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
 		_ = file.Close()
 	}
+}
+
+// checkClaims requires Detect to report exactly the fixture's claims, and a
+// run of the fake CLI to behave as every yes or no says (ADR-0109). An unknown
+// is not checked.
+func checkClaims(t *testing.T, fixture CLIFixture) {
+	t.Helper()
+	argv := filepath.Join(t.TempDir(), "argv")
+	// A fake that consumes its arguments saves them in $argv first.
+	record := "printf '%s\\n' \"${argv:-$*}\" >" + quote(argv) + "\n"
+	if fixture.WithUsage == "" {
+		t.Fatal("fixture script is missing")
+	}
+	adapter, workspace := fixture.New(t, record+fixture.WithUsage)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	report, err := adapter.Detect(ctx)
+	got := Claims{report.Streaming, report.StructuredOutput, report.UsageReporting}
+	if err != nil || !report.Available || !reflect.DeepEqual(got, fixture.Claims) {
+		t.Fatalf("claims = %s, want %s (%v)", claimText(got), claimText(fixture.Claims), err)
+	}
+	progress := 0
+	input := agent.AgentExecutionInput{Workspace: workspace, Task: "work"}
+	var output agent.AgentExecutionOutput
+	if normalized, ok := adapter.(agent.NormalizedProgressAdapter); ok {
+		output, err = normalized.ExecuteWithNormalizedProgress(ctx, input, func(events.Type, events.Payload) { progress++ })
+	} else {
+		output, err = adapter.Execute(ctx, input)
+	}
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	checkStreamingClaim(t, got.Streaming, progress)
+	checkStructuredClaim(t, got.StructuredOutput, argv)
+	if usage := got.UsageReporting; usage != nil && *usage != (output.Usage != nil) {
+		t.Fatalf("usage reporting = %t, but the run's usage is %+v", *usage, output.Usage)
+	}
+}
+
+func checkStreamingClaim(t *testing.T, claim *bool, progress int) {
+	t.Helper()
+	if claim != nil && *claim != (progress > 0) {
+		t.Fatalf("streaming = %t, but the run reported %d progress events", *claim, progress)
+	}
+}
+
+// checkStructuredClaim reads the run's arguments: a schema flag is the way a
+// CLI is asked for structured output.
+func checkStructuredClaim(t *testing.T, claim *bool, argv string) {
+	t.Helper()
+	if claim == nil {
+		return
+	}
+	arguments, err := os.ReadFile(argv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *claim != strings.Contains(string(arguments), "-schema") {
+		t.Fatalf("structured output = %t, but the CLI ran with %q", *claim, arguments)
+	}
+}
+
+func claimText(c Claims) string {
+	word := func(claim *bool) string {
+		if claim == nil {
+			return "unknown"
+		}
+		if *claim {
+			return "yes"
+		}
+		return "no"
+	}
+	return "streaming " + word(c.Streaming) + ", structured output " + word(c.StructuredOutput) + ", usage " + word(c.UsageReporting)
 }

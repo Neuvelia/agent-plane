@@ -970,9 +970,11 @@ nodes:
   meaning of a green check.
 - `human_gate_at: L2|L3` (F3.9d T2, ADR-0078 decision 4) is a static check that
   validation applies in full; nothing is evaluated or blocked at run time. Each node
-  gets a static level from the graph file (`blastradius.StaticLevel`): a Shell node
-  with a non-empty `secret_env` or an Agent with non-empty `environment_refs` is L3;
-  any other Agent or Shell node, and a `test_command` Gate, is L2; Human nodes and
+  gets a static level from the graph file (`blastradius.StaticLevel`): a Shell or
+  Agent node with a non-empty `secret_env`, an Agent with non-empty
+  `environment_refs`, or an Agent or Shell node with `network: on` (its
+  `config.policy`, otherwise `policy.defaults`) is L3; any other Agent or Shell
+  node, and a `test_command` Gate, is L2; Human nodes and
   the other Gate kinds are L1; an unknown node type counts as L3. Every node at or
   above the threshold must have a Human node among its transitive dependents. A
   graph output whose source node is that node or one of its transitive dependents
@@ -983,9 +985,12 @@ nodes:
   example with `on_reject: continue`). Otherwise validation reports
   `E_POLICY_HUMAN_GATE_MISSING` at `nodes.<id>`, naming the node, its level, the
   key and, for an output, the output and its source node; the hint is to make the
-  source depend on the Human node's `decision`. Graph input bindings are not
-  edges and never count. Because a node at the threshold cannot wait for a Human
-  node downstream of itself, a graph output at threshold L2 comes from a Human
+  source depend on the Human node's `decision`, and for a Shell node that is at the
+  threshold only because of `network: on` it also names `network: off`. Graph input bindings are not
+  edges and never count. A Human node before a step does not cover it: in
+  `approve -> deploy`, `deploy` needs a Human node that depends on its result.
+  Because a node at the threshold cannot wait for a Human node downstream of
+  itself, a graph output at threshold L2 comes from a Human
   node or a read-only Gate (L1) that waits for the approval. Any other value (including `L1`, under which every Human node
   would need another one downstream) is `E_POLICY_VALUE_INVALID` at
   `policy.human_gate_at`. The check walks the edges, so `ValidateDataflow` runs it

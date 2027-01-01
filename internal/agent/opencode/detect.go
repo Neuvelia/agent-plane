@@ -50,5 +50,7 @@ func (a Adapter) Detect(ctx context.Context) (agent.CapabilityReport, error) {
 			{Flags: requiredFlags, Message: "OpenCode lacks required flags of `opencode run`"},
 		},
 		Remedy: probeRemedy,
+		// No JSON Schema is passed; the prompt asks for the answer's shape.
+		StructuredOutput: new(false),
 	}.Detect(ctx)
 }

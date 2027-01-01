@@ -35,7 +35,8 @@ behavior.
   reject a missing adapter or one registered under a different logical ID.
   Keep provider branches out of `internal/runtime` and avoid a global or
   dynamic registry. Unknown optional capabilities stay nil, distinct from
-  known false. A loop requires an affirmative correction-feedback capability
+  known false. Claim streaming, structured output or usage reporting only as
+  ADR-0109 allows. A loop requires an affirmative correction-feedback capability
   at preflight; a known lack of workspace support is rejected. Do not assume
   untested capability flags are enforced by this generic executor.
 - An Agent node needs a nonempty adapter ID, absolute local workspace and
