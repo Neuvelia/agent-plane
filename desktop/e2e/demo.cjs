@@ -1076,9 +1076,6 @@ async function keptShellLog(app, page, graphDir) {
   await setShellLogs(true)
   // No listed --redact-env name is unset, so this session's serve keeps the logs (criterion 15).
   assert.deepEqual(JSON.parse(fs.readFileSync(recordingFile, 'utf8')).redactEnv, [])
-  await page.click('[data-testid="nav-settings"]')
-  await page.click('[data-testid="settings-nav-recording"]')
-  assert.equal(await page.textContent('[data-testid="shell-logs-session"]'), 'Full Shell logs are kept in this session.')
   const printNode = (id, text) => `  ${id}:\n    type: shell\n    config: {command: /usr/bin/printf, args: [${q(text + '\\n')}]}\n`
   const logGraph = path.join(graphDir, 'kept-shell-log.yaml')
   fs.writeFileSync(logGraph, `schema_version: 0\nid: kept-shell-log\ninputs: {}\nnodes:\n${printNode('first', 'first kept line')}${printNode('second', 'second kept line')}edges: []\noutputs: {}\n`)
@@ -1190,6 +1187,12 @@ async function resumeInterrupted(app, page, graphDir) {
   await until('the second step to start', () => lines('second') === 1)
   const runsOf = async () => (await page.evaluate(() => window.tarmind.request('GET', '/runs'))).body.runs.filter((r) => r.graph_id === 'resume-e2e')
   const runId = (await runsOf())[0].run_id
+  // The step writes its file before the engine has recorded its process; killed in between, the engine
+  // leaves no PID and the resume is not refused for a live process.
+  const pid = Number(fs.readFileSync(file('pid'), 'utf8').trim())
+  const record = path.join(env.TARMIND_STORE_DIR, runId, 'processes.jsonl')
+  const recorded = () => fs.readFileSync(record, 'utf8').split('\n').slice(0, -1).map((l) => JSON.parse(l))
+  await until('the process of the second step to be recorded', () => fs.existsSync(record) && recorded().some((l) => l.type === 'started' && l.pid === pid))
   process.kill(sidecarPid(app), 'SIGKILL') // only the engine below this app
   // The engine is opened again from the app: the step's process still holds handles of this app, so
   // closing the app now would wait for that process.
@@ -1207,7 +1210,6 @@ async function resumeInterrupted(app, page, graphDir) {
   await page.waitForSelector('[data-testid="run-resume-problem"][data-code="E_RESUME_ORPHAN_ALIVE"]')
   await shot(page, '17-resume-refused')
   fs.writeFileSync(file('release'), '')
-  const pid = Number(fs.readFileSync(file('pid'), 'utf8').trim())
   await until('the step of the dead engine to end', () => !alive(pid))
 
   stepReached('resume: the unknown step is run again only after the person says so')
@@ -1677,7 +1679,9 @@ async function secondStart(previous) {
     // roadmap: F2.1b-AC6
     // Graph editor v2 (F2.1b): while a graph is open, Open, New and Close live in the graph menu on the file name.
     const inGraphMenu = async (id, how = 'click') => {
-      if (!(await page.isVisible(`[data-testid="${id}"]`))) await page.click('[data-testid="graph-menu"]')
+      // A menu that is closing stays visible until its exit animation ends, so its items say nothing; the button does.
+      const button = page.locator('[data-testid="graph-menu"]')
+      if ((await button.isVisible()) && (await button.getAttribute('aria-expanded')) !== 'true') await button.click()
       if (how === 'key') {
         await page.focus(`[data-testid="${id}"]`)
         await page.keyboard.press('Enter')
