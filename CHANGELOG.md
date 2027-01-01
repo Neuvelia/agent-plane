@@ -5,6 +5,9 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- Resume ends a run as `failed` (`graph_output`) when a graph output reads a step whose value was not stored, also
+  while other steps are unfinished, and starts none of them. Before, every resume was refused and the run could not
+  be removed (ADR-0070, amendment of 2026-12-31).
 - Workspace isolation on Windows and macOS refuses, before the run starts, a commit with files or folders whose
   names differ only by letter case when the disk of the worktree folder cannot hold both (`case_collision`).
   The message says how to rename one of them without losing a file.

@@ -1,6 +1,8 @@
 package resume
 
 import (
+	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -53,12 +55,13 @@ func recordedValues(sources []graph.ValueSource, kept []string, h *history, grap
 	return values
 }
 
-// applyUnrecordedOutputs finishes as failed a run whose every node is kept and
-// that has a graph output without a recorded value: no resume can produce it
-// (F3.3-Q12). Any other finish comes first. An entry whose file is missing or
-// corrupt is recorded and left to checkValues.
+// applyUnrecordedOutputs finishes as failed a run that has a graph output
+// reading a kept node without a recorded value: an accepted node does not run
+// again, so no resume can produce it (F3.3-Q12, F3.3-Q13). Unfinished nodes do
+// not change that. Any other finish comes first. An entry whose file is missing
+// or corrupt is recorded and left to checkValues.
 func (p *Plan) applyUnrecordedOutputs(h *history, bindings *graph.BindingPlan) error {
-	if p.Finish.Ends() || len(p.Kept) != len(h.nodes) {
+	if p.Finish.Ends() {
 		return nil
 	}
 	sources, err := bindings.ReadSources(nil) // the graph outputs only
@@ -75,6 +78,22 @@ func (p *Plan) applyUnrecordedOutputs(h *history, bindings *graph.BindingPlan) e
 		p.Finish = finishUnrecorded(unrecorded)
 	}
 	return nil
+}
+
+// unrecordedWarnings names, before anything runs, each graph output that makes
+// the resume finish the run.
+func unrecordedWarnings(finish Finish, outputs map[string]graph.OutputDefinition) []Warning {
+	unrecorded := finish.UnrecordedOutputs()
+	warnings := []Warning{}
+	for _, name := range slices.Sorted(maps.Keys(outputs)) {
+		from := string(outputs[name].From)
+		if slices.ContainsFunc(unrecorded, func(v AffectedValue) bool { return v.String() == from }) {
+			warnings = append(warnings, Warning{Code: WarnOutputUnrecorded, PIDs: []int{}, Text: fmt.Sprintf(
+				"graph output %q reads %q, for which the run has no recorded value; that step does not run again, so no resume can produce it and the run is finished failed",
+				graph.ShownName(name), graph.ShownName(from))})
+		}
+	}
+	return warnings
 }
 
 // consumers lists the nodes the resume may run. Uncertain nodes count, so one
