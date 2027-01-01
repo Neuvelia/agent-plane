@@ -319,9 +319,8 @@ jobs:
         run: npm run check
         working-directory: desktop
 
-  # The real Electron app against the real sidecar under a virtual display. Not
-  # blocking (it was never a required check): a failure shows as a failed step
-  # and a warning, and uploads the screenshots.
+  # The real Electron app against the real sidecar under a virtual display. A
+  # failure fails the job and uploads the screenshots.
   desktop-e2e:
     name: desktop e2e
     needs: detect
@@ -379,8 +378,7 @@ jobs:
           retention-days: 7
 
   # Every story in a real browser, one runner for each theme. It runs only when
-  # the `stories` lane changed: a sidecar-only change cannot alter a story. Not
-  # blocking, unlike the e2e.
+  # the `stories` lane changed: a sidecar-only change cannot alter a story.
   desktop-stories:
     name: desktop stories (${{ matrix.theme }})
     needs: detect
@@ -418,15 +416,10 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: desktop
       - name: Storybook smoke
-        id: stories
-        continue-on-error: true
         env:
           AP_STORIES_THEMES: ${{ matrix.theme }}
         run: npm run stories:test
         working-directory: desktop
-      - name: Report a non-blocking failure
-        if: steps.stories.outcome == 'failure'
-        run: echo "::warning title=Desktop stories::Storybook smoke (${{ matrix.theme }}) failed"
 
   # Advisory native DMG checks (REL1-AC17 to AC19). On Apple silicon we
   # additionally test LaunchServices and the version refusal from #384.

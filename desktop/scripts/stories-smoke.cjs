@@ -102,12 +102,14 @@ const server = http.createServer((req, res) => {
   const themes = (process.env.AP_STORIES_THEMES || 'dark,light').split(',')
   // roadmap: F2.1b-AC5
   for (const theme of themes) {
-    // Reduced motion: axe judges each story's settled frame, not a fade caught halfway.
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
     const queue = [...ids]
     // Each page takes the next story from the shared queue; failures name the
     // story that page was rendering, so the report matches a sequential run.
     const worker = async () => {
+      // A context of its own: stories save settings in localStorage, which the pages of one context share, so a
+      // story would start with what another one saved at the same moment.
+      // Reduced motion: axe judges each story's settled frame, not a fade caught halfway.
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
       const page = await context.newPage()
       let current = ''
       const fail = (msg) => failures.push(`[${theme}] ${current}: ${msg}`)
@@ -132,10 +134,9 @@ const server = http.createServer((req, res) => {
         current = queue.shift()
         await checkStory(page, origin, current, `theme:${theme}`, fail)
       }
-      await page.close()
+      await context.close()
     }
     await Promise.all(Array.from({ length: workers }, worker))
-    await context.close()
   }
   await checkWelcomeMotion(browser, origin, ids.filter((id) => id.startsWith('screens-welcome--')), (msg) => failures.push(`[welcome, normal motion] ${msg}`))
   await checkProfileMenu(browser, origin, (msg) => failures.push(`[profile menu] ${msg}`))
