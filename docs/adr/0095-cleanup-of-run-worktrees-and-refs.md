@@ -2,7 +2,7 @@
 
 **Status:** accepted (owner, 2026-12-31, #740 D2 = A)
 **Date:** 2026-12-29
-**Amended:** 2026-12-31, proposed (#702; assumed: option A, not confirmed by the owner): the command on Windows. It
+**Amended:** 2026-12-31, accepted (owner, 2027-01-01, #702 D1 = A): the command on Windows. It
 replaces decision 8 for Windows once it is implemented. See "Amendment 2026-12-31" at the end.
 
 ## Context
@@ -113,8 +113,13 @@ The tests of F3.1-AC3 to F3.1-AC8 use temporary repositories and real stored run
 
 ## Amendment 2026-12-31: `runs worktrees` on Windows
 
-**Status:** proposed (#702 D1; assumed: option A, not confirmed by the owner). Not implemented. The owner decided on
-2026-12-31 (#742 D1) that worktree isolation must work on Windows before Phase 3 ends.
+**Status:** accepted (owner, 2027-01-01, #702 D1 = A). Not implemented. The owner decided on 2026-12-31 (#742 D1) that
+worktree isolation must work on Windows before Phase 3 ends. With it the owner accepted:
+
+- the command exists on Windows once isolated units run there;
+- the folder is removed first, then Git's entry (B3); a live run's own removal uses the same order later, as a change to
+  ADR-0082 after #699;
+- links to other folders and hidden extra data need `--include-unintegrated` (B2).
 
 **Rule:** once isolated units run on Windows (#700, #701), the command works there with decisions 1 to 7 unchanged. It
 removes only what it can prove, and what Windows makes impossible to prove is kept with its reason. Until then it exits
@@ -175,7 +180,7 @@ that names the directory back. On Windows it also means:
   more: the next call could only say `not_proven`. With the new order the registration is the last thing to go, so the
   next call proves the rest as a removal that was cut off **[code]** (`proveWithoutPointer`) and finishes it. The same
   holds for a worktree that `runs resume --retry` discards. A worktree that a live run removes keeps the old order for now
-  (see "Question for the owner").
+  (see "The order in a live run").
 - PR #799 (#699) rewrites `finishRemoval`, `removeDirectory` and `deregister` and adds checks that the worktree root is
   still the same directory. The new order keeps all of them, also the one directly before the registration is dropped.
 - Three leftovers of the new order need care. If only the empty directory is left, it is removed and its registration is
@@ -225,11 +230,11 @@ The exit codes, states, reasons and the JSON form do not change, and no reason i
 item with the reason `directory_missing` is `removable` when B3 allows its registration to be dropped. A locked file
 gives 1. A system that is not Linux, macOS or Windows still gives 2.
 
-### Question for the owner
+### The order in a live run
 
-Open: should a live run's own removal on Windows use the same order, directory first and registration last? Recommended:
-yes, as a later change to ADR-0082 section 4. A locked file in a live run would then leave something that this command can
-still prove and remove. Until that is decided, a live run keeps the old order.
+A live run's own removal on Windows gets the same order, directory first and registration last (owner, 2027-01-01). It is a
+later change to ADR-0082 section 4, made after #699. A locked file in a live run then leaves something that this command can
+still prove and remove. Until that change, a live run keeps the old order.
 
 ### Alternatives considered
 
