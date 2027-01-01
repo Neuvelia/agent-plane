@@ -15,11 +15,17 @@ export type ResumeOutcome =
   /** 202: run_resumed is on disk. */
   | { kind: 'accepted'; warnings: string[] }
   /** E_RESUME_UNCERTAIN_NODES: the steps the person may ask to run again. */
-  | { kind: 'uncertain'; nodes: string[]; steps: UncertainStep[] }
+  | ({ kind: 'uncertain' } & UncertainQuestion)
   /** Any other refusal. `message` and `details` are the engine's text, shown as data. */
   | { kind: 'refused'; code: string; message: string; details: string[] }
   /** The request did not reach the engine, or its answer did not come back. */
   | { kind: 'unreachable' }
+
+/** What the person is asked about, as the engine said it. */
+export interface UncertainQuestion {
+  nodes: string[]
+  steps: UncertainStep[]
+}
 
 /** What running one uncertain step again does besides running it (`steps` of the refusal). */
 export interface UncertainStep {
@@ -28,6 +34,12 @@ export interface UncertainStep {
   deletesWorktree?: string
   /** The recorded decision of a step that asks again. */
   decision?: string
+}
+
+/** Both name the same steps with the same effects. A path the engine hides cannot be told from another hidden one. */
+export function sameQuestion(a: UncertainQuestion, b: UncertainQuestion): boolean {
+  const said = (q: UncertainQuestion) => JSON.stringify([q.nodes, q.steps.map((s) => [s.node, s.deletesWorktree ?? '', s.decision ?? ''])])
+  return said(a) === said(b)
 }
 
 const UNCERTAIN = 'E_RESUME_UNCERTAIN_NODES'
@@ -61,6 +73,9 @@ export const EXPLAINED_CODES = [
   'unsupported_schema',
   'not_found',
 ] as const
+
+/** Refusals whose engine message gives a command that needs the store of this app. */
+export const STORE_COMMAND_CODES: readonly string[] = ['resume_other_workspace', 'E_RESUME_ORPHAN_ALIVE']
 
 /** The sentence for a refusal code: what it means and what to do next. */
 export function refusalKey(code: string): MessageKey {

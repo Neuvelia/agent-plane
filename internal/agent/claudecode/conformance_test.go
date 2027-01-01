@@ -9,6 +9,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/agent/adaptertest"
 )
 
+// roadmap: F1.1-AC3
 func TestCLIConformance(t *testing.T) {
 	const (
 		extended = `{"type":"system","subtype":"init","session_id":"s","vendor_new":{"a":[1]}}`
@@ -26,5 +27,9 @@ func TestCLIConformance(t *testing.T) {
 		VendorError:   adaptertest.Emit(recInit, recText, failure),
 		Truncated:     adaptertest.Emit(recInit, recText) + adaptertest.Truncate(final),
 		Unterminated:  adaptertest.Emit(recInit, recText),
+		// No run of the real CLI is recorded, so streaming and structured
+		// output are unknown; no usage is read (ADR-0109).
+		Claims:    adaptertest.Claims{UsageReporting: new(false)},
+		WithUsage: adaptertest.Emit(recInit, recText, `{"usage":{"input_tokens":12,"output_tokens":3},"total_cost_usd":0.5,`+final[1:]),
 	})
 }

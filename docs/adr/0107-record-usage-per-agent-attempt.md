@@ -1,10 +1,11 @@
 # ADR-0107 - An event records the usage of every Agent attempt; event schema 29
 
-**Status:** proposed
+**Status:** accepted (owner, 2027-01-01, #737 D1 = A, with #755 D1)
 **Date:** 2026-12-31
 
-Decision D1 of #737 is assumed: option A (a new member or event per attempt, always on, also for rejected
-attempts). Assumed: option A, not confirmed by the owner. Features: F3.10, F3.10a (#755). Answers F3.7-Q1.
+The owner accepted it on 2027-01-01 (#737 D1 = A, together with #755 D1): usage is recorded always, for every
+attempt, also a rejected one, in an event of its own, with event schema 29. The owner accepted with it that an
+older build cannot open such a log. Features: F3.10, F3.10a (#755). Answers F3.7-Q1.
 Amends ADR-0075 (where the export reads usage).
 
 ## Context

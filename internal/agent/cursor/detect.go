@@ -45,5 +45,7 @@ func (a Adapter) Detect(ctx context.Context) (agent.CapabilityReport, error) {
 			{Flags: requiredFlags, Message: "Cursor CLI lacks required flags"},
 		},
 		Remedy: probeRemedy,
+		// No JSON Schema is passed; the prompt asks for the answer's shape.
+		StructuredOutput: new(false),
 	}.Detect(ctx)
 }
