@@ -3,30 +3,37 @@
 package main
 
 import (
+	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 const leftKey = "tk-left-by-the-killed-node"
 
-// cutShellRun is a resumable run of one Shell node with a secret, killed after
-// the node wrote its secret into the file left. Its first command line writes
-// the file and waits; any later one only leaves the marker again.
+// cutShellRun is a resumable run of the accepted node ready and then of a Shell
+// node with a secret, killed after that one wrote its secret into the file left.
+// Its first command line writes the file and waits; any later one only leaves
+// the marker again. ready adds a line to accepted each time it runs.
 type cutShellRun struct {
-	store            store.Store
-	id, left, marker string
+	store                                 store.Store
+	id, workspace, left, marker, accepted string
 }
 
 // cut is how one killed run is set up: the value is written to left, then is
-// the shell that runs after it, and graphInside puts the graph file in the
+// the shell that runs after it, before is the content .env has when the run
+// starts, and graphInside puts the graph file in the
 // repository the node works in, graphForeign in one of its own.
 type cut struct {
-	mode, left, then          string
+	mode, left, then, before  string
 	graphInside, graphForeign bool
 }
 
@@ -44,18 +51,25 @@ func newCutShellRun(t *testing.T, how cut) cutShellRun {
 	}
 	isolationGit(t, workspace, "add", ".gitignore", "tracked.txt")
 	isolationGit(t, workspace, "commit", "-qm", "base")
+	if how.before != "" {
+		writeTestFile(t, filepath.Join(workspace, ".env"), how.before)
+	}
 	if how.graphForeign {
 		commitElsewhere(t, filepath.Dir(graph))
 	}
 	markers := t.TempDir()
 	left := how.left
-	run := cutShellRun{store: store.Store{Dir: t.TempDir()}, left: filepath.Join(workspace, left), marker: filepath.Join(markers, "again")}
+	run := cutShellRun{store: store.Store{Dir: t.TempDir()}, workspace: workspace, left: filepath.Join(workspace, left),
+		marker: filepath.Join(markers, "again"), accepted: filepath.Join(markers, "accepted")}
 	script := "if [ -e " + strconv.Quote(filepath.Join(markers, "first")) + " ]; then : >" + strconv.Quote(run.marker) + "; exit 0; fi; : >" +
 		strconv.Quote(filepath.Join(markers, "first")) + "; /bin/mkdir -p " + strconv.Quote(filepath.Dir(left)) +
 		`; printf 'token=%s\n' "$TOKEN" >` + strconv.Quote(left) + "; " + how.then + h.script()
 	writeTestFile(t, graph, "schema_version: 0\nid: left-secret\ninputs: {}\nsecrets:\n  login: {secret_ref: env/TARMIND_TEST_LOGIN}\n"+
-		"policy: {mode: "+how.mode+", defaults: {network: on}}\nnodes:\n  write:\n    type: shell\n    config: {command: /bin/sh, args: [-c, "+
-		strconv.Quote(script)+"], cwd: "+strconv.Quote(workspace)+", secret_env: {TOKEN: login}}\nedges: []\noutputs: {}\n")
+		"policy: {mode: "+how.mode+", defaults: {network: on}}\nnodes:\n  ready:\n    type: shell\n    config: {command: /bin/sh, args: [-c, "+
+		strconv.Quote("echo ran >>"+strconv.Quote(run.accepted)+"; printf go")+"]}\n    outputs: {stdout: {type: string, required: true}}\n"+
+		"  write:\n    type: shell\n    inputs: {go: {type: string, required: true}}\n    config: {command: /bin/sh, args: [-c, "+
+		strconv.Quote(script)+"], cwd: "+strconv.Quote(workspace)+", input_env: {go: GO}, secret_env: {TOKEN: login}}\n"+
+		"edges:\n  - {from: ready.outputs.stdout, to: write.inputs.go}\noutputs: {}\n")
 	runner := startCrashChild(t, "TestCrashHelperProcess", "cli", false, "run", graph, "--store-dir", run.store.Dir, "--resumable")
 	pid := h.await(t, nil)
 	run.id = onlyRunID(t, run.store.Dir)
@@ -84,6 +98,44 @@ func (r cutShellRun) resume(t *testing.T) (int, string, string) {
 	log := logBytes(t, r.store, r.id)
 	r.requireNoValue(t, out, errOut)
 	return exit, out + errOut, log
+}
+
+// requireRefused resumes with the command, which refuses, names each of files,
+// starts nothing and leaves the run as it was. It returns the text of the
+// refusal.
+func (r cutShellRun) requireRefused(t *testing.T, files ...string) string {
+	t.Helper()
+	requireCommandRefused(t, r.store, r.id, refusalCase{args: []string{"--retry", "write"}, exit: exitRun, code: resume.CodeSecretSearch, message: "resume again"})
+	_, document, errOut := resumeJSON(t, r.store, r.id, "--retry", "write")
+	r.requireNoValue(t, document.Error.Message, errOut, fmt.Sprint(document.Error.Paths))
+	r.requireInterrupted(t)
+	var want []cliPath
+	for _, file := range files {
+		want = append(want, cliPath{NodeID: "write", Path: file})
+	}
+	if !slices.Equal(document.Error.Nodes, []string{"write"}) || !slices.Equal(document.Error.Paths, want) {
+		t.Fatalf("error = %+v", document.Error)
+	}
+	return document.Error.Message
+}
+
+// requireInterrupted holds that the run is unfinished and nothing ran again.
+func (r cutShellRun) requireInterrupted(t *testing.T) {
+	t.Helper()
+	record, err := r.store.Read(r.id)
+	if err != nil || record.Summary.Status != store.StatusInterrupted || r.ranAgain(t) {
+		t.Fatalf("err=%v status=%s ran=%t", err, record.Summary.Status, r.ranAgain(t))
+	}
+}
+
+// requireResumed resumes the run to its end; the accepted node is not repeated.
+func (r cutShellRun) requireResumed(t *testing.T) {
+	t.Helper()
+	exit, out, _ := r.resume(t)
+	accepted, err := os.ReadFile(r.accepted)
+	if exit != exitOK || !r.ranAgain(t) || err != nil || string(accepted) != "ran\n" {
+		t.Fatalf("exit=%d ready=%q %v %s", exit, accepted, err, out)
+	}
 }
 
 func requireAll(t *testing.T, text string, wants ...string) {
@@ -120,19 +172,71 @@ func (r cutShellRun) requireNoValue(t *testing.T, texts ...string) {
 }
 
 // The ignored file, the untracked one and the changed tracked one are searched.
+// The refusal costs nothing: without the value the same run goes on.
 //
 // roadmap: F3.8-AC11
-func TestRunsResumeBlocksANodeThatWroteItsSecretBeforeItWasKilled(t *testing.T) {
+func TestRunsResumeRefusesANodeThatWroteItsSecretBeforeItWasKilled(t *testing.T) {
 	for name, left := range map[string]string{"ignored": ".env", "untracked": "notes.txt", "tracked": "tracked.txt"} {
 		t.Run(name, func(t *testing.T) {
 			run := newCutShellRun(t, cut{mode: "enforce", left: left})
-			exit, out, log := run.resume(t)
-			if exit == exitOK || run.ranAgain(t) {
-				t.Fatalf("exit=%d ran=%t %s", exit, run.ranAgain(t), out)
-			}
-			requireAll(t, out, "policy_blocked")
-			requireAll(t, log, `"reason":"secret_in_workspace"`, `"outcome":"blocked"`, `"path":"`+left+`"`, `"secret_name":"login"`)
+			requireAll(t, run.requireRefused(t, left), `node write: secret_in_workspace "`+left+`"`, "accepted work is kept")
+			writeTestFile(t, run.left, "token=\n")
+			run.requireResumed(t)
 		})
+	}
+}
+
+// A project file that held the key before the run refuses the resume as well:
+// the search does not know who wrote it.
+//
+// roadmap: F3.8-AC11
+func TestRunsResumeRefusesOverAFileThatHeldTheKeyBeforeTheRun(t *testing.T) {
+	run := newCutShellRun(t, cut{mode: "enforce", left: "notes.txt", then: "/bin/rm notes.txt; ", before: "LOGIN=" + leftKey + "\n"})
+	requireAll(t, run.requireRefused(t, ".env"), "does not say who wrote a file")
+	writeTestFile(t, filepath.Join(run.workspace, ".env"), "LOGIN=\n")
+	run.requireResumed(t)
+}
+
+// A name that holds the value is never shown.
+//
+// roadmap: F3.8-AC11
+func TestRunsResumeWithholdsAFileNameThatHoldsTheSecret(t *testing.T) {
+	run := newCutShellRun(t, cut{mode: "enforce", left: "notes.txt", then: "/bin/rm notes.txt; "})
+	named := filepath.Join(run.workspace, "copy-"+leftKey+".txt")
+	writeTestFile(t, named, "nothing\n")
+	requireAll(t, run.requireRefused(t, secrets.WithheldPath), "has the value in its name")
+	if err := os.Remove(named); err != nil {
+		t.Fatal(err)
+	}
+	run.requireResumed(t)
+}
+
+// The route refuses with the same code, lists and text, and the run can still
+// be resumed through it.
+//
+// roadmap: F3.8-AC11
+func TestServeRefusesAResumeOverTheSecret(t *testing.T) {
+	run := newCutShellRun(t, cut{mode: "enforce", left: ".env"})
+	before := logBytes(t, run.store, run.id)
+	served := serveStore(t, run.store)
+	answer := postResume(t, served, run.id, `{"retry":["write"]}`)
+	if answer.status != http.StatusConflict || answer.Error.Code != string(resume.CodeSecretSearch) ||
+		!slices.Equal(answer.Nodes, []string{"write"}) || !slices.Equal(answer.Paths, []cliPath{{NodeID: "write", Path: ".env"}}) {
+		t.Fatalf("%d %s", answer.status, answer.body)
+	}
+	requireAll(t, answer.Error.Message, `".env"`, "resume again", "accepted work is kept")
+	run.requireNoValue(t, answer.body)
+	run.requireInterrupted(t)
+	if after := logBytes(t, run.store, run.id); after != before {
+		t.Fatalf("a refusal changed the log:\n%q", after)
+	}
+	writeTestFile(t, run.left, "token=\n")
+	if answer := postResume(t, served, run.id, `{"retry":["write"]}`); answer.status != http.StatusAccepted {
+		t.Fatalf("%d %s", answer.status, answer.body)
+	}
+	openStream(t, served, run.id).until(t, nil)
+	if !run.ranAgain(t) {
+		t.Fatal("the node did not run")
 	}
 }
 
@@ -142,13 +246,9 @@ const commitLeft = "/usr/bin/git add new.txt; /usr/bin/git -c user.name=n -c use
 // so a file the node committed is compared with that commit.
 //
 // roadmap: F3.8-AC11
-func TestRunsResumeBlocksANodeThatCommittedItsSecretBeforeItWasKilled(t *testing.T) {
+func TestRunsResumeRefusesANodeThatCommittedItsSecretBeforeItWasKilled(t *testing.T) {
 	run := newCutShellRun(t, cut{mode: "enforce", left: "new.txt", then: commitLeft, graphInside: true})
-	exit, out, log := run.resume(t)
-	if exit == exitOK || run.ranAgain(t) {
-		t.Fatalf("exit=%d %s", exit, out)
-	}
-	requireAll(t, log, `"reason":"secret_in_workspace"`, `"path":"new.txt"`)
+	run.requireRefused(t, "new.txt")
 }
 
 // The search is reported as incomplete: the start commit is unknown, HEAD is
@@ -181,7 +281,7 @@ func TestRunsResumeReportsAnIncompleteSearchOfWhatOnlyGitHolds(t *testing.T) {
 // Git skips a folder it cannot open and only warns.
 //
 // roadmap: F3.8-AC11
-func TestRunsResumeBlocksOverAFolderItCannotOpen(t *testing.T) {
+func TestRunsResumeRefusesOverAFolderItCannotOpen(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root opens every folder")
 	}
@@ -190,12 +290,7 @@ func TestRunsResumeBlocksOverAFolderItCannotOpen(t *testing.T) {
 			run := newCutShellRun(t, cut{mode: "enforce", left: folder + "/a", then: "/bin/chmod 0 " + folder + "; "})
 			dir := filepath.Dir(run.left)
 			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
-			exit, out, log := run.resume(t)
-			if exit == exitOK || run.ranAgain(t) {
-				t.Fatalf("exit=%d %s %s", exit, out, log)
-			}
-			requireAll(t, log, `"reason":"scan_unobserved"`)
-			requireAll(t, out, "a folder of its workspace could not be opened", "This run is now finished")
+			requireAll(t, run.requireRefused(t), "scan_unobserved", "a folder of its workspace could not be opened")
 		})
 	}
 }
@@ -206,11 +301,7 @@ func TestRunsResumeNamesTheFileItCannotRead(t *testing.T) {
 		t.Skip("root reads every file")
 	}
 	run := newCutShellRun(t, cut{mode: "enforce", left: "notes.txt", then: "/bin/chmod 0 notes.txt; "})
-	exit, out, _ := run.resume(t)
-	if exit == exitOK || run.ranAgain(t) {
-		t.Fatalf("exit=%d %s", exit, out)
-	}
-	requireAll(t, out, `notes.txt`, "could not be read", "make it readable or remove it")
+	requireAll(t, run.requireRefused(t, "notes.txt"), `scan_unobserved "notes.txt"`, "readable")
 }
 
 // roadmap: F3.8-AC11

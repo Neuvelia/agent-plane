@@ -62,7 +62,7 @@ type scanSession struct {
 type scanBook struct {
 	// left holds, per retried node, what a resume found in its workspace before
 	// any node started. It is written before the first worker and only read
-	// afterwards.
+	// afterwards. In enforce mode the node's window is open since then, too.
 	left     map[string]scanObservation
 	mu       sync.Mutex
 	sessions map[string]scanSession
@@ -179,15 +179,20 @@ func scanRoot(request nodeWork) string {
 }
 
 func (m *runMachine) beginScan(ctx context.Context, request nodeWork) scanSession {
-	if m.scanner == nil {
-		return scanSession{err: errScannerNotConfigured}
-	}
-	if err := request.isolated.checkRoot(); err != nil {
+	if err := request.isolated.checkRoot(); err != nil && m.scanner != nil {
 		return scanSession{err: err}
+	}
+	return openWindow(ctx, m.scanner, scanRoot(request))
+}
+
+// openWindow opens the window over root, or says why there is none.
+func openWindow(ctx context.Context, scanner WorkspaceScanner, root string) scanSession {
+	if scanner == nil {
+		return scanSession{err: errScannerNotConfigured}
 	}
 	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
 	defer cancel()
-	window, err := m.scanner.Begin(ctx, scanRoot(request))
+	window, err := scanner.Begin(ctx, root)
 	if err == nil && window == nil {
 		err = errors.New("workspace scanner returned no window")
 	}

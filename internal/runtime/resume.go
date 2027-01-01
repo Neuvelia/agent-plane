@@ -41,7 +41,9 @@ const unknownRuntimeVersion = "unknown"
 // Resume continues the interrupted run of resumption under its run ID and
 // returns the result of the whole run; Result.Events and Result.Transitions
 // hold only what this process appended. A non-nil error means nothing was
-// appended, except for a *ResumeStoppedError. A human node that waited keeps its node run and recorded request;
+// appended, except for a *ResumeStoppedError. It is a *resume.Refusal when
+// enforce mode does not let a retried node start over the files of its
+// workspace. A human node that waited keeps its node run and recorded request;
 // Plan.Decisions answer the nodes they name and Options.Decisions, needed only
 // for another node that this resume asks, answers the rest.
 // Options.Persist and Options.AcceptedValues are required, and
@@ -142,6 +144,10 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 	if err := checkSameSource(prepared.isolation, r.recorded.Isolation); err != nil {
 		return run.Result{}, err
 	}
+	left, err := r.searchLeft(ctx, prepared)
+	if err != nil {
+		return run.Result{}, err
+	}
 	if err := prepared.announce(r.options); err != nil {
 		return run.Result{}, err
 	}
@@ -155,6 +161,7 @@ func (r resumedRun) execute(ctx context.Context, executor Executor) (run.Result,
 	if err != nil {
 		return run.Result{}, err
 	}
+	s.machine.takeLeft(left)
 	return s.execute(runCtx, limit), nil
 }
 
@@ -254,8 +261,7 @@ func (r resumedRun) start(ctx context.Context, executor Executor, prepared runPr
 		m.close()
 		return schedule{}, &ResumeStoppedError{cause: err}
 	}
-	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies,
-		retried: r.Plan.Retried, runStart: recordedStart(r.Log)}, nil
+	return schedule{machine: m, executor: executor, definition: r.definition, prepared: prepared, dependencies: dependencies}, nil
 }
 
 // recordedStart is the commit run_started names, zero when it names none.

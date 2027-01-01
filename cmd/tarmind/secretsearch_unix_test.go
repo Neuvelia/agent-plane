@@ -26,13 +26,18 @@ func searchRepo(t *testing.T) string {
 	return root
 }
 
-func searchForLeftKey(t *testing.T, root string) secrets.ScanReport {
+func leftTarget(t *testing.T) secrets.ScanTarget {
 	t.Helper()
 	target, err := secrets.NewScanTarget("login", secrets.NewValue(leftKey))
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := gitWorkspaceScanner{}.SearchWorkTree(context.Background(), root, secrets.RunStart{}, []secrets.ScanTarget{target})
+	return target
+}
+
+func searchForLeftKey(t *testing.T, root string) secrets.ScanReport {
+	t.Helper()
+	report, err := gitWorkspaceScanner{}.SearchWorkTree(context.Background(), root, secrets.RunStart{}, []secrets.ScanTarget{leftTarget(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,5 +93,24 @@ func TestSearchWorkTreeFindsAValueThatIdentHides(t *testing.T) {
 	report := searchForLeftKey(t, root)
 	if len(report.Findings) != 1 || report.Findings[0].Path != "version.id" {
 		t.Fatalf("%+v", report)
+	}
+}
+
+// The window that is open since before the search sees a file that appeared
+// after it, an ignored one included, and no older one.
+//
+// roadmap: F3.8-AC11
+func TestWindowSeesAFileThatAppearedAfterTheSearch(t *testing.T) {
+	root := searchRepo(t)
+	writeTestFile(t, filepath.Join(root, "older.txt"), "token="+leftKey+"\n")
+	window, err := gitWorkspaceScanner{}.Begin(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	searchForLeftKey(t, root)
+	writeTestFile(t, filepath.Join(root, ".env"), "token="+leftKey+"\n")
+	report, err := window.Scan(context.Background(), []secrets.ScanTarget{leftTarget(t)})
+	if err != nil || len(report.Findings) != 1 || report.Findings[0].Path != ".env" {
+		t.Fatalf("%+v %v", report, err)
 	}
 }

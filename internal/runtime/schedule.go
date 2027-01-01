@@ -9,7 +9,6 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
-	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
@@ -21,10 +20,6 @@ type schedule struct {
 	definition   *graph.Definition
 	prepared     runPreparation
 	dependencies map[string][]string
-	// retried and runStart are what a resume searches for before its first node
-	// (secret_left.go); a new run has neither.
-	retried  []string
-	runStart secrets.RunStart
 }
 
 // execute arms the run limit (zero means none) and the cancel fact, then runs
@@ -32,9 +27,7 @@ type schedule struct {
 func (s schedule) execute(ctx context.Context, limit runDeadline) run.Result {
 	defer limit.arm(s.machine.cancelRun)()
 	defer context.AfterFunc(ctx, s.machine.requestRunCancel)()
-	// Before any node starts, so that none of this process is in what is found,
-	// and inside the run limit.
-	s.machine.searchLeft(ctx, s.retried, s.runStart)
+	s.machine.lookAgain(ctx) // before any node starts, and inside the run limit
 	for !s.round(ctx) {
 	}
 	return s.machine.snapshot()

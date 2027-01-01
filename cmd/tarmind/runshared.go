@@ -14,6 +14,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/app/permissions"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
+	"github.com/Neuvelia/tarmind/internal/domain/resume"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/proctree"
 	"github.com/Neuvelia/tarmind/internal/runtime"
@@ -242,7 +243,12 @@ func startFailure(err error) runFailure {
 	var preflight *run.PreflightError
 	var stopped *runtime.ResumeStoppedError
 	var interrupted *interruptedError
+	var refusal *resume.Refusal
 	switch {
+	case errors.As(err, &refusal): // of the runtime, the last check of a resume
+		problem := refusalLists(refusal)
+		problem.Message = refusal.Error()
+		return runFailure{exit: exitRun, status: statusError, problem: problem}
 	case errors.As(err, &interrupted):
 		status := string(run.RunCancelled)
 		if interrupted.resumed != "" {

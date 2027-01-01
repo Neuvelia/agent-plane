@@ -51,28 +51,51 @@ func loseLog(t *testing.T, m *runMachine) {
 //
 // roadmap: F3.8-AC11
 func TestSearchLeftSkipsAnIsolatedNode(t *testing.T) {
-	shared, isolated := &countingSearch{}, &countingSearch{}
-	grantedMachine(shared).searchLeft(context.Background(), []string{"a"}, secrets.RunStart{})
-	m := grantedMachine(isolated)
-	m.isolation.nodes = map[string]bool{"a": true}
-	m.searchLeft(context.Background(), []string{"a"}, secrets.RunStart{})
-	if shared.searches != 1 || isolated.searches != 0 {
-		t.Fatalf("searches: shared %d, isolated %d", shared.searches, isolated.searches)
+	for name, isolated := range map[string]bool{"shared": false, "isolated": true} {
+		t.Run(name, func(t *testing.T) {
+			scanner := &countingSearch{}
+			m := grantedMachine(scanner)
+			r := resumedRun{definition: m.definition, options: Options{WorkspaceScanner: scanner, Clock: system.Clock{}}}
+			r.Log, r.Plan.Retried = make([]events.Event, 1), []string{"a"}
+			left, err := r.searchLeft(context.Background(), runPreparation{grants: m.grants, isolation: isolationPlan{nodes: map[string]bool{"a": isolated}}})
+			if err != nil || (scanner.searches == 0) != isolated || (len(left) == 0) != isolated {
+				t.Fatalf("err %v, %d searches, left %v", err, scanner.searches, left)
+			}
+		})
 	}
 }
 
-// Nothing is searched or recorded for a run whose log is lost.
+// The processes of the search belong to the owner of the preflight, so a
+// stopping server ends them.
 //
 // roadmap: F3.8-AC11
-func TestSearchLeftDoesNothingWithALostLog(t *testing.T) {
+func TestSearchLeftRunsUnderTheOwnerOfThePreflight(t *testing.T) {
 	scanner := &countingSearch{}
 	m := grantedMachine(scanner)
+	stopped := func(ctx context.Context) (context.Context, func(), bool) { return ctx, func() {}, false }
+	r := resumedRun{definition: m.definition, options: Options{WorkspaceScanner: scanner, Clock: system.Clock{}, OwnPreflight: stopped}}
+	r.Log, r.Plan.Retried = make([]events.Event, 1), []string{"a"}
+	if _, err := r.searchLeft(context.Background(), runPreparation{grants: m.grants}); !errors.Is(err, context.Canceled) || scanner.searches != 0 {
+		t.Fatalf("err %v, %d searches", err, scanner.searches)
+	}
+}
+
+// Nothing is read or recorded for a run whose log is lost.
+//
+// roadmap: F3.8-AC11
+func TestLookAgainDoesNothingWithALostLog(t *testing.T) {
+	m := grantedMachine(&countingSearch{})
 	loseLog(t, m)
-	m.searchLeft(context.Background(), []string{"a"}, secrets.RunStart{})
-	m.scans.left = map[string]scanObservation{"a": {err: errLeftUnread}}
 	m.policy = map[string]events.PolicyEvaluatedPayload{"a": {Mode: events.PolicyModeEnforce}}
-	if scanner.searches != 0 || m.blockedByLeft("a") {
-		t.Fatalf("searches %d, or a node was blocked", scanner.searches)
+	// Reading a session without a window would block the node.
+	m.takeLeft(map[string]leftBehind{"a": {window: &scanSession{}}})
+	m.lookAgain(context.Background())
+	if m.scans.left["a"].blocks() {
+		t.Fatal("the window was read")
+	}
+	m.scans.left["a"] = scanObservation{err: errLeftUnread}
+	if m.blockedByLeft("a") {
+		t.Fatal("a node was blocked")
 	}
 }
 
