@@ -2178,9 +2178,30 @@ features:
         note: "Claude Code is #738, Codex #756, the other adapters #757."
       - id: F3.10a-AC3
         text: "runs show and the run inspector show input and output tokens per attempt, node and run; unknown is shown as unknown and a total that leaves out an unknown attempt is marked incomplete."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "internal/app/usage/usage_test.go::TestTotalsMarkWhatTheyLeaveOut"
+          - "internal/app/usage/usage_test.go::TestCostsAreAddedOnlyWhenTheRecordProvesOneProviderAndCurrency"
+          - "internal/app/usage/usage_test.go::TestWhatCountsAsACall"
+          - "internal/app/usage/usage_test.go::TestWithoutTheGraphEveryTotalIsIncomplete"
+          - "cmd/tarmind/runsusage_test.go::TestRunsShowGivesTheUsageOfEachAttemptNodeAndRun"
+          - "cmd/tarmind/runsusage_test.go::TestRunsShowMarksATotalThatLeavesOutAnUnknownAttempt"
+          - "cmd/tarmind/runsusage_test.go::TestRunsShowSaysUnknownWhenNothingWasReported"
+          - "cmd/tarmind/runsusage_test.go::TestRunsShowOfARunWithoutAnAgentSaysNothingAboutUsage"
+          - "cmd/tarmind/runsusage_render_test.go::TestRunsShowMarksTheCallsBeforeAResume"
+          - "cmd/tarmind/runsusage_render_test.go::TestRunsShowOfAnUnreadableGraphListsWhatWasRecorded"
+          - "cmd/tarmind/runsusage_render_test.go::TestRunsShowSaysThatAnUnreadableGraphLeavesUsageUnknown"
+          - "cmd/tarmind/runsusage_render_test.go::TestRunsShowOfAgentNodesThatMadeNoCallIsUnknown"
+          - "cmd/tarmind/runsusage_render_test.go::TestRunsShowPrintsAHostileNodeIDAsText"
+          - "internal/app/usage/usage_test.go::TestAgentNodesThatMadeNoCallLeaveTheRunUnknown"
+          - "internal/app/usage/usage_test.go::TestANewerNodeRunWithoutAttemptsStillMakesEarlierCallsEarlier"
+          - "internal/app/usage/usage_test.go::TestWithoutTheGraphCostsOfTwoTierAdaptersAreNotAdded"
+          - "internal/app/usage/usage_test.go::TestWithoutTheGraphAndWithoutUsageNothingIsKnown"
+          - "desktop/test/reducer.test.ts::F3.10a-AC3"
+          - "desktop/test/usage.test.ts::F3.10a-AC3"
+          - "desktop/test/usage-view.test.tsx::F3.10a-AC3"
         issue: 758
+        note: "Shown in runs show and the run inspector (both: accepted, owner, 2027-01-01, #758 D1 = A). The Usage section of the inspector is hidden until something was reported. No registered adapter reports usage yet (#738, #756, #757), so a real run shows unknown in runs show and the run summary, and no Usage section."
     out_of_scope:
       - "Do not promise an identical cost model across providers."
       - "Budgets and limits on usage (F5.11)."

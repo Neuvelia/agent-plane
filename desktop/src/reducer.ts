@@ -3,6 +3,7 @@ import { applyActivity, emptyActivity, NORMALIZED_PROGRESS, progressOmitted, typ
 import { readAttemptTier, type AttemptTierView } from './attemptTier'
 import { readBaselineCheck, type BaselineCheckView } from './baselineCheck'
 import { readBlastRadius, type BlastRadiusView } from './blastRadius'
+import { readUsage, type CallUsage } from './usage'
 import type { ApEvent } from './types'
 
 // All run state shown by the UI is a pure function of the event stream. No
@@ -121,6 +122,8 @@ export interface Attempt {
   diff?: AttemptDiffView
   /** Tier, adapter and escalation reason from attempt_started (F1.6b, schema 22); undefined: the loop has no tiers or the stream is older. */
   tier?: AttemptTierView
+  /** What the attempt's usage_recorded event states (ADR-0107); undefined: nothing was recorded. */
+  usage?: CallUsage
 }
 
 /** One changed file of an attempt. Without `patch`, `omittedReason` says why (binary, too_large, ignored, budget, unreadable). */
@@ -169,6 +172,8 @@ export interface NodeView {
   nodeRunId?: string
   status: NodeStatus
   attempts: Attempt[]
+  /** Every node run that started, in order, with the usage recorded outside a loop. */
+  nodeRuns?: { id: string; usage?: CallUsage }[]
   /** The check of a standalone Gate node: its gate_check carries no attempt ID, so it has no Attempt. */
   check?: CheckView
   /** The loop's check before attempt 1 (baseline_check, F1.4c); it is no attempt. Undefined: no baseline, or an older stream. */
@@ -396,6 +401,8 @@ function apply(state: RunView, event: ApEvent): RunView {
         n.nodeRunId = event.node_run_id
         n.startedSeq = event.sequence
         n.startedAt = event.timestamp
+        const runId = event.node_run_id ?? ''
+        n.nodeRuns = [...(n.nodeRuns ?? []), { id: runId }]
       }
       break
     case 'node_finished':
@@ -446,6 +453,14 @@ function apply(state: RunView, event: ApEvent): RunView {
       if (id && event.attempt_id) {
         const a = node(state, id).attempts.find((x) => x.id === event.attempt_id)
         if (a) diffEntry(a, p)
+      }
+      break
+    case 'usage_recorded':
+      // Exact matches only: usage must never be shown under another call.
+      if (id) {
+        const n = node(state, id)
+        const call = event.attempt_id ? n.attempts.find((a) => a.id === event.attempt_id) : n.nodeRuns?.find((r) => r.id === event.node_run_id)
+        if (call) call.usage = readUsage(p)
       }
       break
     case 'node_evidence':

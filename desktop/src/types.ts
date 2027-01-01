@@ -12,7 +12,7 @@
 // Schema 26 adds attempt_finished.duration_ms (ADR-0093), the time of an attempt
 // without the wait for its batch; the timeline draws that wait separately.
 // Schema 29 adds usage_recorded (ADR-0107), which the event log lists by type;
-// no view reads its numbers yet (F3.10a-AC3).
+// usage.ts reads its numbers for the run summary and the inspector (F3.10a).
 export interface ApEvent {
   event_schema_version: number
   type: string

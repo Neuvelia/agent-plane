@@ -333,15 +333,32 @@ describe('timestamps and identity kept for the run overview', () => {
 })
 
 describe('usage_recorded (event schema 29, ADR-0107)', () => {
-  it('accepts the event without changing any node [F3.10a-AC1]', () => {
+  it('keeps the usage on the node run that reported it and changes nothing else [F3.10a-AC1]', () => {
     const at = firstIndex(approve, (e) => e.type === 'node_finished')
     const finished = approve[at]!
     const usage: ApEvent = { ...finished, event_schema_version: 29, type: 'usage_recorded', payload: { input_tokens: 0, output_tokens: 12 } }
     const before = reduceAll(approve.slice(0, at))
     const after = reduce(before, { ...usage, sequence: before.lastSequence + 1 })
+    const node = finished.node_id!
+    const [only] = after.nodes[node]!.nodeRuns!
+    expect(only!.usage).toMatchObject({ inputTokens: 0, outputTokens: 12 })
+    delete only!.usage
     expect(after.nodes).toEqual(before.nodes)
     expect(after.status).toBe(before.status)
     expect(after.tail[after.tail.length - 1]).toMatchObject({ type: 'usage_recorded', node: finished.node_id })
     expect(after.tail[after.tail.length - 1]!.detail).toBeUndefined()
+  })
+
+  it('puts usage only on the exact attempt or node run it names [F3.10a-AC3]', () => {
+    const events: ApEvent[] = []
+    const emit = (type: string, nodeRun: string, attempt: string | undefined, payload: Record<string, unknown>) =>
+      events.push({ ...approve[0]!, sequence: events.length + 1, type, node_id: 'work', node_run_id: nodeRun, attempt_id: attempt, payload })
+    emit('node_started', 'r1', undefined, {})
+    emit('attempt_started', 'r1', 'a1', { number: 1, max_attempts: 2 })
+    emit('usage_recorded', 'r1', 'other', { input_tokens: 1 })
+    emit('usage_recorded', 'other', undefined, { input_tokens: 2 })
+    const node = reduceAll(events).nodes.work!
+    expect(node.attempts.map((a) => a.usage)).toEqual([undefined])
+    expect(node.nodeRuns!.map((r) => r.usage)).toEqual([undefined])
   })
 })

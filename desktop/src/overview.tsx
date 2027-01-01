@@ -5,6 +5,7 @@ import { formatDateTime, LOCALE, type MessageKey } from './i18n'
 import { useI18n } from './i18n'
 import { SafeText } from './safeText'
 import { agentTime, formatDuration, runKpis } from './insight'
+import { RunTokens } from './usageView'
 import { filterCounts, filterUnavailable, NODE_FILTERS, type NodeFilter } from './nodeFilter'
 import { plainDiagnostic } from './diagnosticText'
 import { outcomeSummary } from './outcome'
@@ -85,10 +86,7 @@ export function RunSummaryCard({ run, graph, path, lost }: { run: RunView; graph
           {soFar(waits.humanSoFar)}
         </span>
         <KPI label={t('kpi.retries')} value={k.retries} unknownLabel={unknown} />
-        <span className="kpi-with-tip">
-          <KPI label={t('kpi.tokens')} unknownLabel={unknown} />
-          <HelpTip>{t('kpi.tokensHelp')}</HelpTip>
-        </span>
+        <RunTokens run={run} graph={graph} />
       </div>
       <div className="ov-grid">
         <div className="ov-line" data-testid="waited-longest">

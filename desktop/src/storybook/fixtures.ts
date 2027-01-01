@@ -227,6 +227,18 @@ export function withTiers(events: ApEvent[], tiers: { tier: number; adapter: str
 export const fixIssueTiers = withTiers(fixIssueFailed, [{ tier: 1, adapter: 'codex' }, { tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
 export const fixIssueTiersRunning = withTiers(fixIssueRunning, [{ tier: 1, adapter: 'codex' }, { tier: 2, adapter: 'claude', escalation_reason: 'tier_exhausted' }])
 
+/** F3.10a: a recorded stream with what each attempt reported it used, one entry per attempt in order; an undefined one reported nothing (no adapter reports usage yet). */
+export function withUsage(events: ApEvent[], usage: (Record<string, unknown> | undefined)[]): ApEvent[] {
+  let next = 0
+  const reported = events.flatMap((e): ApEvent[] => {
+    const payload = e.type === 'attempt_finished' ? usage[next++] : undefined
+    return payload ? [{ ...e, type: 'usage_recorded', payload }, e] : [e]
+  })
+  return reported.map((e, i) => ({ ...e, sequence: i + 1 }))
+}
+/** Attempt 1 reported nothing, attempt 2 everything and attempt 3 only its input tokens. */
+export const fixIssueUsage = withUsage(fixIssueFailed, [undefined, { input_tokens: 48210, output_tokens: 1904, provider_cost: '0.1732', currency: 'USD' }, { input_tokens: 51377 }])
+
 /** #534: the recorded demo with "fast" ending `waitMs` later. "flaky" shares its first batch, so attempt 1 keeps its own time and is recorded that much later. */
 export function withSlowPeer(events: ApEvent[], waitMs: number): ApEvent[] {
   const slow = events.findIndex((e) => e.type === 'node_finished' && e.node_id === 'fast')

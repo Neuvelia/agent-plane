@@ -280,6 +280,16 @@ not a SIGTERM.
   `runs worktrees --remove` removes what is left later.
 - `runs list` lists the stored runs, newest first. If a given `--store-dir` does not exist or is empty text, it warns on
   stderr (also with `--json`); the list is empty and the exit code stays 0.
+- `runs show RUN_ID` prints the events of a stored run and, for a graph with Agent nodes, the usage each call
+  reported: input tokens, output tokens and cost per call (an attempt, or one node run without a loop), with
+  totals per node and for the run. The cost is what the provider's tool reported, not a bill. Unknown is never
+  0, and a total that leaves out an unknown call is marked incomplete. When no call reported any, the text says so in
+  one line; `--json` still lists the calls. Costs are added only within one node,
+  for calls of one node run, one adapter and one currency; a run has no cost total. With `--json` the same is in
+  `usage`: `graph_unreadable` (only when the graph cannot be read), `input_tokens` and `output_tokens` (`total`, absent when unknown, and `incomplete`) and `nodes`, each
+  with `node_id`, the two totals, `cost` (`total`, `currency`, `not_added`, `incomplete`) and `calls`
+  (`node_run_id`, `attempt_id`, `attempt`, `before_resume`, `input_tokens`, `output_tokens`, `provider_cost`,
+  `currency`; an absent member is unknown). See [F3.10a](features/F3.10a-usage-tracking.md).
 - `runs export RUN_ID --format json|csv [--output FILE]` writes a finished run without log bytes; a running run is
   refused. `serve` offers the same bytes at `GET /runs/{id}/export?format=json|csv`, and the desktop run inspector
   saves them with "Export…". See [F3.7](features/F3.7-export.md) and [F3.7c](features/F3.7c-run-export-api-and-desktop.md).
