@@ -25,6 +25,7 @@ const (
 	CodeNestedRepo    Code = "nested_repository" // a unit's worktree contains a nested repository
 	CodeIntegrate     Code = "integrate"
 	CodeRemove        Code = "worktree_remove"
+	CodeProcessAlive  Code = "process_alive"       // a process started in the worktree may still run
 	CodeReplaced      Code = "directory_replaced"  // a worktree directory no longer leads to itself
 	CodeMounted       Code = "mounted"             // something is mounted inside the worktree
 	CodeMountTable    Code = "mount_table"         // the list of mounts cannot be read
@@ -66,10 +67,11 @@ func (e *Error) PatchRefusal() string {
 
 // CleanupAdvice returns what the user must know before removing by hand a
 // worktree that Remove kept because of a mount, because mounts could not be ruled
-// out or because its root was replaced, or that Adopt could not prove to be the
+// out, because a process may still run in it or because its root was replaced, or
+// that Adopt could not prove to be the
 // run's own, and "" for every other failure.
 func (e *Error) CleanupAdvice() string {
-	if e.MountRefused() || e.Code == CodeReplaced || e.Code == CodeNotProven {
+	if e.MountRefused() || e.Code == CodeProcessAlive || e.Code == CodeReplaced || e.Code == CodeNotProven {
 		return e.Message
 	}
 	return ""
@@ -78,6 +80,11 @@ func (e *Error) CleanupAdvice() string {
 // MountRefused reports whether the failure is about a mount inside the worktree
 // or a list of mounts that cannot be read.
 func (e *Error) MountRefused() bool { return e.Code == CodeMounted || e.Code == CodeMountTable }
+
+// ProcessAlive reports whether the worktree was kept because a process started in
+// it may still run. An eighth exported method, because the runtime asks through
+// its own interface and does not know Code.
+func (e *Error) ProcessAlive() bool { return e.Code == CodeProcessAlive }
 
 func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}

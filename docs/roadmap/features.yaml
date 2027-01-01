@@ -1044,6 +1044,25 @@ features:
           - "internal/worktree/linkprobe_test.go::TestLinkProbeLeavesNoLink"
           - "internal/worktree/linkprobe_test.go::TestLinkProbeRefusesMissingCachedRoot"
           - "internal/worktree/links_windows_test.go::TestLinkProbeRefusesRedirectedCachedRoot"
+      - id: F3.1-AC9
+        text: "On Windows no worktree is removed while a process job started in it cannot be proven empty: the job is ended first, and when that fails the worktree is kept and reported as cleanup_failed with the path (ADR-0082 section 4)."
+        status: met
+        issue: 699
+        evidence:
+          - "internal/worktree/processes_test.go::TestAWorktreeWhoseProcessesCannotBeEndedIsKept"
+          - "internal/worktree/processes_test.go::TestProcessesEndBeforeTheWorktreeIsRemoved"
+          - "internal/worktree/processes_test.go::TestARetryDeletesNothingWhileAJobCannotBeEnded"
+          - "internal/proctree/keeper_test.go::TestAKeeperGetsEveryStartedTreeAndNoOther"
+          - "cmd/tarmind/worktreejobs_test.go::TestWorktreeJobsEndOnlyTheTreesOfTheDirectory"
+          - "cmd/tarmind/worktreejobs_test.go::TestAJobThatIsNotProvenEmptyFailsTheRemoval"
+          - "cmd/tarmind/worktreejobs_test.go::TestAStuckJobKeepsTheWorktreeOfARun"
+          - "cmd/tarmind/worktreejobs_test.go::TestOnlyLiveTreesBelowTheWorktreeRootAreHeld"
+          - "cmd/tarmind/worktreejobs_test.go::TestEndingATreeTakesTheEscalationOfTheRun"
+          - "cmd/tarmind/worktreejobs_wiring_unix_test.go::TestRunHandsItsJobsToExecutorsAndWorktrees"
+          - "cmd/tarmind/worktreejobs_wiring_unix_test.go::TestServedRunAndResumeHandTheirJobsToExecutorsAndWorktrees"
+          - "internal/runtime/isolation_cleanup_test.go::TestIsolationMountRefusalIsReportedWithAdvice"
+          - "cmd/tarmind/worktreejobs_windows_test.go::TestAGrandchildIsEndedAndItsWorktreeRemoved"
+        note: "The port and its composition are tested on Linux with a fake job. The native tests passed on Windows (run 53185815442). It takes effect with W-T4."
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
@@ -1071,6 +1090,11 @@ features:
       - "internal/worktree/mounts_darwin_test.go::TestRemoveNeverDeletesFilesBehindADiskImage"
       - "internal/worktree/confined_test.go::TestFailedGitRemovalIsFinishedWithoutTouchingAnythingElse"
       - "internal/worktree/confined_test.go::TestRetriedRemovalDeletesNothingThatChanged"
+      - "internal/worktree/confined_test.go::TestAReplacedRootIsNeverReportedAsRemoved"
+      - "internal/worktree/confined_test.go::TestNoTargetedRemovalPastAMountOrChangedLinks"
+      - "internal/worktree/confined_test.go::TestNoTargetedRemovalOnceTheRootWasReplaced"
+      - "internal/worktree/confined_unix_test.go::TestRemovalDeletesOnlyTheCreatedWorktreeInTheOpenedRoot"
+      - "internal/worktree/confined_test.go::TestOpenRootRefusesAnotherDirectory"
       - "internal/worktree/confined_windows_test.go::TestHeldFileEndsInOneGitRemovalAndAReportedFailure"
       - "internal/worktree/confined_windows_test.go::TestReleasedFileLeavesNoDirectoryAndNoRegistration"
       - "internal/worktree/confined_windows_test.go::TestRemoveLeavesTheTargetOfAJunctionUntouched"
@@ -1079,7 +1103,7 @@ features:
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); case collisions of W-T3 and the Job Object step (#699) are not. W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. W-T5 adds .github/workflows/windows-worktree.yml for native checks of worktree prerequisites."
+      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); so is ending the process jobs before a removal and each retry (#699); case collisions of W-T3 are not. W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. W-T5 adds .github/workflows/windows-worktree.yml for native checks of worktree prerequisites."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
