@@ -2,6 +2,8 @@
 
 **Status:** accepted
 **Date:** 2026-10-07
+**Amended by:** [ADR-0106](0106-record-a-node-result-when-the-node-ends.md) (accepted 2027-01-01, not implemented): a result is
+recorded when its node ends, not when the batch ends
 
 ## Context
 

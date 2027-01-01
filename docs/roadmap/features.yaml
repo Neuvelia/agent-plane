@@ -10,9 +10,6 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
-  - id: F3.3-Q16
-    feature: F3.3
-    text: "Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
   - id: F3.13-Q1
     feature: F3.13
     text: "Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md)."
@@ -1201,9 +1198,10 @@ features:
           - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhileAResumeCannotResetTheRef"
     out_of_scope:
       - "Exactly-once side effects are not promised; the goal is explicit recovery semantics."
-    decisions: ["ADR-0070", "ADR-0091"]
+    decisions: ["ADR-0070", "ADR-0091", "ADR-0106"]
     divergences:
-      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16, open). After a SIGHUP it is kept (ADR-0091)."
+      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16). ADR-0106 (accepted by the owner 2027-01-01, not built) changes that, except for a finished isolated unit that waits for its turn. After a SIGHUP it is kept (ADR-0091)."
+        adr: ADR-0106
         issue: 207
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen)."
         adr: ADR-0083
@@ -1213,8 +1211,8 @@ features:
         deferred_to: F3.3a
       - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
         adr: ADR-0070
-    tasks: [207, 533, 713, 714]
-    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner question F3.3-Q16 (recording per node). F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
+    tasks: [207, 533, 712, 713, 714]
+    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: F3.3-Q16 (recording per node) is decided (#712, ADR-0106 accepted by the owner 2027-01-01) and not built. F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
   - id: F3.3a
     name: "Resume in the desktop"
     kind: roadmap
