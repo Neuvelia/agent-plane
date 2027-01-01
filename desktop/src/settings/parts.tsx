@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { useI18n } from '../i18n'
+import { HelpTip } from '../ui/primitives'
 
 // Building blocks of the Settings screen (F2.5f): a titled group, a list of
 // rows, and the controls the design draws inside rows. Every control is a
@@ -18,12 +19,24 @@ export function Group({ id, title, description, children, footer, testId }: { id
   )
 }
 
-/** One setting: its name, hint and an optional always-visible warning on the left, its control on the right. */
-export function Row({ title, hint, warning, children, soon, testId, hintMono = false, hintId, warningId }: { title: ReactNode; hint?: ReactNode; warning?: ReactNode; children?: ReactNode; soon?: boolean; testId?: string; hintMono?: boolean; hintId?: string; warningId?: string }) {
+/**
+ * One setting: its name, hint and an optional always-visible warning on the left, its control on the right.
+ * `info` is a long explanation kept in a "?" tip beside the name; `infoId` describes the control with it.
+ */
+export function Row({ title, hint, warning, info, children, soon, testId, hintMono = false, hintId, warningId, infoId }: { title: ReactNode; hint?: ReactNode; warning?: ReactNode; info?: ReactNode; children?: ReactNode; soon?: boolean; testId?: string; hintMono?: boolean; hintId?: string; warningId?: string; infoId?: string }) {
   return (
     <div className={soon ? 'st-row soon' : 'st-row'} data-testid={testId}>
       <div className="st-text">
-        <b>{title}</b>
+        <div className="st-title">
+          <b>{title}</b>
+          {info && (
+            <HelpTip align="start">
+              <span id={infoId} className="st-info">
+                {info}
+              </span>
+            </HelpTip>
+          )}
+        </div>
         {hint && (
           <span id={hintId} className={hintMono ? 'mono' : undefined}>
             {hint}
