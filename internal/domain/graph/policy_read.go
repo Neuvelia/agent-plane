@@ -97,7 +97,7 @@ func (r *policyReader) humanGateAt(raw any) blastradius.Level {
 		return level
 	}
 	r.report("E_POLICY_VALUE_INVALID", policyKeyHumanGateAt, "must be L2 or L3",
-		"write human_gate_at: L2 (every agent, shell and test_command gate node) or L3 (nodes with secret_env or environment_refs)")
+		"write human_gate_at: L2 (every agent, shell and test_command gate node) or L3 (nodes with secret_env, environment_refs or network: on)")
 	return 0
 }
 
