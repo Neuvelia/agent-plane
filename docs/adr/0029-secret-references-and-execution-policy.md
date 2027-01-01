@@ -311,8 +311,8 @@ Status: **proposed**. Assumed: #723 D1 option A, not confirmed by the owner. The
 written.
 
 **Rule.** On Windows a Shell node gets its secrets and recorded output is masked, as on Linux and macOS. The search of
-changed files is not done there: it is reported as not done, never as clean, and enforce mode refuses the node before a
-secret is read.
+changed files is not done there: it is reported as not done, never as clean, and enforce mode refuses the whole run before
+a secret is read.
 
 Statements about Windows are marked **[code]**, **[test]** (ran on a Windows runner), **[doc]** (a Microsoft page, listed
 under "Sources") or **[assumed]** with the test that must confirm it. Nothing was run on Windows for this amendment.
@@ -344,7 +344,7 @@ The F3.8 spec said that no F3.8 test had run on Windows. That is out of date:
 | Delivery to an Agent node | not offered: Agent nodes are refused there (ADR-0060) |
 | Masking of events, results, CLI output, API responses, export and kept Shell logs | supported, for the listed forms (S4) |
 | Search of changed files, audit mode | not done; recorded as unobserved (S5) |
-| Search of changed files, enforce mode | the run is refused in preflight |
+| Search of changed files, enforce mode | the whole run is refused in preflight |
 
 ### S3. Environment variables
 
@@ -373,16 +373,19 @@ The F3.8 spec said that no F3.8 test had run on Windows. That is out of date:
 - **What the Windows shells print.** For an ASCII value, `cmd.exe` and Windows PowerShell 5.1 write to a pipe the same
   bytes as UTF-8. **[assumed]** `TestWindowsMasksWhatCmdAndPowerShellPrint`, which runs both with the console code page
   of the runner and searches the store, the CLI output and the export for every form.
+- **UTF-16 is not masked.** No listed form is a UTF-16 form **[code]** (`forms.go`), on any system. A program that prints
+  UTF-16, which is more common on Windows, puts the secret into the recorded output unmasked. The F3.8 spec and
+  `docs/security-model.md` say so until W-S5 decides.
 - **The list is the promise.** The documentation says which forms are masked and promises nothing else. Which text
   encodings the list names is a decision of its own (step W-S5), taken before F3.8 calls masking on Windows complete.
 - **Diffs.** `--record-diffs` records no patch for a file that is not valid UTF-8 **[code]**.
 
 ### S5. What a person is told about the search
 
-- **Enforce.** Preflight refuses a node that holds a secret, with `policy_unenforceable` at its `secret_env` and
-  `secret_policy_denied`. Nothing starts and no secret is read **[code]**: the probe reports no Git evidence on Windows
-  (`hostprobe`). **[assumed]** with the real probe: `TestWindowsEnforceRefusesAStepWithASecret`. If a window is
-  unreadable later, ADR-0086 blocks the node.
+- **Enforce.** Preflight refuses the whole run when a node holds a secret, with `policy_unenforceable` at its
+  `secret_env` and `secret_policy_denied`. Nothing starts and no secret is read **[code]**: the probe reports no Git
+  evidence on Windows (`hostprobe`). **[assumed]** with the real probe: `TestWindowsEnforceRefusesAStepWithASecret`. If
+  a window is unreadable later, ADR-0086 blocks the node.
 - **Audit.** The node runs. Its `secret_in_workspace` check has the reason `secret_scan_unobserved`, also when nothing
   changed, and a `scan_unobserved` violation is recorded **[code]**. **[assumed]** natively:
   `TestWindowsAuditRecordsThatTheSearchWasNotDone`.
