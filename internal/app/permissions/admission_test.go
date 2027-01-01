@@ -168,7 +168,8 @@ func TestReportWarnsAboutASecretThatCannotBeSearchedFor(t *testing.T) {
 				t.Fatal(err)
 			}
 			holder, plain := report.Nodes[0], report.Nodes[1]
-			if warned := len(holder.Warnings) == 1 && holder.Warnings[0].Code == CodeSecretSearchUnobserved && strings.Contains(holder.Warnings[0].Message, "its workspace at the root"); warned != tc.warned {
+			if warned := len(holder.Warnings) == 1 && holder.Warnings[0].Code == CodeSecretSearchUnobserved && strings.Contains(holder.Warnings[0].Message, "its workspace at the root") &&
+				strings.Contains(holder.Warnings[0].Message, "A Git that does not answer in time gives the same warning"); warned != tc.warned {
 				t.Errorf("warnings of the holder = %v, want warned %t", holder.Warnings, tc.warned)
 			}
 			if len(plain.Warnings) != 0 {

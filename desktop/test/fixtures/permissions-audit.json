@@ -64,7 +64,7 @@
     "warnings": [
      {
       "code": "secret_search_unobserved",
-      "message": "node \"build\" holds a secret and the files it changes cannot be searched for it, so the run records that they were not searched. To have them searched: on Linux or macOS, run the node with its cwd at the root of a Git work tree that has a commit, no submodules and no unresolved merge; a loop step in a clean repository without submodules can use isolation: worktree instead"
+      "message": "node \"build\" holds a secret and the files it changes cannot be searched for it, so the run records that they were not searched. To have them searched: on Linux or macOS, run the node with its cwd at the root of a Git work tree that has a commit, no submodules and no unresolved merge; a loop step in a clean repository without submodules can use isolation: worktree instead. A Git that does not answer in time gives the same warning"
      }
     ]
    },

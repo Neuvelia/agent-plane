@@ -399,6 +399,8 @@ The F3.8 spec said that no F3.8 test had run on Windows. That is out of date:
   surface may show that verdict alone. For `secret_scan_unobserved` it says "not searched for secrets", and for
   `secret_scan_incomplete` "searched in part", without a success mark: the CLI, `runs show`, the desktop, and the export
   through its reason. This holds on every system. Done (W-S3).
+  *Exception (2027-01-01; proposed, awaiting the owner):* the CSV row of a failed step keeps its failure kind in
+  `reason_code` and shows plain `green` for such a search. The JSON export has both facts.
 - **Before the run.** For a node that holds a secret where nothing can be searched, the permissions report gives the
   warning `secret_search_unobserved`. A person reads it before the run starts, also in the desktop. Done (W-S3), in
   both policy modes.

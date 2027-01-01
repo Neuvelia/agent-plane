@@ -117,7 +117,7 @@ func unsearchedWarning(node NodeReport, mode string) Warning {
 		effect = "enforce mode does not start such a run"
 	}
 	return Warning{Code: CodeSecretSearchUnobserved, Message: fmt.Sprintf(
-		"node %q holds a secret and the files it changes cannot be searched for it, so %s. To have them searched: %s", node.ID, effect, searchableSetup(node.Type))}
+		"node %q holds a secret and the files it changes cannot be searched for it, so %s. To have them searched: %s. A Git that does not answer in time gives the same warning", node.ID, effect, searchableSetup(node.Type))}
 }
 
 // directoryKey is the config key of the directory a node works in.
