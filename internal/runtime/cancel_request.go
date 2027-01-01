@@ -33,8 +33,12 @@ func (m *runMachine) runCancelReason() run.CancelReason {
 }
 
 // cancelledNodeReason explains a cancelled node: the run's cancel reason, or a
-// failed sibling when the run context is still live.
+// failed sibling when the run context is still live. It is empty when the run
+// has no such cause (noCancelCause).
 func (m *runMachine) cancelledNodeReason() run.CancelReason {
+	if m.noCancelCause {
+		return ""
+	}
 	if m.ctx != nil && m.ctx.Err() != nil {
 		return m.runCancelReason()
 	}
