@@ -408,6 +408,11 @@ it. Nothing here was run on Windows for this amendment.
 - The system releases the lock when the process ends, but not necessarily at once **[doc 1]**. A runner that ends by
   itself therefore unlocks explicitly, and a taker tries for at most 2 s (100 attempts, 20 ms apart, the existing
   `defaultLockRetry`, with an injected pause) before it says that the lock is held.
+- **Whoever keeps the lock keeps a reference to its file.** Go closes an `os.File` that nothing refers to any more, by a
+  finalizer **[code]** (Go 1.26 `os/file_windows.go`), and closing it frees the lock. `serve` drops the writer of a run
+  when the run ends. A lock that is kept "until the process exits" must therefore be held by an object that stays reachable
+  for the whole life of the process, in `run` and in `serve`. `TestWindowsAKeptRunnerLockSurvivesAGarbageCollection`
+  drops the writer, forces a collection, waits until the finalizer of a probe object has run, and finds the lock held.
 - The order is always `run.lock`, then `runner.lock`. Whoever holds one never waits without a limit for the other.
 
 ### A2. When it is made and when it goes
@@ -416,7 +421,7 @@ it. Nothing here was run on Windows for this amendment.
 | --- | --- |
 | Start of a stored run | created and locked right after `run.lock`, before `graph.yaml` and the log. If that fails, the run does not start, as with `run.lock` |
 | The event log fails | `run.lock` is released as today, `runner.lock` is **kept**. This is the gap of decision 8 |
-| The run ends in this process | released when every process of the run was seen gone. Otherwise kept until the process exits |
+| The run ends in this process | released when every process of the run was seen gone. Otherwise kept until the process exits, by a reference that lives as long (A1) |
 | The runner dies | released by the system |
 | Resume | taken by the check, held through the run, released like that of a first runner. A refusal releases it |
 | Afterwards | the file stays, unlocked. Only the deletion of the run directory removes it |
@@ -499,7 +504,10 @@ and runs. That a mapped drive and `\\localhost\C$` are both caught is **[assumed
 
 ### A8. A closed console and a sign-out
 
-This changes the last item of ADR-0091 decision 8, whose reason was that Windows has no resume.
+This changes the last item of ADR-0091 decision 8, whose reason was that Windows has no resume. It is switched on together
+with resume (W-R4), not before: `run --resumable` is accepted on Windows today (`cmd/tarmind/resumable.go` has no platform
+check) while `runs resume` is refused, so a run suspended earlier would stay `interrupted` with no way to go on. Until then a
+closed console cancels the run, as today.
 
 - Closing the console window sends `CTRL_CLOSE_EVENT` to every process attached to it, and the process is ended after
   5 s **[doc 7]**. Go delivers it as SIGTERM **[code]**. Nothing else gives a Go process SIGTERM on Windows, so there
@@ -526,7 +534,8 @@ This changes the last item of ADR-0091 decision 8, whose reason was that Windows
 `errResumeWindows` goes from `runs resume` and from `POST /runs/{id}/resume`, and `GET /runs/{id}` answers
 `resume.available` on Windows by the launch manifest, as elsewhere. The reason `unsupported_platform` stays in the API
 contract, but Windows no longer gives it. The desktop shows its Resume button from that answer, enables "Make runs
-resumable" and passes `--resumable` on Windows, and explains `E_RESUME_RUNNER_UNKNOWN`. All of this is **one last step**,
+resumable" and passes `--resumable` on Windows, and explains `E_RESUME_RUNNER_UNKNOWN`. The hangup rule of A8 is switched
+on at the same time. All of this is **one last step**,
 after the tests of W-R1 to W-R3 have passed on a Windows runner. Agent nodes stay refused on Windows (ADR-0060 decision
 9); a run with isolated units can be resumed there once isolation works (#700, #701).
 
@@ -557,8 +566,8 @@ after the tests of W-R1 to W-R3 have passed on a Windows runner. Agent nodes sta
 | --- | --- | --- |
 | W-R1 | `internal/store`: create, hold, release and probe `runner.lock`; reopen; prune; the in-memory count | - |
 | W-R2 | Planner facts, `E_RESUME_RUNNER_UNKNOWN`, the reports, the network check, `runs worktrees` can ask the store. The Windows refusal stays | W-R1 |
-| W-R3 | A closed console suspends a resumable run | W-R1 |
-| W-R4 | Lift the refusal in the command, the route and the desktop | W-R1 to W-R3 green on Windows |
+| W-R3 | A closed console suspends a resumable run: built and tested, but not switched on | W-R1 |
+| W-R4 | Lift the refusal in the command, the route and the desktop, and switch on W-R3, in one change | W-R1 to W-R3 green on Windows |
 | W-R5 | Resume of isolated units on Windows; the manual sign-out record | W-R4, #700, #701 |
 
 ### Tests that must pass on a Windows runner
@@ -567,6 +576,7 @@ A skip counts as a failure. `internal/store/runnerlock_windows_test.go` (W-R1):
 
 - `TestWindowsRunnerLockIsHeldFromBeforeTheFirstEventUntilClose`
 - `TestWindowsAFailedLogKeepsTheRunnerLock`
+- `TestWindowsAKeptRunnerLockSurvivesAGarbageCollection`
 - `TestWindowsRunnerLockRefusesASecondHandleOfTheSameProcess`
 - `TestWindowsAHeldRunnerLockCannotBeDeletedOrReplaced`
 - `TestWindowsCloseKeepsTheRunnerLockWhileAProcessMayBeLeft`
@@ -591,7 +601,8 @@ A skip counts as a failure. `internal/store/runnerlock_windows_test.go` (W-R1):
 - `TestWindowsServeReleasesTheRunnerLockOfAnEndedRun`
 - `TestWindowsOrphansReportsALiveRunner`
 
-`cmd/tarmind/console_windows_test.go` (W-R3). `ClosePseudoConsole` sends the real `CTRL_CLOSE_EVENT` **[doc 8]**:
+`cmd/tarmind/console_windows_test.go` (W-R3, with the rule switched on by the test until W-R4). `ClosePseudoConsole` sends
+the real `CTRL_CLOSE_EVENT` **[doc 8]**:
 
 - `TestWindowsClosedConsoleInterruptsAResumableRun`
 - `TestWindowsClosedConsoleCancelsARunThatIsNotResumable`
