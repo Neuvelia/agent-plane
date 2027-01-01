@@ -247,10 +247,18 @@ the engine is stopped is only saved; the next start uses it.
   the app's data folder; the change applies at the next app start and stays off
   while a listed variable is unset. An interrupted run offers **Resume** in the
   Inbox and the run inspector when `GET /runs/{id}` says a resume can be
-  attempted. Refusals are explained by their code. Steps with an unknown result
-  run again only after a confirmation; approvals are decided in the normal
-  panel. A run started from another folder than the engine works in is resumed
-  with `tarmind runs resume`.
+  attempted. Resume helps after a crash, a kill or a power loss: quitting
+  Tarmind cancels its running runs, and a cancelled run cannot be resumed
+  (ADR-0091). Refusals are explained by their code. Steps with an unknown result
+  run again only after a confirmation, and the question is asked again when the
+  engine's answer changed before it was confirmed; approvals are decided in the
+  normal panel. A run started from another folder than the engine works in is
+  resumed with `tarmind runs resume` and `--store-dir` set to the app's store:
+  `runs` in its user-data directory (`~/.config/tarmind-desktop/runs` on Linux,
+  `~/Library/Application Support/tarmind-desktop/runs` on macOS), or the
+  directory that `TARMIND_STORE_DIR` names. `runs prune` never removes an
+  interrupted run, so its unredacted values stay until someone deletes that
+  run's folder.
 - **First start (F2.11, ADR-0025, ADR-0087).** On first launch (no
   `tarmind.welcome.v1` in renderer `localStorage`) the app opens setup over the
   whole window, with no sidebar and no app shortcuts, and never shows it again
