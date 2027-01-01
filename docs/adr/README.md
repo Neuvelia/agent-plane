@@ -164,4 +164,4 @@ F3.8: [ADR-0101 - Secret references on Agent nodes](0101-secret-references-on-ag
 F3.13: [ADR-0102 - Graph chat: an installed agent proposes a graph draft](0102-graph-chat-proposes-a-draft.md) (proposed 2026-12-31; amends ADR-0021, ADR-0036 and ADR-0060 when accepted).
 F2.12: [ADR-0104 - Editor start screen with template cards, and a template with two agents](0104-editor-start-screen-and-two-agent-template.md) (proposed 2026-12-31; amends F2.12 rule S7).
 F2.5j: [ADR-0105 - Collapsible side menu and framed content](0105-collapsible-side-menu-and-framed-content.md) (proposed 2026-12-31; refines ADR-0102 and ADR-0103).
-F1.2: [ADR-0110 - A second mode of the Codex adapter: `codex app-server`](0110-codex-app-server-mode.md) (proposed 2026-12-31, #225; amends ADR-0010, ADR-0011 and ADR-0017 when accepted).
+F1.2: [ADR-0110 - A second mode of the Codex adapter: `codex app-server`](0110-codex-app-server-mode.md) (proposed 2026-12-31, #225; amends ADR-0010, ADR-0011, ADR-0017 and ADR-0078 when accepted).

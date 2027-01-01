@@ -5,11 +5,12 @@
 **Feature:** F1.2 (#225). It is a mode of the existing adapter, so it needs no new feature ID
 **Amends when accepted:** [ADR-0010](0010-codex-process-and-observed-evidence.md) (invocation, login and approval policy,
 for the new mode only), [ADR-0011](0011-bounded-normalized-progress.md) (one status code; command text in an approval
-request), [ADR-0017](0017-human-node-and-local-approval.md) (an Agent node may ask, more than once per node run)
+request), [ADR-0017](0017-human-node-and-local-approval.md) (an Agent node may ask, more than once per node run),
+[ADR-0078](0078-blast-radius-levels-v0.md) (a level on an Agent's question)
 **Builds on:** [ADR-0028](0028-cancel-timeout-reasons-and-process-ownership.md),
 [ADR-0029](0029-secret-references-and-execution-policy.md), [ADR-0034](0034-agent-adapter-interface.md),
 [ADR-0060](0060-serve-executes-agent-nodes-with-start-configured-adapters.md),
-[ADR-0070](0070-resume-and-recovery-semantics.md), [ADR-0083](0083-owned-process-record-and-orphans.md),
+[ADR-0070](0070-resume-and-recovery-semantics.md), [ADR-0083](0083-owned-process-record-and-orphans-after-a-crash.md),
 [ADR-0101](0101-secret-references-on-agent-nodes.md)
 
 ## What the owner decided
@@ -23,6 +24,9 @@ In #225 the owner ticked two options:
 
 **Everything else in this document is assumed, not confirmed by the owner.** The choices that matter most are repeated
 under "Questions for the owner".
+
+**Changed after review (2027-01-01), still open to the owner:** decision 7 now records level L3 on a question, declines
+command questions of isolated nodes, and requires a time limit. See question 7.
 
 ## Context
 
@@ -184,6 +188,9 @@ does not decide (AGENTS.md rule 5).
   network policy are never sent, and the proposals for them are not shown.
 - A node whose effective policy restricts `network` or `paths.write` is never asked about a command; the request
   is declined, in audit and in enforce mode. Codex does not say how far such a command reaches, so the limit wins.
+- A node with `isolation: worktree` is never asked about a command either, with or without a policy; the request is
+  declined in this version. Outside the Codex sandbox the command could write to the source repository or to the `.git`
+  directory that the worktree shares with it, which is what isolation is meant to keep apart. *(Changed after review.)*
 - A command is asked only if the person can see all of it: it must be present and fit in one context value (1024
   bytes). A longer one is declined. The same holds for the list of paths of a file change.
 - `allowed_paths` keeps its meaning (advice), and so do the changed-files check, the Git guard and the workspace scan.
@@ -209,7 +216,9 @@ the adapter, checks the policy, writes the events and calls the `DecisionProvide
 new event schema, the next free number. The two events get `approval_id`
 (made by the engine), `source: agent` and the attempt ID, and `approval_decided` may say `withdrawn`. For a human node
 nothing changes. A declined request that nobody was asked about is a `status` with the new code `request_declined`.
-`blast_radius` is absent on an Agent's question: not computed.
+`blast_radius` on an Agent's question is the level of the asking node itself. It is always L3: this mode needs a key in
+`environment_refs`, and ADR-0078 rates such an Agent L3 (`environment_ref`). The level is recorded in
+`approval_requested` and shown in the terminal prompt and the inbox. *(Changed after review.)*
 
 **API.** `GET /approvals` lists the question with its `approval_id`, and the decision route takes that ID. A decision
 for an Agent without the ID, or with the ID of an earlier question, is refused, so a late click cannot answer the next
@@ -217,6 +226,9 @@ question. First decision wins, per question.
 
 **Time.** A question has no timeout of its own, as in ADR-0017. It counts against `timeout_seconds` of the node and
 the run limit; when one passes, the attempt ends as a timeout and nothing was approved. The node keeps its slot.
+Without either limit a question under `serve` could wait for ever when nobody watches. So this mode requires one: the
+node's `timeout_seconds`, the graph's `limits.run_timeout_seconds`, or `--run-timeout` of `run` (`serve` has no such flag).
+Without one the run is refused in preflight, and the message names the node and the settings. *(Changed after review.)*
 
 **Nobody can answer any more:**
 
@@ -334,6 +346,7 @@ Cons: a secret can be split over two deltas, and redaction works on whole record
 - A new Codex release does not work in this mode until its version is added.
 - An API key is needed.
 - An accepted command is not confined by Codex, and Tarmind sees only its effect in the workspace.
+- A graph without a time limit does not run in this mode until one is set.
 - A waiting Agent holds a slot, its process and its round. A person who is away can cost the attempt its time limit.
 - Two modes have to be kept working.
 - Command text of a question enters the run log.
@@ -373,6 +386,9 @@ Codex, a network or a key.
 | 17 | A secret in a command, a path, a reason or a vendor error is in no event, error or output | `TestAppServerRedaction` |
 | 18 | The permissions report is the same for both modes | `TestPermissionsReportCodexModes` |
 | 19 | A real run with an edit, a question approved and one rejected, usage and a cancel is recorded | `docs/validation/F1.2-codex-app-server-smoke.md` |
+| 20 | A command request of a node with `isolation: worktree` and no policy is declined without a question | `TestAgentApprovalDeclinedForIsolatedNode` |
+| 21 | An Agent's question is recorded and shown with level L3 | `TestAgentApprovalRecordsLevelL3` |
+| 22 | A Codex node with neither a node nor a run time limit is refused before the run starts; each limit alone is enough | `TestAppServerRequiresATimeLimit` |
 
 ## Plan
 
@@ -384,9 +400,9 @@ Each step is one pull request. The mode stays out of the help text until S5.
 | S1 | Generator, excerpt and Go types; check in `make check` (6) | **once**, to write the excerpt; the schema files in the vendor's repository at the pinned tag can serve until then |
 | S2 | Protocol client over pipes and the fake server: framing, IDs, handshake (3, 4) | no |
 | S3 | Private home, login, one turn, answer, Git evidence, progress, conformance (1, 5, 7, 8) with policy `never` | no |
-| S4 | Event schema with all additions; flag, `adapter_mode`, capabilities, report (2, 13, 18) | no |
+| S4 | Event schema with all additions; flag, `adapter_mode`, capabilities, report (2, 13, 18, 22) | no |
 | S5 | **Smoke without approvals:** unknowns 1, 2, 5 to 8 | **yes**, with a key; started by the owner |
-| S6 | `ApprovalAdapter`, runtime, terminal prompt, resume (10 to 12, 14, 15, 17) | no |
+| S6 | `ApprovalAdapter`, runtime, terminal prompt, resume (10 to 12, 14, 15, 17, 20, 21) | no |
 | S7 | API and desktop inbox: question ID, wording, Settings (16) | no |
 | S8 | **Smoke with approvals** (19), unknowns 3 and 4 | **yes** |
 | S9 | Usage (9), after ADR-0107 and #756 | no |
@@ -401,8 +417,8 @@ D1 and D2 are answered. Open:
 1. **Login.** Is an API key as the only login acceptable for this mode? Recommended: yes. Otherwise the mode needs the
    user's `CODEX_HOME` and with it the user's configuration.
 2. **Accepted commands.** May a person let one command run outside the Codex sandbox, as described in decision 7?
-   Recommended: yes, one command at a time and never for a node that restricts network or writes. The stricter
-   choice asks nothing about commands, which leaves almost nothing to approve.
+   Recommended: yes, one command at a time and never for a node that restricts network or writes, or that is isolated.
+   The stricter choice asks nothing about commands, which leaves almost nothing to approve.
 3. **Versions.** An exact list, or also a version whose generated excerpt is identical? Recommended: the list first; the
    comparison after S5 has shown what it costs.
 4. **Command text in the log.** May a question store the command it is about? This would be an exception to a decision
@@ -412,9 +428,12 @@ D1 and D2 are answered. Open:
 5. **Rejection.** Should a rejected command let the turn go on, or fail the node as a human node does? Recommended:
    go on.
 6. **Smoke tests.** Who runs S5 and S8, with which key, and when?
+7. **Changes made after review.** Do you accept these three? (a) A question shows and records level L3. (b) Command
+   questions of isolated nodes are declined in this version, so such a node gains little from approvals. (c) This mode
+   requires a node or run time limit. Recommended: yes to all.
 
 ## Validation
 
-This ADR changes documents only. The decision works in practice when criteria 1 to 18 pass in CI and criterion 19 is
-recorded with the Codex version, the commands and the observed answers to the nine unknowns. If S5 needs a version
-other than 0.180.0, the excerpt is made again first.
+This ADR changes documents only. The decision works in practice when criteria 1 to 18 and 20 to 22 pass in CI and
+criterion 19 is recorded with the Codex version, the commands and the observed answers to the nine unknowns. If S5 needs
+a version other than 0.180.0, the excerpt is made again first.
