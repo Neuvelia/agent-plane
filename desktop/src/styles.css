@@ -204,6 +204,7 @@ textarea{min-height:64px;resize:vertical}
 .tip>button{width:20px;height:20px;border-radius:50%;border:0;background:var(--fill-6);color:var(--muted);font:600 11px/1 var(--font-sans);cursor:pointer;padding:0}
 .tip>button:hover,.tip>button:focus-visible{background:var(--raised);color:var(--fg)}
 .tip>[role=tooltip]{display:none;position:absolute;z-index:40;top:28px;right:0;width:248px;padding:10px 12px;border-radius:var(--radius-12);background:var(--raised);font-size:12px;line-height:1.5;color:var(--fg);animation:tp .15s cubic-bezier(.23,1,.32,1)}
+.tip.start>[role=tooltip]{left:0;right:auto;width:320px}
 .tip:hover:not(.off)>[role=tooltip],.tip:focus-within:not(.off)>[role=tooltip]{display:block}
 @keyframes tp{from{opacity:0;scale:.96}}
 
@@ -529,7 +530,9 @@ main:focus{outline:none}
 .st-body h1{margin:0;font-size:25px;font-weight:var(--type-doc-title-weight);letter-spacing:-.03em}
 .st-lede{margin:0;color:var(--muted);font-size:13px;line-height:1.55;max-width:66ch}
 .st-desc{margin:0 0 14px;color:var(--muted);font-size:12.5px;max-width:64ch;line-height:1.5}
-.st-list{border:1px solid var(--hairline);border-radius:var(--radius-14);background:var(--bg);overflow:hidden}
+.st-list{border:1px solid var(--hairline);border-radius:var(--radius-14);background:var(--bg)}
+.st-list>:first-child{border-top-left-radius:var(--radius-14);border-top-right-radius:var(--radius-14)}
+.st-list>:last-child{border-bottom-left-radius:var(--radius-14);border-bottom-right-radius:var(--radius-14)}
 /* Two identical keyframes: switching the name restarts the ring for the same group. */
 .st-row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-10) 20px;min-height:56px;padding:14px 18px;border-top:1px solid var(--hairline);transition:background-color .2s}
 .st-row:first-child{border-top:0}
@@ -538,6 +541,18 @@ main:focus{outline:none}
 .st-text{flex:1 1 220px;min-width:0}
 .st-text b{display:block;font-weight:550}
 .st-text b label{cursor:pointer}
+.st-title{display:flex;align-items:center;gap:8px}
+.st-text .st-title .tip{display:inline-flex;margin:0}
+.st-text .st-title .tip .st-info{display:inline;margin:0;color:inherit;font-size:inherit}
+.toasts{position:fixed;z-index:60;right:16px;bottom:16px;display:flex;flex-direction:column-reverse;gap:8px;width:min(420px,calc(100vw - 32px));pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;padding:10px 8px 10px 14px;border:1px solid var(--hairline);border-radius:var(--radius-12);background:var(--raised);box-shadow:var(--elevation);color:var(--fg);font-size:13px;line-height:1.45;animation:toast-in .28s cubic-bezier(.23,1,.32,1)}
+.toast>p{flex:1;margin:0;padding-top:1px}
+.toast>.dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--ok)}
+.toast.warn>.dot{background:var(--warn)}
+.toast.bad>.dot{background:var(--bad)}
+.toast>button{flex:none;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:16px/1 var(--font-sans);cursor:pointer}
+.toast>button:hover,.toast>button:focus-visible{background:var(--fill-6);color:var(--fg)}
+@keyframes toast-in{from{opacity:0;transform:translateY(12px) scale(.97)}}
 .st-text span.st-warn{margin-top:4px;color:var(--warn);max-width:60ch}
 .st :is(button,input)[aria-disabled=true]{opacity:.6;cursor:progress}
 .st-text span{display:block;margin-top:1px;color:var(--muted);font-size:12.5px}
