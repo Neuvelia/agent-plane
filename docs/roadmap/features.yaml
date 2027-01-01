@@ -336,9 +336,23 @@ features:
         status: met
         evidence:
           - "internal/archtest/archtest_test.go::TestDependencyRules"
+      - id: F1.1-AC3
+        text: "GET /capabilities reports streaming, structured output and usage reporting of an available adapter as yes, no or unknown, and each yes or no holds in a run of that adapter's fake CLI (ADR-0109)."
+        status: met
+        evidence:
+          - "internal/agent/contract_test.go::TestCapabilitiesV1AreTriState"
+          - "internal/api/capabilities_golden_test.go::TestGetCapabilitiesMatchesTheGolden"
+          - "internal/agent/codex/conformance_test.go::TestCLIConformance"
+          - "internal/agent/claudecode/conformance_test.go::TestCLIConformance"
+          - "internal/agent/cursor/conformance_test.go::TestCLIConformance"
+          - "internal/agent/gemini/conformance_test.go::TestCLIConformance"
+          - "internal/agent/grok/conformance_test.go::TestCLIConformance"
+          - "internal/agent/copilot/conformance_test.go::TestCLIConformance"
+          - "internal/agent/opencode/conformance_test.go::TestCLIConformance"
+          - "desktop/test/capabilities.test.tsx::accepts the capability members of an adapter row"
     out_of_scope:
       - "Do not force away every difference between providers; raw metadata stays available."
-    decisions: ["ADR-0009", "ADR-0034"]
+    decisions: ["ADR-0009", "ADR-0034", "ADR-0109"]
     divergences: []
     tasks: [222, 223]
   - id: F1.2
@@ -590,8 +604,11 @@ features:
     out_of_scope:
       - "Advanced auto-layout and visual groups may be P1."
     decisions: ["ADR-0020", "ADR-0021", "ADR-0022"]
-    divergences: []
-    tasks: []
+    divergences:
+      - text: "Windows only: a shutdown, restart or sign-out with unsaved graph edits is expected to lose them without a question (from Electron's documentation; not reproduced). F2.1c holds this part."
+        issue: 524
+        deferred_to: F2.1c
+    tasks: [524]
   - id: F2.2
     name: "Node Inspector"
     kind: roadmap
@@ -3634,6 +3651,28 @@ features:
     decisions: ["ADR-0050"]
     divergences: []
     tasks: []
+  - id: F2.1c
+    name: "Unsaved graph edits when Windows ends the session"
+    kind: derived
+    parent: F2.1
+    phase: 2
+    priority: P1
+    status: not_started
+    owner_package: ui
+    spec: docs/features/F2.1-graph-canvas.md
+    depends_on: ["F2.1"]
+    acceptance:
+      - id: F2.1c-AC1
+        text: "On Windows, a shutdown, restart or sign-out with unsaved graph edits is held and asks Save, Discard or Cancel, as far as Windows allows (F2.1 requirement 18)."
+        status: open
+        issue: 524
+        evidence: []
+        note: "Needs a simulated-event test and a dated Windows record in docs/validation/."
+    out_of_scope: ["A recovery copy of unsaved edits (#524 D1 option B was not chosen)"]
+    decisions: []
+    divergences: []
+    tasks: [524]
+    note: "The Windows part of F2.1 requirement 18 (owner decision #524 D1 = A). Specified only: not implemented or verified. Blocked until a person with Windows reproduces the loss (D2 = A); who that is, is not decided."
   - id: F2.5a
     name: "Desktop redesign (Tarmind design system)"
     kind: derived

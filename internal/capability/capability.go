@@ -93,6 +93,11 @@ type Tool struct {
 	Status  Status `json:"status"`
 	Version string `json:"version"`
 	Reason  string `json:"reason"`
+	// The three capabilities of an agent adapter that was detected (ADR-0109).
+	// Absent means unknown, which is not false.
+	Streaming        *bool `json:"streaming,omitempty"`
+	StructuredOutput *bool `json:"structured_output,omitempty"`
+	UsageReporting   *bool `json:"usage_reporting,omitempty"`
 }
 
 type Report struct {
@@ -501,6 +506,7 @@ func adapterTool(ctx context.Context, a Agent) Tool {
 		return t
 	}
 	t.Status, t.Version = StatusAvailable, *report.Version
+	t.Streaming, t.StructuredOutput, t.UsageReporting = report.Streaming, report.StructuredOutput, report.UsageReporting
 	return t
 }
 

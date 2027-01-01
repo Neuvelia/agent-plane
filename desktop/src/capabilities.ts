@@ -9,6 +9,10 @@ export interface CapabilityTool {
   status: string
   version: string
   reason: string
+  /** Adapter capabilities, additive in report version 1 (ADR-0109); a missing field means unknown, not false. */
+  streaming?: boolean
+  structured_output?: boolean
+  usage_reporting?: boolean
 }
 
 export interface CapabilityReport {

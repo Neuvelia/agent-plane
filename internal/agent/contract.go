@@ -21,6 +21,9 @@ type AgentAdapter interface {
 }
 
 // Optional capability flags use nil for unknown and non-nil false for known lack of support.
+// For Streaming, StructuredOutput and UsageReporting alone, an adapter claims true
+// only for what a run of its real CLI has shown, and false only for what its own
+// code does not do (ADR-0109).
 type CapabilityReport struct {
 	CorrectionFeedback *bool   `json:"correction_feedback,omitempty"`
 	Available          bool    `json:"available"`
@@ -28,8 +31,11 @@ type CapabilityReport struct {
 	Version            *string `json:"version,omitempty"`
 	Cancellation       *bool   `json:"cancellation,omitempty"`
 	Streaming          *bool   `json:"streaming,omitempty"`
-	UsageReporting     *bool   `json:"usage_reporting,omitempty"`
-	Workspace          *bool   `json:"workspace,omitempty"`
+	// StructuredOutput is true when the CLI is given a JSON Schema for its final
+	// answer and the answer is read from the CLI's structured result.
+	StructuredOutput *bool `json:"structured_output,omitempty"`
+	UsageReporting   *bool `json:"usage_reporting,omitempty"`
+	Workspace        *bool `json:"workspace,omitempty"`
 }
 
 // SecretAdapter is an optional capability of an adapter that accepts a login
