@@ -1039,6 +1039,17 @@ features:
     evidence:
       - "internal/worktree/representable_test.go::TestRepresentableWindowsPaths"
       - "internal/worktree/representable_test.go::TestPreflightChecksWindowsNamesInTheRecordedTree"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsNameBothPaths"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsFollowTheFoldingOfTheVolume"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsAcceptDistinctPaths"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsOfDotlessIFollowTheVolume"
+      - "internal/worktree/casefold_test.go::TestTreePathChecksRunInTheOrderOfTheADR"
+      - "internal/worktree/casefold_test.go::TestPreflightAsksTheVolumeOfTheWorktreeRoot"
+      - "internal/worktree/casefold_test.go::TestPreflightReportsACollisionBeforeDirtyStatus"
+      - "internal/worktree/casefold_test.go::TestPreflightRefusesAVolumeThatDoesNotAnswer"
+      - "internal/worktree/casefold_native_test.go::TestPreflightRefusesACaseCollisionOnTheDefaultVolume"
+      - "internal/worktree/casefold_darwin_test.go::TestPreflightGoldenRefusesACaseCollisionOnTheDefaultVolume"
+      - "internal/worktree/casefold_advice_test.go::TestTheAdviceForACollisionKeepsBothContents"
       - "internal/worktree/preflight_test.go::TestPreflightChecksTheRecordedBaseBeforeDirtyStatus"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeRules"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeChecksUseExistingCanonicalAncestors"
@@ -1068,7 +1079,10 @@ features:
       - text: "`runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Its tests passed on macOS arm64 at 4e573dd8 (Actions run 52770241381, 2026-12-30)."
         issue: 554
         adr: ADR-0095
-    tasks: [189, 324, 404, 425, 434, 554, 698, 703, 704]
+      - text: "case_collision (#697): every Windows volume counts as case-insensitive, so the per-directory case-sensitivity flag is not read, and a macOS volume that gives no answer about case is refused with worktree_root. Accepted (owner, 2027-01-01, #697 D1 = A; amendment of ADR-0082 section 5)."
+        issue: 697
+        adr: ADR-0082
+    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 703, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."

@@ -5,6 +5,10 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- Workspace isolation on Windows and macOS refuses, before the run starts, a commit with files or folders whose
+  names differ only by letter case when the disk of the worktree folder cannot hold both (`case_collision`).
+  The message says how to rename one of them without losing a file.
+  On macOS the proof of a `golden_patch` refuses such a commit too, also without isolation.
 - Behaviour change: `policy.human_gate_at: L3` now counts `network: on` as L3, as the approval panel already
   did. Such a graph no longer validates or runs when it has an Agent or Shell node with `network: on` (set on
   the node or in `policy.defaults`) that no Human node covers: add a Human node that depends on its result. A
