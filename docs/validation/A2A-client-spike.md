@@ -3,7 +3,8 @@
 **Status:** desk study, done 2026-12-31. No code, no dependency, no call to an agent service.
 **Issue:** #228. The owner ticked D1 = A: the client only. The server waits for the decision on the local/cloud
 boundary.
-**Answer:** **not now.** See "Recommendation". The feature ID and phase there are proposed, not decided.
+**Answer:** **not now**, accepted (owner, 2027-01-01, #228), with the three conditions under "What would change the
+answer". See "What the owner decided".
 
 ## Question
 
@@ -90,16 +91,16 @@ stay ours. Any retry inside the remote agent is invisible.
 | --- | --- | --- |
 | Cancel, node or run timeout | `CancelTask`; "success is not guaranteed" (3.1.5) | send it once with its own short limit, then end the node as today. The trace says `confirmed` or `not confirmed`. `process_terminated` and `executor_abandoned` describe local work and must not be used for this |
 | Connection lost, task ID known | `SubscribeToTask` starts with the current Task; `GetTask` works too | reconnect within the node's time, bounded. Read the final Task, never glue pieces of an artifact together |
-| Connection lost before the task ID arrived | the server **may** detect a repeated `messageId` (3.3.1) | never send again by itself. The node fails, and says that a remote task may be running |
+| Connection lost before the task ID arrived | the server **may** detect a repeated `messageId` (3.3.1) | never send again by itself. The node fails, and says that a remote task may be running. Only the person can ask for a retry, after a clear warning that it may start a second remote job |
 | Agent waits a long time | push notifications to a web address | not possible: Tarmind listens on loopback only. Follow the stream or poll |
-| Tarmind crashes | the task goes on; a server may delete finished tasks | the node is `uncertain` (ADR-0070), as today. `--retry` starts a **second** task while the first may still run and cost money |
+| Tarmind crashes | the task goes on; a server may delete finished tasks | the node is `uncertain` (ADR-0070), as today. `--retry` starts a **second** task while the first may still run and cost money. The owner accepts that only when the person asks for it, with a clear warning |
 | Resume that attaches to the old task | `GetTask` with the ID | needs the ID made durable before the wait, a new class beside `kept`, `pending`, `uncertain` and `waiting`, and an amendment of ADR-0070 |
 
 Two details of our own code matter here:
 
 - ADR-0083 finds leftover processes on this machine. It cannot find a remote task. A similar private record is the
   model.
-- ADR-0106 (proposed, [#782](https://github.com/Neuvelia/agent-plane/pull/782)) records a result when the node ends. Remote tasks are long, so without it a crash beside a
+- ADR-0106 (accepted 2027-01-01, not implemented, [#782](https://github.com/Neuvelia/agent-plane/pull/782)) records a result when the node ends. Remote tasks are long, so without it a crash beside a
   slower node would lose a finished remote answer.
 
 ## Evidence
@@ -123,8 +124,9 @@ A2A (F1.6b), so A2A adds something only when the remote agent has tools or knowl
   failed check. Not sent: the repository, its history, its address, other files, environment values or local paths.
 - The secret scan of F1.6b runs over all of it before each request. A hit stops the call.
 - Consent has two answers in the project. ADR-0066 (accepted) puts it on each node: `data_egress: remote`. For cloud
-  agents the owner ticked D2 = A on #227: in the policy, visible before the run. Assumed here: the ADR-0066 rule, plus
-  the host shown before the run. Question 2 asks.
+  agents the owner ticked D2 = A on #227: in the policy, visible before the run. The owner decided (2027-01-01) that all
+  remote agents get **one** consent rule, and that it is decided together with #227. In either case the host is shown before
+  the run.
 - A remote agent can act outside this machine, and Tarmind sees none of it. The proposed level is always L3 (ADR-0078).
 - How long the agent keeps the content is the provider's rule. A2A gives no promise.
 
@@ -173,17 +175,12 @@ to connect to was found, and the one local server speaks the old version. The mo
 needs parts that are not finished: the wired HTTP client, consent and edit application of F1.6b. Building now means a client tested
 only against our own fake.
 
-**Proposed, not decided:**
+**Place in the roadmap** (owner, 2027-01-01): no feature of its own. A2A and cloud agents (#227) share one registry entry or
+note. The registry has no entry for #227 today, so this document holds the conditions until that one is made.
 
-| | |
-| --- | --- |
-| Feature ID | `F1.2h`, "A2A client adapter", derived from F1.2. It is the next free letter today; ACP (#224) may take it first |
-| Phase | 6, beside F6.5 (Adapter SDK). In the registry `phase: null` and `deferred` until the conditions hold |
-| Priority | P2 |
-| Depends on | F1.6b (client, consent, edits), F3.3, F3.10a, F1.8 |
-| ADRs needed | the adapter and its trust boundary; the remote task record; an amendment of ADR-0070 if a resume attaches |
-
-This study does not add the entry to the registry.
+- It would depend on F1.6b (client, consent, edits), F3.3, F3.10a and F1.8.
+- It would need ADRs for the adapter and its trust boundary, for the remote task record, and an amendment of ADR-0070 if a
+  resume attaches.
 
 ### What would change the answer
 
@@ -220,15 +217,16 @@ All tests use a fake server on loopback:
 Then, each with its own decision: the remote task record and events, the wiring with consent, mode 2, attaching at
 resume.
 
-## Questions for the owner
+## What the owner decided
 
-1. Do you accept "not now", with the three conditions above? Is there a real agent you had in mind?
-2. Where does consent live for remote agents: on the node (ADR-0066) or in the policy (#227 D2 = A)? One rule for model
-   endpoints, A2A and cloud agents would be best.
-3. Is `F1.2h`, deferred, with Phase 6 as the target, the right place? Or should #227 and #228 share one entry for remote
-   agents?
-4. May a second remote task start on `--retry` while the first may still run, with a warning? Or must the first be
-   attached or cancelled first?
+Accepted (owner, 2027-01-01, #228):
+
+1. **Not now.** A2A is taken up when the three conditions above hold.
+2. **One consent rule** for all remote agents. Whether it lives on the node (ADR-0066) or in the policy is decided together
+   with #227.
+3. **One shared registry entry or note** with the cloud agents of #227, no entry of its own.
+4. **After a lost connection** a retry may start a second remote job only when the person asks for it, with a clear warning.
+   So the correction loop never does it by itself.
 
 ## Limits of this study
 
@@ -236,4 +234,4 @@ resume.
 - Pages were read partly through a summarising tool. The specification text, `go.mod`, the package files and the release
   dates were read directly from the repositories on GitHub.
 - "Not found" means two web searches, not a check with each vendor.
-- Our ADR-0106 ([#782](https://github.com/Neuvelia/agent-plane/pull/782)) and ADR-0107 ([#794](https://github.com/Neuvelia/agent-plane/pull/794)) are proposed; their text can still change.
+- ADR-0107 ([#794](https://github.com/Neuvelia/agent-plane/pull/794)) is proposed; its text can still change. ADR-0106 ([#782](https://github.com/Neuvelia/agent-plane/pull/782)) is accepted and not implemented.
