@@ -85,3 +85,26 @@ before the switch was on stay as they were: not resumable.
 
 Tests of F3.3a, and an end-to-end step that kills the engine of the app during a run and
 resumes the run from the app.
+
+## Amendment (2027-01-01, accepted by the owner)
+
+Found in the review of the first implementation:
+
+- **The question is asked again.** Right before the app sends the confirmed steps, it asks with an
+  empty `retry` once more. When the engine names other steps, worktrees or decisions than the dialog
+  showed, nothing is sent and the dialog is shown again with the new answer.
+- **Worktree paths are masked** in `steps` as in the message. While a secret of the graph is not set
+  the path is `***`, never absent, so the dialog still says that a worktree is deleted.
+
+Trade-offs:
+
+- Resume helps after a crash, a kill or a power loss, not after quitting. Quitting Tarmind cancels
+  its running runs, and a cancelled run cannot be resumed (ADR-0091). This does not change what
+  quitting does.
+- `runs prune` never removes an interrupted run, so the unredacted values of one that is never
+  resumed stay until someone deletes the run's folder.
+- A resume and a second crash through another client between the last question and the confirmed
+  request is not seen, nor is another worktree while both paths are shown as `***`. Closing this
+  needs a value of the engine that the request must match.
+- The empty `retry` can itself resume the run when another client settled the listed steps
+  meanwhile. It runs no step with an unknown result again.

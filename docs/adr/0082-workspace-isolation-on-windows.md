@@ -4,7 +4,7 @@
 details owner decision D2 = B of [#324](https://github.com/Neuvelia/agent-plane/issues/324) ("make worktree isolation
 work on Windows, a scope change of F3.1, recorded in an ADR"). Accepted with F3.1-Q10: the short default root with
 hashed directory names (section 3), the Windows-only line-endings rule (1a), no new event schema number (2a), the four
-new preflight codes including `case_collision` on macOS (5), and the W-T1..W-T6 split.
+new preflight codes including `case_collision` on macOS (5), and the W-T1..W-T6 split. Amended on 2027-01-01 (section 5, `case_collision`).
 **Date:** 2026-12-22
 **Amends:** [ADR-0024](0024-workspace-isolation-with-git-worktrees.md): the platform scope ("Linux and macOS only");
 on Windows, decision 7 (the effective `core.autocrlf` and `core.eol` are read from system and global config and passed
@@ -154,7 +154,7 @@ a base tree whose longest tracked path does not fit (`path_too_long`).
 
 Implementation note (#699): the jobs that are ended are those of the process trees the run started with the worktree,
 or a directory in it, as working directory. `internal/worktree` reaches them through its `Processes` port, which
-`cmd/tarmind` implements. It takes effect with W-T4, which lets a run create worktrees on Windows. Assumed: option A of #699, not confirmed by the owner.
+`cmd/tarmind` implements. It takes effect with W-T4, which lets a run create worktrees on Windows. Accepted (owner, 2027-01-01, #699 D1 = A).
 
 ### 5. Preflight errors
 
@@ -191,6 +191,10 @@ Order. `worktree.Preflight` documents that it changes nothing on disk and runs b
 status shows a spurious modification and the snapshot would commit it. Existing codes (`filter_driver`, `submodule`,
 `dirty_tracked`, `git_version`) apply unchanged. Symlink-heavy repositories stay unsupported unless links can be
 created (Developer Mode or an elevated process).
+
+*Amendment 2027-01-01 (owner decision #697 D1 = A):* `case_collision` is implemented as above, with two accepted
+differences. Every Windows volume counts as case-insensitive: the flag that makes one directory case-sensitive is not
+read. A macOS volume that gives no answer about case is refused with `worktree_root`.
 
 ### 6. Interaction with other features
 

@@ -21,7 +21,8 @@ const nodeTypeHuman = "human"
 type Plan struct {
 	// Finish says whether the resume only ends the run and starts no node, and
 	// how: a node had failed, a run cancel was pending, the run limit is used up,
-	// or every node is kept and a graph output has no recorded value. Retried and Decisions are then empty and ResetIntegration is nil.
+	// or a graph output reads a kept node without a recorded value. Retried and
+	// Decisions are then empty and ResetIntegration is nil.
 	Finish    Finish
 	Kept      []string
 	Pending   []string
@@ -101,6 +102,7 @@ func Build(log []events.Event, facts Facts, selection Selection) (Plan, error) {
 	}
 	if plan.Finish.Ends() {
 		plan.Untouched = untouchedIntegration(h, classes, facts.Integration)
+		plan.Warnings = append(plan.Warnings, unrecordedWarnings(plan.Finish, facts.Definition.Outputs)...)
 		return plan, nil
 	}
 	if err := checkValues(plan, h, bindings, facts); err != nil {

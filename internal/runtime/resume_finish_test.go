@@ -240,6 +240,38 @@ func TestFinishingResumeFailsGraphOutputsThatHaveNoRecordedValue(t *testing.T) {
 	}
 }
 
+// F3.3-Q13: unfinished nodes do not keep a run open whose graph output has no
+// recorded value. None of them starts, and none was cancelled for a sibling. A
+// resume cut at any point of that finish ends the run the same way.
+//
+// roadmap: F3.3-AC2
+func TestFinishingResumeOfAnUnfinishedRunForAnUnrecordedOutput(t *testing.T) {
+	s := newSynthetic(t, finishGraph()).succeed("e")
+	s.add("k", events.NodeStarted, events.NodeStartedPayload{}).add("k", events.NodeFinished, events.NodeFinishedPayload{Status: "succeeded"})
+	s.add("h", events.NodeStarted, events.NodeStartedPayload{}).add("h", events.ApprovalRequested, events.ApprovalRequestedPayload{Context: []events.ApprovalContext{}})
+	s.add("u", events.NodeStarted, events.NodeStartedPayload{}).add("u", events.AttemptStarted, events.AttemptStartedPayload{Number: 1, MaxAttempts: 3})
+
+	result, appended := finishResume(t, finishGraph(), s.log, nil)
+	want := []string{"run_resumed", "node_finished h cancelled", "attempt_finished u cancelled", "node_finished u cancelled", "node_terminated f skipped", "node_terminated p skipped", "run_finished failed graph_output  {Succeeded:2 Failed:0 Skipped:2 Cancelled:2}"}
+	if got := summary(appended.accepted); !slices.Equal(got, want) {
+		t.Fatalf("events:\n%q\nwant:\n%q", got, want)
+	}
+	states := map[string]string{"e": "succeeded ", "f": "skipped run_failed", "h": "cancelled ", "k": "succeeded ", "p": "skipped run_failed", "u": "cancelled "}
+	if got := nodeStates(result); !reflect.DeepEqual(got, states) {
+		t.Errorf("states = %q", got)
+	}
+	if f := result.Failure; f == nil || f.Kind != run.FailureGraphOutput || len(f.Diagnostics) != 1 || f.Diagnostics[0].Message != `graph output "kept" has no recorded value` {
+		t.Fatalf("failure = %+v", f)
+	}
+	for cut := 1; cut < len(appended.accepted); cut++ {
+		again, second := finishResume(t, finishGraph(), slices.Concat(s.log, appended.accepted[:cut]), nil)
+		last := second.accepted[len(second.accepted)-1]
+		if again.State != run.RunFailed || again.Failure.Kind != run.FailureGraphOutput || last.Type != events.RunFinished {
+			t.Fatalf("cut after %d events: %s %+v", cut, again.State, again.Failure)
+		}
+	}
+}
+
 // A handle of a finishing resume has nothing left to cancel.
 func TestFinishingResumeIsNotCancellable(t *testing.T) {
 	s := failNode(inFlight(t), "executor", "")

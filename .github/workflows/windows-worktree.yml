@@ -117,4 +117,13 @@ jobs:
             TestPreflightRejectsBareMissingHeadAndNonRootWorkspaces \
             TestPreflightRejectsUnsafeWorktreeRoots \
             TestPreflightIsReadOnly \
-            TestPreflightRunsNoFilterDriver
+            TestPreflightRunsNoFilterDriver \
+            TestPreflightRefusesACaseCollisionOnTheDefaultVolume \
+            TestCaseCollisionsNameBothPaths \
+            TestCaseCollisionsFollowTheFoldingOfTheVolume \
+            TestCaseCollisionsOfDotlessIFollowTheVolume \
+            TestCaseCollisionsAcceptDistinctPaths \
+            TestTreePathChecksRunInTheOrderOfTheADR \
+            TestPreflightAsksTheVolumeOfTheWorktreeRoot \
+            TestPreflightReportsACollisionBeforeDirtyStatus \
+            TestPreflightRefusesAVolumeThatDoesNotAnswer
