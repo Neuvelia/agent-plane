@@ -93,13 +93,13 @@ stay ours. Any retry inside the remote agent is invisible.
 | Connection lost before the task ID arrived | the server **may** detect a repeated `messageId` (3.3.1) | never send again by itself. The node fails, and says that a remote task may be running |
 | Agent waits a long time | push notifications to a web address | not possible: Tarmind listens on loopback only. Follow the stream or poll |
 | Tarmind crashes | the task goes on; a server may delete finished tasks | the node is `uncertain` (ADR-0070), as today. `--retry` starts a **second** task while the first may still run and cost money |
-| Resume that attaches to the old task | `GetTask` with the ID | needs the ID made durable before the wait, a new class beside `kept`, `pending` and `uncertain`, and an amendment of ADR-0070 |
+| Resume that attaches to the old task | `GetTask` with the ID | needs the ID made durable before the wait, a new class beside `kept`, `pending`, `uncertain` and `waiting`, and an amendment of ADR-0070 |
 
 Two details of our own code matter here:
 
 - ADR-0083 finds leftover processes on this machine. It cannot find a remote task. A similar private record is the
   model.
-- ADR-0106 (proposed, #782) records a result when the node ends. Remote tasks are long, so without it a crash beside a
+- ADR-0106 (proposed, [#782](https://github.com/Neuvelia/agent-plane/pull/782)) records a result when the node ends. Remote tasks are long, so without it a crash beside a
   slower node would lose a finished remote answer.
 
 ## Evidence
@@ -152,7 +152,7 @@ A2A (F1.6b), so A2A adds something only when the remote agent has tools or knowl
 
 The protocol has no field for tokens or cost (checked in
 [a2a.proto](https://github.com/a2aproject/A2A/blob/main/specification/a2a.proto)). An agent can put numbers into metadata
-in its own form. So usage is `nil`, shown as unknown, and no `usage_recorded` event (ADR-0107, proposed) is written. A
+in its own form. So usage is `nil`, shown as unknown, and no `usage_recorded` event (ADR-0107, proposed, [#794](https://github.com/Neuvelia/agent-plane/pull/794)) is written. A
 task that nobody cancelled in time costs money that Tarmind cannot show.
 
 ## Is #222 ready for this?
@@ -236,4 +236,4 @@ resume.
 - Pages were read partly through a summarising tool. The specification text, `go.mod`, the package files and the release
   dates were read directly from the repositories on GitHub.
 - "Not found" means two web searches, not a check with each vendor.
-- Our ADR-0106 and ADR-0107 are proposed; their text can still change.
+- Our ADR-0106 ([#782](https://github.com/Neuvelia/agent-plane/pull/782)) and ADR-0107 ([#794](https://github.com/Neuvelia/agent-plane/pull/794)) are proposed; their text can still change.
