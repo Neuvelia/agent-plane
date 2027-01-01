@@ -7,7 +7,7 @@ import { nodeView, reduceAll } from './reducer'
 import { overflowing } from './storybook/overflow'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, CancelStory, StreamEnding } from './storybook/bridge'
-import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffUntrustedText, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoBatchWait, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueUsage, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, untrustedFileCount, waitingForHuman } from './storybook/fixtures'
+import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffUntrustedText, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoBatchWait, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueUsage, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, secretsNotSearched, secretsSearchedInPart, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, untrustedFileCount, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -225,6 +225,9 @@ export const InspectorCompareDiffIncomplete: S = compareDiff(agentDiffIncomplete
 export const InspectorCompareDiffTruncatedRedacted: S = compareDiff(agentDiffTruncatedRedacted, 5)
 // A standalone Gate has no attempts: its red verdict, reason and evidence show in the step detail.
 export const InspectorStandaloneGateRed: S = { ...inspectorOf(recorded(standaloneGateRed, 'failed', standaloneGateGraph, standaloneGateYaml)), play: openStep('accept') }
+// F3.8 (ADR-0029, "secrets on Windows", S5): a secret search that was not done, or done in part, has no success mark.
+export const InspectorSecretsNotSearched: S = { ...inspector(secretsNotSearched, 'succeeded', 'end'), play: openStep('fast') }
+export const InspectorSecretsSearchedInPart: S = { ...inspector(secretsSearchedInPart, 'succeeded', 'end'), play: openStep('fast') }
 // F2.7: detail of a non-loop Agent node: facts, observed and reported files, and its activity.
 const progress = recorded(agentProgressOmitted, 'succeeded', agentProgressGraph, agentProgressYaml)
 export const InspectorAgentNodeDetail: S = { ...inspectorOf(progress), play: openStep('work', 'tab-facts') }
