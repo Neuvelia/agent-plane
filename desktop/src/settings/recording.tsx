@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { MessageKey } from '../i18n'
 import { useEngineBack } from '../engine'
-import { useI18n } from '../i18n'
+import { useI18n, type MessageKey } from '../i18n'
 import type { RecordingPreference, RecordingSaveResult, RecordingSettings } from '../types'
 import { Button } from '../ui/primitives'
+import { useToasts, type ToastItem, type ToastSpec } from '../ui/toast'
 import { Group, Row, Switch } from './parts'
 
 /** Names typed by the person, split on spaces and commas; the main process validates them. */
@@ -20,25 +20,6 @@ export function noticeOf(result: RecordingSaveResult | null): Notice {
   return result.code === 'invalid' ? { kind: 'invalid', name: result.name ?? '' } : { kind: 'failed' }
 }
 
-/** The session line: the running engine keeps its flags until the app restarts (ADR-0023). */
-export function sessionKey(s: RecordingSettings): MessageKey {
-  if (s.active) return 'settings.values.sessionOn'
-  // `missing` is also reported for the diffs switch, so it explains run values only when they are enabled.
-  return s.enabled && s.missing.length > 0 ? 'settings.values.sessionMissing' : 'settings.values.sessionOff'
-}
-
-/** The session line of "Record file diffs" (ADR-0026): same restart rule and same names as run values. */
-export function diffsSessionKey(s: RecordingSettings): MessageKey {
-  if (s.diffsActive) return 'settings.diffs.sessionOn'
-  return s.diffs && s.missing.length > 0 ? 'settings.diffs.sessionMissing' : 'settings.diffs.sessionOff'
-}
-
-/** The session line of "Keep full Shell logs" (ADR-0074, F3.5 requirement 10): same restart rule and same names. */
-export function shellLogsSessionKey(s: RecordingSettings): MessageKey {
-  if (s.shellLogsActive) return 'settings.shellLogs.sessionOn'
-  return s.shellLogs && s.missing.length > 0 ? 'settings.shellLogs.sessionMissing' : 'settings.shellLogs.sessionOff'
-}
-
 /** True when the names typed differ from the saved list (order and spacing aside from parsing). */
 export function namesDirty(draft: string, saved: readonly string[]): boolean {
   const typed = parseNames(draft)
@@ -50,10 +31,22 @@ export function draftAfterToggle(draft: string, before: readonly string[], saved
   return namesDirty(draft, before) ? draft : saved.join(' ')
 }
 
-/** The session line of "Make runs resumable" (F3.3a): same restart rule and same names. */
-export function resumableSessionKey(s: RecordingSettings): MessageKey {
-  if (s.resumableActive) return 'settings.resumable.sessionOn'
-  return s.resumable && s.resumableSupported && s.missing.length > 0 ? 'settings.resumable.sessionMissing' : 'settings.resumable.sessionOff'
+/** The toast a save result shows. */
+export function toastOf(notice: Notice, t: (key: MessageKey, values?: Record<string, string>) => string): ToastSpec {
+  switch (notice.kind) {
+    case 'saved':
+      return { tone: 'ok', text: t('settings.values.restart'), testId: 'values-saved' }
+    case 'invalid':
+      return { tone: 'bad', text: t('settings.values.invalid', { name: notice.name }), testId: 'values-invalid' }
+    case 'failed':
+      return { tone: 'bad', text: t('settings.values.saveFailed'), testId: 'values-save-failed' }
+  }
+}
+
+/** True when a switch is on but the engine cannot honour it until the listed variables are set (ADR-0023). */
+export function waitsForVariables(s: RecordingSettings): boolean {
+  const wanted = s.enabled || s.diffs || s.shellLogs || (s.resumable && s.resumableSupported)
+  return wanted && s.missing.length > 0
 }
 
 export interface Recording {
@@ -67,7 +60,8 @@ export interface Recording {
   names: string
   setNames: (text: string) => void
   busy: boolean
-  notice: Notice | null
+  toasts: ToastItem[]
+  dismissToast: (id: number) => void
   toggle: (enabled: boolean) => void
   toggleDiffs: (diffs: boolean) => void
   toggleShellLogs: (shellLogs: boolean) => void
@@ -95,7 +89,8 @@ export function useRecording(): Recording {
   const [pendingResumable, setPendingResumable] = useState<boolean | null>(null)
   const [names, setNames] = useState('')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const { t } = useI18n()
+  const { toasts, push, dismiss } = useToasts()
   const alive = useRef(true)
 
   useEffect(() => {
@@ -117,14 +112,14 @@ export function useRecording(): Recording {
 
   const save = async (next: RecordingPreference, onSaved: (saved: string[]) => void) => {
     setBusy(true)
-    setNotice(null)
     const result = await window.tarmind.setRecordingSettings(next).catch(() => null)
     if (!alive.current) return
     if (result?.ok) {
       setCurrent((c) => (c ? { ...c, ...result.settings } : c))
       onSaved(result.settings.redactEnv)
     }
-    setNotice(noticeOf(result))
+    push(toastOf(noticeOf(result), t))
+    if (result?.ok && waitsForVariables(result.settings)) push({ tone: 'warn', text: t('settings.values.waiting', { names: result.settings.missing.join(', ') }), testId: 'values-waiting' })
     setPending(null)
     setPendingDiffs(null)
     setPendingShellLogs(null)
@@ -163,7 +158,7 @@ export function useRecording(): Recording {
     if (!current || busy) return
     void save({ ...preferenceOf(current), redactEnv: parseNames(names) }, (saved) => setNames(saved.join(' ')))
   }
-  return { current, loadFailed, pending, pendingDiffs, pendingShellLogs, pendingResumable, names, setNames, busy, notice, toggle, toggleDiffs, toggleShellLogs, toggleResumable, saveNames }
+  return { current, loadFailed, pending, pendingDiffs, pendingShellLogs, pendingResumable, names, setNames, busy, toasts, dismissToast: dismiss, toggle, toggleDiffs, toggleShellLogs, toggleResumable, saveNames }
 }
 
 // ADR-0023: what is and is not hidden is stated next to the switch and is part
@@ -193,7 +188,7 @@ export function RecordingGroup({ recording }: { recording: Recording }) {
   const shellLogsChecked = recording.pendingShellLogs ?? current?.shellLogs ?? false
   const dirty = current ? namesDirty(names, current.redactEnv) : false
   return (
-    <Group id="recording" title={t('settings.nav.recording')} description={t('settings.recording.desc')} footer={<RecordingFoot current={current} notice={recording.notice} />} testId="settings-values">
+    <Group id="recording" title={t('settings.nav.recording')} description={t('settings.recording.desc')} testId="settings-values">
       {recording.loadFailed ? (
         <div className="st-row">
           <p className="err" role="alert" data-testid="values-load-failed">
@@ -202,7 +197,7 @@ export function RecordingGroup({ recording }: { recording: Recording }) {
         </div>
       ) : (
         <>
-          <Row title={<label htmlFor={switchId}>{t('settings.values.record')}</label>} hint={t('settings.values.recordHint')} hintId={hintId} warning={t('settings.values.redactionWarning')} warningId={warningId}>
+          <Row title={<label htmlFor={switchId}>{t('settings.values.record')}</label>} hint={t('settings.values.recordHint')} hintId={hintId} info={t('settings.values.redactionWarning')} infoId={warningId}>
             <Switch id={switchId} checked={checked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggle(e.target.checked)} aria-describedby={`${hintId} ${warningId}`} data-testid="values-record" />
           </Row>
           <Row title={<label htmlFor={namesId}>{t('settings.values.redactEnv')}</label>} hint={t('settings.values.redactEnvHint')} hintId={namesHintId}>
@@ -218,63 +213,17 @@ export function RecordingGroup({ recording }: { recording: Recording }) {
               </span>
             )}
           </Row>
-          <Row title={<label htmlFor={diffsId}>{t('settings.diffs.record')}</label>} hint={t('settings.diffs.recordHint')} hintId={diffsHintId} warning={t('settings.diffs.warning')} warningId={diffsWarningId} testId="settings-diffs">
+          <Row title={<label htmlFor={diffsId}>{t('settings.diffs.record')}</label>} hint={t('settings.diffs.recordHint')} hintId={diffsHintId} info={t('settings.diffs.warning')} infoId={diffsWarningId} testId="settings-diffs">
             <Switch id={diffsId} checked={diffsChecked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggleDiffs(e.target.checked)} aria-describedby={`${diffsHintId} ${diffsWarningId}`} data-testid="diffs-record" />
           </Row>
-          <Row title={<label htmlFor={shellLogsId}>{t('settings.shellLogs.record')}</label>} hint={t('settings.shellLogs.recordHint')} hintId={shellLogsHintId} warning={t('settings.shellLogs.warning')} warningId={shellLogsWarningId} testId="settings-shell-logs">
+          <Row title={<label htmlFor={shellLogsId}>{t('settings.shellLogs.record')}</label>} hint={t('settings.shellLogs.recordHint')} hintId={shellLogsHintId} info={t('settings.shellLogs.warning')} infoId={shellLogsWarningId} testId="settings-shell-logs">
             <Switch id={shellLogsId} checked={shellLogsChecked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggleShellLogs(e.target.checked)} aria-describedby={`${shellLogsHintId} ${shellLogsWarningId}`} data-testid="shell-logs-record" />
           </Row>
-          <Row title={<label htmlFor={resumableId}>{t('settings.resumable.record')}</label>} hint={t(resumableSupported ? 'settings.resumable.recordHint' : 'settings.resumable.unsupported')} hintId={resumableHintId} warning={t('settings.resumable.warning')} warningId={resumableWarningId} testId="settings-resumable">
+          <Row title={<label htmlFor={resumableId}>{t('settings.resumable.record')}</label>} hint={t(resumableSupported ? 'settings.resumable.recordHint' : 'settings.resumable.unsupported')} hintId={resumableHintId} info={t('settings.resumable.warning')} infoId={resumableWarningId} testId="settings-resumable">
             <Switch id={resumableId} checked={resumableChecked} disabled={!current || !resumableSupported} aria-disabled={busy || undefined} onChange={(e) => recording.toggleResumable(e.target.checked)} aria-describedby={`${resumableHintId} ${resumableWarningId}`} data-testid="resumable-record" />
           </Row>
         </>
       )}
     </Group>
-  )
-}
-
-function RecordingFoot({ current, notice }: { current: RecordingSettings | null; notice: Notice | null }) {
-  const { t } = useI18n()
-  return (
-    <div className="st-foot">
-      {current && (
-        <>
-          <p role="status" data-testid="values-session">
-            {t(sessionKey(current), { names: current.missing.join(', ') })}
-          </p>
-          <p role="status" data-testid="diffs-session">
-            {t(diffsSessionKey(current), { names: current.missing.join(', ') })}
-          </p>
-          <p role="status" data-testid="shell-logs-session">
-            {t(shellLogsSessionKey(current), { names: current.missing.join(', ') })}
-          </p>
-          <p role="status" data-testid="resumable-session">
-            {t(resumableSessionKey(current), { names: current.missing.join(', ') })}
-          </p>
-        </>
-      )}
-      {notice?.kind === 'saved' && (
-        <p className="st-notice" role="status" data-testid="values-saved">
-          {t('settings.values.restart')}
-        </p>
-      )}
-      {notice?.kind === 'invalid' && (
-        <p className="st-notice err" role="alert" data-testid="values-invalid">
-          {t('settings.values.invalid', { name: notice.name })}
-        </p>
-      )}
-      {notice?.kind === 'failed' && (
-        <p className="st-notice err" role="alert" data-testid="values-save-failed">
-          {t('settings.values.saveFailed')}
-        </p>
-      )}
-      <details className="st-more">
-        <summary>{t('settings.values.more')}</summary>
-        <div className="st-more-body">
-          <p>{t('settings.values.explain')}</p>
-          <p>{t('settings.values.redactEnvHelp')}</p>
-        </div>
-      </details>
-    </div>
   )
 }
