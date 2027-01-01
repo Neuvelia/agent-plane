@@ -305,10 +305,15 @@ item 4 applies in audit mode.
 - No event type, field, value or schema version changes, and neither does the graph schema.
 - If the owner decides otherwise on an item, the code and this amendment change together.
 
-## Amendment 2026-12-31: secrets on Windows (#723, proposed)
+## Amendment 2026-12-31: secrets on Windows (#723, accepted)
 
-Status: **proposed**. Assumed: #723 D1 option A, not confirmed by the owner. The tests and changes it names are not
-written.
+Status: **accepted (owner, 2027-01-01, #723 D1 = A)**. The tests and changes it names are not written. With it the owner
+accepted:
+
+- secrets are handed over and masked, files are not searched, and enforce refuses the whole run (S2, S5);
+- no surface shows a green tick when the search was not done or was done only in part, on every system (S5);
+- a new history folder is readable only by the user, the system and administrators; existing ones stay as they are (S7);
+- UTF-16 output is masked too, before masking on Windows is called complete (S4, step W-S5).
 
 **Rule.** On Windows a Shell node gets its secrets and recorded output is masked, as on Linux and macOS. The search of
 changed files is not done there: it is reported as not done, never as clean, and enforce mode refuses the whole run before
@@ -373,11 +378,12 @@ The F3.8 spec said that no F3.8 test had run on Windows. That is out of date:
 - **What the Windows shells print.** For an ASCII value, `cmd.exe` and Windows PowerShell 5.1 write to a pipe the same
   bytes as UTF-8. **[assumed]** `TestWindowsMasksWhatCmdAndPowerShellPrint`, which runs both with the console code page
   of the runner and searches the store, the CLI output and the export for every form.
-- **UTF-16 is not masked.** No listed form is a UTF-16 form **[code]** (`forms.go`), on any system. A program that prints
-  UTF-16, which is more common on Windows, puts the secret into the recorded output unmasked. The F3.8 spec and
-  `docs/security-model.md` say so until W-S5 decides.
-- **The list is the promise.** The documentation says which forms are masked and promises nothing else. Which text
-  encodings the list names is a decision of its own (step W-S5), taken before F3.8 calls masking on Windows complete.
+- **UTF-16 is not masked yet.** No listed form is a UTF-16 form **[code]** (`forms.go`), on any system. A program that prints
+  UTF-16, which is more common on Windows, puts the secret into the recorded output unmasked. The owner decided that
+  UTF-16 output is masked too (step W-S5). The F3.8 spec and `docs/security-model.md` state the gap until then, and F3.8
+  does not call masking on Windows complete before.
+- **The list is the promise.** The documentation says which forms are masked and promises nothing else. No text encoding
+  beyond UTF-8 and UTF-16 is decided.
 - **Diffs.** `--record-diffs` records no patch for a file that is not valid UTF-8 **[code]**.
 
 ### S5. What a person is told about the search
@@ -445,7 +451,7 @@ them hold, the search stays unobserved.
 | W-S2 | Native tests of the enforce refusal and of the audit record | - |
 | W-S3 | The words of S5 in the CLI, the desktop and the permissions report | - |
 | W-S4 | A private store directory on Windows | - |
-| W-S5 | Decide the text encodings of the masked forms | W-S1 |
+| W-S5 | Mask UTF-16 output, on every system | W-S1 |
 
 Tests that must pass on a Windows runner, where a skip counts as a failure:
 
@@ -457,6 +463,7 @@ Tests that must pass on a Windows runner, where a skip counts as a failure:
 - W-S2: `TestWindowsEnforceRefusesAStepWithASecret`, `TestWindowsAuditRecordsThatTheSearchWasNotDone`, and by name
   `TestScanReportsOtherOSAsUnobservable` and `TestAdmitRefusesASecretWhoseWorkspaceCannotBeScanned`.
 - W-S4: `TestWindowsNewStoreIsPrivate`, `TestWindowsExistingStoreKeepsItsAccessList`.
+- W-S5: `TestUTF16OutputIsMasked`, which also runs on Linux and macOS.
 
 W-S3 is the same on every system: `TestASearchThatWasNotDoneIsNotShownAsPassed` and
 `TestPermissionsWarnWhereASecretCannotBeSearchedFor` (`cmd/tarmind`), and vitest cases for both reasons in the desktop.
