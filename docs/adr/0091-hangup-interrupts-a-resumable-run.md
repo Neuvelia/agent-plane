@@ -124,6 +124,8 @@ affected. It passes the cause of a signal on to its runs, and its exit code stay
 rule to `run`, `runs resume` and `serve` alike.
 
 - Windows never raises SIGHUP and has no resume. Go reports a closed console as SIGTERM, so the run is cancelled.
+  (Changed by the owner on 2027-01-01, #716: once resume works on Windows, a closed console there counts as a hangup;
+  ADR-0083, "Amendment 2026-12-31", A8.)
 
 ### 9. Lock, `runs prune`, `runs orphans`
 

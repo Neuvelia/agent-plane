@@ -2,6 +2,8 @@
 
 **Status:** accepted
 **Date:** 2026-11-13
+**Amended by:** [ADR-0110](0110-codex-app-server-mode.md) (accepted 2027-01-01, not implemented): an Agent node may ask, more than once
+per node run
 
 ## Context
 
