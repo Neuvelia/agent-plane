@@ -12,6 +12,7 @@ Commands:
   runs worktrees     List or remove worktrees and refs that runs left
   runs prune         Remove runs past the store's retention
   runs export        Export a finished run as JSON or CSV
+  runs artifact      Write one stored artifact to a file
   serve              Start the loopback API for local clients
   adapters           List the supported Agent adapters
   diagnostics        Write a health report that is safe to share
