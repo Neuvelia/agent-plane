@@ -54,7 +54,11 @@ jobs:
               (($ARGS.positional - [.[] | select(.Action == "pass") | .Test]) == [])
             ' "$@" < results.jsonl
           }
-          require_tests ./cmd/tarmind TestCLIShellIsolationRefusesUnsupportedPlatformBeforeRepositoryLookup
+          require_tests ./cmd/tarmind \
+            TestCLIShellIsolationRefusesUnsupportedPlatformBeforeRepositoryLookup \
+            TestAGrandchildIsEndedAndItsWorktreeRemoved \
+            TestAStuckJobKeepsTheWorktreeOfARun \
+            TestWorktreeJobsEndOnlyTheTreesOfTheDirectory
           require_tests ./internal/canonpath \
             TestResolveGivesEveryNameOfADirectoryOneForm \
             TestWithoutPrefixAcceptsOnlyDriveAndSharePaths
@@ -66,6 +70,13 @@ jobs:
             TestRetriedRemovalDeletesNothingThatChanged \
             TestCancelledRemovalIsNotRetried \
             TestOnlyWindowsRetriesARemoval \
+            TestAReplacedRootIsNeverReportedAsRemoved \
+            TestNoTargetedRemovalPastAMountOrChangedLinks \
+            TestNoTargetedRemovalOnceTheRootWasReplaced \
+            TestOpenRootRefusesAnotherDirectory \
+            TestAWorktreeWhoseProcessesCannotBeEndedIsKept \
+            TestProcessesEndBeforeTheWorktreeIsRemoved \
+            TestARetryDeletesNothingWhileAJobCannotBeEnded \
             TestHeldFileEndsInOneGitRemovalAndAReportedFailure \
             TestReleasedFileLeavesNoDirectoryAndNoRegistration \
             TestRemoveLeavesTheTargetOfAJunctionUntouched \
