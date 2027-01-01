@@ -200,7 +200,7 @@ func (l loadedResume) plannerFailure(ctx context.Context, err, unobserved error)
 
 // maskedRefusal is refusal with its path names masked, in the text too, where
 // they are quoted. Without every secret of the graph no name can be cleared, so
-// none is shown.
+// none is shown; a step still says that its worktree is deleted.
 func maskedRefusal(refusal resume.Refusal, mask secretMask) *resume.Refusal {
 	refusal.Detail = mask.applyQuoted(refusal.Detail)
 	paths := slices.Clone(refusal.Paths)
@@ -211,8 +211,25 @@ func maskedRefusal(refusal resume.Refusal, mask secretMask) *resume.Refusal {
 		paths = nil
 		refusal.Detail += mask.hiddenNote()
 	}
-	refusal.Paths = paths
+	refusal.Paths, refusal.Steps = paths, mask.steps(refusal.Steps)
 	return &refusal
+}
+
+// steps is a copy of steps with the worktree paths masked. A path that cannot be
+// cleared becomes maskedText and never empty, which would say that nothing is
+// deleted.
+func (m secretMask) steps(steps []resume.UncertainStep) []resume.UncertainStep {
+	masked := slices.Clone(steps)
+	for i, step := range masked {
+		switch {
+		case step.DeletesWorktree == "":
+		case len(m.missing) > 0:
+			masked[i].DeletesWorktree = maskedText
+		default:
+			masked[i].DeletesWorktree = m.apply(step.DeletesWorktree)
+		}
+	}
+	return masked
 }
 
 // hiddenNote says why no file name is shown.

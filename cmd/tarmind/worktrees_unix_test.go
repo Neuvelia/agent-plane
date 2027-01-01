@@ -219,6 +219,7 @@ func TestWorktreesIsNotOfferedOnWindows(t *testing.T) {
 
 // roadmap: F3.1-AC4, F3.1-AC5
 func TestWorktreesRemovesOnlyWhatIsHeldElsewhere(t *testing.T) {
+	t.Parallel()
 	f := newCleanupFixture(t)
 	f.standard(t)
 	listed, _ := f.report(t)
@@ -255,6 +256,7 @@ func TestWorktreesRemovesOnlyWhatIsHeldElsewhere(t *testing.T) {
 
 // roadmap: F3.1-AC5
 func TestWorktreesKeepsEveryKindOfContentUntilAsked(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		change func(t *testing.T, path string)
 		reason cleanup.Reason
@@ -320,6 +322,7 @@ func TestWorktreesKeepsEveryKindOfContentUntilAsked(t *testing.T) {
 
 // roadmap: F3.1-AC4
 func TestWorktreesKeepsWhatItCannotAttribute(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		breakRun func(t *testing.T, f cleanupFixture, runID string)
 		reason   cleanup.Reason
@@ -393,6 +396,7 @@ func TestWorktreesKeepsARunWhoseProcessMayBeAlive(t *testing.T) {
 
 // roadmap: F3.1-AC4
 func TestWorktreesOfTwoRepositoriesShareAStore(t *testing.T) {
+	t.Parallel()
 	f := newCleanupFixture(t)
 	other := f
 	other.source = filepath.Join(filepath.Dir(f.source), "other")

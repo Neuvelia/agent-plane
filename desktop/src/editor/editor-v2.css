@@ -300,7 +300,8 @@
 .er-is .meta{display:block;font-size:12px;color:var(--muted)}
 .er-is .go{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;transition:color var(--t-fast),transform var(--t-fast) var(--ease-out)}
 .er-is:hover .go{color:var(--fg);transform:translateX(2px)}
-.er-sb{height:44px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px 0 8px;border-top:1px solid var(--hairline);font-size:13px;color:var(--muted);background:var(--bg)}
+/* The button below is 44px high and the border needs its own pixel: without it the editor scrolls by one (F2.5j-AC3). */
+.er-sb{height:calc(44px + 1px);flex:none;display:flex;align-items:center;gap:12px;padding:0 16px 0 8px;border-top:1px solid var(--hairline);font-size:13px;color:var(--muted);background:var(--bg)}
 .er-sbt{height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border:0;background:transparent;color:var(--fg);font:500 13px var(--font-sans);cursor:pointer;transition:background-color var(--t-fast)}
 .er-sbt:hover{background:var(--fill-4)}
 .er-sbt .cnt,.er-sbt .cnt-group{display:inline-flex;align-items:center;gap:6px}
