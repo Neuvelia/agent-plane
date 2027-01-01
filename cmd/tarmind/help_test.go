@@ -30,6 +30,8 @@ func helpText(t *testing.T, topic string) string {
 }
 
 // Run with -update only when a change of the help text is intended.
+//
+// roadmap: F3.7b-AC10
 func TestGoldenHelp(t *testing.T) {
 	for _, topic := range helpTopics() {
 		name := strings.ReplaceAll(topic, " ", "-")
