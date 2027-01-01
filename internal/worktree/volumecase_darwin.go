@@ -18,7 +18,7 @@ func volumeCaseRules(dir string) (caseRules, error) {
 	}
 	switch answer {
 	case 0:
-		return caseRules{fold: foldFull, advice: "rename one of them with git mv and commit, or choose a worktree root on a case-sensitive volume with --worktree-root"}, nil
+		return caseRules{fold: foldFull, advice: renameAdvice + "; or choose a worktree root on a case-sensitive volume with --worktree-root"}, nil
 	case 1:
 		return caseRules{}, nil
 	}

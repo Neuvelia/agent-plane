@@ -14,8 +14,8 @@ import (
 // insensitive and insensitiveFull stand for the answer of a volume, so the
 // rules are tested on every system.
 var (
-	insensitive     = caseRules{fold: foldUpcase, advice: "rename one of them"}
-	insensitiveFull = caseRules{fold: foldFull, advice: "rename one of them"}
+	insensitive     = caseRules{fold: foldUpcase, advice: renameAdvice}
+	insensitiveFull = caseRules{fold: foldFull, advice: renameAdvice}
 )
 
 func tree(paths ...string) string { return strings.Join(paths, "\x00") + "\x00" }
@@ -32,6 +32,10 @@ func TestCaseCollisionsNameBothPaths(t *testing.T) {
 		{"a directory and a file", "docs", "DOCS", []string{"docs/a", "DOCS"}},
 		{"not ASCII", "żółw", "ŻÓŁW", []string{"żółw", "ŻÓŁW"}},
 		{"final sigma", "ς", "Σ", []string{"ς", "Σ"}},
+		{"a byte that is not UTF-8", "x\xffa", "X\xffA", []string{"x\xffa", "X\xffA"}},
+		{"letters beside such a byte", "ż\xff", "Ż\xff", []string{"ż\xff", "Ż\xff"}},
+		{"a folder above such a name", "Dir", "dir", []string{"Dir/\xff", "dir/\xfe"}},
+		{"a folder below such a name", "\xff/Dir", "\xff/dir", []string{"\xff/Dir/a", "\xff/dir/b"}},
 		{"quoted", "a\n\u202e", "A\n\u202e", []string{"a\n\u202e", "A\n\u202e"}},
 	}
 	for _, c := range cases {
@@ -39,7 +43,7 @@ func TestCaseCollisionsNameBothPaths(t *testing.T) {
 			for _, rules := range []caseRules{insensitive, insensitiveFull} {
 				refusal := wantCode(t, checkCaseCollisions(tree(c.paths...), rules), CodeCaseCollision)
 				want := strconv.Quote(c.first) + " and " + strconv.Quote(c.second)
-				if !strings.Contains(refusal.Message, want) || !strings.HasSuffix(refusal.Message, "rename one of them") {
+				if !strings.Contains(refusal.Message, want) || !strings.HasSuffix(refusal.Message, renameAdvice) {
 					t.Errorf("message %q does not hold %s and the advice", refusal.Message, want)
 				}
 			}
@@ -93,7 +97,7 @@ func TestTreePathChecksRunInTheOrderOfTheADR(t *testing.T) {
 }
 
 func TestCaseCollisionsAcceptDistinctPaths(t *testing.T) {
-	paths := tree("a/one", "a/two", "ab/one", "b/a", "A-b", "i", "İ", "x\xff", "x\xfe")
+	paths := tree("a/one", "a/two", "ab/one", "b/a", "A-b", "i", "İ", "x\xff", "x\xfe", "x\uFFFD", "\xc5/a", "\xe5/a")
 	for _, rules := range []caseRules{insensitive, {}} {
 		if err := checkCaseCollisions(paths, rules); err != nil {
 			t.Fatal(err)
@@ -109,9 +113,19 @@ func TestCaseCollisionsAcceptDistinctPaths(t *testing.T) {
 func commitTree(t *testing.T, src string, paths ...string) string {
 	t.Helper()
 	blob := gitIn(t, src, "rev-parse", "HEAD:a.txt")
-	entries := make([]string, len(paths))
-	for i, path := range paths {
-		entries[i] = "100644 " + blob + "\t" + path
+	blobs := make(map[string]string, len(paths))
+	for _, path := range paths {
+		blobs[path] = blob
+	}
+	return commitBlobs(t, src, blobs)
+}
+
+// commitBlobs is commitTree with a blob for each path.
+func commitBlobs(t *testing.T, src string, blobs map[string]string) string {
+	t.Helper()
+	entries := make([]string, 0, len(blobs))
+	for path, blob := range blobs {
+		entries = append(entries, "100644 "+blob+"\t"+path)
 	}
 	index := filepath.Join(t.TempDir(), "index")
 	run := func(input string, args ...string) string {

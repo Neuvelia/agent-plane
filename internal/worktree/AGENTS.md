@@ -159,6 +159,8 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Delivered changes and the refusal of out-of-rules units: `delivered_test.go`, `delivered_snapshot_test.go`.
 - Shell `cwd` and Gate directory mapping, symlink and traversal refusals: `directory_test.go`.
 - Windows owner, access list and path limit: `root_windows_test.go`, `names_test.go`.
+- Base paths that differ only by case: `casefold_test.go` with an injected volume answer, `casefold_native_test.go` and
+  `casefold_darwin_test.go` on a real disk, `casefold_advice_test.go` for the steps the refusal gives.
 - Junctions, letter case and files behind a link: `links_test.go`, `links_windows_test.go`.
 - Which Git commands of a unit are recorded: `record_unix_test.go`.
 - Ref naming against real `git check-ref-format`: `refs_test.go`.

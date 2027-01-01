@@ -11,6 +11,11 @@ import (
 // would hold as one file or directory.
 const CodeCaseCollision Code = "case_collision"
 
+// renameAdvice ends with a restore because a disk that joins two names holds
+// one file for both: after the rename the kept name is missing and the new one
+// can have the content of the other.
+const renameAdvice = "rename one of them with git mv, commit without -a, then run git restore on both, the kept name and the new one (for folders, both folders); the restore drops uncommitted changes in them"
+
 // caseRules says how the volume under the worktree root compares names. The
 // zero value is a volume that tells them apart by letter case.
 type caseRules struct {
@@ -33,12 +38,22 @@ func foldUpcase(name string) string {
 // characters that map to more than one, then the simple case pairs.
 func foldFull(name string) string { return mapRunes(expansions.Replace(name), orbitMin) }
 
+// mapRunes folds every character of name on its own. A byte that is not UTF-8
+// stays as it is and changes nothing about the rest of the path: replacing it
+// would make different names equal.
 func mapRunes(name string, fold func(rune) rune) string {
-	// Ranging over other bytes would make different names equal.
-	if !utf8.ValidString(name) {
-		return name
+	var folded strings.Builder
+	folded.Grow(len(name))
+	for len(name) > 0 {
+		character, size := utf8.DecodeRuneInString(name)
+		if character == utf8.RuneError {
+			folded.WriteString(name[:size])
+		} else {
+			folded.WriteRune(fold(character))
+		}
+		name = name[size:]
 	}
-	return strings.Map(fold, name)
+	return folded.String()
 }
 
 // orbitMin returns the smallest character that simple case folding holds equal
