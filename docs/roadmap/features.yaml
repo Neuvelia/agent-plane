@@ -2224,19 +2224,26 @@ features:
     parent: F3.10
     phase: 3
     priority: P2
-    status: not_started
+    status: in_progress
     owner_package: ui
     depends_on: []
     acceptance:
       - id: F3.10b-AC1
         text: "The desktop offers a link to the billing page of each known provider. It opens only on a click, and only a fixed https address from a closed table."
         status: open
-        evidence: []
+        evidence:
+          - "desktop/test/billing.test.ts::F3.10b-AC1"
+          - "desktop/test/settings-billing.test.tsx::F3.10b-AC1"
+          - "desktop/test/engine-main.test.ts::F3.10b-AC1"
         issue: 759
+        note: "Built. Open until two addresses are settled (ADR-0108, Addresses): OpenAI's was not confirmed on an official page, and xAI documents no address of its billing page, so that link opens its console."
       - id: F3.10b-AC2
         text: "Tarmind shows no balance, reads no provider key for this and makes no request."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/billing.test.ts::F3.10b-AC2"
+          - "desktop/test/settings-billing.test.tsx::F3.10b-AC2"
+          - "desktop/test/engine-main.test.ts::F3.10b-AC2"
         issue: 759
     out_of_scope:
       - "Reading or showing a balance (ADR-0108, rejected option B)."

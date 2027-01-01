@@ -528,6 +528,9 @@ main:focus{outline:none}
 .st-body{display:flex;flex-direction:column;gap:32px}
 .st-grp h1{margin:0 0 6px;font-size:25px;letter-spacing:-.03em}
 .st-body h1{margin:0;font-size:25px;font-weight:var(--type-doc-title-weight);letter-spacing:-.03em}
+.st-billing{margin-top:32px}
+.st-billing h2{margin:0 0 6px;font-size:17px}
+.st-billing .btn{display:inline-flex;align-items:center;gap:6px}
 .st-lede{margin:0;color:var(--muted);font-size:13px;line-height:1.55;max-width:66ch}
 .st-desc{margin:0 0 14px;color:var(--muted);font-size:12.5px;max-width:64ch;line-height:1.5}
 .st-list{border:1px solid var(--hairline);border-radius:var(--radius-14);background:var(--bg)}

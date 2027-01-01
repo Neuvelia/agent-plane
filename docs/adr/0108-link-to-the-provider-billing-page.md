@@ -1,6 +1,6 @@
 # ADR-0108 - A link to the provider's billing page instead of an API balance
 
-**Status:** accepted (owner, 2027-01-01, #759 D1 = C). Not implemented
+**Status:** accepted (owner, 2027-01-01, #759 D1 = C). Implemented; two addresses are still to be confirmed (see "Addresses")
 **Date:** 2026-12-31
 **Feature:** F3.10b (issue #759)
 
@@ -73,3 +73,17 @@ There is no separate spec; this ADR holds the criteria, and the registry has the
 
 One pull request: the table, the link and the tests. Its author looks up each address on the provider's own site and notes
 the date in the table.
+
+## Addresses
+
+The table is `desktop/electron/billing.cjs`; the links are on the Agents page of Settings. Looked up on 2027-01-01. The
+build environment could open only Anthropic's site, so most sources were read as search extracts of the official pages.
+
+| Provider | Address | Source |
+| --- | --- | --- |
+| Anthropic | `https://platform.claude.com/spending/billing` | [its documentation](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers), read directly |
+| DeepSeek | `https://platform.deepseek.com/top_up` | `topUpUrl` in the source of its npm package `@deepseek-ai/dsh-deepseek-account`, read directly |
+| OpenRouter | `https://openrouter.ai/settings/credits` | [its FAQ](https://openrouter.ai/docs/faq) and [limits page](https://openrouter.ai/docs/api_reference/limits), search extract |
+| Gemini | `https://aistudio.google.com/billing` | [its verification page](https://aistudio.google.com/docs/verification), search extract |
+| xAI | `https://console.x.ai/` | [its billing page](https://docs.x.ai/docs/key-information/billing), search extract: it names the console's Billing section and no address for it. The link opens the console and the row says to choose Billing there |
+| OpenAI | `https://platform.openai.com/settings/organization/billing/overview` | **not confirmed**: [its help article](https://help.openai.com/en/articles/8264644-setting-up-and-managing-prepaid-api-billing) names the "API billing overview"; the address appears only in posts on OpenAI's community forum |

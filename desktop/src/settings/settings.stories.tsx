@@ -164,6 +164,16 @@ export const AgentsConfigured: S = agentsStory(configured, '[data-testid="agent-
 export const AgentsFoundOnComputer: S = story({ agents: { settings: found }, capabilities: { report: codexFoundOnPath } }, open('agents', '[data-testid="agent-connect-codex"]'))
 // On Windows agents do not run: one sentence, and Disconnect for the program chosen earlier.
 export const AgentsWindows: S = story({ agents: { settings: configured }, capabilities: { report: setupWindows } }, open('agents', '[data-testid="agents-windows"]'))
+// F3.10b (ADR-0108): links to the providers' billing pages, and a browser that did not open.
+export const AgentsBillingPages: S = story({ agents: { settings: configured } }, async (ctx: Ctx) => {
+  await open('agents', '[data-testid="settings-billing"]')!(ctx)
+  ;(await until<HTMLElement>(ctx.canvasElement, '[data-testid="settings-billing"]')).scrollIntoView()
+})
+export const AgentsBillingPageNotOpened: S = story({ billingFails: true }, async (ctx: Ctx) => {
+  await open('agents', '[data-testid="settings-billing"]')!(ctx)
+  ;(await until<HTMLButtonElement>(ctx.canvasElement, '[data-testid="billing-open-openrouter"]')).click()
+  ;(await until<HTMLElement>(ctx.canvasElement, '[data-testid="billing-failed-openrouter"]')).scrollIntoView()
+})
 export const AgentsPendingRestart: S = agentsStory({ ...configured, pending: true }, '[data-testid="agents-pending"]')
 export const AgentsTableFailed: S = agentsStory({ catalogue: 'failed', ignored: false, pending: false, adapters: [] }, '[data-testid="agents-table-failed"]')
 // F2.14a (ADR-0080): the login shell timed out, so the configured Claude Code row's key reads not set with the reason.
