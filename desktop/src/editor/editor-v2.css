@@ -45,7 +45,7 @@
 .v2-soon{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted);padding:0 6px;height:18px;display:inline-flex;align-items:center;border-radius:999px;background:var(--fill-6)}
 
 /* ---- header row ------------------------------------------------------------- */
-.er-bar{min-height:var(--bar-height);flex:none;display:flex;align-items:center;gap:12px;padding:3px 16px;border-bottom:1px solid var(--hairline);flex-wrap:wrap;background:var(--inset)}
+.er-bar{--expand-gap:12px;min-height:var(--bar-height);flex:none;display:flex;align-items:center;gap:12px;padding:3px 16px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
 .mac .er-bar{-webkit-app-region:drag}
 .mac .er-bar :is(button,a,input,kbd,.er-seg){-webkit-app-region:no-drag}
 .er-file{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 8px;border:0;background:transparent;border-radius:var(--radius-8);font:600 15px/1 var(--font-sans);color:var(--fg);cursor:pointer;transition:background-color var(--t-fast) var(--ease-out)}

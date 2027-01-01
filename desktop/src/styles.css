@@ -6,7 +6,7 @@
 
 *{box-sizing:border-box}
 /* Native controls, scrollbars and the canvas follow the chosen theme (F2.5c). */
-:root{--bar-height:44px;color-scheme:dark;--scrim:rgba(0,0,0,.6);--shadow-pop:0 18px 50px rgba(0,0,0,.45)}
+:root{--bar-height:44px;--rail-width:58px;color-scheme:dark;--scrim:rgba(0,0,0,.6);--shadow-pop:0 18px 50px rgba(0,0,0,.45)}
 :root[data-theme=light]{color-scheme:light;--scrim:rgba(255,255,255,.7);--shadow-pop:0 12px 32px rgba(0,0,0,.14)}
 html,body,#root{height:100%;margin:0}
 :root{color-scheme:dark}
@@ -19,25 +19,50 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 12px}
 h2{font-size:17px;margin:0}
 
 /* App shell */
-.app{display:grid;grid-template-columns:clamp(224px,22vw,284px) minmax(0,1fr);height:100%}
+.app{--menu-width:clamp(224px,22vw,284px);display:grid;grid-template-columns:var(--menu-width) minmax(0,1fr);height:100%}
 .app>.col{display:flex;flex-direction:column;min-width:0;min-height:0}
 main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 24px}
-/* Fixed action rail beside the independently scrolling project list. */
-.side{display:grid;grid-template-columns:58px minmax(0,1fr);grid-template-rows:var(--header-height,var(--bar-height)) auto 1fr auto;min-height:0;background:var(--inset)}
-.side-drag{grid-column:1/-1}
-.side-context{grid-area:2/2/5/3;min-height:0;overflow:auto;background:var(--bg);border:1px solid var(--hairline);border-bottom:0;border-radius:16px 0 0 0;padding-bottom:16px}
+/* The page in one bordered panel beside the navigation (ADR-0105). Setup keeps the whole window. */
+.app:not(.setup-mode){background:var(--inset)}
+.app:not(.setup-mode)>.col{position:relative;margin:8px 8px 8px 0;border:1px solid var(--card-line);border-radius:14px;background:var(--bg);overflow:clip}
+.app.side-collapsed{grid-template-columns:var(--rail-width) minmax(0,1fr)}
+/* Collapsing slides the content panel over the side menu, which keeps its width, so no text in it
+   wraps on the way. The transitions exist only during the slide: a window resize stays immediate. */
+.app.side-moving{--slide:.26s cubic-bezier(.32,.72,0,1);transition:grid-template-columns var(--slide)}
+.side-moving .side-rail{transition:width var(--slide)}
+.side-moving .side-panel{transition:opacity .2s ease-out,visibility 0s}
+.side-moving .side-panel[inert]{transition-delay:0s,.26s}
+.side-moving .side-expand{transition:width var(--slide),margin var(--slide),opacity .2s ease-out,visibility 0s}
+.side-moving .side-expand[inert]{transition-delay:0s,0s,0s,.26s}
+.side-moving .st>.st-nav{animation:reveal .26s ease-out}
+.side-expand{flex:none;width:30px;margin-left:-8px}
+.side-expand[inert]{width:0;margin:0 calc(-1*var(--expand-gap,8px)) 0 0;overflow:hidden;opacity:0;visibility:hidden}
+/* Fixed icon rail beside the side menu, whose groups scroll on their own. */
+.side{position:relative;display:flex;min-width:0;min-height:0;background:var(--inset)}
+.side-drag{position:absolute;inset:0 0 auto;height:var(--bar-height);pointer-events:none}
+.side-rail{flex:none;width:var(--rail-width);display:flex;flex-direction:column;align-items:center;min-height:0;padding-top:10px}
+.side-logo{flex:none;margin-bottom:16px;user-select:none}
+.side-panel{flex:none;width:calc(var(--menu-width) - var(--rail-width));min-height:0;display:flex;flex-direction:column}
+.side-panel[inert]{opacity:0;visibility:hidden}
+.side-context[hidden]{display:none}
+.side-top{flex:none;height:var(--bar-height);display:flex;align-items:center;justify-content:flex-end;padding-right:10px}
+.side-toggle{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:var(--radius-8);background:transparent;color:var(--muted);cursor:pointer;transition:background-color .16s,color .16s}
+.side-toggle:hover{background:var(--raised);color:var(--fg)}
+.side-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:0 10px 0 16px}
+.side-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600;letter-spacing:-.02em}
+.side-context{flex:1;min-height:0;overflow:auto;padding-bottom:16px}
 .side-group{display:flex;flex-direction:column;gap:4px;padding:0 10px}
-.side-new,.side>.side-group .nav,.side-foot .nav,.side-foot .me{grid-template-columns:1fr;position:relative;display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;border-radius:11px;border:0;background:transparent;color:var(--muted);cursor:pointer;transition:background-color .16s,color .16s}
-.side-new{margin:8px 10px 14px;background:var(--raised);color:var(--fg)}
+.side-new,.side-rail>.side-group .nav,.side-foot .nav,.side-foot .me{grid-template-columns:1fr;position:relative;display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;border-radius:11px;border:0;background:transparent;color:var(--muted);cursor:pointer;transition:background-color .16s,color .16s}
+.side-new{width:30px;height:30px;border-radius:50%;background:var(--raised);box-shadow:inset 0 0 0 1px var(--card-line);color:var(--fg)}
 .side :is(.side-new,button.nav,.me):is(:hover,.on,[aria-expanded=true]){background:var(--raised-hover);color:var(--fg)}
-.side button.on::before{content:"";position:absolute;left:-10px;width:3px;height:22px;border-radius:0 3px 3px 0;background:var(--brand)}
+.side-rail button.on::before{content:"";position:absolute;left:calc((38px - var(--rail-width))/2);width:3px;height:22px;border-radius:0 3px 3px 0;background:var(--brand)}
 .side button .nav-label,.side .me::after{position:absolute;left:calc(100% + 10px);top:50%;transform:translate(-5px,-50%);padding:6px 10px;border:1px solid var(--card-line);background:var(--raised);box-shadow:var(--shadow-pop);color:var(--fg);font:500 13px/1.4 var(--font-sans);border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;z-index:45;transition:opacity .15s,transform .18s var(--ease-out)}
 .side .me::after{content:attr(data-tip)}
 .side button:is(:hover,:focus-visible) .nav-label,.side .me[aria-expanded=false]:is(:hover,:focus-visible)::after{opacity:1;transform:translate(0,-50%);transition-delay:.12s}
 .side .nav-count{position:absolute;right:-5px;top:-2px;border-radius:10px;padding:3px 5px;background:var(--warn);color:var(--inset)}
 .side .me-name,.side .me-local,.side .side-me-name{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-.projects{padding:16px 9px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
-.projects strong,.st-nav strong{font-size:18px;letter-spacing:-.035em;padding:0 7px 8px}
+.projects{padding:0 9px;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+.st-nav strong{font-size:18px;letter-spacing:-.035em;padding:0 7px 8px}
 .side-search{display:flex;align-items:center;gap:7px;border-radius:20px;padding:0 11px;background:var(--surface);height:34px;color:var(--muted);margin:2px 0 10px}
 .side-search input{background:transparent;color:var(--fg);border:0;min-width:0;width:100%;font:inherit;border-radius:6px}
 .side-search input::placeholder{color:var(--muted)}
@@ -48,10 +73,9 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .projects button:nth-of-type(3n+2) .project-icon{background:var(--warn)}
 .projects button:nth-of-type(3n) .project-icon{background:var(--code-var)}
 .projects [role=status],.st-nav [role=status]{padding:8px;color:var(--muted)}
-.side-sec{padding:var(--space-8) var(--space-10);font-size:var(--type-label-size);line-height:1.4;font-weight:550;color:var(--muted);margin:0 var(--space-12);display:flex;align-items:center;justify-content:space-between;cursor:pointer;border-radius:var(--radius-6)}
-.side-new svg{color:var(--brand);stroke-width:2.5}
-.side-fold{margin-top:var(--space-18)}
-.side-fold+.side-fold{margin-top:var(--space-8)}
+.side-sec{padding:var(--space-8) var(--space-10);font-size:var(--type-label-size);line-height:1.4;font-weight:550;color:var(--muted);margin:0 6px;display:flex;align-items:center;gap:6px;cursor:pointer;border-radius:var(--radius-6)}
+.side-fold{margin-top:var(--space-8)}
+.side-fold+.side-fold{margin-top:var(--space-14)}
 .side-sec:hover{background:var(--fill-4);color:var(--fg)}
 .side-sec>svg{flex:none;transform:rotate(90deg);transition:transform .18s var(--ease-out)}
 .side-fold[open]>.side-sec>svg{transform:rotate(180deg)}
@@ -64,7 +88,7 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .side-run-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side-run-age{margin-left:auto;flex:none;font-size:var(--type-label-size);color:var(--muted)}
 .side-note{margin:0 var(--space-8);padding:var(--space-4) var(--space-10);font-size:var(--type-small-size);color:var(--muted)}
-.side-foot{grid-area:4/1;display:flex;flex-direction:column;gap:10px;padding:10px}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:10px}
 .side-me{display:flex;align-items:center;gap:var(--space-10);padding:var(--space-6) var(--space-10)}
 .side-me-name{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-me .avatar{width:24px;height:24px;font-size:10px}
@@ -85,10 +109,11 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 .rail-item:hover{background:var(--fill-4);color:var(--fg)}
 .rail-item.on{background:var(--raised);color:var(--fg)}
 /* Page header (F2.5b, canvas): one 44px row, the page title left, the connection right. */
-.global-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);height:var(--bar-height);background:var(--inset);flex:none;padding:0 24px;border-bottom:1px solid var(--hairline)}
+.global-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);height:var(--bar-height);flex:none;padding:0 24px;border-bottom:1px solid var(--hairline)}
 .global-bar .topbar{padding:0;min-height:0}
 .global-bar .crumb.cur{font-size:var(--type-breadcrumb-size);font-weight:600}
 .global-bar .crumb{font-size:var(--type-body-size)}
+.g-left{display:flex;align-items:center;gap:var(--space-8);min-width:0}
 .g-right{display:flex;align-items:center;gap:var(--space-18)}
 .search-trigger{position:relative;display:flex;align-items:center;-webkit-app-region:no-drag}
 .search-trigger .ib-btn.ghost{padding-right:56px;background:var(--surface);border-color:var(--card-line)}
@@ -101,7 +126,14 @@ main{overflow:auto;min-width:0;min-height:0;flex:1;padding:var(--space-18) 24px 
 }
 .avatar{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--raised-hover),var(--raised));box-shadow:inset 0 0 0 1px var(--card-line);font:600 12px/1 var(--font-sans);letter-spacing:.02em}
 .mac .global-bar,.mac .side-drag{-webkit-app-region:drag}
-.mac .global-bar :is(button,a,input,.seg){-webkit-app-region:no-drag}
+.mac .global-bar :is(button,a,input,.seg),.mac .side-top button{-webkit-app-region:no-drag}
+/* The macOS window buttons sit over the top of the rail: the brand mark starts below them, and a
+   collapsed menu widens the rail so the content panel stays clear of them (main.cjs places them in
+   its middle). Windows and Linux have a native title bar, so their rail keeps its width, and so does macOS in full screen, where the buttons are hidden. */
+.mac .side-rail{transition:padding-top .2s var(--ease-out)}
+.mac .side-moving .side-rail{transition:width var(--slide)}
+.mac:not(.full-screen) .side-rail{padding-top:var(--bar-height)}
+.mac:not(.full-screen) .side-collapsed{--rail-width:88px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);min-height:36px;padding:0 var(--space-6);flex-wrap:wrap}
 .crumbs{display:flex;gap:var(--space-8);align-items:center;font-size:var(--type-breadcrumb-size);font-weight:var(--type-breadcrumb-weight);color:var(--muted)}
 .crumb.cur{color:var(--fg)}
@@ -475,6 +507,10 @@ main:focus{outline:none}
 .st-nav>button,.st-nav-off{position:relative;z-index:1;display:flex;align-items:center;gap:var(--space-10);height:var(--size-nav);padding:0 var(--space-12);border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-weight:500;text-align:left;cursor:pointer;transition:color .2s,background-color .2s}
 .st-nav>button:hover{color:var(--fg);background:var(--fill-6)}
 .st-nav>button.on{color:var(--brand-text);background:transparent;font-weight:600}
+/* The section list inside the side menu: no border of its own, it scrolls with the menu. */
+.side .st-nav{position:relative;display:flex;max-height:none;padding:4px 9px 0;border:0;overflow:visible}
+.side .st-nav-mark{display:block;left:9px;right:9px}
+.side .st-nav>button.on{background:transparent}
 .st-nav-off{cursor:default}
 .st-nav-off .st-nav-label{opacity:.5}
 .st-nav-off .st-soon{margin-left:auto}

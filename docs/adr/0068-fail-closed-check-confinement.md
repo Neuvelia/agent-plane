@@ -139,6 +139,15 @@ F3.9f acceptance criteria on a Linux runner with user namespaces, and a
 recorded run on a distribution where they are restricted, showing the
 fail-closed preflight error.
 
+**Recorded 2026-12-31** (#736; jobs and details in the F3.9f spec, implementation notes, T6). CI run
+[52985273960](https://github.com/Neuvelia/agent-plane/actions/runs/52985273960), commit `87dff2d2`:
+
+- On `ubuntu-24.04` with `kernel.apparmor_restrict_unprivileged_userns = 1`, preflight refused a `required` check
+  before the producer started (`a confined command cannot be started: exec: permission denied`). So the whole profile
+  is unavailable on that machine, also for a check that needs no localhost.
+- With a private localhost the four named tests passed on Ubuntu 26.04 with the restriction lifted. This proof has no
+  recorded run on Ubuntu 24.04.
+
 ## Amendment 2026-12-30: one mechanism for reading, a private localhost, and the policy entry
 
 **Status of this amendment:** accepted (owner, 2026-12-31, #740 D8 = A).

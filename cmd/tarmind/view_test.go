@@ -26,6 +26,7 @@ func viewGraphText(source, script, extra string) string {
 
 // roadmap: F3.1b-AC1, F3.1b-AC7
 func TestCLIReportsTheViewsOfARun(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	path := writeGraph(t, viewGraphText(f.source, "test -f made.txt", ""))
 	stdout, stderr, exit := runGolden(t, f.binary, "run", path, "--worktree-root", f.root, "--json")
@@ -57,6 +58,7 @@ func TestCLIReportsTheViewsOfARun(t *testing.T) {
 // the directory the graph wrote.
 // roadmap: F3.1b-AC7
 func TestPolicyRecordsTheRootOfAViewAsAWorktree(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	path := writeGraph(t, viewGraphText(f.source, "true", `, policy: {paths: {write: ["out/**"]}}`))
 	stdout, stderr, exit := runGolden(t, f.binary, "run", path, "--worktree-root", f.root, "--json")

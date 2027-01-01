@@ -69,7 +69,7 @@ func WithContext(ctx context.Context, command *exec.Cmd, limits Limits) (*Start,
 
 // Start owns what one confined start needs beside the process.
 type Start struct {
-	probe   bool     // the helper proves the limits and ends
+	probe   bool     // the start is a probe
 	base    string   // private temporary directory: scratch and closed
 	request []byte   // what the helper reads
 	launch  *os.File // runner's end of the launch pipe

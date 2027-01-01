@@ -3,6 +3,8 @@ package runtime_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/resume"
+	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/runtime"
 	"github.com/Neuvelia/tarmind/internal/worktree"
 )
@@ -70,6 +73,7 @@ func cutContainedRun(t *testing.T, edit func(t *testing.T, dir string), lateAt i
 	return crashed{definition: d, log: log.accepted[:i+1], values: values}, d, a
 }
 
+// roadmap: F3.9-AC1
 func TestResumeRefusesARunCutAfterAContainedViolation(t *testing.T) {
 	stray := func(t *testing.T, dir string) { isoWrite(t, dir, "stray.txt", "x\n") }
 	c, _, _ := cutContainedRun(t, stray, 0, func(e events.Event) bool { return e.Type == events.PolicyViolation })
@@ -82,6 +86,8 @@ func TestResumeRefusesARunCutAfterAContainedViolation(t *testing.T) {
 
 // Cut after the attempt was accepted and before Integrate refused it, the log
 // holds no violation: the node runs again and is held to paths.write again.
+//
+// roadmap: F3.9-AC1
 func TestResumeCutBeforeAnIntegrateRefusalIsRefusedAgain(t *testing.T) {
 	edit := func(t *testing.T, dir string) { isoWrite(t, dir, "src/in.txt", "changed\n") }
 	// The second check follows the green Gate.
@@ -99,5 +105,52 @@ func TestResumeCutBeforeAnIntegrateRefusalIsRefusedAgain(t *testing.T) {
 	}
 	if log.count(events.PolicyViolation, "a") != 1 || log.count(events.WorkspaceIntegrated, "") != 0 || result.Failure == nil {
 		t.Fatalf("the resumed node was not refused: failure %+v", result.Failure)
+	}
+}
+
+// A hangup stops an agent that already left a file outside paths.write in its
+// worktree. The file is not integrated, neither then nor by the resumed run,
+// whose retry stays inside the patterns.
+//
+// roadmap: F3.9-AC1
+func TestHangupLeftoverIsNotIntegratedByTheResumedRun(t *testing.T) {
+	ctx, hangUp := hangupContext(t)
+	src := writtenRepo(t)
+	d, a := oneWriter(t, src, nil)
+	var leftover string
+	a.produce = func(ctx context.Context, in agent.AgentExecutionInput, _ int) (agent.AgentExecutionOutput, error) {
+		isoWrite(t, in.Workspace, "stray.txt", "x\n")
+		leftover = filepath.Join(in.Workspace, "stray.txt")
+		return agent.AgentExecutionOutput{}, stoppedWith(hangUp, endedStop{errOfTheCLI})(ctx, "")
+	}
+	options := containedOptions(resumableGit{newGitWorkspaces(t)}, graph.PolicyModeEnforce)
+	s := runSuspended(t, ctx, d, compose(a), func(o *runtime.Options) {
+		options.Persist, options.AcceptedValues = o.Persist, o.AcceptedValues
+		*o = options
+	})
+	if _, err := os.Stat(leftover); err != nil {
+		t.Fatalf("the hung-up attempt left no file: %v", err)
+	}
+	if n := s.log.count(events.WorkspaceIntegrated, ""); n != 0 {
+		t.Fatalf("%d units integrated during the hangup", n)
+	}
+
+	c := crashed{definition: d, log: s.log.accepted, values: s.values}
+	a.produce = func(_ context.Context, in agent.AgentExecutionInput, _ int) (agent.AgentExecutionOutput, error) {
+		isoWrite(t, in.Workspace, "src/in.txt", "changed\n")
+		return agent.AgentExecutionOutput{RawMetadata: []byte(`{"ok":true}`)}, nil
+	}
+	log := &failingLog{}
+	options.Persist, options.AcceptedValues = log.persist, c.values
+	result, err := runtime.Resume(context.Background(), d, c.resumption(t, c.facts(), resume.Selection{Retry: []string{"a"}}), compose(a), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.State != run.RunSucceeded {
+		t.Fatalf("state %s failure %+v", result.State, result.Failure)
+	}
+	iso := result.Isolation
+	if got := isoGit(t, src, "diff", "--name-only", iso.BaseSHA, iso.IntegratedRef); got != "src/in.txt" {
+		t.Fatalf("integrated changes = %q", got)
 	}
 }

@@ -137,7 +137,7 @@ A `detect` job picks the jobs a pull request runs from the paths it changes. A
 change made only of Markdown files runs none, except for `README.md`,
 `docs/install.md` (read by the release tests) and files under `docs/roadmap/`,
 `docs/features/` and `docs/adr/`, which `scripts/roadmapcheck` reads: those run the
-Go jobs. The Go jobs (`check`, `cli tests` and `race`) also run for any
+Go jobs. The Go jobs (`check`, `cli tests`, `race` and `restricted check profile`) also run for any
 other non-Markdown path outside `desktop/` and for `desktop/test/fixtures/`,
 `desktop/src/agentVerification.json` and `desktop/electron/knownProviderEnv.json`,
 which Go tests read. `desktop` and `desktop e2e` run for
@@ -151,13 +151,17 @@ check.
 later shows on the next such change, and can turn a pull request red that did not cause it.
 
 The Linux Go evidence is split over runners that work at the same time. The tests of `cmd/tarmind`
-are most of the time and run one after another, mostly waiting for child processes, so
-`scripts/cli-tests.sh` deals them out in three shards. Together the jobs run every test of `make
+are most of the time. Some call `t.Parallel`, but most set the environment or other process
+state and therefore run one after another, so `scripts/cli-tests.sh` deals them out in three
+shards. Together the jobs run every test of `make
 check` and of `go test -race ./...`:
 
 - `check (linux-x64)`: `golangci-lint` (findings new since the merge base, so it checks out the full
-  history), `scripts/check.sh` without `cmd/tarmind` (`TARMIND_CLI_SHARDS=0`), `make build` and the
-  namespace tests of `internal/adapter/confine`. A lint failure does not stop the later steps.
+  history), `scripts/check.sh` without `cmd/tarmind` (`TARMIND_CLI_SHARDS=0`), `make build`, the
+  namespace tests of `internal/adapter/confine` and `scripts/check-confinement.sh private` (F3.9f: the
+  check profile with a private localhost). A lint failure does not stop the later steps.
+- `restricted check profile (Ubuntu 24.04)`: `scripts/check-confinement.sh restricted` on `ubuntu-24.04`
+  with the runner's own user namespace rule (F3.9f).
 - `cli tests (linux-x64, n/3)`: the shard on the runner as it is, then again with network namespaces
   allowed and required (ADR-0096).
 - `race (linux-x64, ...)`: the same three shards and all other packages with `-race`.
@@ -166,8 +170,8 @@ check` and of `go test -race ./...`:
 Linux-only. It is one job, because an account gets few macOS runners at once and all pull requests
 share them; `TARMIND_CLI_SHARDS=3` runs the three shards as processes at the same time. In one
 process `cmd/tarmind` passes the 10 minute limit of `go test` there. Linux and macOS are required
-targets. Without `TARMIND_CLI_SHARDS`, `make check` runs one plain `go test ./...` with
-a limit of 15 minutes per package.
+targets. Without `TARMIND_CLI_SHARDS`, `make check` uses three shards on Linux and macOS with at
+least 4 CPUs, and otherwise runs one plain `go test ./...` with a limit of 15 minutes per package.
 
 `.github/workflows/release.yml` runs only for a pushed `v*` tag and creates a draft release
 ([release.md](release.md)). Its scripts are tested by `make check`: `scripts/release` builds
