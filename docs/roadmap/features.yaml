@@ -4952,7 +4952,7 @@ features:
     parent: F3.9
     phase: 3
     priority: P1
-    status: in_progress
+    status: done
     owner_package: workspace-manager
     spec: docs/features/F3.9f-check-confinement.md
     depends_on: ["F1.4b", "F3.9b"]
@@ -5018,6 +5018,8 @@ features:
         evidence:
           - "internal/runtime/check_confinement_test.go::TestGraphWithoutConfinementIsNotProbed"
           - "internal/gate/confinement_test.go::TestCheckWithoutConfinementAsksForNone"
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionUnchangedWhenLoopTiersAbsent"
+          - "internal/adapter/yamlgraph/secrets_golden_test.go::TestGraphWithoutSecretsOrPolicyIsByteIdentical"
       - id: F3.9f-AC7
         text: "In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held."
         status: met
@@ -5102,8 +5104,8 @@ features:
       - "Configurable profiles, macOS and Windows, seccomp, resource limits, confinement of Shell and Agent producers (F3.9)."
     decisions: ["ADR-0068", "ADR-0094", "ADR-0096"]
     divergences: []
-    tasks: [205]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8). Recorded 2026-12-31 (#736): CI run https://github.com/Neuvelia/agent-plane/actions/runs/52985273960 (87dff2d2) passed both T6 proofs, restricted on Ubuntu 24.04 (preflight refusal) and private localhost on Ubuntu 26.04 (spec, implementation notes, T6); every criterion is met and the change to done is left to the owner."
+    tasks: [205, 736]
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8). Recorded 2026-12-31 (#736): CI run https://github.com/Neuvelia/agent-plane/actions/runs/52985273960 (87dff2d2) passed both T6 proofs, restricted on Ubuntu 24.04 (preflight refusal) and private localhost on Ubuntu 26.04 (spec, implementation notes, T6); both passed again on 1bf8e57b (run 53208110374). Done on 2027-01-01 (#736, D1 = A): every criterion is met."
   - id: F0.1a
     name: "Import agentctl YAML v1 graphs"
     kind: derived

@@ -148,6 +148,9 @@ fail-closed preflight error.
 - With a private localhost the four named tests passed on Ubuntu 26.04 with the restriction lifted. This proof has no
   recorded run on Ubuntu 24.04.
 
+**Recorded 2027-01-01** (#736): both proofs passed again with the same outcomes on commit `1bf8e57b`, CI run
+[53208110374](https://github.com/Neuvelia/agent-plane/actions/runs/53208110374).
+
 ## Amendment 2026-12-30: one mechanism for reading, a private localhost, and the policy entry
 
 **Status of this amendment:** accepted (owner, 2026-12-31, #740 D8 = A).
