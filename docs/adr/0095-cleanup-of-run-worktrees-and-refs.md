@@ -174,11 +174,21 @@ that names the directory back. On Windows it also means:
   meets a locked file it has already dropped the registration, and then nothing proves the rest of the directory any
   more: the next call could only say `not_proven`. With the new order the registration is the last thing to go, so the
   next call proves the rest as a removal that was cut off **[code]** (`proveWithoutPointer`) and finishes it. The same
-  holds for a worktree that `runs resume --retry` discards. A worktree that a live run removes keeps the old order.
-- Two leftovers of the new order need care. If only the empty directory is left, it is removed and its registration is
+  holds for a worktree that `runs resume --retry` discards. A worktree that a live run removes keeps the old order for now
+  (see "Question for the owner").
+- PR #799 (#699) rewrites `finishRemoval`, `removeDirectory` and `deregister` and adds checks that the worktree root is
+  still the same directory. The new order keeps all of them, also the one directly before the registration is dropped.
+- Three leftovers of the new order need care. If only the empty directory is left, it is removed and its registration is
   dropped too when the metadata of this node run names it; today an empty directory is removed without looking for one.
   If the command was stopped before it reached the `.git` file, the next call sees missing files and says `uncommitted`,
   so finishing needs `--include-unintegrated`. That is the safe side.
+- The third leftover: if the command was stopped between its two steps, the directory is gone and the registration is
+  left. Today such an item is only kept as `directory_missing` **[code]** (`adopt` in `cmd/tarmind/worktreesjudge.go`;
+  `Adopt` returns nothing). On Windows the next call drops exactly that registration, with the same targeted `git
+  worktree remove --force <path>`, when its metadata carries the name of this node run and names the missing directory.
+  It never runs `git worktree prune`, which would also drop the user's own worktrees. A locked registration is kept, and
+  commits that only this metadata still holds need `--include-unintegrated`, as for any worktree. **[assumed]**
+  `TestWindowsAdoptDropsTheRegistrationOfAMissingDirectory`.
 - What such a live removal left behind (`cleanup_failed`) can have lost its registration. It stays `not_proven` and is
   removed by hand; the message gives the path.
 - **A locked file** makes the item `failed`. The detail names the first path that could not be removed and says to close
@@ -206,12 +216,20 @@ directory until nothing of the run is running in it.
   stays `run_interrupted`.
 - Isolated runs never worked on Windows without `runner.lock`, so "missing" costs no user a cleanup.
 - A process that left the Job Object, or a child that a crash left suspended, is not seen (ADR-0083, amendment, A4). It
-  can only make a removal fail.
+  can make a removal fail. A process that still runs can also write into the worktree after the last check, and that is
+  deleted with it (see "Consequences").
 
 ### B5. Exit codes and output
 
-The exit codes, states, reasons and the JSON form do not change, and no reason is added. A locked file gives 1. A system
-that is not Linux, macOS or Windows still gives 2.
+The exit codes, states, reasons and the JSON form do not change, and no reason is added. One pair is new: on Windows an
+item with the reason `directory_missing` is `removable` when B3 allows its registration to be dropped. A locked file
+gives 1. A system that is not Linux, macOS or Windows still gives 2.
+
+### Question for the owner
+
+Open: should a live run's own removal on Windows use the same order, directory first and registration last? Recommended:
+yes, as a later change to ADR-0082 section 4. A locked file in a live run would then leave something that this command can
+still prove and remove. Until that is decided, a live run keeps the old order.
 
 ### Alternatives considered
 
@@ -230,13 +248,14 @@ that is not Linux, macOS or Windows still gives 2.
 - A worktree where a tool made junctions, as some package managers do, or stored a download is `uncommitted` and needs
   `--include-unintegrated`.
 - The walk asks for the streams of every entry, so listing a large worktree is slower on Windows. It was not measured.
-- Something written into the worktree between the last check and the deletion is deleted with it, as on Linux.
+- Something written into the worktree between the last check and the deletion is deleted with it, as on Linux. On Windows
+  the writer can also be a process of the run that B4 does not see.
 
 ### Plan
 
 | Step | Change | Depends on |
 | --- | --- | --- |
-| W-C1 | `internal/worktree`: the order for adopted worktrees; canonical comparison; two node runs with one name | - |
+| W-C1 | `internal/worktree`: the order for adopted worktrees; canonical comparison; two node runs with one name | #699 (PR #799), whose root checks the new order must keep |
 | W-C2 | `internal/worktree`: line endings and file mode of the comparison; junctions, mounted volumes and named streams in the walk | - |
 | W-C3 | `runner.lock` in the facts and during removal | W-R1 and W-R2 of ADR-0083 |
 | W-C4 | Lift the refusal; CLI help, `docs/cli.md`, the spec | W-C1 to W-C3 green on Windows, #699, #700, #701 |
@@ -248,6 +267,7 @@ A skip counts as a failure. `internal/worktree` (W-C1, W-C2):
 - `TestWindowsAdoptedWorktreeLosesItsRegistrationLast`
 - `TestWindowsAdoptFinishesARemovalThatALockedFileStopped`
 - `TestWindowsAdoptDropsTheRegistrationOfAnEmptyLeftover`
+- `TestWindowsAdoptDropsTheRegistrationOfAMissingDirectory` (only that one; another missing worktree stays registered)
 - `TestWindowsAdoptMatchesOtherSpellingsOfThePath` (drive letter case, 8.3 name)
 - `TestWindowsContentsReadsUntouchedFilesAsUnchanged` (`core.autocrlf` `true`, `input` and `false`; a tracked executable)
 - `TestWindowsContentsReportsAJunctionWithoutReadingItsTarget`
