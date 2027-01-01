@@ -18,7 +18,7 @@ import { RecordingGroup, useRecording } from '../src/settings/recording'
 import { ToastStack } from '../src/ui/toast'
 import { createBridge } from '../src/storybook/bridge'
 import { summaryOf } from '../src/storybook/fixtures'
-import type { ApEvent, GraphSummary } from '../src/types'
+import type { ApEvent, GraphSummary, PendingApproval } from '../src/types'
 
 // F3.3a: resume of an interrupted run from the desktop, over POST /runs/{id}/resume.
 
@@ -207,12 +207,23 @@ describe('the Resume control', () => {
   })
 
   it('[F3.3a-AC4] sends the listed steps in retry only after the person confirms', async () => {
-    const e = engine([uncertain, accepted])
+    const e = engine([uncertain, uncertain, accepted])
     await inbox()
     await click('run-resume-button')
     await click('resume-confirm-yes')
-    expect(e.sent).toEqual([{ retry: [] }, { retry: ['build', 'ship'] }])
+    expect(e.sent).toEqual([{ retry: [] }, { retry: [] }, { retry: ['build', 'ship'] }])
     expect(at('resume-confirm')).toBeNull()
+  })
+
+  it.each([
+    ['resume_other_workspace', true],
+    ['E_RESUME_ORPHAN_ALIVE', true],
+    ['E_RESUME_GRAPH_CHANGED', false],
+  ])('[F3.3a-AC3] after %s says where the app keeps its runs: %s', async (code, said) => {
+    engine([refused(code)])
+    await inspector()
+    await click('run-resume-button')
+    expect(at('run-resume-problem')!.textContent!.includes('~/.config/tarmind-desktop/runs')).toBe(said)
   })
 
   it('[F3.3a-AC7] says why a run that was not stored cannot be resumed and leads to Settings', async () => {
@@ -274,6 +285,32 @@ describe('what a retry does besides running a step', () => {
     expect(at('resume-confirm')!.textContent).not.toContain('--retry')
   })
 
+  it('[F3.3a-AC4] keeps the deletion warning when the engine hides the path', async () => {
+    engine([{ status: 409, body: { ...(answer.body as object), steps: [{ node_id: 'build', deletes_worktree: '***' }] } }])
+    await inspector()
+    await click('run-resume-button')
+    expect(at('resume-confirm-nodes')!.textContent).toContain('deletes its worktree, with all the unfinished work in it: ***')
+    expect(at('resume-confirm-yes')!.textContent).toBe('Delete unfinished work and run again')
+  })
+
+  it.each([
+    ['another worktree', { nodes: ['build', 'ship'], steps: [{ node_id: 'build', deletes_worktree: '/w/run-1/build-2' }, steps[1]] }, '/w/run-1/build-2'],
+    ['another step', { nodes: ['build', 'pack', 'ship'], steps }, 'pack'],
+  ])('[F3.3a-AC4] asks again and deletes nothing when the run now has %s', async (_name, now, text) => {
+    const changed: Answer = { status: 409, body: { ...(answer.body as object), ...now } }
+    const e = engine([answer, changed, changed, accepted])
+    await inspector()
+    await click('run-resume-button')
+    expect(at('resume-confirm-changed')).toBeNull()
+    await click('resume-confirm-yes')
+    expect(e.sent).toEqual([{ retry: [] }, { retry: [] }])
+    expect(at('resume-confirm-changed')!.textContent).toContain('nothing was done')
+    expect(at('resume-confirm-nodes')!.textContent).toContain(text)
+    expect(document.activeElement).toBe(at('resume-confirm-close'))
+    await click('resume-confirm-yes')
+    expect(e.sent.slice(2)).toEqual([{ retry: [] }, { retry: now.nodes }])
+  })
+
   it('[F3.3a-AC4] takes no confirmation from a dialog that is closing', async () => {
     const e = engine([answer])
     await inspector()
@@ -328,7 +365,7 @@ describe('the run after an answer', () => {
 
 describe('the keyboard', () => {
   it('[F3.3a-AC4] returns to Resume when the question is closed, and after a confirmed retry is refused', async () => {
-    engine([uncertain, uncertain, refused('E_RESUME_GRAPH_CHANGED')])
+    engine([uncertain, uncertain, uncertain, refused('E_RESUME_GRAPH_CHANGED')])
     await inspector()
     await click('run-resume-button')
     await click('resume-confirm-close')
@@ -385,6 +422,74 @@ describe('the Inbox while a resume is asked for', () => {
     expect(at('run-resume-problem')!.textContent).toContain('Another process')
     await click('inbox-filter-stopped')
     expect(at('inbox-detail')).toBeNull()
+  })
+})
+
+describe('the Inbox after an accepted resume', () => {
+  const warned: Answer = { status: 202, body: { run_id: runId, warnings: [{ code: 'no_record', pids: [], text: 'no process record' }] } }
+  const approval = (run: string, node: string): PendingApproval => ({ run_id: run, node_id: node, node_run_id: `${run}-${node}`, prompt: `decide ${run} ${node}`, context: [] })
+  const other = approval('run-2', 'gate')
+
+  /** Another run waits for an approval all the time; `lists` is what the engine lists of run-1. */
+  async function resumedInbox(filter: 'all' | 'stopped') {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    engine([warned])
+    const lists: { status: string; approvals: PendingApproval[] } = { status: 'interrupted', approvals: [] }
+    const request = window.tarmind.request
+    window.tarmind.request = (async (...args: Parameters<typeof request>) => {
+      const [method, path] = args
+      if (method === 'GET' && path === '/approvals') return { status: 200, body: { approvals: [other, ...lists.approvals] } }
+      if (method === 'GET' && path === '/runs')
+        return { status: 200, body: { runs: [{ ...summaryOf(cut, lists.status), run_id: runId }, { ...summaryOf(cut, 'running'), run_id: 'run-2' }, { ...summaryOf(cut, 'failed'), run_id: 'run-3' }] } }
+      if (method === 'POST' && path.includes('/decisions/')) return { status: 200, body: {} }
+      return request(...args)
+    }) as typeof request
+    await render(<Inbox initialSelection={{ filter, key: runId }} onOpenRun={() => undefined} onNewRun={() => undefined} onOpenGraph={() => undefined} onAllRuns={() => undefined} />)
+    await click('run-resume-button')
+    const poll = async (next: Partial<typeof lists>) => {
+      Object.assign(lists, next)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1600)
+      })
+      await settle()
+    }
+    return poll
+  }
+  const kind = () => at('inbox-detail')!.getAttribute('data-kind')
+  const warning = () => at('run-resume-warnings')?.textContent ?? ''
+
+  it.each(['all', 'stopped'] as const)('[F3.3a-AC6] follows the resumed run to its approval and to its end, with the warnings (filter %s)', async (filter) => {
+    const poll = await resumedInbox(filter)
+    await poll({ status: 'running' })
+    expect(kind()).toBe('running')
+    expect(warning()).toContain('no process record')
+    await poll({ approvals: [approval(runId, 'ship')] })
+    expect(kind()).toBe('approval')
+    expect(at('inbox-detail')!.textContent).toContain('decide run-1 ship')
+    expect(warning()).toContain('no process record')
+    // Decided elsewhere: the run goes on, then ends and leaves the lists.
+    await poll({ approvals: [] })
+    expect(kind()).toBe('running')
+    await poll({ status: 'succeeded' })
+    expect(at('inbox-approve')).toBeNull()
+    expect(at('inbox-detail')!.textContent).toContain('no process record')
+  })
+
+  it('[F3.3a-AC6] stays on the approval decided here, and leaves only when another item is picked', async () => {
+    const poll = await resumedInbox('all')
+    await poll({ status: 'running', approvals: [approval(runId, 'ship')] })
+    await click('inbox-approve')
+    await poll({ approvals: [] })
+    expect(at('inbox-detail')!.textContent).toContain('decide run-1 ship')
+    await poll({ approvals: [approval(runId, 'later')] })
+    expect(at('inbox-detail')!.textContent).toContain('decide run-1 ship')
+    const row = [...document.querySelectorAll<HTMLElement>('[data-testid="inbox-item"]')].find((r) => r.textContent!.includes('run-2'))!
+    await act(async () => row.click())
+    await settle()
+    expect(at('inbox-detail')!.textContent).toContain('decide run-2 gate')
+    expect(warning()).toBe('')
+    await poll({})
+    expect(at('inbox-detail')!.textContent).toContain('decide run-2 gate')
   })
 })
 
@@ -450,6 +555,13 @@ describe('the Make runs resumable switch', () => {
     expect(saved).toEqual([expect.objectContaining({ enabled: true, resumable: true }), expect.objectContaining({ resumable: true })])
     await click('resumable-record')
     expect(saved.at(-1)).toEqual(expect.objectContaining({ enabled: true, resumable: false }))
+  })
+
+  it('[F3.3a-AC9] says when Resume helps, that quitting cancels, and that values of interrupted runs stay', async () => {
+    await pane({})
+    const text = at('settings-resumable')!.textContent
+    expect(text).toContain('Quitting Tarmind cancels its running runs, and a cancelled run cannot be resumed.')
+    expect(text).toContain('runs prune never removes an interrupted run')
   })
 
   it('[F3.3a-AC9] is off and disabled where resume is not supported', async () => {
