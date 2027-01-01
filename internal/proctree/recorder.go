@@ -24,6 +24,15 @@ type Tracker interface {
 	Track(empty func() bool) (settle func())
 }
 
+// Keeper is optionally implemented by a Recorder that has to end a tree later,
+// for example before the directory the process works in is deleted.
+type Keeper interface {
+	// Keep is called once after a successful start, also when Starting returned
+	// nil, with the working directory of the command and its Tree. It may keep
+	// the Tree but must not call it from Keep.
+	Keep(directory string, tree *Tree)
+}
+
 // RecordEntry follows one process announced by Recorder.Starting.
 type RecordEntry interface {
 	// Started is called after the start and before the child is reaped, so the
@@ -45,6 +54,13 @@ type recording struct {
 	// ending is set by the one caller that calls Ended. Not a sync.Once: that
 	// would make every other caller wait for the recorder.
 	ending atomic.Bool
+}
+
+// keep hands tree to a recorder that ends it later.
+func keep(recorder Recorder, directory string, tree *Tree) {
+	if keeper, ok := recorder.(Keeper); ok {
+		keeper.Keep(directory, tree)
+	}
 }
 
 func (r *recording) starting(recorder Recorder) {

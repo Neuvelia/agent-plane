@@ -24,7 +24,7 @@ func TestRunWithoutAStoreComposesNoRecorder(t *testing.T) {
 		t.Fatalf("executor %+v", executor)
 	}
 	workspaces := &gitWorkspaces{}
-	record.isolation(workspaces)
+	record.isolation(workspaces, func() runJobs { return nil })
 	if node, ok := workspaces.ForNode("a").(nodeWorkspaces); !ok || node.recorder != nil {
 		t.Fatalf("workspaces %+v", node)
 	}

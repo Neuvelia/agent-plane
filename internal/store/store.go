@@ -66,6 +66,7 @@ type Store struct {
 	parsed       func(runID string)  // test hook: called for every log List parses
 	afterLstat   func()              // test hook: runs in OpenArtifact and ReadProcesses between Lstat and Open
 	lockPause    func(time.Duration) // test hook: waits between Reopen's lock attempts
+	afterVerify  func()              // test hook: runs in ReadArtifact between the check and the read
 	// statManifest is a test hook: how Proceed looks for the launch manifest.
 	statManifest func(string) (os.FileInfo, error)
 	// inspectedAll is a test hook: runs after Inspect has read every run and

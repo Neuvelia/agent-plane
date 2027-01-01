@@ -167,8 +167,22 @@ func (g *gitWorkspaces) open(root string, src worktree.Source) (*worktree.Manage
 	if err != nil {
 		return nil, err
 	}
+	if g.mgr == nil {
+		mgr.EndProcessesWith(g)
+		if g.record.jobs != nil {
+			g.record.jobs.under(mgr.Root())
+		}
+	}
 	g.mgr = mgr
 	return g.mgr, nil
+}
+
+// End implements worktree.Processes with the jobs of the run, if it keeps any.
+func (g *gitWorkspaces) End(ctx context.Context, directory string) error {
+	if g.record.jobs == nil {
+		return nil
+	}
+	return g.record.jobs.End(ctx, directory)
 }
 
 // Repository and Directory implement runtime.WorkspaceDirectories (F3.1c).

@@ -70,6 +70,7 @@ func StartRecorded(cmd *exec.Cmd, prepare Prepare, recorder Recorder) (*Tree, er
 		t.waitErr = cmd.Wait()
 		close(t.done)
 	}()
+	keep(recorder, cmd.Dir, t)
 	return t, nil
 }
 

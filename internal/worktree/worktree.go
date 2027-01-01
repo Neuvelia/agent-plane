@@ -46,6 +46,9 @@ type Manager struct {
 	// the metadata of all others, which must not be half-written. A golden proof
 	// (F1.4c) runs on a worker beside those of other nodes.
 	registry sync.Locker
+
+	// processes is what Remove ends first; nil ends nothing.
+	processes Processes
 }
 
 // Handle is one isolated worktree. Its path is derived only from validated

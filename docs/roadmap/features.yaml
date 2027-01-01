@@ -1044,6 +1044,25 @@ features:
           - "internal/worktree/linkprobe_test.go::TestLinkProbeLeavesNoLink"
           - "internal/worktree/linkprobe_test.go::TestLinkProbeRefusesMissingCachedRoot"
           - "internal/worktree/links_windows_test.go::TestLinkProbeRefusesRedirectedCachedRoot"
+      - id: F3.1-AC9
+        text: "On Windows no worktree is removed while a process job started in it cannot be proven empty: the job is ended first, and when that fails the worktree is kept and reported as cleanup_failed with the path (ADR-0082 section 4)."
+        status: met
+        issue: 699
+        evidence:
+          - "internal/worktree/processes_test.go::TestAWorktreeWhoseProcessesCannotBeEndedIsKept"
+          - "internal/worktree/processes_test.go::TestProcessesEndBeforeTheWorktreeIsRemoved"
+          - "internal/worktree/processes_test.go::TestARetryDeletesNothingWhileAJobCannotBeEnded"
+          - "internal/proctree/keeper_test.go::TestAKeeperGetsEveryStartedTreeAndNoOther"
+          - "cmd/tarmind/worktreejobs_test.go::TestWorktreeJobsEndOnlyTheTreesOfTheDirectory"
+          - "cmd/tarmind/worktreejobs_test.go::TestAJobThatIsNotProvenEmptyFailsTheRemoval"
+          - "cmd/tarmind/worktreejobs_test.go::TestAStuckJobKeepsTheWorktreeOfARun"
+          - "cmd/tarmind/worktreejobs_test.go::TestOnlyLiveTreesBelowTheWorktreeRootAreHeld"
+          - "cmd/tarmind/worktreejobs_test.go::TestEndingATreeTakesTheEscalationOfTheRun"
+          - "cmd/tarmind/worktreejobs_wiring_unix_test.go::TestRunHandsItsJobsToExecutorsAndWorktrees"
+          - "cmd/tarmind/worktreejobs_wiring_unix_test.go::TestServedRunAndResumeHandTheirJobsToExecutorsAndWorktrees"
+          - "internal/runtime/isolation_cleanup_test.go::TestIsolationMountRefusalIsReportedWithAdvice"
+          - "cmd/tarmind/worktreejobs_windows_test.go::TestAGrandchildIsEndedAndItsWorktreeRemoved"
+        note: "The port and its composition are tested on Linux with a fake job. The native tests passed on Windows (run 53185815442). It takes effect with W-T4."
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
@@ -1071,6 +1090,11 @@ features:
       - "internal/worktree/mounts_darwin_test.go::TestRemoveNeverDeletesFilesBehindADiskImage"
       - "internal/worktree/confined_test.go::TestFailedGitRemovalIsFinishedWithoutTouchingAnythingElse"
       - "internal/worktree/confined_test.go::TestRetriedRemovalDeletesNothingThatChanged"
+      - "internal/worktree/confined_test.go::TestAReplacedRootIsNeverReportedAsRemoved"
+      - "internal/worktree/confined_test.go::TestNoTargetedRemovalPastAMountOrChangedLinks"
+      - "internal/worktree/confined_test.go::TestNoTargetedRemovalOnceTheRootWasReplaced"
+      - "internal/worktree/confined_unix_test.go::TestRemovalDeletesOnlyTheCreatedWorktreeInTheOpenedRoot"
+      - "internal/worktree/confined_test.go::TestOpenRootRefusesAnotherDirectory"
       - "internal/worktree/confined_windows_test.go::TestHeldFileEndsInOneGitRemovalAndAReportedFailure"
       - "internal/worktree/confined_windows_test.go::TestReleasedFileLeavesNoDirectoryAndNoRegistration"
       - "internal/worktree/confined_windows_test.go::TestRemoveLeavesTheTargetOfAJunctionUntouched"
@@ -1079,7 +1103,7 @@ features:
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); case collisions of W-T3 and the Job Object step (#699) are not. W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. W-T5 adds .github/workflows/windows-worktree.yml for native checks of worktree prerequisites."
+      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); so is ending the process jobs before a removal and each retry (#699); case collisions of W-T3 are not. W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. W-T5 adds .github/workflows/windows-worktree.yml for native checks of worktree prerequisites."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
@@ -2118,7 +2142,7 @@ features:
     decisions: ["ADR-0009"]
     divergences: []
     tasks: [737, 738]
-    note: "Token usage tracking is planned in F3.10a and the provider API balance in F3.10b."
+    note: "Token usage tracking is planned in F3.10a and a link to the provider's billing page in F3.10b."
   - id: F3.10a
     name: "Token usage tracking"
     kind: derived
@@ -2153,32 +2177,33 @@ features:
     divergences: []
     tasks: [737, 738, 755, 756, 757, 758]
   - id: F3.10b
-    name: "Provider API balance"
+    name: "Link to the provider's billing page"
     kind: derived
     parent: F3.10
     phase: 3
     priority: P2
     status: not_started
-    owner_package: adapters
-    depends_on: ["F3.8"]
+    owner_package: ui
+    depends_on: []
     acceptance:
       - id: F3.10b-AC1
-        text: "For a provider with a documented balance API, the remaining balance is shown with its currency and read time, only on request; an unsupported provider or a failed read is unknown, never 0."
+        text: "The desktop offers a link to the billing page of each known provider. It opens only on a click, and only a fixed https address from a closed table."
         status: open
         evidence: []
         issue: 759
       - id: F3.10b-AC2
-        text: "The key used to read a balance comes from a secret reference and appears in no event, log or export."
+        text: "Tarmind shows no balance, reads no provider key for this and makes no request."
         status: open
         evidence: []
         issue: 759
     out_of_scope:
+      - "Reading or showing a balance (ADR-0108, rejected option B)."
       - "Estimating a balance from token counts."
       - "Reading a provider's web console."
-    decisions: []
+    decisions: ["ADR-0108"]
     divergences: []
     tasks: [759]
-    note: "The owner keeps it in Phase 3 (2026-12-31, #759). Only providers with a documented balance API can show one; the others stay unknown. It needs an ADR first, because Tarmind itself would send a key to a provider."
+    note: "The owner kept the balance in Phase 3 on 2026-12-31 and chose option C on 2027-01-01 (#759): no balance and no provider key, only a link. ADR-0108 holds the criteria and the plan."
   - id: F3.11
     name: "Local Diagnostics"
     kind: roadmap
@@ -5256,19 +5281,105 @@ features:
     tasks: []
     note: "Split from Open question 10 of the F3.9 spec (#732, option A, assumed: not confirmed by the owner). ID proposed, no spec. In audit mode paths.write is detected only when the cwd of the node is the root of a Git work tree; widening it changes F1.8 and the F3.8 scan too."
   - id: F3.7b
-    name: "Run export: artifact bundle and content export"
+    name: "Run export: content of one artifact (runs artifact)"
     kind: derived
     parent: F3.7
     phase: 3
     priority: P1
-    status: not_started
+    status: in_progress
     owner_package: local-store
+    spec: docs/features/F3.7b-artifact-content-export.md
     depends_on: ["F3.5", "F3.7"]
-    out_of_scope: []
-    decisions: ["ADR-0075"]
+    acceptance:
+      - id: F3.7b-AC1
+        text: "The written file equals the stored bytes of a log and a test_output artifact; stdout is empty, the exit code is 0 and the store is unchanged."
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWritesTheStoredBytes"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactLeavesTheStoreUnchanged"
+          - "cmd/tarmind/runsartifact_test.go::TestKeptShellLogIsExportedByID"
+      - id: F3.7b-AC2
+        text: "An artifact ID that is malformed or that no artifact_recorded event of the run names exits 4 and creates no file."
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactRefusesAnIDTheRunDoesNotName"
+      - id: F3.7b-AC3
+        text: "A missing, changed, oversized or linked artifact exits 4 with its own message and creates no file; bytes changed after the check are never written."
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactRefusesADamagedArtifact"
+          - "internal/store/artifact_content_test.go::TestReadArtifactRefusesWhatTheContentRouteRefuses"
+          - "internal/store/artifact_content_test.go::TestReadArtifactNeverReturnsBytesChangedAfterTheCheck"
+          - "internal/store/artifact_content_test.go::TestReadArtifactRefusesAFileAboveTheSizeCap"
+      - id: F3.7b-AC4
+        text: "Running and interrupted runs can be read; a starting, unknown, corrupt or newer-schema run exits 4; a store older than event schema 18 has no artifact and is not changed."
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactReadsARunningAndAnInterruptedRun"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWarnsAboutATornLog"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactRefusesAnUnreadableRun"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactOfAnOldStoreHasNoArtifact"
+      - id: F3.7b-AC5
+        text: "An existing file or a link itself is replaced; a directory, FIFO or device exits 1 and stays; a target inside the store exits 2."
+        status: met
+        evidence:
+          - "cmd/tarmind/outputguard_linux_test.go::TestOutputLinkToADescriptorIsRefused"
+          - "cmd/tarmind/outputguard_linux_test.go::TestRefuseSystemOutput"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactReplacesAFileAndALinkItself"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactRefusesAnOutputThatIsNotAFile"
+          - "cmd/tarmind/runsartifact_unix_test.go::TestRunsArtifactFIFOOutputIsRefused"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactRefusesAnOutputInsideTheStore"
+          - "cmd/tarmind/runsartifact_output_test.go::TestOutputInsideTheStoreIsRefusedAtTheCleanedStorePath"
+          - "cmd/tarmind/runsartifact_output_test.go::TestOutputInsideALinkedRunDirectoryIsRefused"
+      - id: F3.7b-AC6
+        text: "A failed write keeps the previous file and leaves no temporary file; the new file has mode 0600 on Linux and macOS."
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactFailureKeepsThePreviousFile"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactOutputIsPrivate"
+          - "cmd/tarmind/runsartifact_unix_test.go::TestRunsArtifactOutputIsPrivateWhateverTheUmask"
+          - "cmd/tarmind/runsartifact_output_test.go::TestWriteFileAtomicRemovesItsTemporaryFileWhenTheRenameFails"
+          - "cmd/tarmind/runsartifact_output_test.go::TestWriteFileAtomicRemovesItsTemporaryFileWhenAPrepareStepFails"
+      - id: F3.7b-AC7
+        text: "--output is required, and the content never reaches stdout or stderr, on a terminal or a pipe."
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactNeedsAnOutputFile"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactNeverPrintsContent"
+          - "cmd/tarmind/terminal_linux_test.go::TestRunsArtifactPrintsNoContentOnATerminal"
+      - id: F3.7b-AC8
+        text: "Every success prints what was masked at recording; a cut artifact adds a warning; a failed notice writes no file; a configured secret is not in the file."
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactSaysWhatWasMasked"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWarnsAboutACutArtifact"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactWithoutANoticeWritesNothing"
+          - "cmd/tarmind/runsartifact_test.go::TestExportedArtifactHoldsTheMaskedLog"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsArtifactDoesNotWarnAboutAnotherCutArtifact"
+      - id: F3.7b-AC9
+        text: "No text from the graph, a node or the log is used as a path or printed."
+        status: met
+        evidence:
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactUsesNoNameFromTheRun"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactQuotesTheOutputPathOfAFailedWrite"
+      - id: F3.7b-AC10
+        text: "Help and usage errors follow the other runs commands, and the text form of runs show prints the artifact ID."
+        status: met
+        evidence:
+          - "cmd/tarmind/help_test.go::TestGoldenHelp"
+          - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactUsageErrorsExitTwo"
+          - "cmd/tarmind/runsartifact_test.go::TestRunsShowPrintsTheArtifactID"
+      - id: F3.7b-AC11
+        text: "On Windows a reserved name or a name with a colon exits 2, and a file held by another process stays and gives exit 1, proven on a Windows runner."
+        status: open
+        evidence: []
+    out_of_scope:
+      - "An artifact bundle with a manifest and opt-in export of logs, recorded values and diffs (F3.7d)."
+      - "Output to stdout; any change to runs export, the API route, the desktop, the event schema or the store layout."
+    decisions: ["ADR-0074", "ADR-0075"]
     divergences: []
-    tasks: []
-    note: "No spec. An optional artifact bundle manifest (roadmap F3.7), opt-in export of content (artifacts, logs, values, diffs) and the runs artifact command; the command and export of artifact content were deferred by F3.5 / ADR-0074 D5 to F3.7b (ADR-0075 decision 6)."
+    tasks: [739]
+    note: "T1 and T2 implemented (runs artifact). AC11 stays open: the Windows name rule is in the code, its tests are not written and nothing was run on Windows (T3). Scope by #739 D1 = A, accepted by the owner on 2027-01-01: Phase 3 gets only tarmind runs artifact RUN_ID ARTIFACT_ID --output FILE (deferred here by ADR-0074 D5 and ADR-0075 decision 6). The bundle and the content export are F3.7d."
   - id: F3.7c
     name: "Run export in the API and Run Inspector"
     kind: derived
@@ -5313,6 +5424,20 @@ features:
     divergences: []
     tasks: []
     note: "A serve route and an export button in the Run Inspector for export format v1 (ADR-0075 decision 6). ADR-0100 accepted by the owner on 2026-12-31."
+  - id: F3.7d
+    name: "Run export: artifact bundle and opt-in content export"
+    kind: derived
+    parent: F3.7
+    phase: null
+    priority: P2
+    status: deferred
+    owner_package: local-store
+    depends_on: ["F3.7b"]
+    out_of_scope: []
+    decisions: ["ADR-0075"]
+    divergences: []
+    tasks: []
+    note: "Split from F3.7b by its spec (#739 D1 = A, accepted by the owner on 2027-01-01): an artifact bundle with a manifest and opt-in export of logs, recorded values and diffs (ADR-0075 decision 6). Outside Phase 3. No spec; it needs one before implementation."
   - id: F2.13
     name: "Repository list and manual folder add"
     kind: future
