@@ -86,7 +86,7 @@ before the switch was on stay as they were: not resumable.
 Tests of F3.3a, and an end-to-end step that kills the engine of the app during a run and
 resumes the run from the app.
 
-## Amendment (2027-01-01, proposed)
+## Amendment (2027-01-01, accepted by the owner)
 
 Found in the review of the first implementation:
 
