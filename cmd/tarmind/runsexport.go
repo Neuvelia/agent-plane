@@ -261,7 +261,11 @@ func insideDirectory(path string, dirInfo os.FileInfo) bool {
 // into place, so a failure leaves neither a partial file nor a stray temporary.
 // os.CreateTemp creates the file with mode 0600, like the store files; the umask
 // can only narrow it. Each prepare runs on the temporary file before the data.
+// A path in /dev or /proc, or a link that leads there, is refused untouched.
 func writeFileAtomic(path, what string, data []byte, prepare ...func(*os.File) error) error {
+	if err := refuseSystemOutput(path); err != nil {
+		return writeFailure(what, path, err)
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".tarmind-"+what+"-*.tmp")
 	if err != nil {
 		return writeFailure(what, path, err)

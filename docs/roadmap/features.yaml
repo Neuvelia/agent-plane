@@ -5176,6 +5176,8 @@ features:
         text: "An existing file or a link itself is replaced; a directory, FIFO or device exits 1 and stays; a target inside the store exits 2."
         status: met
         evidence:
+          - "cmd/tarmind/outputguard_linux_test.go::TestOutputLinkToADescriptorIsRefused"
+          - "cmd/tarmind/outputguard_linux_test.go::TestRefuseSystemOutput"
           - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactReplacesAFileAndALinkItself"
           - "cmd/tarmind/runsartifact_output_test.go::TestRunsArtifactRefusesAnOutputThatIsNotAFile"
           - "cmd/tarmind/runsartifact_unix_test.go::TestRunsArtifactFIFOOutputIsRefused"

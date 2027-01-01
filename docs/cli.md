@@ -284,8 +284,8 @@ not a SIGTERM.
 - `runs artifact RUN_ID ARTIFACT_ID --output FILE` writes one stored artifact, such as a log kept by
   `--keep-shell-logs`, to a file. `runs show` starts each artifact line with its ID. The size and the SHA-256 are
   checked first; a missing, changed or linked artifact exits 4 and writes nothing. A running run can be read. The
-  content never goes to stdout or stderr, `FILE` cannot be inside the store, an existing file or link is replaced,
-  and the new file has mode 0600 on Linux and macOS. Nothing is masked again: only `--redact-env` and
+  content never goes to stdout or stderr, `FILE` cannot be inside the store, an existing file or link is replaced
+  (but not one in or leading to `/dev` or `/proc`, such as `/dev/stdout`), and the new file has mode 0600 on Linux and macOS. Nothing is masked again: only `--redact-env` and
   secret-reference values were masked when the output was recorded, so read the file before you share it. See
   [F3.7b](features/F3.7b-artifact-content-export.md).
 - `diagnostics` writes one JSON report to attach to an issue (F3.11, ADR-0076): the engine and Go version, OS, the
