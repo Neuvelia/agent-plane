@@ -1679,7 +1679,9 @@ async function secondStart(previous) {
     // roadmap: F2.1b-AC6
     // Graph editor v2 (F2.1b): while a graph is open, Open, New and Close live in the graph menu on the file name.
     const inGraphMenu = async (id, how = 'click') => {
-      if (!(await page.isVisible(`[data-testid="${id}"]`))) await page.click('[data-testid="graph-menu"]')
+      // A menu that is closing stays visible until its exit animation ends, so its items say nothing; the button does.
+      const button = page.locator('[data-testid="graph-menu"]')
+      if ((await button.isVisible()) && (await button.getAttribute('aria-expanded')) !== 'true') await button.click()
       if (how === 'key') {
         await page.focus(`[data-testid="${id}"]`)
         await page.keyboard.press('Enter')
