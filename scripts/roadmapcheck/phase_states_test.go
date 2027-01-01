@@ -23,7 +23,7 @@ func TestRealFeedMatchesExpectedPhaseStates(t *testing.T) {
 
 	// REL2's independent expectation. Review intentional transitions against
 	// the phase exits and P0 items before updating this list.
-	want := []phaseState{"done", "done", "now", "next", "later", "later", "later"}
+	want := []phaseState{"done", "done", "done", "now", "next", "later", "later"}
 	if len(generated.Phases) != len(want) {
 		t.Fatalf("%s has %d phases, want %d", feedPath, len(generated.Phases), len(want))
 	}

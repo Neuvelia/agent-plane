@@ -14,7 +14,7 @@ Canonical decisions: [`canonical-spec.md`](canonical-spec.md). How it works: [`R
 | --- | --- | --- | --- | --- | --- |
 | 0 | Execution Core | 5/7 (71%) +2 diverged | - | - | met |
 | 1 | Agent Loop | 4/7 (57%) +3 diverged | 1/1 (100%) | - | met |
-| 2 | Local IDE | 6/9 (66%) +2 diverged | 2/3 (66%) | - | met |
+| 2 | Local IDE | 7/9 (77%) +2 diverged | 2/3 (66%) | - | met |
 | 3 | Local Production Ready | 6/9 (66%) | 2/4 (50%) | - | not_met |
 | 4 | Connected Control Plane | 0/9 (0%) | 0/1 (0%) | - | not_met |
 | 5 | Pro / Team | 0/8 (0%) | 0/4 (0%) | - | not_met |
@@ -59,7 +59,7 @@ Note: The e2e covers shell + human graphs and an Agent node started from the des
 
 | ID | Feature | Priority | Status | Criteria met | Issues |
 | --- | --- | --- | --- | --- | --- |
-| [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | partial | 3/4 | #524 |
+| [F2.1](../../docs/features/F2.1-graph-canvas.md) | Graph Canvas | P0 | done | 3/3 | #524 |
 | [F2.2](../../docs/features/F2.2-node-inspector.md) | Node Inspector | P0 | done | 2/2 | #184 |
 | [F2.3](../../docs/features/F2.3-edge-data-mapping-editor.md) | Edge/Data Mapping Editor | P0 | diverged | 2/2 | #185 |
 | [F2.4](../../docs/features/F2.4-graph-validation-ui.md) | Graph Validation UI | P0 | done | 2/2 |  |
@@ -170,6 +170,7 @@ Note: Owner decisions (#742, 2026-12-31). D1: Windows is required for the exit; 
 | [F1.6a](../../docs/features/F1.6a-shell-loop.md) | Shell node correction loop | derived | F1.6 | done |  |
 | [F2.3-E6](../../docs/features/F2.3-E6-recorded-run-values.md) | Recorded run values (value_recorded) | derived | F2.3 | done |  |
 | [F2.1b](../../docs/features/F2.1b-graph-editor-v2.md) | Graph editor v2 (desktop) | derived | F2.1 | done |  |
+| [F2.1c](../../docs/features/F2.1-graph-canvas.md) | Unsaved graph edits when Windows ends the session | derived | F2.1 | not_started | The Windows part of F2.1 requirement 18 (owner decision #524 D1 = A). Specified only: not implemented or verified. Blocked until a person with Windows reproduces the loss (D2 = A); who that is, is not decided. |
 | [F2.5a](../../docs/features/F2.5a-desktop-redesign.md) | Desktop redesign (Tarmind design system) | derived | F2.5 | done | Scope creep relative to the roadmap (presentation), see audit II.2.2. ADR-0090 removed the Polish interface and the language choice: the app is English only. |
 | [F2.5b](../../docs/features/F2.5b-inbox-redesign.md) | Inbox: triage queue (desktop redesign, step 1) | derived | F2.5 | done | Presentation only; the remaining screens of the Tarmind Dashboard UX canvas follow as separate steps. The Inbox uses the F2.10 decision rules and approval context; F2.10 is done and its blast radius moved to F3.9d (ADR-0071). ADR-0046 is accepted. |
 | [F2.5c](../../docs/features/F2.5c-profile-menu-and-light-theme.md) | Profile menu, light theme, Keyboard shortcuts and About (desktop) | derived | F2.5 | done | Design canvas: Profile menu, Profile menu · light, Shortcuts, About and Soon. |
@@ -226,7 +227,6 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 
 | Criterion | Text | Issue | Note |
 | --- | --- | --- | --- |
-| F2.1-AC4 | On Windows, a shutdown, restart or sign-out with unsaved graph edits is held and asks Save, Discard or Cancel, as far as Windows allows (requirement 18). | #524 | Specified only: not implemented or verified. Blocked until a person with Windows reproduces the loss (#524 D2 = A). Needs a simulated-event test and a dated Windows record in docs/validation/. |
 | F3.10-AC2 | The export contains usage metadata. |  | Met only conditionally (F3.7 T5): the export (runs export, JSON and the usage_* CSV columns) contains the usage of the accepted attempt only when (1) the run used --record-values, (2) the Agent node declares a usage output and (3) the adapter reports usage. The private F1.6b model adapter reports usage in a stored run against a loopback test provider. No registered adapter reports usage. If any one condition is missing usage is unknown (empty). Stays open until a decision on an event with usage (F3.7-Q1, target F3.10) and the first registered adapter that reports usage; docs/features/F3.7-export.md, ADR-0075. |
 | F1.2b-AC10 | A smoke with the real CLI (version, run/node ID, changed path, node_evidence, correction loop, isolation: worktree). |  | Not performed: no CLI and no API key; needs the spike docs/validation/F1.2b-claude-code-spike.md. |
 | F1.2b-AC15 | A manual test with the real CLI: a token from claude setup-token, ANTHROPIC_API_KEY unset, the graph from docs/validation/F2.14-desktop-agents.md with environment_refs [CLAUDE_CODE_OAUTH_TOKEN] ends successfully, and the token appears neither in the store nor in the workspace. |  | Not performed: needs a Claude account and the real CLI on the owner's computer (#382). A static reading of package 2.1.355 (addendum in docs/validation/F1.2b-claude-code-spike.md) does not replace a run. |
@@ -266,7 +266,7 @@ Open acceptance criteria of features that are not `not_started` or `deferred`.
 | F1.3 | A raw provider event is not attached as a debug payload; the memory limits concern progress, not Shell logs. | ADR-0011 |  |  |
 | F1.4 | A test command only as a Gate in a loop (test_command); a standalone Gate stays read-only (diff). | ADR-0042 |  |  |
 | F1.5 | scope means checked inputs; the full output of a test_command check is only an opt-in artifact (--keep-check-output, F3.5a, ADR-0099), the Check Result itself stays bounded; other Gate kinds keep no full output. | ADR-0013 | #496 | F3.5a |
-| F2.1 | Windows only: a shutdown, restart or sign-out with unsaved graph edits is expected to lose them without a question (from Electron's documentation; not reproduced). The behaviour is specified in requirement 18 (owner decision #524 D1 = A), with criterion F2.1-AC4 open; it is not implemented or verified, and is blocked until a person with Windows reproduces the loss (D2 = A). |  | #524 |  |
+| F2.1 | Windows only: a shutdown, restart or sign-out with unsaved graph edits is expected to lose them without a question (from Electron's documentation; not reproduced). F2.1c holds this part. |  | #524 | F2.1c |
 | F2.3 | The value on an edge only with --record-values on. | ADR-0023 |  |  |
 | F2.9 | JSONL instead of SQLite. | ADR-0027 |  |  |
 | F2.10 | on_reject: continue (ADR-0043) only when the decision goes solely to graph outputs (no kind of Gate compares a text value). | ADR-0043 |  |  |

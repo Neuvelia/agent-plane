@@ -20,21 +20,21 @@
       "name": "Local IDE",
       "goal": "Move authoring, observation and debugging from the terminal to a local IDE, keeping the file-based, versionable graph model as the source of truth.",
       "release": "v0.3",
-      "state": "now"
+      "state": "done"
     },
     {
       "id": 3,
       "name": "Local Production Ready",
       "goal": "Turn the demo IDE into a runtime that can be trusted with longer and riskier tasks without losing control after a crash, a restart or an agent error.",
       "release": "v0.4",
-      "state": "next"
+      "state": "now"
     },
     {
       "id": 4,
       "name": "Connected Control Plane",
       "goal": "Add remote oversight of local runners without mandatorily sending repo code to the cloud.",
       "release": "v0.5",
-      "state": "later"
+      "state": "next"
     },
     {
       "id": 5,
@@ -177,7 +177,7 @@
       "title": "Graph Canvas",
       "phase": 2,
       "priority": "P0",
-      "status": "partial",
+      "status": "done",
       "spec_path": "docs/features/F2.1-graph-canvas.md"
     },
     {

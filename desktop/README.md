@@ -366,7 +366,7 @@ default. A save that does not succeed keeps the app open and shows the editor.
 The question does not wait for a busy or hung page; a crashed one closes
 without it. A Windows shutdown, restart or sign-out ends the app without a
 question (Electron's documentation; not tested). Holding it and asking is
-specified in F2.1 requirement 18, not implemented (#524).
+specified in F2.1 requirement 18 (F2.1c), not implemented (#524).
 
 CodeMirror (`@codemirror/state`, `view`, `language`, `lang-yaml`, `commands`,
 `@lezer/highlight`, all MIT, exact-pinned) is a renderer-only, development-time
