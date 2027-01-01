@@ -93,3 +93,19 @@ func TestInheritedIncompleteFactsAreMissingFacts(t *testing.T) {
 		t.Fatalf("result = %+v, want L2 %+v", got, want)
 	}
 }
+
+// A retried node with network: on whose own findings are scope violations keeps
+// the reason for the network an abandoned run recorded, beside them.
+//
+// roadmap: F3.9d-AC9
+func TestInheritedNetworkOnStaysBesideAScopeViolation(t *testing.T) {
+	network := Permissions{Network: true, Unheld: true}
+	node := Node{ID: "n", Kind: KindShell, Permissions: &network,
+		OutOfScope: &OutOfScope{Paths: []string{"out.go"}},
+		Inherited:  &Inherited{Permissions: &network}}
+	got := Compute([]Node{node})
+	want := []Reason{{Code: CodePermissionDeclared, NodeID: "n"}, {Code: CodeScopeViolation, NodeID: "n", Path: "out.go"}}
+	if got.Level != L3 || !slices.Equal(got.Reasons, want) {
+		t.Fatalf("result = %+v, want L3 %+v", got, want)
+	}
+}

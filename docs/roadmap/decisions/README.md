@@ -44,7 +44,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | F3.1-Q10 (#324) | Worktree isolation on Windows, accepted in full: short hashed root, Windows-only line-endings rule, no new event schema number, four preflight codes (`case_collision` also on macOS), split W-T1..W-T6 | [ADR-0082](../../adr/0082-workspace-isolation-on-windows.md) (accepted 2026-12-22) |
 | #496 (F3.5a) | The complete output of a check: a new derived entry under F3.5 with an opt-in `test_output` producer, spec first; the F1.5 divergence defers to it (D1=A) | [ADR-0099](../../adr/0099-check-output-artifacts.md) (accepted 2026-12-31, #740: flag, limits, baseline) |
 | Owner request 2026-12-31 (F3.13) | A graph chat is added to Phase 3, although the source roadmap does not list it; the agent proposes, the engine validates, the person applies | [ADR-0102](../../adr/0102-graph-chat-proposes-a-draft.md) (proposed) |
-| #759 (F3.10b) | The provider API balance stays in Phase 3 (owner, 2026-12-31); which providers and keys, consent, fixed hosts and limits are proposed | [ADR-0108](../../adr/0108-provider-api-balance-on-request.md) (proposed) |
+| #759 (F3.10b) | No API balance and no provider key sent by Tarmind; only a link to the provider's billing page, fixed https addresses, opened by the person (D1 = C) | [ADR-0108](../../adr/0108-link-to-the-provider-billing-page.md) (accepted 2027-01-01) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.

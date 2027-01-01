@@ -10,6 +10,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/agent/adaptertest"
 )
 
+// roadmap: F1.1-AC3
 func TestCLIConformance(t *testing.T) {
 	const (
 		started = `{"type":"thread.started","thread_id":"s"}`
@@ -35,6 +36,10 @@ func TestCLIConformance(t *testing.T) {
 		// not because Codex enforces stream termination.
 		Truncated:    adaptertest.Emit(started) + adaptertest.Truncate(done) + "printf '%s' '" + answer[:len(answer)/2] + "' >\"$result\"\n",
 		Unterminated: adaptertest.Emit(started),
+		// A real run is recorded (docs/validation/F1.2-codex-smoke.md,
+		// F1.7-real-codex-demo.md); no usage is read (ADR-0109).
+		Claims:    adaptertest.Claims{Streaming: new(true), StructuredOutput: new(true), UsageReporting: new(false)},
+		WithUsage: adaptertest.Emit(started, `{"type":"turn.completed","usage":{"input_tokens":12,"output_tokens":3}}`) + answered,
 	})
 }
 

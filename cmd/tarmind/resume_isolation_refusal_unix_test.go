@@ -365,17 +365,57 @@ func TestFinishingResumeCreatesNoWorktreeRoot(t *testing.T) {
 	}
 }
 
-// The path of a worktree passes the mask of the values the run redacts.
+// The path of a worktree passes the mask of the values the run redacts, in the
+// text and in the steps, and the route answers the same.
+//
+// roadmap: F3.3a-AC4
 func TestResumeRefusalMasksTheWorktreePath(t *testing.T) {
 	const value = "hushhushvalue"
 	f := newIsolatedRun(t)
-	f.root = filepath.Join(canonicalDir(t), value)
+	parent := canonicalDir(t)
+	f.root = filepath.Join(parent, value)
 	t.Setenv("RESUME_MASKED", value)
 	writeText(t, filepath.Join(f.marks, "die-a"), "")
 	crash(t, nil, f.runArgs("--redact-env", "RESUME_MASKED")...)
-	_, document, errout := resumeJSON(t, f.store(), onlyRunID(t, f.dir))
-	if document.Error == nil || !strings.Contains(document.Error.Message, "deletes its worktree") || strings.Contains(document.Error.Message, value) {
-		t.Fatalf("%+v %s", document.Error, errout)
+	shown := filepath.Join(parent, maskedText, filepath.Base(f.worktrees(t)[0]))
+	requireHiddenWorktree(t, f, value, shown)
+}
+
+// While a secret of the graph is not set no path is shown, but the steps still
+// say that a worktree is deleted.
+//
+// roadmap: F3.3a-AC4
+func TestResumeRefusalHidesTheWorktreePathWhileASecretIsMissing(t *testing.T) {
+	const value = "hushhushvalue"
+	f := newIsolatedRun(t)
+	f.root = filepath.Join(canonicalDir(t), value)
+	graph, err := os.ReadFile(f.graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeText(t, f.graph, strings.Replace(string(graph), "\nnodes:\n", "\nsecrets:\n  token: {secret_ref: env/AP_WORKTREE_SECRET}\nnodes:\n  s:\n    type: shell\n    config: {command: /bin/sh, args: [-c, \"true\"], secret_env: {TOKEN: token}}\n", 1))
+	t.Setenv("AP_WORKTREE_SECRET", value)
+	writeText(t, filepath.Join(f.marks, "die-a"), "")
+	crash(t, nil, f.runArgs("--max-concurrency", "1")...)
+	if err := os.Unsetenv("AP_WORKTREE_SECRET"); err != nil {
+		t.Fatal(err)
+	}
+	requireHiddenWorktree(t, f, value, maskedText)
+}
+
+// requireHiddenWorktree requires the command and the route to refuse the run of
+// f without value anywhere, and to show the worktree that node a loses as shown.
+func requireHiddenWorktree(t *testing.T, f isolatedRun, value, shown string) {
+	t.Helper()
+	id := onlyRunID(t, f.dir)
+	_, out, errout := resumeCLI(t, f.store(), id, "--json")
+	if !strings.Contains(out, "deletes its worktree") || strings.Contains(out+errout, value) {
+		t.Fatalf("%s %s", out, errout)
+	}
+	answer := requireSameRefusal(t, f.store(), serveStore(t, f.store()), id, "uncertain", nil)
+	step := slices.IndexFunc(answer.Steps, func(s cliStep) bool { return s.NodeID == "a" })
+	if strings.Contains(answer.body, value) || step < 0 || answer.Steps[step].DeletesWorktree != shown {
+		t.Fatalf("want %q: %s", shown, answer.body)
 	}
 }
 

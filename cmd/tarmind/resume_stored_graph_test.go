@@ -134,3 +134,38 @@ func TestStoredGraphCheck(t *testing.T) {
 		t.Fatalf("a graph with a directive: %v", err)
 	}
 }
+
+// A run stored before network: on counted for the threshold is not resumed:
+// the refusal names the node and why, and asks for a new run.
+//
+// roadmap: F3.9d-AC9
+func TestResumeOfARunBelowTheNewNetworkThresholdNeedsANewRun(t *testing.T) {
+	s, work, id := cutRun(t)
+	// c is the node the cut run still has to start.
+	gated := func(source string) string {
+		source = strings.Replace(source, "inputs:", "policy: {human_gate_at: L3, defaults: {network: on}}\ninputs:", 1)
+		if !strings.Contains(source, "human_gate_at") {
+			t.Fatalf("graph not edited: %s", source)
+		}
+		return source
+	}
+	var recorded, changed string
+	rewrite(t, filepath.Join(s.Dir, id, "graph.yaml"), func(source string) string {
+		recorded, changed = graphVersionOf(t, source), graphVersionOf(t, gated(source))
+		return gated(source)
+	})
+	rewrite(t, filepath.Join(s.Dir, id, "events.jsonl"), func(log string) string { return strings.ReplaceAll(log, recorded, changed) })
+	rewrite(t, filepath.Join(work, "graph.yaml"), gated)
+	before := logBytes(t, s, id)
+
+	code, out, errout := resumeCLI(t, s, id)
+	text := out + errout
+	for _, part := range []string{humanGateMissing, "network: on", needsNewRun} {
+		if !strings.Contains(text, part) {
+			t.Errorf("missing %q: code=%d %s", part, code, text)
+		}
+	}
+	if code != exitGraph || logBytes(t, s, id) != before {
+		t.Fatalf("code=%d; the log must stay as it was", code)
+	}
+}
