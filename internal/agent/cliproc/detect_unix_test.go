@@ -96,7 +96,7 @@ func TestDetectorReportsTheVersionFromBoundedProbesInThePrivateHome(t *testing.T
 	if err != nil || !report.Available || report.Version == nil || *report.Version != "1.2.3" || report.DisplayName != "Fake CLI" {
 		t.Fatalf("report=%+v err=%v", report, err)
 	}
-	if !*report.CorrectionFeedback || !*report.Cancellation || !*report.Streaming || !*report.Workspace || *report.UsageReporting {
+	if !*report.CorrectionFeedback || !*report.Cancellation || report.Streaming != nil || !*report.Workspace || *report.UsageReporting {
 		t.Fatalf("capabilities=%+v", report)
 	}
 	if len(cli.specs) != 2 || cli.specs[0].Args[0] != "--version" || strings.Join(cli.specs[1].Args, " ") != "--help" {

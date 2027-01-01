@@ -88,6 +88,12 @@ describe('capability requests', () => {
     expect((await checkCapabilities()).kind).toBe('ok')
     expect(request.mock.calls).toEqual([['GET', '/capabilities', undefined], ['POST', '/capabilities/check', {}]])
   })
+  it('[F1.1-AC3] accepts the capability members of an adapter row and leaves an absent one unknown', async () => {
+    const row = tool({ id: 'codex', kind: 'agent_adapter', streaming: true, structured_output: true, usage_reporting: false })
+    bridge(async () => ({ status: 200, body: { ...recorded, tools: [row, tool({ id: 'claude', kind: 'agent_adapter' })] } }))
+    const result = await getCapabilities()
+    expect(result.kind === 'ok' && result.report.tools.map((t) => [t.streaming, t.structured_output, t.usage_reporting])).toEqual([[true, true, false], [undefined, undefined, undefined]])
+  })
   it('a non-200 answer or a body that is not a report is a failure, never an empty list', async () => {
     bridge(async () => ({ status: 503, body: { error: { code: 'capabilities_unavailable' } } }))
     expect(await getCapabilities()).toEqual({ kind: 'failed', status: 503 })

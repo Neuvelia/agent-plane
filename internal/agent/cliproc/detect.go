@@ -64,6 +64,9 @@ type Detector struct {
 	FlagChecks []FlagCheck
 	// Remedy follows "<Name> capability probe failed or exceeded bounds; ".
 	Remedy string
+	// StructuredOutput is the adapter's claim of that capability (ADR-0109); nil
+	// is unknown.
+	StructuredOutput *bool
 }
 
 // Detect inspects the configured binary with bounded probes. A missing binary
@@ -93,9 +96,9 @@ func (d Detector) Detect(ctx context.Context) (agent.CapabilityReport, error) {
 	r.Available = true
 	r.Version = &version
 	r.Cancellation = &yes
-	r.Streaming = &yes
 	r.Workspace = &yes
 	r.UsageReporting = &no
+	r.StructuredOutput = d.StructuredOutput
 	return r, nil
 }
 
