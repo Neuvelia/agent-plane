@@ -167,3 +167,4 @@ F2.12: [ADR-0104 - Editor start screen with template cards, and a template with 
 F2.5j: [ADR-0105 - Collapsible side menu and framed content](0105-collapsible-side-menu-and-framed-content.md) (proposed 2026-12-31; refines ADR-0102 and ADR-0103).
 F3.3: [ADR-0106 - A node's result is recorded when the node ends, not when its batch ends](0106-record-a-node-result-when-the-node-ends.md) (accepted 2027-01-01 by the owner, #712; not implemented; amends ADR-0004 and ADR-0024).
 F1.1: [ADR-0109 - Capabilities v1: streaming, structured output and usage in GET /capabilities](0109-capabilities-v1-in-the-capability-report.md) (accepted 2027-01-01; amends ADR-0025 and the F1.2 adapter specs).
+F1.2: [ADR-0110 - A second mode of the Codex adapter: `codex app-server`](0110-codex-app-server-mode.md) (accepted 2027-01-01 by the owner, #225; not implemented, coding starts only after a try with the real Codex; amends ADR-0010, ADR-0011, ADR-0017 and ADR-0078).
