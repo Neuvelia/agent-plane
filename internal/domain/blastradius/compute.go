@@ -166,7 +166,7 @@ func evaluateProducer(node Node) []finding {
 	facts := producer{node: node, changes: changes}
 	facts.rules, facts.declared = declaredScope(node)
 	rows := [...]row{
-		scopeViolation, scopeUndeclared, secretAssigned, environmentRef, permissionDeclared,
+		scopeViolation, scopeUndeclared, declaredL3, permissionDeclared,
 		writesInScope, factsMissing, contained,
 	}
 	for _, match := range rows {

@@ -2,6 +2,7 @@ package graph
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/domain/blastradius"
 )
@@ -33,41 +34,90 @@ func (v *definitionValidator) validateHumanGateThreshold() {
 	}
 	graph := v.newHumanGateGraph()
 	for _, nodeID := range v.sortedNodes() {
-		level := staticLevel(v.definition.Nodes[nodeID])
+		facts := staticNode(v.definition.Nodes[nodeID], policy.Defaults)
+		level := blastradius.StaticLevel(facts)
 		if level < policy.HumanGateAt {
 			continue
 		}
-		v.reportUngated(nodeID, level, graph.verdict(nodeID))
+		v.reportUngated(ungatedNode{id: nodeID, level: level, declared: facts.Declared, networkOffClears: networkOffClears(facts, policy.HumanGateAt)}, graph.verdict(nodeID))
 	}
+}
+
+// ungatedNode is a node at or above the threshold, as its diagnostic names it.
+type ungatedNode struct {
+	id               string
+	level            blastradius.Level
+	declared         blastradius.Declared
+	networkOffClears bool
+}
+
+// networkOffClears reports a Shell node that is at or above the threshold only
+// because of network: on.
+func networkOffClears(facts blastradius.StaticNode, threshold blastradius.Level) bool {
+	if facts.Kind != blastradius.KindShell || !facts.Declared.NetworkOn {
+		return false
+	}
+	facts.Declared.NetworkOn = false
+	return blastradius.StaticLevel(facts) < threshold
+}
+
+// subject names the node, its level, why it is L3, and the key; never a config
+// value.
+func (n ungatedNode) subject() string {
+	var why []string
+	if n.declared.SecretEnv {
+		why = append(why, "it has secret_env")
+	}
+	if n.declared.EnvironmentRefs {
+		why = append(why, "it has environment_refs")
+	}
+	if n.declared.NetworkOn {
+		why = append(why, "network: on is declared for it in config.policy or policy.defaults")
+	}
+	level := n.level.String()
+	if len(why) > 0 {
+		level += " (" + strings.Join(why, " and ") + ")"
+	}
+	return fmt.Sprintf("node %s is at %s, at or above policy.human_gate_at,", quotedKey(n.id), level)
+}
+
+// alternative offers network: off when that alone takes the node below the
+// threshold, and a higher threshold only when one above the node's level
+// exists.
+func (n ungatedNode) alternative() string {
+	if n.networkOffClears {
+		return ", or set network: off in its config.policy if it needs no network"
+	}
+	if n.level >= blastradius.L3 {
+		return ""
+	}
+	return ", or raise policy.human_gate_at"
 }
 
 // reportUngated reports a node that feeds a graph output whose source does not
 // wait for a covering Human node, or else has no Human node downstream.
-// Messages name the node, its level, the key, the output and its source node;
-// never a config value.
-func (v *definitionValidator) reportUngated(nodeID string, level blastradius.Level, verdict humanGateVerdict) {
-	subject := fmt.Sprintf("node %s is at %s, at or above policy.human_gate_at,", quotedKey(nodeID), level)
-	loc := DiagnosticLocation{NodeID: nodeID, Path: mapPath("nodes", nodeID)}
+func (v *definitionValidator) reportUngated(node ungatedNode, verdict humanGateVerdict) {
+	loc := DiagnosticLocation{NodeID: node.id, Path: mapPath("nodes", node.id)}
 	switch {
 	case verdict.unwaited.outputID != "":
 		v.error(humanGateMissingCode, fmt.Sprintf("%s and feeds graph output %s, whose source node %s does not wait for a human node that depends on it",
-			subject, quotedKey(verdict.unwaited.outputID), quotedKey(verdict.unwaited.nodeID)), loc, unwaitedHint(nodeID, verdict.unwaited))
+			node.subject(), quotedKey(verdict.unwaited.outputID), quotedKey(verdict.unwaited.nodeID)), loc, unwaitedHint(node, verdict.unwaited))
 	case !verdict.human:
-		v.error(humanGateMissingCode, fmt.Sprintf("%s and has no human node downstream", subject), loc,
-			"add a human node that depends on this node's result, or raise policy.human_gate_at")
+		v.error(humanGateMissingCode, fmt.Sprintf("%s and has no human node downstream", node.subject()), loc,
+			"add a human node that depends on this node's result"+node.alternative())
 	}
 }
 
 // unwaitedHint names the change that satisfies rule B. A producer exposing its
 // own result cannot wait for a Human node downstream of itself, so the output
 // has to come from another node.
-func unwaitedHint(nodeID string, source graphOutputSource) string {
-	if source.nodeID == nodeID {
-		return fmt.Sprintf("take graph output %s from a node that depends on the decision of a human node that depends on this node, or raise policy.human_gate_at",
-			quotedKey(source.outputID))
+func unwaitedHint(node ungatedNode, source graphOutputSource) string {
+	if source.nodeID == node.id {
+		return fmt.Sprintf("take graph output %s from a node that depends on the decision of a human node that depends on this node%s",
+			quotedKey(source.outputID), node.alternative())
 	}
-	return fmt.Sprintf("make node %s depend on the decision of a human node that depends on this node, or raise policy.human_gate_at",
-		quotedKey(source.nodeID))
+	return fmt.Sprintf("make node %s depend on the decision of a human node that depends on this node%s",
+		quotedKey(source.nodeID), node.alternative())
 }
 
 // humanGateGraph holds the forward edge dependencies (graph input bindings are
@@ -148,19 +198,25 @@ func (g humanGateGraph) reachableFrom(start string) map[string]bool {
 	return reached
 }
 
-// staticLevel maps a node's type and config to the facts of
+// staticNode maps a node's type, config and effective network to the facts of
 // blastradius.StaticLevel. A type outside the closed set is no kind, which
-// fails closed to L3.
-func staticLevel(node NodeDefinition) blastradius.Level {
+// fails closed to L3. defaults are the graph's policy.defaults.
+func staticNode(node NodeDefinition, defaults Permissions) blastradius.StaticNode {
 	facts := blastradius.StaticNode{}
 	switch node.Type {
 	case "agent":
 		facts.Kind = blastradius.KindAgent
-		facts.EnvironmentRefs = declaredNonEmpty(node.Config["environment_refs"])
-		facts.SecretEnv = declaredNonEmpty(node.Config[secretEnvKey])
+		facts.Declared = blastradius.Declared{
+			SecretEnv:       declaredNonEmpty(node.Config[secretEnvKey]),
+			EnvironmentRefs: declaredNonEmpty(node.Config["environment_refs"]),
+			NetworkOn:       declaresNetworkOn(node, defaults),
+		}
 	case "shell":
 		facts.Kind = blastradius.KindShell
-		facts.SecretEnv = declaredNonEmpty(node.Config[secretEnvKey])
+		facts.Declared = blastradius.Declared{
+			SecretEnv: declaredNonEmpty(node.Config[secretEnvKey]),
+			NetworkOn: declaresNetworkOn(node, defaults),
+		}
 	case nodeTypeGate:
 		facts.Kind = blastradius.KindReadOnlyGate
 		if node.Config["kind"] == gateKindTestCommand {
@@ -169,7 +225,18 @@ func staticLevel(node NodeDefinition) blastradius.Level {
 	case nodeTypeHuman:
 		facts.Kind = blastradius.KindHuman
 	}
-	return blastradius.StaticLevel(facts)
+	return facts
+}
+
+// declaresNetworkOn reports an effective network: on of a Shell or Agent node,
+// the value its policy record holds at run time. validatePolicy reports a value
+// that cannot be read.
+func declaresNetworkOn(node NodeDefinition, defaults Permissions) bool {
+	own := Permissions{}
+	if raw, present := node.Config[policyKey]; present {
+		own = (&policyReader{}).nodePermissions(raw)
+	}
+	return EffectivePermissions(defaults, own).Network == ToggleOn
 }
 
 // declaredNonEmpty reports whether a config value is present and not an empty
