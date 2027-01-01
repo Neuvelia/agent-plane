@@ -15,6 +15,7 @@ import (
 // The built CLI end to end: a Shell unit bind-mounts a throwaway directory in
 // its worktree and is accepted.
 func TestCLIShellIsolationKeepsAWorktreeWithAMount(t *testing.T) {
+	t.Parallel()
 	testenv.RequireBindMounts(t)
 	mount, err := exec.LookPath("mount")
 	if err != nil {

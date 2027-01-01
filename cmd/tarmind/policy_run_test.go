@@ -23,6 +23,7 @@ func policyGraph(t *testing.T, policy string) string {
 // mode, exactly the run document main produced (the golden is not rewritten
 // here) and nothing on stderr.
 func TestRunWithoutPolicyMatchesMainGoldenStream(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")
 	}

@@ -46,6 +46,7 @@ func (f cleanupFixture) removeEverything(t *testing.T) cliWorktrees {
 
 // roadmap: F3.1-AC6
 func TestWorktreesKeepsAWorktreeThatIsNotAsTheRunLeftIt(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		change func(t *testing.T, f cleanupFixture, path, outside string) (left string)
 		reason cleanup.Reason
@@ -138,6 +139,7 @@ func TestWorktreesLeavesTheUsersOwnAlone(t *testing.T) {
 
 // roadmap: F3.1-AC6
 func TestWorktreesKeepsARefThatIsNotAsTheRunWroteIt(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		// change returns a part of the name of the ref to look for.
 		change func(t *testing.T, f cleanupFixture, integrated cliWorktreeItem) string
@@ -198,6 +200,7 @@ func TestWorktreesDoesNotCountAReplacementAsAHolder(t *testing.T) {
 
 // roadmap: F3.1-AC7
 func TestWorktreesJudgesAgainBeforeEachRemoval(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		change func(t *testing.T, f cleanupFixture, a cliWorktreeItem)
 		reason cleanup.Reason
@@ -235,6 +238,7 @@ func TestWorktreesJudgesAgainBeforeEachRemoval(t *testing.T) {
 //
 // roadmap: F3.1-AC7
 func TestWorktreesHoldsTheRunLockWhileRemoving(t *testing.T) {
+	t.Parallel()
 	f := newCleanupFixture(t)
 	runID := f.run(t, f.source, map[string]string{"a": "echo a >made.txt"})
 	runStore := store.Store{Dir: f.store}
@@ -296,6 +300,7 @@ func TestWorktreesReportsARemovalThatFails(t *testing.T) {
 //
 // roadmap: F3.1-AC7
 func TestWorktreesFinishesARemovalThatWasCutOff(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		cut    func(t *testing.T, path, metadata string)
 		state  cleanup.State

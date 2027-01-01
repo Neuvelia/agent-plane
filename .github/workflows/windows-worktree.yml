@@ -61,6 +61,14 @@ jobs:
           require_tests ./internal/runtime \
             TestIsolationGitFixtureCreatesACleanCommittedRepository
           require_tests ./internal/worktree \
+            TestFailedGitRemovalIsFinishedWithoutTouchingAnythingElse \
+            TestRemovalThatStaysIncompleteIsReportedAfterBoundedRetries \
+            TestRetriedRemovalDeletesNothingThatChanged \
+            TestCancelledRemovalIsNotRetried \
+            TestOnlyWindowsRetriesARemoval \
+            TestHeldFileEndsInOneGitRemovalAndAReportedFailure \
+            TestReleasedFileLeavesNoDirectoryAndNoRegistration \
+            TestRemoveLeavesTheTargetOfAJunctionUntouched \
             TestWindowsVolumeRules \
             TestWindowsVolumeChecksUseExistingCanonicalAncestors \
             TestNewManagerCreatesAPrivateWindowsRoot \

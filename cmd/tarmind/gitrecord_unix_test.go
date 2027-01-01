@@ -96,6 +96,7 @@ func TestKillNineLeavesTheGitHelperOfAnIsolatedNodeConfirmedUntilItIsTerminated(
 // Two isolated nodes run at the same time: every Git process is recorded as the
 // one of the node it works for.
 func TestGitHelpersOfTwoIsolatedNodesCarryTheirOwnNodeID(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	dir, left, one, two := t.TempDir(), newHold(t), newHold(t), newHold(t)
 	// The background child keeps the record of a finished run.
@@ -129,6 +130,7 @@ func TestGitHelpersOfTwoIsolatedNodesCarryTheirOwnNodeID(t *testing.T) {
 }
 
 func TestCleanIsolatedRunLeavesNoRecord(t *testing.T) {
+	t.Parallel()
 	f := newShellIsolationFixture(t)
 	graph := isolatedGraph(t, f, []string{"a"}, map[string]string{"a": "echo x >made.txt"})
 	dir := t.TempDir()
