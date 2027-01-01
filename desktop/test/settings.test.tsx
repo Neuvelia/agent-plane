@@ -107,10 +107,8 @@ describe('record run values', () => {
     const box = /<input[^>]*data-testid="values-record"[^>]*>/.exec(out)?.[0] ?? ''
     const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
     expect(described.length).toBe(2)
-    const warning = new RegExp(`<span id="${described[1]}" class="st-info">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
     expect(warning).toContain(text)
-    const details = /<details[\s\S]*?<\/details>/.exec(out)?.[0] ?? ''
-    expect(details).not.toContain(text)
   })
   it('[F2.10-AC3] offers "Record file diffs" as its own labelled checkbox, off, with the content warning in its description', () => {
     const text = 'saved as it is'
@@ -120,7 +118,7 @@ describe('record run values', () => {
     expect(box).not.toMatch(/\schecked/)
     expect(out).toContain(`for="${/id="([^"]+)"/.exec(box)?.[1]}"`)
     const described = /aria-describedby="([^"]+)"/.exec(box)?.[1]?.split(' ') ?? []
-    const warning = new RegExp(`<span id="${described[1]}" class="st-info">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    const warning = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
     expect(warning).toContain(text)
   })
 })
@@ -138,7 +136,7 @@ describe('keep full Shell logs (F3.5 requirement 10, criterion 15)', () => {
     expect(described.length).toBe(2)
     const hint = new RegExp(`id="${described[0]}"[^>]*>([^<]+)<`).exec(out)?.[1] ?? ''
     expect(hint).toContain(grows)
-    const warn = new RegExp(`<span id="${described[1]}" class="st-info">([^<]+)</span>`).exec(out)?.[1] ?? ''
+    const warn = new RegExp(`<span id="${described[1]}" class="st-warn">([^<]+)</span>`).exec(out)?.[1] ?? ''
     expect(warn).toContain(warning)
   })
 })

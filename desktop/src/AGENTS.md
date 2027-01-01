@@ -122,7 +122,7 @@ as implemented merely because the full spec describes it.
 - Event reduction, replay and stream loss: `desktop/test/reducer.test.ts`;
   schema-10 `value_recorded` streams leave run views unchanged:
   `desktop/test/schema10.test.ts`.
-- Settings recording preference and serve flags: `desktop/test/recording.test.tsx`;
+- Settings recording preference and serve flags: `desktop/test/recording.test.tsx`; the pane's visible warnings and "not active" line: `desktop/test/recording-pane.test.tsx`;
   Settings sections, Soon rows, save notices, Agents order, pill tone and diagnostics (F2.5f); the shared `SegmentedControl` (disabled, thumb after measurement): `desktop/test/segmented-control.test.tsx`;
   `desktop/test/settings.test.tsx`, stories `settings/settings.stories.tsx`;
   Settings, Agents rows (F2.14: table order, Detect join, Connect visibility, missing keys, choose/clear by id, model, extra names, `{name, set}`, restart notice, table-read failure): `desktop/test/settings-agents.test.tsx`, stories `Screens/Settings/Agents*`.

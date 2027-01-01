@@ -27,6 +27,7 @@ type schedule struct {
 func (s schedule) execute(ctx context.Context, limit runDeadline) run.Result {
 	defer limit.arm(s.machine.cancelRun)()
 	defer context.AfterFunc(ctx, s.machine.requestRunCancel)()
+	s.machine.lookAgain(ctx) // before any node starts, and inside the run limit
 	for !s.round(ctx) {
 	}
 	return s.machine.snapshot()

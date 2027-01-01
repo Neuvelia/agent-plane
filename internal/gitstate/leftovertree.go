@@ -33,7 +33,10 @@ type baselineTree struct {
 	// core.symlinks=false: the file system cannot hold the bit or the link.
 	ignoreModes, plainLinks bool
 	filters                 *filterCheck
-	lstatFile               func(string) (fs.FileInfo, error)
+	// converted names the files compared so far whose bytes are not the blob of
+	// the baseline although Git would store them as that blob.
+	converted map[string]bool
+	lstatFile func(string) (fs.FileInfo, error)
 }
 
 // filterCheck is the one look for filter drivers of a call.
@@ -64,7 +67,7 @@ func readBaseline(ctx context.Context, root, head string) (*baselineTree, error)
 	if err := CheckNames(ctx, root); err != nil {
 		return nil, err
 	}
-	tree := &baselineTree{root: root, folders: map[string]bool{}, folded: map[string]string{}, filters: &filterCheck{}, lstatFile: os.Lstat}
+	tree := &baselineTree{root: root, folders: map[string]bool{}, folded: map[string]string{}, filters: &filterCheck{}, converted: map[string]bool{}, lstatFile: os.Lstat}
 	var err error
 	if tree.entries, err = readTree(ctx, root, head); err != nil {
 		return nil, err

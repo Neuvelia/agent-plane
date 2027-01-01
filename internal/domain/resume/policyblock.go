@@ -107,7 +107,7 @@ func violationText(block events.PolicyViolationPayload) string {
 func policyAdvice(reason string) string {
 	switch reason {
 	case events.PolicyReasonSecretInWorkspace:
-		return "Remove the value of the secret from the named files, replace the secret if others could read them, and change the node so that it does not write it"
+		return "Remove the value of the secret from the named files and replace the secret if others could read them; if the node wrote it, change the node so that it does not"
 	case events.PolicyReasonScanUnobserved:
 		return "Give the node a workspace that can be observed: a cwd at the root of a Git work tree that has a commit, or isolation: worktree"
 	case events.PolicyReasonOutOfScopeWrite:

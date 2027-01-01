@@ -8,10 +8,20 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 - The event log records the tokens and cost an agent reports for every attempt, also a rejected or failed one,
   without `--record-values` (`usage_recorded`, event schema 29, ADR-0107), and the run export reads it. An older
   Tarmind cannot read such a log. No installed agent adapter reports usage yet, so real runs show none.
+- Before `runs resume` retries a step that has a secret and works in a shared folder, it searches the changed,
+  untracked and ignored files there for the secret. In enforce mode a hit, or a folder that cannot be searched,
+  refuses the resume before anything is written (`E_RESUME_SECRET_SEARCH`): the run stays interrupted and keeps its
+  accepted work; remove the secret from the named files, a project `.env` included, and resume again. In audit mode a hit
+  is recorded and the step runs. The search covers the files of the work tree, the newest first up to a bound; it is
+  reported as incomplete when more files are there, the start commit is unknown, `HEAD` is not that commit, or the index
+  holds other content (ADR-0029, amendment of 2026-12-31, accepted on 2027-01-01).
 - `tarmind runs artifact RUN_ID ARTIFACT_ID --output FILE` writes one stored artifact, such as a complete Shell
   log, to a file after checking its size and hash. `runs show` now starts each artifact line with the ID.
 - `runs export` and `diagnostics` now also refuse an `--output` inside the store when `--store-dir` is empty or
   holds `..` after a link, and `runs export` also when the run's directory is a link.
+- Settings, Recording in the desktop app says next to each switch, always visible, what it stores unredacted; the
+  longer text is behind the "?". A switch that is on but not active names the variables that were not set when
+  Tarmind started. Save messages appear at the top centre, no longer over the switches.
 - Resume ends a run as `failed` (`graph_output`) when a graph output reads a step whose value was not stored, also
   while other steps are unfinished, and starts none of them. Before, every resume was refused and the run could not
   be removed (ADR-0070, amendment of 2026-12-31).

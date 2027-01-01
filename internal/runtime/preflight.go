@@ -84,15 +84,25 @@ func preflight(ctx context.Context, request preflightRequest) (runPreparation, e
 	if err := checkRequest(ctx, request); err != nil {
 		return runPreparation{}, err
 	}
-	if own := request.options.OwnPreflight; own != nil {
-		owned, done, ok := own(ctx)
-		if !ok {
-			return runPreparation{}, context.Canceled
-		}
-		defer done()
-		ctx = owned
+	owned, done, err := ownedChecks(ctx, request.options)
+	if err != nil {
+		return runPreparation{}, err
 	}
-	return prepareRun(ctx, request)
+	defer done()
+	return prepareRun(owned, request)
+}
+
+// ownedChecks is ctx for checks before the run begins, with the owner of their
+// processes, if there is one. Call done when they ended.
+func ownedChecks(ctx context.Context, options Options) (owned context.Context, done func(), err error) {
+	if options.OwnPreflight == nil {
+		return ctx, func() {}, nil
+	}
+	owned, done, ok := options.OwnPreflight(ctx)
+	if !ok {
+		return nil, nil, context.Canceled
+	}
+	return owned, done, nil
 }
 
 func prepareRun(ctx context.Context, request preflightRequest) (runPreparation, error) {

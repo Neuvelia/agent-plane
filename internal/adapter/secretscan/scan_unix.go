@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
@@ -21,8 +22,8 @@ const readChunk = 1 << 20
 
 // ScanFiles looks for the raw value of every target in the names and content of
 // the files named by paths (slash-separated, relative to root). A path that
-// holds a value is reported as secrets.WithheldPath. Paths are deduplicated and sorted; the
-// first limits.Files are examined and the rest are a file_limit_reached gap.
+// holds a value is reported as secrets.WithheldPath. Paths are deduplicated and sorted
+// (by time first with NewestFirst); the first limits.Files are examined and the rest are a file_limit_reached gap.
 // Each file is read whole into one buffer, so a value can never straddle a
 // window boundary. A canceled ctx aborts with ctx.Err() and no report. Deleted
 // paths are skipped without a gap: they have no content to leak.
@@ -42,6 +43,11 @@ func (sc Scanner) ScanFiles(ctx context.Context, root string, paths []string, ta
 	}
 	run := &scanRun{afterLstat: sc.afterLstat, root: realRoot, targets: targets, limits: limits, gaps: map[secrets.ScanGapReason]uint64{}}
 	ordered := orderedPaths(paths)
+	if sc.NewestFirst {
+		if ordered, err = newestFirst(ctx, realRoot, ordered); err != nil {
+			return secrets.ScanReport{}, err
+		}
+	}
 	if len(ordered) > limits.Files {
 		run.gaps[secrets.GapFileLimitReached] = uint64(len(ordered) - limits.Files)
 		ordered = ordered[:limits.Files]
@@ -60,6 +66,22 @@ func orderedPaths(paths []string) []string {
 	return slices.Compact(ordered)
 }
 
+// newestFirst orders sorted paths by modification time, the newest first. The
+// order of equal times is kept. A path without a time comes last.
+func newestFirst(ctx context.Context, root string, sorted []string) ([]string, error) {
+	modified := make(map[string]time.Time, len(sorted))
+	for _, rel := range sorted {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel))); err == nil {
+			modified[rel] = info.ModTime()
+		}
+	}
+	slices.SortStableFunc(sorted, func(a, b string) int { return modified[b].Compare(modified[a]) })
+	return sorted, nil
+}
+
 // scanRun is the state of one ScanFiles call; it is never shared.
 type scanRun struct {
 	afterLstat func(abs string)
@@ -71,6 +93,13 @@ type scanRun struct {
 	findings   []secrets.ScanFinding
 	gaps       map[secrets.ScanGapReason]uint64
 	examined   uint64
+	unread     []string
+}
+
+// skip counts a file that could not be read and names it.
+func (r *scanRun) skip(reason secrets.ScanGapReason, rel string) {
+	r.gaps[reason]++
+	r.unread = append(r.unread, r.reportedPath(rel))
 }
 
 func (r *scanRun) scanPath(ctx context.Context, rel string) error {
@@ -79,7 +108,7 @@ func (r *scanRun) scanPath(ctx context.Context, rel string) error {
 	}
 	if !confinedPath(rel) {
 		r.matchName(rel)
-		r.gaps[secrets.GapUnreadable]++
+		r.skip(secrets.GapUnreadable, rel)
 		return nil
 	}
 	switch checkAncestors(r.root, rel) {
@@ -87,7 +116,7 @@ func (r *scanRun) scanPath(ctx context.Context, rel string) error {
 		return nil
 	case ancestorsRefused:
 		r.matchName(rel)
-		r.gaps[secrets.GapUnreadable]++
+		r.skip(secrets.GapUnreadable, rel)
 		return nil
 	}
 	abs := filepath.Join(r.root, filepath.FromSlash(rel))
@@ -98,13 +127,13 @@ func (r *scanRun) scanPath(ctx context.Context, rel string) error {
 	r.matchName(rel)
 	switch {
 	case err != nil:
-		r.gaps[secrets.GapUnreadable]++
+		r.skip(secrets.GapUnreadable, rel)
 		return nil
 	case info.Mode()&fs.ModeSymlink != 0:
 		r.scanLinkText(abs, rel)
 		return nil
 	case !info.Mode().IsRegular():
-		r.gaps[secrets.GapNotRegularFile]++
+		r.skip(secrets.GapNotRegularFile, rel)
 		return nil
 	}
 	return r.scanRegular(ctx, abs, rel, info)
@@ -115,7 +144,7 @@ func (r *scanRun) scanPath(ctx context.Context, rel string) error {
 func (r *scanRun) scanLinkText(abs, rel string) {
 	text, err := os.Readlink(abs)
 	if err != nil {
-		r.gaps[secrets.GapUnreadable]++
+		r.skip(secrets.GapUnreadable, rel)
 		return
 	}
 	if int64(len(text)) > r.limits.FileBytes {
@@ -136,7 +165,7 @@ func (r *scanRun) scanRegular(ctx context.Context, abs, rel string, lstat fs.Fil
 		return nil
 	}
 	if err != nil {
-		r.gaps[secrets.GapUnreadable]++
+		r.skip(secrets.GapUnreadable, rel)
 		return nil
 	}
 	defer func() { _ = file.Close() }() // read-only: a close failure loses nothing
@@ -145,18 +174,18 @@ func (r *scanRun) scanRegular(ctx context.Context, abs, rel string, lstat fs.Fil
 	// what was opened, not by whether the filesystem reused the inode number.
 	switch {
 	case err != nil:
-		r.gaps[secrets.GapUnreadable]++
+		r.skip(secrets.GapUnreadable, rel)
 		return nil
 	case !opened.Mode().IsRegular():
-		r.gaps[secrets.GapNotRegularFile]++
+		r.skip(secrets.GapNotRegularFile, rel)
 		return nil
 	case !os.SameFile(lstat, opened):
-		r.gaps[secrets.GapUnreadable]++
+		r.skip(secrets.GapUnreadable, rel)
 		return nil
 	}
 	data, err := r.read(ctx, file)
 	if err != nil {
-		return r.readFailure(ctx)
+		return r.readFailure(ctx, rel)
 	}
 	if r.refuseBySize(int64(len(data))) {
 		r.used += int64(len(data)) // a file that grew was still read
@@ -180,11 +209,11 @@ func (r *scanRun) refuseBySize(size int64) bool {
 	return true
 }
 
-func (r *scanRun) readFailure(ctx context.Context) error {
+func (r *scanRun) readFailure(ctx context.Context, rel string) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
-	r.gaps[secrets.GapUnreadable]++
+	r.skip(secrets.GapUnreadable, rel)
 	return nil
 }
 
@@ -255,5 +284,5 @@ func (r *scanRun) report() secrets.ScanReport {
 		gaps = append(gaps, secrets.ScanGap{Reason: reason, Count: count})
 	}
 	sort.Slice(gaps, func(i, j int) bool { return gaps[i].Reason < gaps[j].Reason })
-	return secrets.ScanReport{Findings: r.findings, Gaps: gaps, Examined: r.examined}
+	return secrets.ScanReport{Findings: r.findings, Gaps: gaps, Examined: r.examined, Unread: r.unread}
 }
