@@ -81,6 +81,8 @@ accepted on 2026-12-31 (#740 D9 = A).
    F3.7). F3.7b also owns the `runs artifact` command and the artifact content export that ADR-0074 (decision D5) defers to F3.7b. The `serve`
    route and the Run Inspector export button are deferred to **F3.7c**. Reason: F3.5 is not implemented, and
    one public surface is frozen at a time.
+
+   *Note 2027-01-01:* by the F3.7b spec (#739), the bundle and the content export are in **F3.7d**; F3.7b keeps `runs artifact`.
 7. **Event schema.** No change. The export reads events of every schema version the store can read and
    ignores unknown newer fields. Consequence: usage is exported only under the three conditions in
    Consequences.

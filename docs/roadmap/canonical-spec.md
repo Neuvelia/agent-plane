@@ -33,6 +33,7 @@ tarmind runs list|show|prune ...
 tarmind runs resume RUN_ID [--store-dir DIR] [--approve NODE]... [--reject NODE]... [--retry NODE]... ...  # continues an interrupted --resumable run under the same ID; Linux and macOS (F3.3, ADR-0070)
 tarmind runs orphans [RUN_ID] [--terminate] ...  # reports, or with --terminate stops, processes a run left behind (ADR-0083)
 tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]  # metadata only, export_schema_version 1 (F3.7, ADR-0075)
+tarmind runs artifact RUN_ID ARTIFACT_ID --output FILE [--store-dir DIR]  # the verified bytes of one stored artifact, never to stdout (F3.7b, ADR-0074)
 tarmind diagnostics [--output FILE] [--store-dir DIR] [--json]  # allowlisted health report as one JSON file, diagnostics_version 1; read-only, local only (F3.11, ADR-0076)
 tarmind self-check                       # runs the embedded check graph, writes nothing (F2.11)
 tarmind version
@@ -46,7 +47,7 @@ tarmind version
 | 1 | internal error or output write error (a run stopped by a signal still exits 130 when only its output fails); also a `runs orphans --terminate` that refuses or leaves a confirmed group alive |
 | 2 | usage error |
 | 3 | invalid graph |
-| 4 | run failure; also an unknown run ID and every `runs resume` refusal |
+| 4 | run failure; also an unknown run ID, every `runs resume` refusal and an artifact `runs artifact` cannot read |
 | 124 | the run deadline passed (`--run-timeout` or the graph's limit) |
 | 130 | cancelled by Ctrl+C, SIGTERM or SIGHUP, or a resumable run interrupted by a SIGHUP (ADR-0091) |
 
@@ -180,7 +181,9 @@ file is 404 with `state: missing`; a size or hash mismatch is 409 `corrupt` with
 (`node_id`, `node_run_id`, `attempt_id`), `sequence` and `state`
 (`available`, `missing` or `corrupt`, from presence and size; a size-0 record is
 `missing`), never a path. `runs show` lists the same entries (text and `--json`)
-with the file `location` `<store>/<run_id>/artifacts/<hex>`.
+with the file `location` `<store>/<run_id>/artifacts/<hex>`; a text line starts
+with the artifact ID. `runs artifact` writes the verified bytes of one of them
+to a file (F3.7b).
 
 Schema 19 (ADR-0064 decision 4, F2.5e, #209 slice B) adds the optional
 `run_started.max_concurrency`: the per-run bound on concurrently running nodes

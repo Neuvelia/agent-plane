@@ -1,0 +1,11 @@
+Usage: tarmind runs artifact RUN_ID ARTIFACT_ID [flags]
+
+Write one stored artifact to a file.
+
+Flags:
+  --output FILE
+        write the artifact to FILE (required)
+  --store-dir DIR
+        run store DIR (default .tarmind/runs)
+  -h, --help
+        Show this help.

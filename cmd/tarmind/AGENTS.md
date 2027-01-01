@@ -27,6 +27,7 @@ graph semantics, scheduler transitions or event schemas.
 | CLI adapter constructors and `--opencode-model`; the one Git evidence port every CLI adapter row shares (`gitEvidence` over `internal/gitstate`, a nil guard fails closed) | `cliadapters.go`, `gitevidence.go` |
 | Local or interactive human decisions | `approvals.go` |
 | `runs list/show` and stored-run replay | `runs.go` |
+| The refusal of an output in `/dev` or `/proc`, in the writer that `runs artifact`, `runs export` and `graph import` share | `outputguard.go` |
 | `diagnostics` (F3.11, ADR-0076): flags, `--output`, and the mapping of the store, capability report and self-check onto the allowlist of `internal/app/diagnostics` | `diagnostics.go` |
 | `runs orphans`, the `processes` report of `runs show`, the `serve` start line and the real process table (F3.4 O4, ADR-0083) | `orphans.go`, `orphansreport.go`, `orphansrender.go`, `orphansserve.go`, `hostprocesses.go` |
 | `runs orphans --terminate` (F3.4 O5) | `orphansterminate.go`, `orphansterminaterender.go` |

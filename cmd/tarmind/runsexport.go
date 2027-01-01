@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -36,7 +37,7 @@ func runsExportCommand(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return usageError(runsExportName, err, false, stdout, stderr)
 	}
-	output, err := resolveOutput(req.output, req.storeDir)
+	output, err := resolveRunOutput(req.output, req.storeDir, req.runID)
 	if err != nil {
 		return usageError(runsExportName, err, false, stdout, stderr)
 	}
@@ -192,7 +193,9 @@ func resolveOutput(output, storeDir string) (string, error) {
 		dir = filepath.Clean(dir) // a missing directory: the write reports it
 	}
 	target := filepath.Join(dir, base)
-	storeInfo, err := os.Stat(storeDir)
+	// The store is read at the cleaned path (filepath.Join), so that one is
+	// checked: "" is the current directory, and ".." drops the name before it.
+	storeInfo, err := os.Stat(filepath.Clean(storeDir))
 	if err != nil {
 		return target, nil // no store directory: nothing to write into; Read reports it
 	}
@@ -200,6 +203,20 @@ func resolveOutput(output, storeDir string) (string, error) {
 		return "", errOutputInStore
 	}
 	return target, nil
+}
+
+// resolveRunOutput is resolveOutput for a command that reads one run. The run's
+// directory may be a link, so what it leads to is part of the store too.
+func resolveRunOutput(output, storeDir, runID string) (string, error) {
+	target, err := resolveOutput(output, storeDir)
+	if err != nil || target == "" || !store.ValidRunID(runID) {
+		return target, err
+	}
+	runInfo, err := os.Stat(filepath.Join(storeDir, runID))
+	if err == nil && insideDirectory(target, runInfo) {
+		return "", errOutputInStore
+	}
+	return target, nil // an absent run: Read reports it
 }
 
 // splitOutput splits an --output path into its absolute, uncleaned directory
@@ -242,21 +259,54 @@ func insideDirectory(path string, dirInfo os.FileInfo) bool {
 
 // writeFileAtomic writes data to a temporary file next to path and renames it
 // into place, so a failure leaves neither a partial file nor a stray temporary.
-// os.CreateTemp creates the file with mode 0600, like the store files.
-func writeFileAtomic(path, what string, data []byte) error {
+// os.CreateTemp creates the file with mode 0600, like the store files; the umask
+// can only narrow it. Each prepare runs on the temporary file before the data.
+// A path in /dev or /proc, or a link that leads there, is refused untouched.
+func writeFileAtomic(path, what string, data []byte, prepare ...func(*os.File) error) error {
+	if err := refuseSystemOutput(path); err != nil {
+		return writeFailure(what, path, err)
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".tarmind-"+what+"-*.tmp")
 	if err != nil {
-		return fmt.Errorf("write %s: %w", what, err)
+		return writeFailure(what, path, err)
 	}
 	name := tmp.Name()
-	err = writeAndClose(tmp, data)
+	for _, step := range prepare {
+		if err == nil {
+			err = step(tmp)
+		}
+	}
+	if err == nil {
+		err = writeAndClose(tmp, data)
+	} else {
+		err = errors.Join(err, tmp.Close())
+	}
 	if err == nil {
 		err = os.Rename(name, path)
 	}
 	if err != nil {
-		return errors.Join(fmt.Errorf("write %s %q: %w", what, path, err), removeIfPresent(name))
+		return errors.Join(writeFailure(what, path, err), removeIfPresent(name))
 	}
 	return nil
+}
+
+// writeFailure names the target quoted, as it is text from the command line.
+func writeFailure(what, path string, err error) error {
+	return fmt.Errorf("write %s %q: %w", what, path, systemCause(err))
+}
+
+// systemCause is the reason of a file system error without its paths, which the
+// system error would repeat unquoted.
+func systemCause(err error) error {
+	var pathError *fs.PathError
+	var linkError *os.LinkError
+	switch {
+	case errors.As(err, &pathError):
+		return pathError.Err
+	case errors.As(err, &linkError):
+		return linkError.Err
+	}
+	return err
 }
 
 func writeAndClose(f *os.File, data []byte) error {
@@ -269,7 +319,7 @@ func writeAndClose(f *os.File, data []byte) error {
 
 func removeIfPresent(path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return fmt.Errorf("remove temporary file %q: %w", path, systemCause(err))
 	}
 	return nil
 }

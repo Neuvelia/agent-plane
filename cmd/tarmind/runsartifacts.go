@@ -52,13 +52,19 @@ func renderArtifacts(w io.Writer, artifacts []cliArtifact) error {
 	return nil
 }
 
-// artifactLine renders "node attempt type/stream size state [notes] location".
+// artifactLine renders "id node attempt type/stream size state [notes]
+// location". The id comes first so that it can be copied into `runs artifact`;
+// a record without a file has "-".
 func artifactLine(a cliArtifact) string {
 	kind := string(a.Type)
 	if a.Stream != "" {
 		kind += "/" + string(a.Stream)
 	}
-	parts := []string{a.NodeID, string(a.AttemptID), kind, fmt.Sprintf("%d bytes", a.SizeBytes), string(a.State)}
+	id := a.ArtifactID
+	if id == "" {
+		id = "-"
+	}
+	parts := []string{id, a.NodeID, string(a.AttemptID), kind, fmt.Sprintf("%d bytes", a.SizeBytes), string(a.State)}
 	if a.Truncated {
 		parts = append(parts, fmt.Sprintf("truncated (%d bytes omitted)", a.OmittedBytes))
 	}

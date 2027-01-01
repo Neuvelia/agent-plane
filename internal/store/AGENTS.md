@@ -15,7 +15,7 @@ it does not execute graphs or define event payloads.
 | Reopening an interrupted run for appending (F3.3 T4a, ADR-0070) | `reopen.go`: `Store.Reopen`, `Reopening.Proceed`, the reopened `Writer`; `reopen_deferred.go`: `DeferredWriter`, which proceeds on the first event |
 | Read-only health listing for `diagnostics` (F3.11): writes nothing, follows no link inside the store, keeps no events | `inspect.go`, `inspect_log.go` |
 | Retention in `store.json` and the prune plan/execute pair (F3.2) | `format.go`: `Retention`; `prune.go`: `PlanPrune`, `Prune` |
-| Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact` |
+| Local artifact files: writer, caps, content address, read states (F3.5 T1, ADR-0074 proposed) | `artifact.go`: `Artifacts`, `ArtifactStream`; `artifact_read.go`: `OpenArtifact`; `artifact_content.go`: `ReadArtifact` (verified bytes in memory, F3.7b) |
 | Artifact listing of a run from its events, lookup by id, CLI file location (F3.5 T4) | `artifact_list.go`: `RunArtifacts`, `RecordedArtifact`, `ArtifactLocation` |
 | Owned-process record `processes.jsonl` (F3.4 O2, ADR-0083): line format, writer, recorder for one node, end of a run, reader | `process_format.go`; `process_record.go`: `Writer.RecordProcesses`, `ProcessRecord`; `process_recorder.go`; `process_close.go`; `process_read.go`: `ReadProcesses` |
 | Continuing the record of a resumed run (F3.4 O6, ADR-0083 decision 7) | `process_reopen.go`; `reopen.go`: `Reopening.Processes` |
@@ -201,7 +201,8 @@ the root policy.
   `process_reopen_test.go`.
 - Value files (types, corruption, links, modes) and manifest (round trip, refusals,
   creation order, prune): `value_file_test.go`, `manifest_test.go`.
-- Artifact listing states and lookup by id: `artifact_list_test.go`.
+- Artifact listing states and lookup by id: `artifact_list_test.go`. Verified
+  read of the content (F3.7b): `artifact_content_test.go`.
 - Reopen, refusals, torn tail, reopened writer and resume count:
   `reopen_test.go`, `cmd/tarmind/runs_resume_count_test.go`. A resume during a
   read: `read_log_test.go`.

@@ -8,5 +8,6 @@ Commands:
   runs worktrees  List or remove worktrees and refs that runs left
   runs prune      Remove runs past the store's retention
   runs export     Export a finished run as JSON or CSV
+  runs artifact   Write one stored artifact to a file
 
 Run "tarmind runs <command> --help" for the flags of a command.

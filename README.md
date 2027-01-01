@@ -206,6 +206,7 @@ tarmind runs orphans RUN_ID --terminate [--cancel-grace D] [--store-dir DIR] [--
 tarmind runs worktrees [--repo PATH] [--store-dir DIR] [--remove] [--include-unintegrated] [--json]
 tarmind runs prune [--store-dir DIR] [--dry-run] [--json]
 tarmind runs export RUN_ID --format json|csv [--output FILE] [--store-dir DIR]
+tarmind runs artifact RUN_ID ARTIFACT_ID --output FILE [--store-dir DIR]
 tarmind diagnostics [--output FILE] [--store-dir DIR] [--json]
 tarmind self-check
 tarmind version
