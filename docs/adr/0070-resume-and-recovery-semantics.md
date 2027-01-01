@@ -29,6 +29,9 @@ enforce mode is not run again (decision 3). This replaces a trade-off of the 202
 **Amendment (2026-12-28, owner decision on #533, [ADR-0091](0091-hangup-interrupts-a-resumable-run.md)):** a hangup (SIGHUP) leaves
 a resumable run `interrupted`, with `run_interrupted` in the log; resume ignores that event and classification is
 unchanged.
+**Amendment (2026-12-29, [ADR-0097](0097-resume-in-the-desktop-app.md)):** the desktop app gets a Resume
+control, which owner decision D3 on #207 had left out. It adds the optional members `resume` of `GET /runs/{id}` and `steps`
+of `E_RESUME_UNCERTAIN_NODES`; no resume rule changes.
 **Feature:** F3.3 (issue #207)
 **Builds on:** ADR-0027 (event log is the durable state; `interrupted` is derived), ADR-0017 (human node), ADR-0024 (worktree isolation), ADR-0015 (immutable acceptance)
 
