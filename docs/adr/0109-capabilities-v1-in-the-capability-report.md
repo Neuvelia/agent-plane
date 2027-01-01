@@ -46,7 +46,9 @@ capability, the evidence rule, the field names, the report version and the value
 
    A recorded real run turns an unknown into a yes or a no, in the adapter's own change.
 6. The conformance suite makes every registered CLI adapter state its three values, and checks each yes and no
-   against a run of its fake CLI.
+   against a run of its fake CLI. That check is narrow: for streaming it counts the progress events once the call
+   has returned, not that they arrived while the CLI ran, and for structured output it looks only for a schema
+   argument on the command line, not that the answer is read from the structured result.
 
 ## Alternatives considered
 

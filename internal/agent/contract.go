@@ -21,8 +21,9 @@ type AgentAdapter interface {
 }
 
 // Optional capability flags use nil for unknown and non-nil false for known lack of support.
-// An adapter claims true only for what a run of its real CLI has shown, and false
-// only for what its own code does not do (ADR-0109).
+// For Streaming, StructuredOutput and UsageReporting alone, an adapter claims true
+// only for what a run of its real CLI has shown, and false only for what its own
+// code does not do (ADR-0109).
 type CapabilityReport struct {
 	CorrectionFeedback *bool   `json:"correction_feedback,omitempty"`
 	Available          bool    `json:"available"`
