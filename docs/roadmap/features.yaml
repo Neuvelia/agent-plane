@@ -4002,6 +4002,19 @@ features:
         status: met
         evidence:
           - "desktop/test/segmented-control.test.tsx::F2.5f-AC7"
+      - id: F2.5f-AC8
+        text: "Every Recording switch shows, without opening anything, one sentence on what it stores unredacted and is described by it; the longer text is in a tip on a focusable button."
+        # Owner decision of 2027-01-01, after #784 moved the warnings into the tip.
+        status: met
+        evidence:
+          - "desktop/test/recording-pane.test.tsx::F2.5f-AC8"
+          - "desktop/src/settings/settings.stories.tsx"
+      - id: F2.5f-AC9
+        text: "A Recording switch that is on but not active because listed variables were unset names them in its row, without a toast and after a remount."
+        status: met
+        evidence:
+          - "desktop/test/recording-pane.test.tsx::F2.5f-AC9"
+          - "desktop/src/settings/settings.stories.tsx"
     out_of_scope:
       - "New Electron preferences or serve flags (graph folder, record file diffs, max concurrency, workspace default, Codex path): drawn disabled with Soon."
       - "Paths in the renderer (narrowed by F2.13, ADR-0063: listed repository paths as display text only); Secrets and Policy sections."

@@ -50,7 +50,13 @@ export const ProfileNameSet: S = { ...story({}), parameters: { profileName: 'Ada
 // "Record run values" (ADR-0023): on for this session, off because a
 // configured variable is not set, and the preference failing to load or save.
 export const RecordingOn: S = recordingStory({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: false, active: true, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
-export const RecordingMissingVariable: S = recordingStory({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['NPM_TOKEN'] } })
+export const RecordingMissingVariable: S = recordingStory({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: false, shellLogs: false, active: false, diffsActive: false, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: ['NPM_TOKEN'] } }, async ({ canvasElement }: Ctx) => {
+  await until(canvasElement, '[data-testid="settings-run-values-state"]', (e) => e.textContent!.includes('NPM_TOKEN'))
+})
+// Every switch is on and none is active: each row names the unset variable and keeps its own warning.
+export const RecordingNothingActive: S = recordingStory({ recording: { enabled: true, redactEnv: ['GITHUB_TOKEN', 'NPM_TOKEN'], diffs: true, shellLogs: true, active: false, diffsActive: false, shellLogsActive: false, resumable: true, resumableActive: false, resumableSupported: true, missing: ['NPM_TOKEN'] } }, async ({ canvasElement }: Ctx) => {
+  for (const row of ['run-values', 'diffs', 'shell-logs', 'resumable']) await until(canvasElement, `[data-testid="settings-${row}-state"]`)
+})
 export const RecordingDiffsOn: S = recordingStory({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: true, shellLogs: false, active: false, diffsActive: true, shellLogsActive: false, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
 // "Keep full Shell logs" (ADR-0074, F3.5): on and kept in this session.
 export const RecordingShellLogsOn: S = recordingStory({ recording: { enabled: false, redactEnv: ['GITHUB_TOKEN'], diffs: false, shellLogs: true, active: false, diffsActive: false, shellLogsActive: true, resumable: false, resumableActive: false, resumableSupported: true, missing: [] } })
@@ -69,9 +75,10 @@ export const RecordingUnsavedDraftKept: S = recordingStory({ recording: { enable
   await until(ctx.canvasElement, '[data-testid="values-unsaved"]')
 })
 export const RecordingLoadFails: S = recordingStory({ recordingLoadFails: true })
-export const RecordingDetailsOpen: S = recordingStory({}, async ({ canvasElement }: Ctx) => {
-  ;(await until<HTMLElement>(canvasElement, '.st-more summary')).click()
-  await until(canvasElement, '.st-more[open]')
+// The longer explanation opens from the "?" beside the name on keyboard focus.
+export const RecordingTipOpen: S = recordingStory({}, async ({ canvasElement }: Ctx) => {
+  ;(await until<HTMLButtonElement>(canvasElement, '[data-testid="settings-run-values"] .tip > button')).focus()
+  await until<HTMLElement>(canvasElement, '[data-testid="settings-run-values"] [role="tooltip"]', (e) => getComputedStyle(e).display !== 'none')
 })
 /** The engine reports its max concurrency and nothing is saved: Execution shows the engine's default. */
 export const ExecutionEngineConcurrency: S = story({ capabilities: { report: withMaxConcurrency } }, open('execution', '[data-testid="settings-concurrency"]'))
