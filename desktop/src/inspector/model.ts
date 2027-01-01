@@ -141,7 +141,7 @@ export interface Verdict {
 
 function failedVerdict(run: RunView, list: readonly Step[]): Verdict {
   const failed = list.find((s) => s.status === 'failed')
-  if (!failed) return { tone: 'bad', title: { key: 'ri.verdict.failed', params: {} } }
+  if (!failed) return { tone: 'bad', title: { key: 'ri.verdict.failed', params: {} }, why: run.failureKind === 'graph_output' ? { key: 'ri.verdict.graphOutput', params: {} } : undefined }
   const n = nodeView(run, failed.id)
   // Only the failing node run's attempts explain it: after a resume, a new node run can fail before
   // any attempt (its baseline is checked again) while an older run's attempts are still listed.
