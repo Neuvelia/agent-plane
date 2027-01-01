@@ -16,7 +16,8 @@ type Processes interface {
 func (m *Manager) EndProcessesWith(p Processes) { m.processes = p }
 
 const processAliveAdvice = "a process that was started in the worktree may still be running, so nothing more was deleted. " +
-	"End that process first, then delete the worktree; do not run git worktree remove --force while it runs"
+	"It normally ends when Tarmind (this command, or serve) stops. If it still runs after that, end it. " +
+	"Then delete the worktree; do not run git worktree remove --force while it runs"
 
 func (m *Manager) endProcesses(ctx context.Context, h *Handle) error {
 	if m.processes == nil {

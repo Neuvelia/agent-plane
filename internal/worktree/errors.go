@@ -81,6 +81,11 @@ func (e *Error) CleanupAdvice() string {
 // or a list of mounts that cannot be read.
 func (e *Error) MountRefused() bool { return e.Code == CodeMounted || e.Code == CodeMountTable }
 
+// ProcessAlive reports whether the worktree was kept because a process started in
+// it may still run. An eighth exported method, because the runtime asks through
+// its own interface and does not know Code.
+func (e *Error) ProcessAlive() bool { return e.Code == CodeProcessAlive }
+
 func fail(code Code, message string, cause error) *Error {
 	return &Error{Code: code, Message: message, cause: cause}
 }

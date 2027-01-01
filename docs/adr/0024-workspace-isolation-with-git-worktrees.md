@@ -442,6 +442,8 @@ its general advice to delete by force, and `--json` has the new optional field `
 (reproduced). It is absent in every other case. The CLI envelope version stays 1. An API client sees the
 class and the path of the worktree, not the mount point.
 
+Note 2027-01-01 (#699): `cleanup_error` has one more class, `process_alive`: on Windows the worktree was kept because a process started in it may still run. It comes before `remove_timeout`; the field is still an open set, so the event schema is unchanged.
+
 **Consequences.**
 
 - The check and the removal are two steps. A process that is still running can mount in between, and Git then deletes

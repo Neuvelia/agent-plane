@@ -158,9 +158,13 @@ func TestOnlyWindowsKeepsTreesForWorktrees(t *testing.T) {
 // the reason and never offers a forced removal of the worktree.
 func requireProcessAdvice(t *testing.T, refusal error, path string) {
 	t.Helper()
-	var advised interface{ CleanupAdvice() string }
-	if !errors.As(refusal, &advised) {
-		t.Fatalf("no advice: %v", refusal)
+	var advised interface {
+		CleanupAdvice() string
+		MountRefused() bool
+		ProcessAlive() bool // the runtime's class process_alive
+	}
+	if !errors.As(refusal, &advised) || !advised.ProcessAlive() || advised.MountRefused() {
+		t.Fatalf("not a refusal because of a process: %v", refusal)
 	}
 	var human strings.Builder
 	retained := run.RetainedWorkspace{NodeID: "a", Path: path, Reason: events.ReleaseCleanupError, CleanupAdvice: advised.CleanupAdvice()}
@@ -168,7 +172,8 @@ func requireProcessAdvice(t *testing.T, refusal error, path string) {
 		t.Fatal(err)
 	}
 	want := "    not removed: a process that was started in the worktree may still be running, so nothing more was deleted. " +
-		"End that process first, then delete the worktree; do not run git worktree remove --force while it runs\n"
+		"It normally ends when Tarmind (this command, or serve) stops. If it still runs after that, end it. " +
+		"Then delete the worktree; do not run git worktree remove --force while it runs\n"
 	if text := human.String(); !strings.Contains(text, want) || strings.Contains(text, "delete it manually") {
 		t.Fatalf("output:\n%s", text)
 	}
