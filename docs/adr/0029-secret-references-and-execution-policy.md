@@ -532,7 +532,7 @@ block a secret that only the interrupted node run wrote (F3.8 requirement 24).
    scan after a node spends its bounds only on what that node changed; here every such file is a candidate, so a
    project with many of them exceeds the bounds more easily. The modification time only sets the order: a program can
    set it, and a moved or copied file can keep an old one, so a search over a bound stays incomplete. Each node has the
-   30 s of one scan.
+   30 s of one scan, and in enforce mode another 30 s to open its window (item 8).
 3. **Incomplete.** The search covers the files of the work tree. It is reported as incomplete
    (`secret_scan_incomplete`) when the start commit is unknown for this repository (`run_start_commit_unknown`), when
    `HEAD` is not that commit (`commits_since_run_start_not_searched`), or when the index holds content that neither
