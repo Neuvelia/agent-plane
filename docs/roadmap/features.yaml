@@ -1269,7 +1269,7 @@ features:
           - "desktop/test/resume.test.tsx::[F3.3a-AC9] stays on when another switch or the names are saved"
           - "desktop/test/resume.test.tsx::[F3.3a-AC9] says when Resume helps, that quitting cancels, and that values of interrupted runs stay"
           - "desktop/test/resume.test.tsx::[F3.3a-AC9] is off and disabled where resume is not supported"
-          - "desktop/test/resume.test.tsx::[F3.3a-AC9] says which unset variable keeps it off for this session"
+          - "desktop/test/resume.test.tsx::[F3.3a-AC9] says in a toast which unset variable keeps recording off"
           - "desktop/test/resume.test.tsx::[F3.3a-AC9] reaches the engine on a supported platform only"
       - id: F3.3a-AC10
         text: "A run of the app is resumed after its engine was killed."
