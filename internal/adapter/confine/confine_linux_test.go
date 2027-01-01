@@ -140,7 +140,9 @@ func TestNoGrantedDirectoryAllowsOnlyTheScratchDirectory(t *testing.T) {
 func TestConfinedCommandIsOtherwiseUnchanged(t *testing.T) {
 	requireLandlock(t)
 	root := t.TempDir()
-	script := `printf '%s|' "$0" "$1" "$SECRET" "$(pwd -P)"; env | cut -d= -f1 | grep -c TMPDIR; ls /proc/$$/fd | tr '\n' ' '; grep NoNewPrivs /proc/$$/status; tr '\0' ' ' < /proc/$$/environ | grep -c tarmind-confined; exit 7`
+	// A subshell lists the descriptors into a file: with a pipe or a redirection
+	// of its own the shell holds more than 0 1 2 for a moment, and ls can see it.
+	script := `printf '%s|' "$0" "$1" "$SECRET" "$(pwd -P)"; env | cut -d= -f1 | grep -c TMPDIR; (ls /proc/$$/fd > fds); tr '\n' ' ' < fds; grep NoNewPrivs /proc/$$/status; tr '\0' ' ' < /proc/$$/environ | grep -c tarmind-confined; exit 7`
 	got := runConfined(t, root, []string{"."}, []string{"SECRET=a b", "TMPDIR=/elsewhere", "PATH=" + os.Getenv("PATH")}, "sh", "-c", script, "zero", "one two")
 	var exit *exec.ExitError
 	if got.await != nil || !errors.As(got.err, &exit) || exit.ExitCode() != 7 {

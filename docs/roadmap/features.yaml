@@ -340,7 +340,7 @@ features:
       - "Do not force away every difference between providers; raw metadata stays available."
     decisions: ["ADR-0009", "ADR-0034"]
     divergences: []
-    tasks: [223]
+    tasks: [222, 223]
   - id: F1.2
     name: "First coding-agent adapter"
     kind: roadmap

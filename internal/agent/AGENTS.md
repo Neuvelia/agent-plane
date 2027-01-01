@@ -15,6 +15,7 @@ behavior.
 | `secret_env` on an Agent node: variable names, which adapter accepts them and which granted values an attempt delivers (`SecretAdapter`, ADR-0101) | `secretenv.go` |
 | Typed failure categories and safe diagnostic codes | `errors.go` |
 | Reusable conformance fixture, deterministic mock and the CLI adapters' owned-child cleanup check | `adaptertest/contract.go`, `adaptertest/mock.go`, `adaptertest/ownedchild_unix.go` |
+| Shared fake-CLI behaviour suite of the installed adapters: unreported usage, unknown vendor data, vendor error, cut stream, cancellation; each adapter's records are in its `conformance_test.go` | `adaptertest/conformance_unix.go` |
 | Installed Codex process, Git evidence and progress translation | `codex/` |
 | Installed Claude Code process, Git evidence and progress translation (ADR-0051) | `claudecode/` |
 | Installed Cursor CLI process, permission file, Git evidence and progress translation (ADR-0053) | `cursor/` |
