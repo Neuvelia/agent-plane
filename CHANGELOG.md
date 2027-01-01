@@ -5,6 +5,12 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- Behaviour change: `policy.human_gate_at: L3` now counts `network: on` as L3, as the approval panel already
+  did. Such a graph no longer validates or runs when it has an Agent or Shell node with `network: on` (set on
+  the node or in `policy.defaults`) that no Human node covers: add a Human node that depends on its result. A
+  stored run of such a graph cannot be resumed, also one waiting for approval, and its finished work is not
+  carried over to the new run. Finish such runs before the upgrade, or with the earlier version
+  (ADR-0078 amendment of 2026-12-31, accepted on 2027-01-01).
 - The desktop graph editor opens with template cards that draw each graph, a blank graph and the recent graphs
   (ADR-0104). Three templates are new: "AI writes missing tests", "AI updates your docs" and "Two AI reviews at
   once", whose two agents each work in their own copy of the last commit.
