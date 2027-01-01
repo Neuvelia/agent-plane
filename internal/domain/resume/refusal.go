@@ -31,6 +31,10 @@ const (
 	// CodeWorkspaceView refuses a graph with workspace_view: integrated: a
 	// resume does not rebuild views yet (F3.1b, ADR-0077).
 	CodeWorkspaceView Code = "E_RESUME_WORKSPACE_VIEW"
+	// CodeSecretSearch refuses to run a node again in enforce mode over a shared
+	// workspace that holds a secret of the node or cannot be searched for it;
+	// runtime.Resume checks it last, not Build (ADR-0029, amendment 2026-12-31).
+	CodeSecretSearch Code = "E_RESUME_SECRET_SEARCH"
 )
 
 // ErrInconsistentLog reports a log whose events contradict each other or the
@@ -74,11 +78,11 @@ type UncertainStep struct {
 type Refusal struct {
 	Code Code
 	// Detail says what failed; it holds graph identifiers, hashes, the run ID,
-	// process ids and, for E_RESUME_SCOPE_VIOLATION and E_RESUME_POLICY_BLOCKED,
-	// quoted workspace paths or commands.
+	// process ids and, for E_RESUME_SCOPE_VIOLATION, E_RESUME_POLICY_BLOCKED and
+	// E_RESUME_SECRET_SEARCH, quoted workspace paths or commands.
 	Detail string
 	// Nodes lists every uncertain node without --retry, or every node that the
-	// policy blocked, sorted.
+	// policy blocked or does not let run again, sorted.
 	Nodes []string
 	// PIDs lists every live runner, or every live process of the run, sorted.
 	PIDs []int
@@ -86,7 +90,8 @@ type Refusal struct {
 	Values []AffectedValue
 	// Paths lists what still differs of the abandoned node runs, sorted by node
 	// and path. They are workspace names as Git reports them, not redacted. For
-	// E_RESUME_POLICY_BLOCKED they are the recorded files that hold a secret.
+	// E_RESUME_POLICY_BLOCKED they are the recorded files that hold a secret, for
+	// E_RESUME_SECRET_SEARCH those found now or not read, both redacted.
 	Paths []LeftoverPath
 	// Worktrees lists the worktree paths that Detail quotes.
 	Worktrees []string

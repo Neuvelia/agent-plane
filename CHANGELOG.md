@@ -5,6 +5,13 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 ## Unreleased
 
+- Before `runs resume` retries a step that has a secret and works in a shared folder, it searches the changed,
+  untracked and ignored files there for the secret. In enforce mode a hit, or a folder that cannot be searched,
+  refuses the resume before anything is written (`E_RESUME_SECRET_SEARCH`): the run stays interrupted and keeps its
+  accepted work; remove the secret from the named files, a project `.env` included, and resume again. In audit mode a hit
+  is recorded and the step runs. The search covers the files of the work tree, the newest first up to a bound; it is
+  reported as incomplete when more files are there, the start commit is unknown, `HEAD` is not that commit, or the index
+  holds other content (ADR-0029, amendment of 2026-12-31, accepted on 2027-01-01).
 - `tarmind runs artifact RUN_ID ARTIFACT_ID --output FILE` writes one stored artifact, such as a complete Shell
   log, to a file after checking its size and hash. `runs show` now starts each artifact line with the ID.
 - `runs export` and `diagnostics` now also refuse an `--output` inside the store when `--store-dir` is empty or

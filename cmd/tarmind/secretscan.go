@@ -45,6 +45,64 @@ func (g gitWorkspaceScanner) Begin(ctx context.Context, root string) (runtime.Sc
 	return gitScanWindow{baseline: baseline, files: g.files}, nil
 }
 
+// SearchWorkTree reads every file of the work tree at root that differs from
+// the commit the run started from or is untracked, ignored files included
+// (ADR-0029, amendment 2026-12-31). That commit is known for the repository of
+// the graph; elsewhere HEAD stands for it and the report says so. The ignored
+// files have bounds of their own, so that they never use up those of the
+// others. Unlike the scan after a node, which spends its bounds on what the
+// node changed, this one has every such file as a candidate, so it reads the
+// newest of each group first.
+func (g gitWorkspaceScanner) SearchWorkTree(ctx context.Context, root string, start secrets.RunStart, targets []secrets.ScanTarget) (secrets.ScanReport, error) {
+	absolute, err := absoluteScanRoot(root)
+	if err != nil {
+		return secrets.ScanReport{}, fmt.Errorf("%w: %w", secrets.ErrUnobservable, err)
+	}
+	since := ""
+	if top, err := gitstate.CanonicalWorkspace(ctx, absolute); err == nil && repoID(top) == start.RepoID {
+		since = start.Commit
+	}
+	files, err := gitstate.Uncommitted(ctx, absolute, since)
+	if err != nil {
+		return secrets.ScanReport{}, fmt.Errorf("%w: %w", secrets.ErrUnobservable, err)
+	}
+	report := unsearched(files, since != "")
+	reader := g.files
+	reader.NewestFirst = true
+	for _, paths := range [][]string{files.Paths, files.Ignored} {
+		part, err := reader.ScanFiles(ctx, files.Root, paths, targets, secrets.DefaultScanLimits())
+		if err != nil {
+			return secrets.ScanReport{}, err
+		}
+		report = secrets.Merge(report, part)
+	}
+	return report, nil
+}
+
+// unsearched is the report of why the search of the files is incomplete.
+func unsearched(files gitstate.UncommittedFiles, startKnown bool) secrets.ScanReport {
+	var report secrets.ScanReport
+	add := func(reason secrets.ScanGapReason, count int) {
+		report.Gaps = append(report.Gaps, secrets.ScanGap{Reason: reason, Count: uint64(count)})
+	}
+	switch {
+	case !startKnown:
+		add(secrets.GapRunStartUnknown, 1)
+	case files.Moved:
+		add(secrets.GapCommittedContent, 1)
+	}
+	if files.Staged > 0 {
+		add(secrets.GapStagedContent, files.Staged)
+	}
+	if files.Unlisted {
+		add(secrets.GapUnreadable, 1)
+	}
+	if files.Warned {
+		add(secrets.GapListingWarned, 1)
+	}
+	return report
+}
+
 // gitWorkTrees answers, for the permissions report, whether a node's directory
 // is a Git work tree root that the scan window (Begin) can observe: the
 // directory, resolved through symbolic links, is exactly the top of a non-bare

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/app/permissions"
@@ -57,6 +58,10 @@ func TestResumeRefusesToRunANodeAgainThatTheEnforcedPolicyBlocked(t *testing.T) 
 			want := []resume.LeftoverPath{{NodeID: "a", Path: "leak.txt"}}
 			if !errors.As(err, &refusal) || refusal.Code != resume.CodePolicyBlocked || !slices.Equal(refusal.Paths, want) {
 				t.Fatalf("Build = %v, want %s for leak.txt", err, resume.CodePolicyBlocked)
+			}
+			// The block does not show who wrote the file (#722).
+			if !strings.Contains(refusal.Detail, "if the node wrote it") {
+				t.Fatalf("advice: %s", refusal.Detail)
 			}
 		})
 	}
