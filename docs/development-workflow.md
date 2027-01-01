@@ -200,8 +200,8 @@ cache:
   `desktop/`, `.agents/` or `.github/`, because stories use recorded fixtures and never start the
   sidecar.
 
-A failed e2e fails its job. The Storybook smoke is not blocking: a failure shows as a failed step and a
-warning, not a failed job. If the e2e flakes, capture a Playwright trace rather than retrying silently.
+A failed e2e or Storybook smoke fails its job. If one of them flakes, find the cause (for the e2e, capture a
+Playwright trace) rather than retrying silently.
 
 `desktop package (macos-arm64)` on `macos-latest` and `desktop package (macos-amd64)`
 on `macos-15-intel` run on every push to `main`. A pull request runs them only when it changes what a
