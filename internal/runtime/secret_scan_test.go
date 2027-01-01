@@ -26,6 +26,22 @@ type fakeScanner struct {
 	beginErr   error
 	scanErr    error
 	report     secrets.ScanReport
+	// left answers SearchWorkTree; searchedRoots records its calls.
+	left          secrets.ScanReport
+	leftErr       error
+	searchedRoots []string
+	searching     func(context.Context)
+	scanning      func(context.Context)
+}
+
+func (f *fakeScanner) SearchWorkTree(ctx context.Context, root string, _ secrets.RunStart, _ []secrets.ScanTarget) (secrets.ScanReport, error) {
+	if f.searching != nil {
+		f.searching(ctx)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.searchedRoots = append(f.searchedRoots, root)
+	return f.left, f.leftErr
 }
 
 func (f *fakeScanner) Begin(_ context.Context, root string) (runtime.ScanWindow, error) {
@@ -38,7 +54,10 @@ func (f *fakeScanner) Begin(_ context.Context, root string) (runtime.ScanWindow,
 	return f, nil
 }
 
-func (f *fakeScanner) Scan(_ context.Context, targets []secrets.ScanTarget) (secrets.ScanReport, error) {
+func (f *fakeScanner) Scan(ctx context.Context, targets []secrets.ScanTarget) (secrets.ScanReport, error) {
+	if f.scanning != nil {
+		f.scanning(ctx)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.scanned = append(f.scanned, targets)

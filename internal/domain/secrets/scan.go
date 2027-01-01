@@ -2,8 +2,10 @@ package secrets
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -132,7 +134,18 @@ const (
 	GapTotalBudgetReached ScanGapReason = "total_budget_exhausted"
 	GapNotRegularFile     ScanGapReason = "not_regular_file"
 	GapUnreadable         ScanGapReason = "unreadable"
+	// Why the search before a retry is incomplete beside its bounds (ADR-0029,
+	// amendment 2026-12-31).
+	GapRunStartUnknown  ScanGapReason = "run_start_commit_unknown"
+	GapCommittedContent ScanGapReason = "commits_since_run_start_not_searched"
+	GapStagedContent    ScanGapReason = "staged_content_not_searched"
+	GapListingWarned    ScanGapReason = "git_warned_while_listing"
 )
+
+// RunStart is the commit that HEAD of the repository of the graph named when
+// the run started, as run_started records it: RepoID identifies that work tree.
+// The zero value is a commit nothing recorded.
+type RunStart struct{ RepoID, Commit string }
 
 // ScanGap counts the paths left unexamined for one reason. A report with gaps is
 // incomplete, which is different from clean.
@@ -151,6 +164,29 @@ type ScanReport struct {
 	Gaps     []ScanGap
 	Examined uint64
 	Changed  []string
+	// Unread names files that GapUnreadable and GapNotRegularFile count, a
+	// path that holds a value withheld. It serves the message of a block; no
+	// event carries it.
+	Unread []string
+}
+
+// Merge is one report of two observations: the findings of both once, sorted,
+// the gaps counted together and the examined paths added. Changed is left out.
+func Merge(a, b ScanReport) ScanReport {
+	findings := slices.Concat(a.Findings, b.Findings)
+	slices.SortFunc(findings, func(x, y ScanFinding) int {
+		return cmp.Or(cmp.Compare(x.Path, y.Path), cmp.Compare(x.Secret, y.Secret))
+	})
+	counts := map[ScanGapReason]uint64{}
+	for _, gap := range slices.Concat(a.Gaps, b.Gaps) {
+		counts[gap.Reason] += gap.Count
+	}
+	var gaps []ScanGap
+	for _, reason := range slices.Sorted(maps.Keys(counts)) {
+		gaps = append(gaps, ScanGap{Reason: reason, Count: counts[reason]})
+	}
+	return ScanReport{Findings: slices.Compact(findings), Gaps: gaps, Examined: a.Examined + b.Examined,
+		Unread: slices.Concat(a.Unread, b.Unread)}
 }
 
 // WithheldPath stands for a finding's path when the path itself holds a granted

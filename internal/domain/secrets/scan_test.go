@@ -135,3 +135,16 @@ func TestScanLimitsValidateRejectsNegativeValues(t *testing.T) {
 		t.Errorf("zero limits rejected: %v", err)
 	}
 }
+
+// roadmap: F3.8-AC11
+func TestMergeKeepsEveryFindingOnceAndCountsGapsTogether(t *testing.T) {
+	a := ScanReport{Findings: []ScanFinding{{Path: "b", Secret: "s"}}, Examined: 1,
+		Gaps: []ScanGap{{Reason: GapUnreadable, Count: 1}}}
+	b := ScanReport{Findings: []ScanFinding{{Path: "b", Secret: "s"}, {Path: "a", Secret: "s"}}, Examined: 2,
+		Gaps: []ScanGap{{Reason: GapUnreadable, Count: 2}, {Reason: GapFileTooLarge, Count: 1}}}
+	want := ScanReport{Findings: []ScanFinding{{Path: "a", Secret: "s"}, {Path: "b", Secret: "s"}}, Examined: 3,
+		Gaps: []ScanGap{{Reason: GapFileTooLarge, Count: 1}, {Reason: GapUnreadable, Count: 3}}}
+	if got := Merge(a, b); !reflect.DeepEqual(got, want) {
+		t.Fatalf("Merge = %+v, want %+v", got, want)
+	}
+}

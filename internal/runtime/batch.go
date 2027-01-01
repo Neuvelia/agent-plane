@@ -32,13 +32,13 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			break
 		}
 		if m.nodes[id].State == run.NodeReady {
-			if m.logLost() {
-				break // the node stays unstarted; Run ends the run
+			proceed, stop := m.startReady(id)
+			if stop {
+				break // Run ends the run
 			}
-			if !m.unlessSuspended(func() { m.transitionNode(id, run.NodeRunning) }) {
-				break
+			if !proceed {
+				continue
 			}
-			m.emitPolicyEvaluated(id)
 		}
 		if m.logLost() {
 			m.endUnlogged(ctx, id)

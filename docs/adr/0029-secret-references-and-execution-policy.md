@@ -500,3 +500,82 @@ enforce mode; they are not integrated either. The permissions report keeps the s
 Blocking the write itself is the separate later entry F3.9g. Pinning the network of the Codex sandbox stays F3.9b T10.
 
 **Consequences.** Only the wording of the criterion changes. No code, event, graph or report changes.
+
+## Amendment 2026-12-31: a resumed run searches what an interrupted node run left (#722, accepted 2027-01-01)
+
+Status: **accepted** on 2027-01-01 by the owner (#722). D1 = A: a resume searches before the retry, ignored files
+included. Also decided: a file over a bound does not block and the search is reported as incomplete; every retried node
+that holds the value is blamed; the commit each node started from is not recorded now; in enforce mode a hit, or a
+workspace that cannot be searched, refuses the resume before anything is written.
+
+**Why.** The scan window of a node run sees what changes after it opens. A node run that was interrupted has no
+result, and the window of its retry opens over the files it left. In enforce mode a resumed run therefore did not
+block a secret that only the interrupted node run wrote (F3.8 requirement 24).
+
+**Change.**
+
+1. **When.** A resume that runs nodes searches as its last check, before `run_resumed` and any other write, for each
+   retried node that holds a secret and has no `isolation: worktree`, the values that node holds. The run limit does
+   not count this search, because the run has not gone on yet; a cancelled search ends the command like any
+   cancelled check and writes nothing. Secrets are resolved where preflight resolves them today. A resume that only finishes the run starts no node, reads no secret
+   and searches nothing; this also covers an interrupted node that is not run again.
+2. **What is searched.** In the Git work tree of the node: every file of the work tree that differs from the commit the
+   run started from (in the index or in the work tree) and every untracked file, ignored files included, because a
+   written token often lands in an ignored `.env`. The commit is `repo_commit` of `run_started`; it is that of the
+   repository of the graph file, so it serves a node whose work tree is that repository (`repo_id`). Otherwise the
+   files are compared with `HEAD`. File names are searched as in item 6 of the amendment 2026-12-26. A file Git cannot
+   compare is searched, and so is a tracked file that Git would store unchanged although its own bytes hold other text
+   (`ident` drops what stands in `$Id: ... $`; `working-tree-encoding` converts the file); CRLF line endings and the
+   blob ID of a checkout do not count as other text. The bounds of requirement 13 on files and bytes (256 files, 8 MiB a file, 32 MiB) apply once
+   to the files that are not ignored and once to the ignored ones, so that ignored files never use up the bounds of
+   the others. Within each group the most recently modified files are read first, files of one time in path order. A
+   scan after a node spends its bounds only on what that node changed; here every such file is a candidate, so a
+   project with many of them exceeds the bounds more easily. The modification time only sets the order: a program can
+   set it, and a moved or copied file can keep an old one, so a search over a bound stays incomplete. Each node has the
+   30 s of one scan, and in enforce mode another 30 s to open its window (item 8).
+3. **Incomplete.** The search covers the files of the work tree. It is reported as incomplete
+   (`secret_scan_incomplete`) when the start commit is unknown for this repository (`run_start_commit_unknown`), when
+   `HEAD` is not that commit (`commits_since_run_start_not_searched`), or when the index holds content that neither
+   that commit nor the file holds (`staged_content_not_searched`), and also when Git warns about something other than
+   a folder while it lists the files (`git_warned_while_listing`).
+4. **A file with the value.** Enforce mode refuses the resume with `E_RESUME_SECRET_SEARCH`, like every other typed
+   refusal: no event is written, the log stays as it is, the run stays `interrupted` and its accepted work is kept. The
+   refusal names every such node and, per node, at most 64 files relative to the workspace (`paths`; the text quotes 20 and
+   counts the rest). Names pass the redactor of the run, and a name that holds the value is withheld. It never shows the
+   value and says to remove it and resume again. The command (exit 4), `POST /runs/{id}/resume` (409) and the desktop
+   show it. Audit mode runs the node and records the finding
+   in the one `secret_in_workspace` Check Result of that node run, together with what its own window finds, and as a
+   `recorded` violation; a window of the node that gives no evidence is recorded beside it (`scan_unobserved`).
+5. **Attribution.** Every retried node whose own secret is found is blamed, as in item 3 of the amendment 2026-12-22.
+   The finding says that the workspace holds the value, not who wrote it: the file can come from the interrupted node
+   run, from another node, from a person, or from before the run.
+6. **No evidence.** As ADR-0086: when Git or the scanner gives no evidence (no work tree root, a commit that is
+   missing, a listing that fails or is too long, the time bound), or a file cannot be read or is not a regular file,
+   or Git says that it cannot open a folder while it lists the files, or the node's own window cannot be opened, and no
+   finding exists, enforce mode refuses the resume as in item 4 (`scan_unobserved`) and audit mode records it. A file or byte over a bound of item 2 is not a lack of evidence: the check says
+   `secret_scan_incomplete` and the node runs.
+7. **A changed value.** Only the values this process resolves are searched. A secret that is gone refuses the resume
+   at preflight. A value that was changed since the first process cannot be searched for by its old value: nothing is
+   stored about values, and the warning `secrets_not_compared` says so.
+8. **A file that appears after the search.** In enforce mode the window of the node opens before the search and stays
+   open until the node ends. After `run_resumed` and before the first node starts, inside the run limit, the files that
+   changed since are read through it; the work tree is not searched again. A file with the value, or no evidence, then
+   blocks the node before its command starts: the red `secret_in_workspace` Check Result, `policy_violation`
+   (`secrets`, `secret_in_workspace` or `scan_unobserved`, `blocked`), the red `execution_policy` Check Result and
+   failure kind `policy_blocked`. That ends the run, and its message says so. A file that appears still later is
+   found when the node ends, as for every node. Audit mode has no second look.
+
+No new event type, field or schema; the reasons of item 3 are reference texts of the incomplete check. An
+isolated node gets a fresh worktree and is not searched. A run with no secret on a retried node does no extra work.
+
+**Trade-offs.**
+
+- A file that held the value before the run, for example a project `.env`, or that a person wrote between the two
+  processes, refuses the resume in enforce mode. The way on is to remove the value from the named files and resume again.
+- While `serve` searches, the request waits for its answer and the run cannot be cancelled through the API yet.
+- A block of item 8 is recorded on the new node run. In audit mode a cancelled node run records neither
+  this search nor its window.
+- A repository with more ignored files than the bounds, or a graph file outside the repository of the node, gives
+  `secret_scan_incomplete` on a retried node.
+- The log does not record, per node, the commit the workspace held before it started (decided 2027-01-01: not now). It
+  would give the search a start commit for the work tree of every node, and it would change the event contract.

@@ -38,6 +38,31 @@ type writeOnly struct{ w io.Writer }
 
 func (w writeOnly) Write(p []byte) (int, error) { return w.w.Write(p) }
 
+// unopenedFolder starts the warning of a folder Git cannot open. Environment
+// sets LC_ALL=C, so the text is not translated.
+const unopenedFolder = "warning: could not open directory '"
+
+// warnings keeps no text: it remembers that something was written, and whether
+// a line of it started with unopenedFolder.
+type warnings struct {
+	any, unopened bool
+	line          []byte // the start of the current line, no longer than the prefix
+}
+
+func (w *warnings) Write(p []byte) (int, error) {
+	w.any = w.any || len(p) > 0
+	for _, b := range p {
+		switch {
+		case b == '\n':
+			w.line = w.line[:0]
+		case len(w.line) < len(unopenedFolder):
+			w.line = append(w.line, b)
+			w.unopened = w.unopened || string(w.line) == unopenedFolder
+		}
+	}
+	return len(p), nil
+}
+
 // RunError is the only error type returned by Run.
 type RunError struct {
 	Class    RunClass
@@ -111,6 +136,9 @@ func (o RunOptions) WithObjectDirectory(path string) RunOptions {
 type RunResult struct {
 	Stdout   []byte
 	ExitCode int
+	// Warned reports that Git wrote to stderr, and Unopened that it said there
+	// that it could not open a folder. The text is not kept.
+	Warned, Unopened bool
 }
 
 // Run is the single hardened way this repository starts Git: the git
@@ -151,10 +179,11 @@ func run(ctx context.Context, dir string, opts RunOptions, environment func(gitP
 	// limitedBuffer embeds bytes.Buffer, whose promoted ReadFrom would let
 	// io.Copy bypass the limit; expose only Write to the process.
 	cmd.Stdout = writeOnly{&out}
-	cmd.Stderr = io.Discard
+	var diagnostics warnings
+	cmd.Stderr = &diagnostics
 	cmd.WaitDelay = time.Second
 	err, termErr := runOwned(ctx, cmd, opts.Recorder)
-	result := RunResult{Stdout: out.Bytes(), ExitCode: -1}
+	result := RunResult{Stdout: out.Bytes(), ExitCode: -1, Warned: diagnostics.any, Unopened: diagnostics.unopened}
 	if cmd.ProcessState != nil {
 		result.ExitCode = cmd.ProcessState.ExitCode()
 	}

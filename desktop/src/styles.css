@@ -544,7 +544,7 @@ main:focus{outline:none}
 .st-title{display:flex;align-items:center;gap:8px}
 .st-text .st-title .tip{display:inline-flex;margin:0}
 .st-text .st-title .tip .st-info{display:inline;margin:0;color:inherit;font-size:inherit}
-.toasts{position:fixed;z-index:60;right:16px;bottom:16px;display:flex;flex-direction:column-reverse;gap:8px;width:min(420px,calc(100vw - 32px));pointer-events:none}
+.toasts{position:fixed;z-index:60;top:calc(var(--bar-height) + 12px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 32px));pointer-events:none}
 .toast{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;padding:10px 8px 10px 14px;border:1px solid var(--hairline);border-radius:var(--radius-12);background:var(--raised);box-shadow:var(--elevation);color:var(--fg);font-size:13px;line-height:1.45;animation:toast-in .28s cubic-bezier(.23,1,.32,1)}
 .toast>p{flex:1;margin:0;padding-top:1px}
 .toast>.dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--ok)}
@@ -552,10 +552,11 @@ main:focus{outline:none}
 .toast.bad>.dot{background:var(--bad)}
 .toast>button{flex:none;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:16px/1 var(--font-sans);cursor:pointer}
 .toast>button:hover,.toast>button:focus-visible{background:var(--fill-6);color:var(--fg)}
-@keyframes toast-in{from{opacity:0;transform:translateY(12px) scale(.97)}}
-.st-text span.st-warn{margin-top:4px;color:var(--warn);max-width:60ch}
+@keyframes toast-in{from{opacity:0;transform:translateY(-8px)}}
+.st-text span.st-warn{margin-top:4px;color:var(--warn);max-width:88ch}
 .st :is(button,input)[aria-disabled=true]{opacity:.6;cursor:progress}
 .st-text span{display:block;margin-top:1px;color:var(--muted);font-size:12.5px}
+.st-text span.st-state{margin-top:4px;color:var(--fg);font-weight:500;max-width:88ch}
 .st-soon{font:500 11px/1 var(--font-sans);letter-spacing:.02em;color:var(--muted)}
 .st-row.soon :is(button,input):disabled{opacity:.45}
 /* Scoped under .st: the global checkbox rule (input:is([type=checkbox])) is more specific than one class. */

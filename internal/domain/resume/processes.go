@@ -250,6 +250,6 @@ func decisionWarnings(retried []string, decided map[string]string) []Warning {
 func secretsWarning() Warning {
 	return Warning{
 		Code: WarnSecretsNotCompared, PIDs: []int{},
-		Text: "the values of secrets are not compared with those of the first process: if one was changed since, the old value may be in stored outputs, is no longer redacted and can reach the local log and the output of this command (stdout, --json)",
+		Text: "the values of secrets are not compared with those of the first process: if one was changed since, the old value may be in stored outputs, is no longer redacted and can reach the local log and the output of this command (stdout, --json). The files an interrupted step left in a shared workspace are searched for the present values only",
 	}
 }
