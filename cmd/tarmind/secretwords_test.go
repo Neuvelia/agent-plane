@@ -62,6 +62,7 @@ func TestOnlyAnUnfinishedSearchReplacesTheVerdict(t *testing.T) {
 	}{
 		{events.CheckSecretInWorkspace, events.CheckGreen, "no_secret_in_changed_files", "green"},
 		{events.CheckSecretInWorkspace, events.CheckRed, "secret_found_in_workspace", "red"},
+		{events.CheckSecretInWorkspace, events.CheckRed, events.ReasonSecretScanUnobserved, "red"},
 		{events.CheckTestCommand, events.CheckGreen, events.ReasonSecretScanUnobserved, "green"},
 		{events.CheckSecretInWorkspace, events.CheckGreen, events.ReasonSecretScanUnobserved, "not searched for secrets"},
 		{events.CheckSecretInWorkspace, events.CheckGreen, events.ReasonSecretScanIncomplete, "searched in part"},

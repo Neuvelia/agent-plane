@@ -240,7 +240,7 @@ func (r *eventRenderer) Event(event events.Event) error {
 // (ADR-0029, "secrets on Windows", S5).
 func checkWords(p events.GateCheckPayload) string {
 	switch {
-	case !events.IsUnfinishedSecretSearch(p.Kind, p.Reason):
+	case p.Verdict != events.CheckGreen || !events.IsUnfinishedSecretSearch(p.Kind, p.Reason):
 		return string(p.Verdict)
 	case p.Reason == events.ReasonSecretScanIncomplete:
 		return "searched in part"

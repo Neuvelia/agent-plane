@@ -57,10 +57,9 @@ func (a Attempt) Verdict() string {
 // ReasonCode is the reason of the check Verdict uses, else the node's
 // failure kind (never for an attempt of an abandoned node run), else empty. It
 // is empty when the check is green and the node succeeded, and is cut at
-// MaxReasonCodeBytes on a UTF-8 boundary. A green verdict that rests on a secret
-// search that was not finished always has the reason of that search, even in
-// place of a failure kind: that verdict is never shown alone (ADR-0029,
-// "secrets on Windows", S5).
+// MaxReasonCodeBytes on a UTF-8 boundary. Where it would be empty beside a green
+// verdict that rests on an unfinished secret search, it is the reason of that
+// search (ADR-0029, "secrets on Windows", S5); a failure kind is never replaced.
 func (n Node) ReasonCode(a Attempt) string {
 	reason := n.FailureKind
 	if a.abandoned {
@@ -71,7 +70,7 @@ func (n Node) ReasonCode(a Attempt) string {
 			return ""
 		}
 		reason = c.Reason
-	} else if c, ok := a.unfinishedSearch(); ok && a.Verdict() == verdictGreen {
+	} else if c, ok := a.unfinishedSearch(); ok && reason == "" && a.Verdict() == verdictGreen {
 		reason = c.Reason
 	}
 	return cutUTF8(reason, MaxReasonCodeBytes)

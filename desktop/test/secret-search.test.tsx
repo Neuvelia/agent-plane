@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import audit from './fixtures/permissions-audit.json'
+import { AttemptCompare } from '../src/AttemptCompare'
 import { en } from '../src/i18n/en'
 import { InboxDetail } from '../src/InboxDetail'
 import { RunOverview } from '../src/inspector/Overview'
@@ -11,7 +12,6 @@ import { permissionsOutcome, type PermissionsReady } from '../src/permissionsMod
 import { PermissionsPanel } from '../src/permissionsView'
 import { reduceAll, type CheckView } from '../src/reducer'
 import { unfinishedSearch } from '../src/secretSearch'
-import { VerdictPill } from '../src/status'
 import { createBridge } from '../src/storybook/bridge'
 import { approvalsOf, demoApprove, demoGraph, secretsNotSearched, secretsSearchedInPart, summaryOf, withSecretSearch } from '../src/storybook/fixtures'
 import type { ApEvent } from '../src/types'
@@ -88,9 +88,15 @@ describe.each(searches)('[F3.8-AC12] a secret search recorded as %s', (reason, e
     expect(log.textContent).not.toContain('fast · green')
   })
 
-  it('is named in the verdict pill that Attempt Compare shares', () => {
-    const check = reduceAll(events).nodes.fast!.check!
-    expect(dom(<VerdictPill check={check} />).textContent).toContain(words)
+  // The engine gives this check no attempt ID, so it is put on the attempts by hand: the table must not depend on that.
+  it('is named in the verdicts of Attempt Compare', () => {
+    const run = reduceAll(events)
+    const node = run.nodes.flaky!
+    const attempts = node.attempts.map((a) => ({ ...a, check: run.nodes.fast!.check! }))
+    const host = dom(<AttemptCompare run={run} node={{ ...node, attempts }} kind="shell" from={attempts[0]!.id} to={attempts[1]!.id} onChange={() => undefined} />)
+    const [row] = within(host, 'cmp-verdict')
+    expect(row!.textContent!.split(words)).toHaveLength(3)
+    expect(success(row!)).toBe(false)
   })
 })
 

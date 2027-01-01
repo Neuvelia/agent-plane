@@ -398,9 +398,7 @@ The F3.8 spec said that no F3.8 test had run on Windows. That is out of date:
 - **Words.** The check keeps its verdict `green` in the event, because only a finding is red and no schema changes. No
   surface may show that verdict alone. For `secret_scan_unobserved` it says "not searched for secrets", and for
   `secret_scan_incomplete` "searched in part", without a success mark: the CLI, `runs show`, the desktop, and the export
-  through its reason. This holds on every system. Done (W-S3): in the CSV export, a green verdict that rests on such a
-  search has its reason in `reason_code`, also when the node succeeded or failed for another cause; the JSON export has
-  the reason in `checks`.
+  through its reason. This holds on every system. Done (W-S3).
 - **Before the run.** For a node that holds a secret where nothing can be searched, the permissions report gives the
   warning `secret_search_unobserved`. A person reads it before the run starts, also in the desktop. Done (W-S3), in
   both policy modes.

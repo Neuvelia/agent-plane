@@ -1846,9 +1846,9 @@ features:
           - "cmd/tarmind/secretsearch_unix_test.go::TestSearchWorkTreeReadsTheNewestFilesFirst"
           - "cmd/tarmind/secretsearch_unix_test.go::TestSearchWorkTreeFindsAValueThatIdentHides"
       - id: F3.8-AC12
-        text: "A secret search that was not done or was done in part is never shown with a success mark: the CLI, runs show and the desktop say so in words, the export gives its reason, and the permissions report warns before the run (secret_search_unobserved)."
+        text: "A secret search that was not done or was done in part is never shown with a success mark: the CLI, runs show and the desktop say so in words, the export gives its reason (in the CSV for a step without a failure kind), and the permissions report warns before the run (secret_search_unobserved)."
         status: met
-        note: "Step W-S3 of ADR-0029, amendment 2026-12-31 (#723 D1 = A). Verified on Linux."
+        note: "Step W-S3 of ADR-0029, amendment 2026-12-31 (#723 D1 = A). Verified on Linux. Limit: for a loop step whose last attempt has a check result, the approval panel, the Inbox evidence and the CSV show that result only, so an unfinished search, and in audit mode a secret that was found, is visible in run, runs show, the JSON export, the event log and the step detail."
         evidence:
           - "cmd/tarmind/secretwords_test.go::TestASearchThatWasNotDoneIsNotShownAsPassed"
           - "cmd/tarmind/secretwords_test.go::TestPermissionsWarnWhereASecretCannotBeSearchedFor"
