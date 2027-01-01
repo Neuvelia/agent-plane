@@ -20,10 +20,11 @@ export function Group({ id, title, description, children, footer, testId }: { id
 }
 
 /**
- * One setting: its name, hint and an optional always-visible warning on the left, its control on the right.
- * `info` is a long explanation kept in a "?" tip beside the name; `infoId` describes the control with it.
+ * One setting: its name, hint, an optional always-visible warning and a state line on the left, its control on
+ * the right. `info` is the longer explanation, kept in a "?" tip beside the name. The tip's own button is
+ * described by it; the control is described by the visible lines through their ids.
  */
-export function Row({ title, hint, warning, info, children, soon, testId, hintMono = false, hintId, warningId, infoId }: { title: ReactNode; hint?: ReactNode; warning?: ReactNode; info?: ReactNode; children?: ReactNode; soon?: boolean; testId?: string; hintMono?: boolean; hintId?: string; warningId?: string; infoId?: string }) {
+export function Row({ title, hint, warning, state, info, children, soon, testId, hintMono = false, hintId, warningId, stateId }: { title: ReactNode; hint?: ReactNode; warning?: ReactNode; state?: ReactNode; info?: ReactNode; children?: ReactNode; soon?: boolean; testId?: string; hintMono?: boolean; hintId?: string; warningId?: string; stateId?: string }) {
   return (
     <div className={soon ? 'st-row soon' : 'st-row'} data-testid={testId}>
       <div className="st-text">
@@ -31,9 +32,7 @@ export function Row({ title, hint, warning, info, children, soon, testId, hintMo
           <b>{title}</b>
           {info && (
             <HelpTip align="start">
-              <span id={infoId} className="st-info">
-                {info}
-              </span>
+              <span className="st-info">{info}</span>
             </HelpTip>
           )}
         </div>
@@ -45,6 +44,11 @@ export function Row({ title, hint, warning, info, children, soon, testId, hintMo
         {warning && (
           <span id={warningId} className="st-warn">
             {warning}
+          </span>
+        )}
+        {state && (
+          <span id={stateId} className="st-state" data-testid={testId && `${testId}-state`}>
+            {state}
           </span>
         )}
       </div>

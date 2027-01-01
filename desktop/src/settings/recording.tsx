@@ -49,6 +49,17 @@ export function waitsForVariables(s: RecordingSettings): boolean {
   return wanted && s.missing.length > 0
 }
 
+/** The switches that are saved as on while the running engine does not honour them because listed variables were unset when it started (ADR-0023). */
+export function inactiveSwitches(s: RecordingSettings): { values: boolean; diffs: boolean; shellLogs: boolean; resumable: boolean } {
+  const unset = s.missing.length > 0
+  return {
+    values: unset && s.enabled && !s.active,
+    diffs: unset && s.diffs && !s.diffsActive,
+    shellLogs: unset && s.shellLogs && !s.shellLogsActive,
+    resumable: unset && s.resumable && s.resumableSupported && !s.resumableActive,
+  }
+}
+
 export interface Recording {
   current: RecordingSettings | null
   loadFailed: boolean
@@ -161,25 +172,31 @@ export function useRecording(): Recording {
   return { current, loadFailed, pending, pendingDiffs, pendingShellLogs, pendingResumable, names, setNames, busy, toasts, dismissToast: dismiss, toggle, toggleDiffs, toggleShellLogs, toggleResumable, saveNames }
 }
 
-// ADR-0023: what is and is not hidden is stated next to the switch and is part
-// of its description. While a save runs the controls are aria-disabled, not disabled, so keyboard
+// ADR-0023: one short sentence next to each switch, always visible, says what it
+// stores unredacted and is part of its description; the "?" tip has the longer
+// text. A switch that is on but not active names the unset variables in its row
+// for as long as that is so: toasts only confirm a save. While a save runs the controls are aria-disabled, not disabled, so keyboard
 // focus stays on the control that was used; input before the first read is disabled.
 export function RecordingGroup({ recording }: { recording: Recording }) {
   const { t } = useI18n()
   const switchId = useId()
   const hintId = useId()
   const warningId = useId()
+  const stateId = useId()
   const namesId = useId()
   const namesHintId = useId()
   const diffsId = useId()
   const diffsHintId = useId()
   const diffsWarningId = useId()
+  const diffsStateId = useId()
   const shellLogsId = useId()
   const shellLogsHintId = useId()
   const shellLogsWarningId = useId()
+  const shellLogsStateId = useId()
   const resumableId = useId()
   const resumableHintId = useId()
   const resumableWarningId = useId()
+  const resumableStateId = useId()
   const { current, busy, names } = recording
   const resumableSupported = current?.resumableSupported ?? true
   const resumableChecked = resumableSupported && (recording.pendingResumable ?? current?.resumable ?? false)
@@ -187,6 +204,8 @@ export function RecordingGroup({ recording }: { recording: Recording }) {
   const diffsChecked = recording.pendingDiffs ?? current?.diffs ?? false
   const shellLogsChecked = recording.pendingShellLogs ?? current?.shellLogs ?? false
   const dirty = current ? namesDirty(names, current.redactEnv) : false
+  const inactive = current && inactiveSwitches(current)
+  const inactiveText = current ? t('settings.recording.inactive', { names: current.missing.join(', ') }) : ''
   return (
     <Group id="recording" title={t('settings.nav.recording')} description={t('settings.recording.desc')} testId="settings-values">
       {recording.loadFailed ? (
@@ -197,10 +216,10 @@ export function RecordingGroup({ recording }: { recording: Recording }) {
         </div>
       ) : (
         <>
-          <Row title={<label htmlFor={switchId}>{t('settings.values.record')}</label>} hint={t('settings.values.recordHint')} hintId={hintId} info={t('settings.values.redactionWarning')} infoId={warningId}>
-            <Switch id={switchId} checked={checked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggle(e.target.checked)} aria-describedby={`${hintId} ${warningId}`} data-testid="values-record" />
+          <Row title={<label htmlFor={switchId}>{t('settings.values.record')}</label>} hint={t('settings.values.recordHint')} hintId={hintId} warning={t('settings.values.warning')} warningId={warningId} state={inactive?.values && inactiveText} stateId={stateId} info={`${t('settings.values.explain')} ${t('settings.values.redactionWarning')}`} testId="settings-run-values">
+            <Switch id={switchId} checked={checked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggle(e.target.checked)} aria-describedby={`${hintId} ${warningId}${inactive?.values ? ` ${stateId}` : ''}`} data-testid="values-record" />
           </Row>
-          <Row title={<label htmlFor={namesId}>{t('settings.values.redactEnv')}</label>} hint={t('settings.values.redactEnvHint')} hintId={namesHintId}>
+          <Row title={<label htmlFor={namesId}>{t('settings.values.redactEnv')}</label>} hint={t('settings.values.redactEnvHint')} hintId={namesHintId} info={t('settings.values.redactEnvHelp')}>
             <div className="st-names">
               <input id={namesId} value={names} disabled={!current} readOnly={busy} aria-describedby={namesHintId} onChange={(e) => recording.setNames(e.target.value)} placeholder="GITHUB_TOKEN" spellCheck={false} autoComplete="off" data-testid="values-redact-env" />
               <Button size="sm" onClick={recording.saveNames} disabled={!current} aria-disabled={busy || undefined} data-testid="values-save">
@@ -213,14 +232,14 @@ export function RecordingGroup({ recording }: { recording: Recording }) {
               </span>
             )}
           </Row>
-          <Row title={<label htmlFor={diffsId}>{t('settings.diffs.record')}</label>} hint={t('settings.diffs.recordHint')} hintId={diffsHintId} info={t('settings.diffs.warning')} infoId={diffsWarningId} testId="settings-diffs">
-            <Switch id={diffsId} checked={diffsChecked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggleDiffs(e.target.checked)} aria-describedby={`${diffsHintId} ${diffsWarningId}`} data-testid="diffs-record" />
+          <Row title={<label htmlFor={diffsId}>{t('settings.diffs.record')}</label>} hint={t('settings.diffs.recordHint')} hintId={diffsHintId} warning={t('settings.diffs.warning')} warningId={diffsWarningId} state={inactive?.diffs && inactiveText} stateId={diffsStateId} info={t('settings.diffs.explain')} testId="settings-diffs">
+            <Switch id={diffsId} checked={diffsChecked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggleDiffs(e.target.checked)} aria-describedby={`${diffsHintId} ${diffsWarningId}${inactive?.diffs ? ` ${diffsStateId}` : ''}`} data-testid="diffs-record" />
           </Row>
-          <Row title={<label htmlFor={shellLogsId}>{t('settings.shellLogs.record')}</label>} hint={t('settings.shellLogs.recordHint')} hintId={shellLogsHintId} info={t('settings.shellLogs.warning')} infoId={shellLogsWarningId} testId="settings-shell-logs">
-            <Switch id={shellLogsId} checked={shellLogsChecked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggleShellLogs(e.target.checked)} aria-describedby={`${shellLogsHintId} ${shellLogsWarningId}`} data-testid="shell-logs-record" />
+          <Row title={<label htmlFor={shellLogsId}>{t('settings.shellLogs.record')}</label>} hint={t('settings.shellLogs.recordHint')} hintId={shellLogsHintId} warning={t('settings.shellLogs.warning')} warningId={shellLogsWarningId} state={inactive?.shellLogs && inactiveText} stateId={shellLogsStateId} info={t('settings.shellLogs.explain')} testId="settings-shell-logs">
+            <Switch id={shellLogsId} checked={shellLogsChecked} disabled={!current} aria-disabled={busy || undefined} onChange={(e) => recording.toggleShellLogs(e.target.checked)} aria-describedby={`${shellLogsHintId} ${shellLogsWarningId}${inactive?.shellLogs ? ` ${shellLogsStateId}` : ''}`} data-testid="shell-logs-record" />
           </Row>
-          <Row title={<label htmlFor={resumableId}>{t('settings.resumable.record')}</label>} hint={t(resumableSupported ? 'settings.resumable.recordHint' : 'settings.resumable.unsupported')} hintId={resumableHintId} info={t('settings.resumable.warning')} infoId={resumableWarningId} testId="settings-resumable">
-            <Switch id={resumableId} checked={resumableChecked} disabled={!current || !resumableSupported} aria-disabled={busy || undefined} onChange={(e) => recording.toggleResumable(e.target.checked)} aria-describedby={`${resumableHintId} ${resumableWarningId}`} data-testid="resumable-record" />
+          <Row title={<label htmlFor={resumableId}>{t('settings.resumable.record')}</label>} hint={t(resumableSupported ? 'settings.resumable.recordHint' : 'settings.resumable.unsupported')} hintId={resumableHintId} warning={t('settings.resumable.warning')} warningId={resumableWarningId} state={inactive?.resumable && inactiveText} stateId={resumableStateId} info={t('settings.resumable.explain')} testId="settings-resumable">
+            <Switch id={resumableId} checked={resumableChecked} disabled={!current || !resumableSupported} aria-disabled={busy || undefined} onChange={(e) => recording.toggleResumable(e.target.checked)} aria-describedby={`${resumableHintId} ${resumableWarningId}${inactive?.resumable ? ` ${resumableStateId}` : ''}`} data-testid="resumable-record" />
           </Row>
         </>
       )}

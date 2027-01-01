@@ -48,7 +48,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
   )
 }
 
-/** A stack of toasts fixed at the top centre of the window. */
+/** A stack of toasts at the top centre, below the top bar, newest first: clear of the switches at the right edge. */
 export function ToastStack({ toasts, onDismiss }: { toasts: ToastItem[]; onDismiss: (id: number) => void }) {
   if (toasts.length === 0) return null
   return (
