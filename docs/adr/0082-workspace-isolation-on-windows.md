@@ -143,6 +143,9 @@ a base tree whose longest tracked path does not fit (`path_too_long`).
   is gone, and only if `git worktree list --porcelain` still lists that path, a targeted
   `git worktree remove --force <path>` drops its registration (it exits 0 for a registered worktree whose directory is
   missing).
+- (Decided by the owner on 2027-01-01, #702, not implemented: for a worktree adopted from an earlier process the order is
+  reversed, first the confined removal and then the targeted Git removal; ADR-0095, "Amendment 2026-12-31", B3. A live
+  run's own removal follows later, as a change to this section after #699.)
 - `git worktree prune` is never used: it is repository-wide and would deregister the user's own worktrees whose
   directories are temporarily absent (an unplugged drive), while ADR-0024 decision 8 lets the runtime remove only what
   it created in this run.
@@ -151,6 +154,10 @@ a base tree whose longest tracked path does not fit (`path_too_long`).
 - A process that still holds a handle inside the worktree is stopped through the F3.4a Job Object before removal.
   Removal never runs while the job is alive: if the job cannot be emptied within its bound, removal is skipped, the
   worktree is retained and `cleanup_failed` is reported with the path.
+
+Implementation note (#699): the jobs that are ended are those of the process trees the run started with the worktree,
+or a directory in it, as working directory. `internal/worktree` reaches them through its `Processes` port, which
+`cmd/tarmind` implements. It takes effect with W-T4, which lets a run create worktrees on Windows. Accepted (owner, 2027-01-01, #699 D1 = A).
 
 ### 5. Preflight errors
 
