@@ -21,6 +21,7 @@ sandbox.
 | The temporary worktree of a golden patch: its preflight and `ApplyPatch` (F1.4c) | `golden.go` |
 | The `.git` file and metadata links `Remove` compares with what was stored | `links.go` |
 | Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
+| The port that ends processes before a removal (ADR-0082 section 4) | `processes.go` |
 | Integration and unit refs at resume: reading, locks, compare-and-swap reset | `resume.go` |
 | Mounts inside a worktree or its Git directory, checked by `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
 | Three-way integration with `merge-tree --write-tree`, conflict paths, refusal of a unit outside its rules | `integrate.go` |
@@ -86,7 +87,9 @@ sandbox.
   adoption, and that directory is a plain one at its place (`links.go`).
 - After a failed Git removal, Windows alone deletes the directory itself
   (`confined.go`): only through `os.Root` on the worktree root, only the created
-  path, after repeating the lock, identity and link checks on every retry. Never
+  path, after repeating the lock, identity and link checks on every retry.
+  Nothing there counts as removed only under the root Git ran in; the root,
+  mount and link checks also precede the targeted removal. Never
   follow a link, never `git worktree prune`; the only other Git command is a
   `worktree remove` of that path while Git still lists it.
 - `Remove` refuses a worktree with a mount in it, over its root or in its
@@ -96,6 +99,9 @@ sandbox.
   removal before unmounting. Mount points are untrusted text: quote them and put
   none into a command. A mount made after the check still defeats it, and Windows
   has no check.
+- `Remove` ends the processes of the worktree through `Processes` before it
+  checks or deletes anything, and keeps the worktree on an error. `cmd/tarmind`
+  implements it (`worktreejobs.go`), for Windows only.
 - Worktree directories are named only from validated run and node-run IDs
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a

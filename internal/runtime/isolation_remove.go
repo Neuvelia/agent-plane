@@ -23,6 +23,8 @@ func (m *runMachine) removeInto(ctx context.Context, w *isolatedWorkspace, relea
 		released.Action = events.WorkspaceRemoved
 	case w.doubt != nil:
 		released.Reason, released.CleanupError = events.ReleaseCleanupError, "not_proven"
+	case refused && refusal.ProcessAlive(): // before the time limit, which a stuck process can use up
+		released.Reason, released.CleanupError = events.ReleaseCleanupError, "process_alive"
 	case errors.Is(err, context.DeadlineExceeded):
 		released.Reason, released.CleanupError = events.ReleaseCleanupError, "remove_timeout"
 	case refused && refusal.MountRefused():
@@ -38,6 +40,7 @@ func (m *runMachine) removeInto(ctx context.Context, w *isolatedWorkspace, relea
 type cleanupRefusal interface {
 	CleanupAdvice() string
 	MountRefused() bool
+	ProcessAlive() bool
 }
 
 // removeBounded removes a worktree under a context detached from cancellation

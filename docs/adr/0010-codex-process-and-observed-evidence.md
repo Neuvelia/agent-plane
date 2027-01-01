@@ -2,6 +2,8 @@
 
 **Status:** accepted; implemented in F1.2
 **Date:** 2026-10-19
+**Amended by:** [ADR-0110](0110-codex-app-server-mode.md) (accepted 2027-01-01, not implemented): invocation, login and approval policy of the
+app-server mode only; `exec` does not change
 
 ## Context
 

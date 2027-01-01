@@ -225,6 +225,8 @@ type serveRunOptions struct {
 	policyMode graph.PolicyMode
 	// warnings is the server's stderr, safe for concurrent runs; nil discards.
 	warnings io.Writer
+	// jobs makes the jobs of the worktrees of one served run.
+	jobs jobsSource
 }
 
 // runConcurrency is the bound one served run uses: the lower per-run value
@@ -314,7 +316,7 @@ func starter(runStore store.Store, config serveRunOptions) api.StartFunc {
 		configureArtifacts(&opts, runStore, config.keepShellLogs, config.keepCheckOutput)
 		// Before the first event: sink reads writer then.
 		record := recordProcesses(writer, config.warnings)
-		record.isolation(opts.Workspaces)
+		record = record.isolation(opts.Workspaces, config.jobs)
 		result, err := runtime.Run(runCtx, def, values, serveExecutor(def, config.agents, config.term.policy(), record), opts)
 		if closeErr := writer.Close(); closeErr != nil && result.PersistError == nil {
 			result.PersistError = closeErr
