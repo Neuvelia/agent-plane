@@ -153,7 +153,7 @@ func TestResumeRecordsWhatWasLeftInAuditMode(t *testing.T) {
 	}
 }
 
-// A file or byte over a bound is an incomplete search, as for any node run.
+// A file or byte over a bound makes the search incomplete and does not block.
 //
 // roadmap: F3.8-AC11
 func TestResumeRunsARetryWhoseSearchIsOverABound(t *testing.T) {
@@ -243,7 +243,7 @@ func TestResumeBlockMessageNamesTheUnreadFile(t *testing.T) {
 		wants   []string
 	}{
 		"unread file": {&fakeScanner{left: left}, []string{`"locked.txt"`, "make it readable or remove it", "start a new run"}},
-		"no evidence": {&fakeScanner{leftErr: secrets.ErrUnobservable}, []string{"could not be searched", "start a new run"}},
+		"no evidence": {&fakeScanner{leftErr: secrets.ErrUnobservable}, []string{"could not be searched", "not the root of a Git work tree", "cannot give as UTF-8", "too many files", "start a new run"}},
 		"a value":     {&fakeScanner{left: leakReport(".env")}, []string{"does not say who wrote", "not reused", "start a new run"}},
 	} {
 		t.Run(name, func(t *testing.T) {

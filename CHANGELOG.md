@@ -8,7 +8,7 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 - Before `runs resume` retries a step that has a secret and works in a shared folder, it searches the changed,
   untracked and ignored files there for the secret. In enforce mode a hit blocks the step before it starts; in audit
   mode it is recorded. The search covers the files of the
-  work tree; it is reported as incomplete when the start commit is unknown, `HEAD` is not that commit, or the index
+  work tree, the newest first up to a bound; it is reported as incomplete when more files are there, the start commit is unknown, `HEAD` is not that commit, or the index
   holds other content.
 - The desktop graph editor opens with template cards that draw each graph, a blank graph and the recent graphs
   (ADR-0104). Three templates are new: "AI writes missing tests", "AI updates your docs" and "Two AI reviews at

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 )
@@ -21,8 +22,8 @@ const readChunk = 1 << 20
 
 // ScanFiles looks for the raw value of every target in the names and content of
 // the files named by paths (slash-separated, relative to root). A path that
-// holds a value is reported as secrets.WithheldPath. Paths are deduplicated and sorted; the
-// first limits.Files are examined and the rest are a file_limit_reached gap.
+// holds a value is reported as secrets.WithheldPath. Paths are deduplicated and sorted
+// (by time first with NewestFirst); the first limits.Files are examined and the rest are a file_limit_reached gap.
 // Each file is read whole into one buffer, so a value can never straddle a
 // window boundary. A canceled ctx aborts with ctx.Err() and no report. Deleted
 // paths are skipped without a gap: they have no content to leak.
@@ -42,6 +43,11 @@ func (sc Scanner) ScanFiles(ctx context.Context, root string, paths []string, ta
 	}
 	run := &scanRun{afterLstat: sc.afterLstat, root: realRoot, targets: targets, limits: limits, gaps: map[secrets.ScanGapReason]uint64{}}
 	ordered := orderedPaths(paths)
+	if sc.NewestFirst {
+		if ordered, err = newestFirst(ctx, realRoot, ordered); err != nil {
+			return secrets.ScanReport{}, err
+		}
+	}
 	if len(ordered) > limits.Files {
 		run.gaps[secrets.GapFileLimitReached] = uint64(len(ordered) - limits.Files)
 		ordered = ordered[:limits.Files]
@@ -58,6 +64,22 @@ func orderedPaths(paths []string) []string {
 	ordered := slices.Clone(paths)
 	slices.Sort(ordered)
 	return slices.Compact(ordered)
+}
+
+// newestFirst orders sorted paths by modification time, the newest first. The
+// order of equal times is kept. A path without a time comes last.
+func newestFirst(ctx context.Context, root string, sorted []string) ([]string, error) {
+	modified := make(map[string]time.Time, len(sorted))
+	for _, rel := range sorted {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel))); err == nil {
+			modified[rel] = info.ModTime()
+		}
+	}
+	slices.SortStableFunc(sorted, func(a, b string) int { return modified[b].Compare(modified[a]) })
+	return sorted, nil
 }
 
 // scanRun is the state of one ScanFiles call; it is never shared.

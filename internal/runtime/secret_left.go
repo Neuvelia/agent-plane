@@ -151,7 +151,8 @@ func leftBlockCause(left scanObservation, redact func(string) string) error {
 		return errLeftSecretBlocked
 	case !errors.Is(left.err, errLeftUnread):
 		return fmt.Errorf("%w: before the retry, its workspace could not be searched (scan_unobserved): Git or the scanner "+
-			"gave no evidence, for example because the folder is not the root of a Git work tree with a commit. "+newRunAdvice, errPolicyBlocked)
+			"gave no evidence, for example because the folder is not the root of a Git work tree with a commit, it has a file name "+
+			"that Git cannot give as UTF-8, or it has too many files. "+newRunAdvice, errPolicyBlocked)
 	}
 	what := "a folder of its workspace could not be opened"
 	if unread := left.report.Unread; len(unread) > 0 {

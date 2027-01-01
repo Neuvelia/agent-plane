@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -27,8 +30,9 @@ type UncommittedFiles struct {
 
 // Uncommitted lists every file of the work tree rooted at workspace that
 // differs from the commit since, in the index or in the work tree, and every
-// untracked one; an empty since compares with HEAD. A file that cannot be
-// compared is listed, and so is a repository below the work tree, for the
+// untracked one; an empty since compares with HEAD. A file that Git would store
+// as the commit holds it is listed when its own bytes can hold other text
+// (convertedText). A file that cannot be compared is listed, and so is a repository below the work tree, for the
 // reader to refuse. It runs no program that the repository names and fetches
 // nothing. A workspace that is no work tree root, a commit that is missing and
 // a listing that fails are errors.
@@ -109,11 +113,43 @@ func (t *baselineTree) present(ctx context.Context, candidates []string) ([]stri
 		}
 		// A comparison that fails leaves the file in the list: reading it is
 		// what then says whether it can be read.
-		if differs, err := t.differs(ctx, name); differs || err != nil {
+		if differs, err := t.differs(ctx, name); differs || err != nil || t.convertedText(name) {
 			kept = append(kept, name)
 		}
 	}
 	return kept, nil
+}
+
+// maxConvertedFile is the largest file convertedText reads; a larger one counts
+// as holding other text.
+const maxConvertedFile = 32 << 20
+
+// convertedText reports that the file at name, which differs found to be stored
+// as the commit holds it, can hold text that the commit does not. Git drops what
+// stands between "$Id:" and "$" (ident) and converts a working-tree-encoding.
+// CRLF line endings and the blob ID that a checkout writes into $Id$ are no such
+// text, so a plain checkout is not listed.
+func (t *baselineTree) convertedText(name string) bool {
+	if !t.converted[name] {
+		return false
+	}
+	file, err := os.Open(filepath.Join(t.root, filepath.FromSlash(name)))
+	if err != nil {
+		return true
+	}
+	defer func() { _ = file.Close() }() // read-only: a close failure loses nothing
+	raw, err := io.ReadAll(io.LimitReader(file, maxConvertedFile+1))
+	if err != nil || len(raw) > maxConvertedFile {
+		return true
+	}
+	entry := t.entries[name]
+	plain := bytes.ReplaceAll(raw, []byte("$Id: "+entry.object+" $"), []byte("$Id$"))
+	for _, content := range [][]byte{plain, bytes.ReplaceAll(plain, []byte("\r\n"), []byte("\n"))} {
+		if differs, err := blobDiffers(entry, int64(len(content)), bytes.NewReader(content), name); err == nil && !differs {
+			return false
+		}
+	}
+	return true
 }
 
 // stagedElsewhere counts the indexed paths whose content is found neither in

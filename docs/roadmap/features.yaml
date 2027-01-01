@@ -1766,6 +1766,12 @@ features:
           - "internal/runtime/secret_left_internal_test.go::TestClosingAnUnreadWindowKeepsWhatTheSearchFound"
           - "internal/gitstate/uncommitted_test.go::TestUncommittedReportsAFolderItCannotOpen"
           - "internal/gitstate/uncommitted_test.go::TestUncommittedReportsWhatTheFilesDoNotShow"
+          - "internal/gitstate/uncommitted_test.go::TestUncommittedListsTextThatAConversionHides"
+          - "internal/gitstate/uncommitted_test.go::TestUncommittedListsAFileOfAFilterDriver"
+          - "internal/adapter/secretscan/newest_unix_test.go::TestScanNewestFirstSpendsTheLimitsOnTheNewestFiles"
+          - "internal/adapter/secretscan/newest_unix_test.go::TestScanNewestFirstBreaksTiesByPath"
+          - "cmd/tarmind/secretsearch_unix_test.go::TestSearchWorkTreeReadsTheNewestFilesFirst"
+          - "cmd/tarmind/secretsearch_unix_test.go::TestSearchWorkTreeFindsAValueThatIdentHides"
     out_of_scope:
       - "A central cloud secrets vault only in Team/Business."
     decisions: ["ADR-0029", "ADR-0101"]

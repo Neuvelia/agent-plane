@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -140,6 +141,60 @@ func TestUncommittedKeepsAnotherWarningApart(t *testing.T) {
 	}
 	files, err := gitstate.Uncommitted(context.Background(), root, "")
 	if err != nil || files.Unlisted || !files.Warned || !slices.Contains(files.Paths, "linked/inside") {
+		t.Fatalf("%+v, %v", files, err)
+	}
+}
+
+// Git compares content as it would store it. Text that such a conversion hides
+// is listed; what a plain checkout writes is not.
+//
+// roadmap: F3.8-AC11
+func TestUncommittedListsTextThatAConversionHides(t *testing.T) {
+	root, _ := leftoverRepo(t)
+	writeFile(t, root, ".gitattributes", "*.id ident\n*.crlf text eol=crlf\nboth.* ident text eol=crlf\n*.u16 working-tree-encoding=UTF-16LE\n")
+	writeFile(t, root, "key.id", "a\n$Id$\n")
+	writeFile(t, root, "checkout.id", "b\n$Id$\n")
+	writeFile(t, root, "carriage.id", "c\r\n$Id$\r\n") // stored with its CRLF
+	writeFile(t, root, "lines.crlf", "a\nb\n")
+	writeFile(t, root, "both.txt", "d\n$Id$\n")
+	writeFile(t, root, "both.key", "e\n$Id$\n")
+	writeFile(t, root, "key.u16", "tk-sixteen-bytes")
+	leftoverGitRun(t, root, "add", "-A")
+	leftoverGitRun(t, root, "commit", "-qm", "files")
+	for _, name := range []string{"checkout.id", "carriage.id", "lines.crlf", "both.txt"} {
+		if err := os.Remove(filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
+		stored := leftoverGitRun(t, root, "cat-file", "blob", "HEAD:"+name)
+		leftoverGitRun(t, root, "checkout", "--", name)
+		if raw, err := os.ReadFile(filepath.Join(root, name)); err != nil || strings.TrimSpace(string(raw)) == stored {
+			t.Fatalf("%s: the checkout converted nothing: %q, %v", name, raw, err)
+		}
+	}
+	writeFile(t, root, "key.id", "a\n$Id: tk-hidden $\n")
+	writeFile(t, root, "both.key", "e\r\n$Id: tk-hidden $\r\n")
+	if status := leftoverGitRun(t, root, "diff", "--name-only"); status != "" {
+		t.Fatalf("Git itself sees a change in %q", status)
+	}
+	files, err := gitstate.Uncommitted(context.Background(), root, "")
+	if err != nil || !slices.Equal(files.Paths, []string{"both.key", "key.id", "key.u16"}) {
+		t.Fatalf("%+v, %v", files, err)
+	}
+}
+
+// A filter can hide text as well. It is not run, so its file is listed.
+//
+// roadmap: F3.8-AC11
+func TestUncommittedListsAFileOfAFilterDriver(t *testing.T) {
+	root, _ := leftoverRepo(t)
+	writeFile(t, root, ".gitattributes", "*.f filter=drop\n")
+	writeFile(t, root, "x.f", "x\n")
+	leftoverGitRun(t, root, "add", "-A")
+	leftoverGitRun(t, root, "commit", "-qm", "files")
+	leftoverGitRun(t, root, "config", "filter.drop.clean", "echo x")
+	writeFile(t, root, "x.f", "tk-hidden\n")
+	files, err := gitstate.Uncommitted(context.Background(), root, "")
+	if err != nil || !slices.Equal(files.Paths, []string{"x.f"}) {
 		t.Fatalf("%+v, %v", files, err)
 	}
 }

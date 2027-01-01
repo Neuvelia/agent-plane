@@ -352,9 +352,15 @@ block a secret that only the interrupted node run wrote (F3.8 requirement 24).
    written token often lands in an ignored `.env`. The commit is `repo_commit` of `run_started`; it is that of the
    repository of the graph file, so it serves a node whose work tree is that repository (`repo_id`). Otherwise the
    files are compared with `HEAD`. File names are searched as in item 6 of the amendment 2026-12-26. A file Git cannot
-   compare is searched. The bounds of requirement 13 on files and bytes (256 files, 8 MiB a file, 32 MiB) apply once
+   compare is searched, and so is a tracked file that Git would store unchanged although its own bytes hold other text
+   (`ident` drops what stands in `$Id: ... $`; `working-tree-encoding` converts the file); CRLF line endings and the
+   blob ID of a checkout do not count as other text. The bounds of requirement 13 on files and bytes (256 files, 8 MiB a file, 32 MiB) apply once
    to the files that are not ignored and once to the ignored ones, so that ignored files never use up the bounds of
-   the others. Each node has the 30 s of one scan.
+   the others. Within each group the most recently modified files are read first, files of one time in path order. A
+   scan after a node spends its bounds only on what that node changed; here every such file is a candidate, so a
+   project with many of them exceeds the bounds more easily. The modification time only sets the order: a program can
+   set it, and a moved or copied file can keep an old one, so a search over a bound stays incomplete. Each node has the
+   30 s of one scan.
 3. **Incomplete.** The search covers the files of the work tree. It is reported as incomplete
    (`secret_scan_incomplete`) when the start commit is unknown for this repository (`run_start_commit_unknown`), when
    `HEAD` is not that commit (`commits_since_run_start_not_searched`), or when the index holds content that neither
@@ -372,7 +378,7 @@ block a secret that only the interrupted node run wrote (F3.8 requirement 24).
    missing, a listing that fails or is too long, the time bound), or a file cannot be read or is not a regular file,
    or Git says that it cannot open a folder while it lists the files, and no finding exists, enforce mode blocks the node (`scan_unobserved`) and
    audit mode records it. A file or byte over a bound of item 2 is not a lack of evidence: the check says
-   `secret_scan_incomplete`, as for any node run.
+   `secret_scan_incomplete` and the node runs.
 7. **A changed value.** Only the values this process resolves are searched. A secret that is gone refuses the resume
    at preflight. A value that was changed since the first process cannot be searched for by its old value: nothing is
    stored about values, and the warning `secrets_not_compared` says so.

@@ -50,7 +50,9 @@ func (g gitWorkspaceScanner) Begin(ctx context.Context, root string) (runtime.Sc
 // (ADR-0029, amendment 2026-12-31). That commit is known for the repository of
 // the graph; elsewhere HEAD stands for it and the report says so. The ignored
 // files have bounds of their own, so that they never use up those of the
-// others.
+// others. Unlike the scan after a node, which spends its bounds on what the
+// node changed, this one has every such file as a candidate, so it reads the
+// newest of each group first.
 func (g gitWorkspaceScanner) SearchWorkTree(ctx context.Context, root string, start secrets.RunStart, targets []secrets.ScanTarget) (secrets.ScanReport, error) {
 	absolute, err := absoluteScanRoot(root)
 	if err != nil {
@@ -65,8 +67,10 @@ func (g gitWorkspaceScanner) SearchWorkTree(ctx context.Context, root string, st
 		return secrets.ScanReport{}, fmt.Errorf("%w: %w", secrets.ErrUnobservable, err)
 	}
 	report := unsearched(files, since != "")
+	reader := g.files
+	reader.NewestFirst = true
 	for _, paths := range [][]string{files.Paths, files.Ignored} {
-		part, err := g.files.ScanFiles(ctx, files.Root, paths, targets, secrets.DefaultScanLimits())
+		part, err := reader.ScanFiles(ctx, files.Root, paths, targets, secrets.DefaultScanLimits())
 		if err != nil {
 			return secrets.ScanReport{}, err
 		}

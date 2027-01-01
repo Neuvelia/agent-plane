@@ -189,7 +189,11 @@ func (t *baselineTree) convertedDiffers(ctx context.Context, name string, entry 
 	if err != nil {
 		return false, fmt.Errorf("compare %q: %w", name, err)
 	}
-	return strings.TrimSpace(string(out)) != entry.object, nil
+	if strings.TrimSpace(string(out)) != entry.object {
+		return true, nil
+	}
+	t.converted[name] = true
+	return false, nil
 }
 
 // blobDiffers reports that content is not the blob of entry, in its hash format.

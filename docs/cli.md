@@ -365,8 +365,9 @@ What Tarmind does:
   commit the run started from (the last commit, when the graph file is in another repository), untracked and ignored
   ones included, for the key. A hit is recorded; in enforce mode the step is blocked and does not start. The hit does
   not say who wrote the file: remove the key from it and start a new run. The search covers the files of the work
-  tree; it is reported as incomplete when the start commit is unknown, `HEAD` is not that commit, or the index holds
-  other content.
+  tree, the most recently modified first, up to 256 files and 32 MiB for the ignored ones and as much for the others; it
+  is reported as incomplete when more is there, the start commit is unknown, `HEAD` is not that commit, or the index
+  holds other content.
 
 What it does not do:
 

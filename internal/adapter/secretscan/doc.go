@@ -22,6 +22,11 @@ package secretscan
 
 // Scanner scans workspace files. The zero value is ready to use.
 type Scanner struct {
+	// NewestFirst spends the limits on the most recently modified files first,
+	// files of one time in path order, instead of on all files in path order.
+	// Anyone who can write a file can set its time, so the time only orders the
+	// files: what is over a limit is a gap all the same.
+	NewestFirst bool
 	// afterLstat is a test seam called between the Lstat of a path and its
 	// open, to simulate a concurrent swap. It is nil in production.
 	afterLstat func(abs string)
