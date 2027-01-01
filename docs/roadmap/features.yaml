@@ -2076,7 +2076,7 @@ features:
     decisions: ["ADR-0009"]
     divergences: []
     tasks: [737, 738]
-    note: "Token usage tracking is planned in F3.10a and the provider API balance in F3.10b."
+    note: "Token usage tracking is planned in F3.10a and a link to the provider's billing page in F3.10b."
   - id: F3.10a
     name: "Token usage tracking"
     kind: derived
@@ -2111,32 +2111,33 @@ features:
     divergences: []
     tasks: [737, 738, 755, 756, 757, 758]
   - id: F3.10b
-    name: "Provider API balance"
+    name: "Link to the provider's billing page"
     kind: derived
     parent: F3.10
     phase: 3
     priority: P2
     status: not_started
-    owner_package: adapters
-    depends_on: ["F3.8"]
+    owner_package: ui
+    depends_on: []
     acceptance:
       - id: F3.10b-AC1
-        text: "For a provider with a documented balance API, the remaining balance is shown with its currency and read time, only on request; an unsupported provider or a failed read is unknown, never 0."
+        text: "The desktop offers a link to the billing page of each known provider. It opens only on a click, and only a fixed https address from a closed table."
         status: open
         evidence: []
         issue: 759
       - id: F3.10b-AC2
-        text: "The key used to read a balance comes from a secret reference and appears in no event, log or export."
+        text: "Tarmind shows no balance, reads no provider key for this and makes no request."
         status: open
         evidence: []
         issue: 759
     out_of_scope:
+      - "Reading or showing a balance (ADR-0108, rejected option B)."
       - "Estimating a balance from token counts."
       - "Reading a provider's web console."
-    decisions: []
+    decisions: ["ADR-0108"]
     divergences: []
     tasks: [759]
-    note: "The owner keeps it in Phase 3 (2026-12-31, #759). Only providers with a documented balance API can show one; the others stay unknown. It needs an ADR first, because Tarmind itself would send a key to a provider."
+    note: "The owner kept the balance in Phase 3 on 2026-12-31 and chose option C on 2027-01-01 (#759): no balance and no provider key, only a link. ADR-0108 holds the criteria and the plan."
   - id: F3.11
     name: "Local Diagnostics"
     kind: roadmap
