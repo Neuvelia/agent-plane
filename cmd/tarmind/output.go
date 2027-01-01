@@ -192,7 +192,7 @@ func (r *eventRenderer) Event(event events.Event) error {
 	case events.GateCheck:
 		p := event.Payload.(events.GateCheckPayload)
 		r.trackBrokenCheck(event, p)
-		if _, err := fmt.Fprintf(r.stderr, "%s gate %s: %s (%s)\n", event.NodeID, p.CheckID, p.Verdict, p.Reason); err != nil {
+		if _, err := fmt.Fprintf(r.stderr, "%s gate %s: %s (%s)\n", event.NodeID, p.CheckID, checkWords(p), p.Reason); err != nil {
 			return err
 		}
 		return r.checkEvidence(p.Evidence)
@@ -233,6 +233,19 @@ func (r *eventRenderer) Event(event events.Event) error {
 		return err
 	}
 	return nil
+}
+
+// checkWords is a check's verdict, or what a secret search that was not
+// finished really says: its green verdict only means that nothing was found
+// (ADR-0029, "secrets on Windows", S5).
+func checkWords(p events.GateCheckPayload) string {
+	switch {
+	case !events.IsUnfinishedSecretSearch(p.Kind, p.Reason):
+		return string(p.Verdict)
+	case p.Reason == events.ReasonSecretScanIncomplete:
+		return "searched in part"
+	}
+	return "not searched for secrets"
 }
 
 // codeExplanations explains the diagnostic codes of node_finished that a stored
