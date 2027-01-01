@@ -10,9 +10,6 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
-  - id: F3.3-Q16
-    feature: F3.3
-    text: "Should each node result be committed when its node ends? Today results are recorded when the whole batch of nodes running together ends, so after a crash a node that finished beside one still running is uncertain and --retry does its work again. A change means a scheduler and event-order change, probably an ADR (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
   - id: F3.13-Q1
     feature: F3.13
     text: "Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md)."
@@ -389,9 +386,9 @@ features:
           - "internal/agent/executor_test.go::TestAgentCancellation"
     out_of_scope:
       - "A second adapter is P1 only after the contract is stable (delivered as F1.2b)."
-    decisions: ["ADR-0010"]
+    decisions: ["ADR-0010", "ADR-0110"]
     divergences: []
-    tasks: [182, 253]
+    tasks: [182, 225, 253]
   - id: F1.3
     name: "Unified Streaming"
     kind: roadmap
@@ -604,8 +601,11 @@ features:
     out_of_scope:
       - "Advanced auto-layout and visual groups may be P1."
     decisions: ["ADR-0020", "ADR-0021", "ADR-0022"]
-    divergences: []
-    tasks: []
+    divergences:
+      - text: "Windows only: a shutdown, restart or sign-out with unsaved graph edits is expected to lose them without a question (from Electron's documentation; not reproduced). F2.1c holds this part."
+        issue: 524
+        deferred_to: F2.1c
+    tasks: [524]
   - id: F2.2
     name: "Node Inspector"
     kind: roadmap
@@ -1093,7 +1093,10 @@ features:
       - text: "case_collision (#697): every Windows volume counts as case-insensitive, so the per-directory case-sensitivity flag is not read, and a macOS volume that gives no answer about case is refused with worktree_root. Accepted (owner, 2027-01-01, #697 D1 = A; amendment of ADR-0082 section 5)."
         issue: 697
         adr: ADR-0082
-    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 703, 704]
+      - text: "`runs worktrees` exits 2 on Windows. The amendment of 2026-12-31 to ADR-0095 (accepted by the owner 2027-01-01, #702 D1 = A) plans it there after isolated units run (#700, #701) and after the lock file of a live runner (#716), and names the native tests; nothing of it is implemented."
+        issue: 702
+        adr: ADR-0095
+    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 702, 703, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
@@ -1198,11 +1201,12 @@ features:
           - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhileAResumeCannotResetTheRef"
     out_of_scope:
       - "Exactly-once side effects are not promised; the goal is explicit recovery semantics."
-    decisions: ["ADR-0070", "ADR-0091"]
+    decisions: ["ADR-0070", "ADR-0091", "ADR-0106"]
     divergences:
-      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16, open). After a SIGHUP it is kept (ADR-0091)."
+      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16). ADR-0106 (accepted by the owner 2027-01-01, not built) changes that, except for a finished isolated unit that waits for its turn. After a SIGHUP it is kept (ADR-0091)."
+        adr: ADR-0106
         issue: 207
-      - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen)."
+      - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen). The amendment of 2026-12-31 to ADR-0083 (accepted by the owner 2027-01-01, #716 D1 = A) plans a second lock file and names the native tests; nothing of it is implemented."
         adr: ADR-0083
         deferred_to: F3.4a
       - text: "F3.3 has no resume control in the desktop (decision D3, #207); F3.3a adds it (owner request of 2026-12-29, ADR-0097)."
@@ -1210,8 +1214,8 @@ features:
         deferred_to: F3.3a
       - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
         adr: ADR-0070
-    tasks: [207, 533, 713, 714]
-    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner question F3.3-Q16 (recording per node). F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
+    tasks: [207, 533, 712, 713, 714, 716]
+    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: F3.3-Q16 (recording per node) is decided (#712, ADR-0106 accepted by the owner 2027-01-01) and not built. F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
   - id: F3.3a
     name: "Resume in the desktop"
     kind: roadmap
@@ -1785,6 +1789,9 @@ features:
       - text: "Only the env provider; the OS keychain provider is F3.8b, outside the Phase 3 exit (#724 D1)."
         adr: ADR-0029
         deferred_to: F3.8b
+      - text: "Windows: delivery to Shell nodes and masking work in the code, but only delivery is proven by a regular Windows workflow. Changed files are not searched there: audit records it as unobserved and enforce refuses the whole run. UTF-16 output is not masked yet, on any system. The amendment of 2026-12-31 to ADR-0029 (accepted by the owner 2027-01-01, D1 = A) names the steps and native tests; none is written."
+        adr: ADR-0029
+        issue: 723
       - text: "Agent secret_env covers login keys only (F3.8-AC3 to F3.8-AC10 met with stand-in CLIs; no real CLI was run); the Codex adapter accepts no secret until its spike."
         adr: ADR-0101
         issue: 729
@@ -3646,6 +3653,28 @@ features:
     decisions: ["ADR-0050"]
     divergences: []
     tasks: []
+  - id: F2.1c
+    name: "Unsaved graph edits when Windows ends the session"
+    kind: derived
+    parent: F2.1
+    phase: 2
+    priority: P1
+    status: not_started
+    owner_package: ui
+    spec: docs/features/F2.1-graph-canvas.md
+    depends_on: ["F2.1"]
+    acceptance:
+      - id: F2.1c-AC1
+        text: "On Windows, a shutdown, restart or sign-out with unsaved graph edits is held and asks Save, Discard or Cancel, as far as Windows allows (F2.1 requirement 18)."
+        status: open
+        issue: 524
+        evidence: []
+        note: "Needs a simulated-event test and a dated Windows record in docs/validation/."
+    out_of_scope: ["A recovery copy of unsaved edits (#524 D1 option B was not chosen)"]
+    decisions: []
+    divergences: []
+    tasks: [524]
+    note: "The Windows part of F2.1 requirement 18 (owner decision #524 D1 = A). Specified only: not implemented or verified. Blocked until a person with Windows reproduces the loss (D2 = A); who that is, is not decided."
   - id: F2.5a
     name: "Desktop redesign (Tarmind design system)"
     kind: derived

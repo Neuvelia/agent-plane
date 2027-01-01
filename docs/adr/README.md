@@ -61,7 +61,7 @@ F3.4 cancellation and timeouts (ADR-0028 accepted 2026-12-20 by the owner, #334 
 amended by [ADR-0059 - Process liveness is judged per thread](0059-process-liveness-judged-per-thread.md) (accepted 2026-12-02 by the owner, #278; amended 2026-12-22, #412),
 amended by [ADR-0061 - executor_abandoned for every cancel cause (event schema 17)](0061-executor-abandoned-for-every-cancel-cause.md) (accepted, owner-delegated, #190);
 extended by [ADR-0079 - Loopback API cancel route](0079-loopback-api-cancel-route.md) (accepted 2026-12-20, PR #343; #334 D1 = A: `POST /runs/{id}/cancel`, `user_cancel` persisted before acting);
-D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1-O7 implemented; no `runs resume` command calls O6 yet): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028).
+D3 (accepted 2026-12-22 by the owner, Q1-Q5 = A; tasks O1-O7 implemented; no `runs resume` command calls O6 yet): [ADR-0083 - Owned-process record and orphans after a runner crash](0083-owned-process-record-and-orphans-after-a-crash.md) (#190; extends ADR-0027 and ADR-0028; amendment of 2026-12-31 for a live runner on Windows accepted 2027-01-01 by the owner, #716 D1 = A, not implemented).
 
 F3.8 secret references and F3.9 execution policy (accepted 2026-11-26; F3.9 not implemented):
 [ADR-0029 - Secret references and execution policy v0](0029-secret-references-and-execution-policy.md) (amended 2026-12-22 for secret violations, #414; 2026-12-26 for the `test_command` Gate launch and the forms of a redacted value; 2026-12-27 for `paths.write` of an isolated Agent, F3.9a T7),
@@ -154,15 +154,18 @@ F3.4, F3.3: [ADR-0091 - A hangup interrupts a resumable run instead of cancellin
 REL1: [ADR-0092 - The product, command and module are named Tarmind](0092-rename-to-tarmind.md) (accepted 2026-12-29 by the owner, #500; removes `AGENTPLANE_CODEX_BIN`, #544; amends ADR-0025 and ADR-0060).
 F0.6: [ADR-0093 - An attempt records its own duration; event schema 26](0093-attempt-own-duration-and-schema-26.md) (accepted 2026-12-29 by the owner, #534, D1 = A; follows #511).
 F3.9b: [ADR-0094 - Landlock confines the writes of a Shell node](0094-landlock-confines-shell-writes.md) (accepted 2026-12-29; amends ADR-0029).
-F3.1: [ADR-0095 - A command that lists and removes the worktrees and refs runs left](0095-cleanup-of-run-worktrees-and-refs.md) (accepted 2026-12-31 by the owner, #740; #554; follows ADR-0076 decision 6).
+F3.1: [ADR-0095 - A command that lists and removes the worktrees and refs runs left](0095-cleanup-of-run-worktrees-and-refs.md) (accepted 2026-12-31 by the owner, #740; #554; follows ADR-0076 decision 6; amendment of 2026-12-31 for Windows accepted 2027-01-01 by the owner, #702 D1 = A, not implemented).
 F3.9b: [ADR-0096 - `network: off` starts a Shell step in its own namespaces](0096-network-off-starts-a-shell-step-in-its-own-namespaces.md) (accepted 2026-12-31 by the owner, #740; amends ADR-0029).
 F3.3a: [ADR-0097 - Resume in the desktop app](0097-resume-in-the-desktop-app.md) (accepted 2026-12-31 by the owner, #740; amends ADR-0070 on the desktop control).
 REL1: [ADR-0098 - Linux desktop packages keep the Chromium sandbox](0098-linux-desktop-packages-and-chromium-sandbox.md) (proposed, #503).
 F3.5a: [ADR-0099 - Opt-in artifacts of the complete output of a test command check](0099-check-output-artifacts.md) (accepted 2026-12-31 by the owner, #740; #496; amends ADR-0070).
 F3.7c: [ADR-0100 - Run export route and desktop save path](0100-run-export-route-and-desktop-save.md) (accepted 2026-12-31 by the owner, #740).
 F3.8: [ADR-0101 - Secret references on Agent nodes](0101-secret-references-on-agent-nodes.md) (accepted 2026-12-31 by the owner, #740; amends ADR-0029).
+F3.8 on Windows: amendment of 2026-12-31 to [ADR-0029](0029-secret-references-and-execution-policy.md) (accepted 2027-01-01 by the owner, #723 D1 = A).
 F3.13: [ADR-0102 - Graph chat: an installed agent proposes a graph draft](0102-graph-chat-proposes-a-draft.md) (proposed 2026-12-31; amends ADR-0021, ADR-0036 and ADR-0060 when accepted).
 F2.12: [ADR-0104 - Editor start screen with template cards, and a template with two agents](0104-editor-start-screen-and-two-agent-template.md) (proposed 2026-12-31; amends F2.12 rule S7).
 F2.5j: [ADR-0105 - Collapsible side menu and framed content](0105-collapsible-side-menu-and-framed-content.md) (proposed 2026-12-31; refines ADR-0102 and ADR-0103).
+F3.3: [ADR-0106 - A node's result is recorded when the node ends, not when its batch ends](0106-record-a-node-result-when-the-node-ends.md) (accepted 2027-01-01 by the owner, #712; not implemented; amends ADR-0004 and ADR-0024).
 F3.10b: [ADR-0108 - A link to the provider's billing page instead of an API balance](0108-link-to-the-provider-billing-page.md) (accepted 2027-01-01 by the owner, #759 D1 = C; not implemented).
 F1.1: [ADR-0109 - Capabilities v1: streaming, structured output and usage in GET /capabilities](0109-capabilities-v1-in-the-capability-report.md) (accepted 2027-01-01; amends ADR-0025 and the F1.2 adapter specs).
+F1.2: [ADR-0110 - A second mode of the Codex adapter: `codex app-server`](0110-codex-app-server-mode.md) (accepted 2027-01-01 by the owner, #225; not implemented, coding starts only after a try with the real Codex; amends ADR-0010, ADR-0011, ADR-0017 and ADR-0078).
