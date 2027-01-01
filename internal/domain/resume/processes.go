@@ -72,7 +72,9 @@ type ProcessFacts struct {
 type WarningCode string
 
 // The warnings of a resume, in the order a plan lists them: those about
-// processes, the one about secrets, then those about retried nodes.
+// processes, the one about secrets, then those about retried nodes. A plan that
+// only finishes the run has those about unrecorded graph outputs instead of the
+// last two groups.
 const (
 	WarnUnverifiableRunner  WarningCode = "unverifiable_runner"
 	WarnLeaderGone          WarningCode = "leader_gone"
@@ -88,6 +90,8 @@ const (
 	WarnDecisionNotFinished WarningCode = "decision_not_finished"
 	// WarnDecisionFromRecord names a decision taken over from the log.
 	WarnDecisionFromRecord WarningCode = "decision_from_record"
+	// WarnOutputUnrecorded names a graph output that has no recorded value.
+	WarnOutputUnrecorded WarningCode = "graph_output_unrecorded"
 )
 
 // Warning is one finding that does not stop a resume. Text names the finding and

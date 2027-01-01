@@ -53,12 +53,15 @@ func (r resumedRun) finishOnly(ctx context.Context) (run.Result, error) {
 // endUnfinished ends the uncertain and waiting nodes as cancelled, under the
 // node run that started. An open attempt ends first. The reason is the run's
 // cancel reason; a failed run without one cancelled them for a failed sibling.
+// A run that fails for a graph output without a recorded value has neither, so
+// the reason is left empty (F3.3-Q13).
 func (m *runMachine) endUnfinished(r resumedRun) {
 	reason := r.Plan.Finish.CancelReason()
 	if reason == "" {
 		reason = r.recorded.Cancel
 	}
-	if reason == "" {
+	m.noCancelCause = reason == "" && len(r.Plan.Finish.UnrecordedOutputs()) > 0
+	if reason == "" && !m.noCancelCause {
 		reason = run.CancelSiblingFailed
 	}
 	unfinished := slices.Concat(r.Plan.Uncertain, r.Plan.Waiting)
@@ -85,8 +88,9 @@ func unrecordedOutputs(definition *graph.Definition, sources []string) *run.Fail
 		}
 		failure.Diagnostics = append(failure.Diagnostics, graph.Diagnostic{
 			Severity: graph.SeverityError, Code: "E_GRAPH_OUTPUT_UNRECORDED", GraphID: graph.ShownName(definition.ID),
-			Location: graph.DiagnosticLocation{Path: graph.FieldPath("outputs", name, "from")},
-			Message:  fmt.Sprintf("graph output %q has no recorded value", graph.ShownName(name)),
+			Location:   graph.DiagnosticLocation{Path: graph.FieldPath("outputs", name, "from")},
+			Message:    fmt.Sprintf("graph output %q has no recorded value", graph.ShownName(name)),
+			Suggestion: "no resume can produce it; start a new run",
 		})
 	}
 	return failure
