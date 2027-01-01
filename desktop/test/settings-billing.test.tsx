@@ -60,6 +60,14 @@ describe('billing page links', () => {
     expect(q('settings-billing')!.querySelector('a')).toBeNull()
   })
 
+  it('the xAI button says that it opens the console and is described by its hint [F3.10b-AC1]', async () => {
+    await act(async () => root.render(<BillingLinks />))
+    const button = q('billing-open-xai')!
+    expect(button.getAttribute('aria-label')).toBe('Open the xAI console in your browser')
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toBe('Opens the xAI console. Choose Billing there.')
+    expect(q('billing-open-openai')!.hasAttribute('aria-describedby')).toBe(false)
+  })
+
   it('showing them calls nothing, and a click neither the engine nor the network [F3.10b-AC2]', async () => {
     await act(async () => root.render(<BillingLinks />))
     expect(called).toEqual([])
@@ -75,7 +83,7 @@ describe('billing page links', () => {
     openBillingPage.mockImplementationOnce(answer)
     await act(async () => root.render(<BillingLinks />))
     await click('billing-open-gemini')
-    expect(q('billing-failed-gemini')!.textContent).toBe('Your browser could not be opened.')
+    expect(q('billing-failed-gemini')!.textContent).toBe("Your browser couldn't be opened.")
     expect(q('billing-failed-openai')).toBeNull()
     await click('billing-open-gemini')
     expect(q('billing-failed-gemini')).toBeNull()

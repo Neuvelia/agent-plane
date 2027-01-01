@@ -9,7 +9,7 @@ const PAGES = {
   deepseek: 'https://platform.deepseek.com/top_up',
   xai: 'https://console.x.ai/',
   anthropic: 'https://platform.claude.com/spending/billing',
-  openai: 'https://platform.openai.com/settings/organization/billing/overview',
+  openai: 'https://platform.openai.com/settings/organization/billing/',
   gemini: 'https://aistudio.google.com/billing',
 }
 

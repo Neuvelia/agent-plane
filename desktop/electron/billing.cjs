@@ -14,9 +14,9 @@ const BILLING_PAGES = Object.freeze({
   xai: 'https://console.x.ai/',
   // platform.claude.com/docs/en/about-claude/api-credits-for-subscribers
   anthropic: 'https://platform.claude.com/spending/billing',
-  // NOT CONFIRMED by OpenAI's documentation: help.openai.com article 8264644 names
-  // the "API billing overview"; the address is from posts on community.openai.com
-  openai: 'https://platform.openai.com/settings/organization/billing/overview',
+  // NOT CONFIRMED by an OpenAI documentation page. Second-hand: an OpenAI API error
+  // (credit_balance_exhausted) quoted in github.com/voice0726/react-app-playground/pull/280
+  openai: 'https://platform.openai.com/settings/organization/billing/',
   // aistudio.google.com/docs/verification, read as a search extract
   gemini: 'https://aistudio.google.com/billing',
 })

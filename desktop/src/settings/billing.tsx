@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { BillingProvider } from '../types'
 import { Icon } from '../ui/icons'
@@ -18,6 +18,7 @@ export const BILLING_PROVIDERS: readonly { id: BillingProvider; name: string }[]
 /** Links to the providers' billing pages (F3.10b, ADR-0108): a click asks main to open the system browser. */
 export function BillingLinks() {
   const { t } = useI18n()
+  const xaiHintId = useId()
   const [failed, setFailed] = useState<BillingProvider | null>(null)
   const open = async (provider: BillingProvider) => {
     setFailed(null)
@@ -30,13 +31,13 @@ export function BillingLinks() {
       <p className="st-desc">{t('settings.billing.desc')}</p>
       <div className="st-list">
         {BILLING_PROVIDERS.map(({ id, name }) => (
-          <Row key={id} title={name} hint={id === 'xai' ? t('settings.billing.xaiHint') : undefined}>
+          <Row key={id} title={name} hint={id === 'xai' ? t('settings.billing.xaiHint') : undefined} hintId={id === 'xai' ? xaiHintId : undefined}>
             {failed === id && (
               <span className="st-notice err" role="alert" data-testid={`billing-failed-${id}`}>
                 {t('settings.billing.failed')}
               </span>
             )}
-            <Button size="sm" onClick={() => void open(id)} aria-label={t('settings.billing.openFor', { provider: name })} data-testid={`billing-open-${id}`}>
+            <Button size="sm" onClick={() => void open(id)} aria-label={id === 'xai' ? t('settings.billing.openXai') : t('settings.billing.openFor', { provider: name })} aria-describedby={id === 'xai' ? xaiHintId : undefined} data-testid={`billing-open-${id}`}>
               {t('settings.billing.open')}
               <Icon name="reveal" size={14} />
             </Button>
