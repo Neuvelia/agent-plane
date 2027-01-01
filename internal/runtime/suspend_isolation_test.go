@@ -32,15 +32,15 @@ func (h hangingWorkspaces) Snapshot(ctx context.Context, w runtime.Workspace, re
 func TestHangupKeepsTheWorktreeOfAnUncertainUnit(t *testing.T) {
 	stops := map[string]func(hangUp func()) (runtime.WorkspaceManager, *fakeWorkspaces, runtime.Executor){
 		"while it works": func(hangUp func()) (runtime.WorkspaceManager, *fakeWorkspaces, runtime.Executor) {
-			w := &fakeWorkspaces{root: "/fake"}
+			w := &fakeWorkspaces{root: t.TempDir()}
 			return &resumingWorkspaces{fakeWorkspaces: w}, w, shellWorking(func(ctx context.Context) error { hangUp(); <-ctx.Done(); return ctx.Err() })
 		},
 		"while its check passes": func(hangUp func()) (runtime.WorkspaceManager, *fakeWorkspaces, runtime.Executor) {
-			w := &fakeWorkspaces{root: "/fake"}
+			w := &fakeWorkspaces{root: t.TempDir()}
 			return &resumingWorkspaces{fakeWorkspaces: w}, w, hangingGate{shellWorking(func(context.Context) error { return nil }), hangUp}
 		},
 		"while it is integrated": func(hangUp func()) (runtime.WorkspaceManager, *fakeWorkspaces, runtime.Executor) {
-			w := &fakeWorkspaces{root: "/fake"}
+			w := &fakeWorkspaces{root: t.TempDir()}
 			return hangingWorkspaces{&resumingWorkspaces{fakeWorkspaces: w}, hangUp}, w, shellWorking(func(context.Context) error { return nil })
 		},
 	}

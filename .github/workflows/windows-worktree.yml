@@ -42,7 +42,7 @@ jobs:
           cache: false
       - name: TEMPORARY survey of internal/runtime
         run: |
-          go test -count=1 -timeout=9m -json ./internal/runtime > survey.jsonl || true
+          go test -count=1 -timeout=9m -json ./internal/runtime ./internal/worktree > survey.jsonl || true
           jq -r 'select(.Test != null and (.Action == "fail" or .Action == "skip")) | .Action + " " + .Test' survey.jsonl
           jq -rs '([.[] | select(.Action == "fail") | .Test]) as $f | .[] | select(.Action == "output" and (.Test as $t | $f | index($t))) | .Output' survey.jsonl | grep -v '^$' | head -400
       - name: Check Windows worktree prerequisites (F3.1 W-T5)
@@ -68,8 +68,101 @@ jobs:
             TestResolveGivesEveryNameOfADirectoryOneForm \
             TestWithoutPrefixAcceptsOnlyDriveAndSharePaths
           require_tests ./internal/runtime \
-            TestIsolationGitFixtureCreatesACleanCommittedRepository
+            TestNoAttemptDiffWithoutOption \
+            TestAttemptDiffEventOrderAndAttribution \
+            TestAttemptDiffNeverAltersLoopSemantics \
+            TestAttemptDiffForcedRealGitFailure \
+            TestAttemptDiffSecretNeverInAnyEventOrPersistedLine \
+            TestAttemptDiffSkippedWhenProducerErrors \
+            TestAttemptDiffSkippedWhenContextCancelled \
+            TestAttemptDiffOnlyForLoopAgentProducers \
+            TestAttemptDiffOpenFailureIsPreflightErrorBeforeRunStarted \
+            TestAttemptDiffSessionClosedOnEveryExitPath \
+            TestAttemptDiffUnderConcurrentLoopNodes \
+            TestAttemptDiffIsolatedWorktreeOrderAndCleanBase \
+            TestShellStrayWriteWithoutEvidenceReadsL3 \
+            TestUnreadPathsWriteScanIsAMissingFact \
+            TestIsolatedAgentOfABuildWithoutTheIntegrationCheckOverstatesToL3 \
+            TestIsolationHungCleanupIsBoundedAndReported \
+            TestIsolationMountRefusalIsReportedWithAdvice \
+            TestIsolationUnitCommitOmitsFilesALaterAttemptRemoved \
+            TestIsolationRetainPoliciesLeaveTheDocumentedDirectoriesOnDisk \
+            TestIsolationPathsThatAreNotCanonicalOnThisSystemStopBeforeAnAttempt \
+            TestIsolatedAgentCommandGateComparesFilesThroughASymlink \
+            TestIsolatedAgentScopeGateObservesTheWorktreeThroughASymlinkToTheRoot \
+            TestIsolatedAgentGateDirectoriesThatCannotBeMappedAreRefused \
+            TestIsolationFailuresNotAboutADirectoryKeepTheGeneralSuggestion \
+            TestIsolatedAgentGateDirectoryMustBeAbsoluteAndClean \
+            TestIsolatedAgentGateDirectoryNeedsDirectorySupport \
+            TestIsolationParallelSameFileHasNoRace \
+            TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult \
+            TestIsolationScopedRetryProtectsAcceptedSiblingFiles \
+            TestIsolationIntegrationDeterministic \
+            TestIsolationRealConflictKeepsTipAndRetainsTheWorktree \
+            TestIsolationDirtySourceFailsPreflight \
+            TestIsolationChangedFilesScopeChecksOnlyItsOwnWorktree \
+            TestIsolationLineEndingsReachIsolatedNodesOnly \
+            TestIsolationRefusesADirectoryReplacedByALink \
+            TestIsolationGateSeesTheWorktreeAndNotTheSource \
+            TestPlacementMovesGateDirectoriesToTheSamePlaceInTheWorktree \
+            TestIsolatedAgentCancelledBeforeItsGateKeepsItsEvidence \
+            TestIsolationGitFixtureCreatesACleanCommittedRepository \
+            TestShellIsolationRequiresAnEnrolledLoop \
+            TestIsolationPreflightFailsBeforeRunStarted \
+            TestIsolationPreflightCallsManagerOncePerDistinctSource \
+            TestIsolationAbsentNeverTouchesTheManager \
+            TestIsolationAbsentPreservesTheSemanticHash \
+            TestIsolationSchedulesIsolatedNodesConcurrently \
+            TestIsolationReportsNoScopeConflictBetweenIsolatedNodes \
+            TestIsolationWorktreePersistsAcrossAttempts \
+            TestIsolationCreateFailureIsAnOperationalErrorAndSiblingsContinue \
+            TestIsolationEventOrder \
+            TestIsolationIntegratesInSortedNodeOrderWhateverFinishesFirst \
+            TestIsolationExhaustedUnitProducesNoRef \
+            TestIsolationOperationalFailureDoesNotRewriteAcceptedValues \
+            TestIsolationConflictNeedsInterventionKeepsAcceptedValues \
+            TestIsolationConflictWithoutPathsIsAnOperationalError \
+            TestIsolationMalformedManagerResultFailsTheNodeInsteadOfPanicking \
+            TestIsolationRetentionTable \
+            TestIsolationCleanupFailureDoesNotChangeStatus \
+            TestIsolationCancellationReleasesAfterProcessEnds \
+            TestIsolationResultReportsRefsCommitsAndRetainedPaths \
+            TestIsolationResultAbsentWithoutIsolation \
+            TestIsolationCancelledDuringCreateLeavesNoRunningNode \
+            TestIntegrateRefusalWithdrawsAcceptedOutputs \
+            TestUnreadableChangesFailTheNode \
+            TestCancellationDuringTheChangeCheckStaysCancellation \
+            TestFailedAttemptIsStillHeldToPathsWrite \
+            TestUnreadableChangesAfterAGreenGatePublishNothing \
+            TestContainedViolationEvidenceHoldsNoRedactedValue \
+            TestFailedAttemptReportsThePolicy \
+            TestTimedOutAttemptWithAStrayFileIsBlocked \
+            TestTimedOutAttemptThatCannotBeCheckedIsNotRetried \
+            TestAbandonedExecutorIsNotInspected \
+            TestReplacedWorktreeKeepsItsOwnError \
+            TestNestedRepositoryFailsTheNodeWithItsReason \
+            TestIntegrateRefusalAfterASiblingRenameSaysSo \
+            TestResumeRefusesARunCutAfterAContainedViolation \
+            TestResumeCutBeforeAnIntegrateRefusalIsRefusedAgain \
+            TestHangupLeftoverIsNotIntegratedByTheResumedRun \
+            TestEnforceAgentPathsWriteRequiresIsolation \
+            TestIsolatedAgentOutOfScopeWriteIsNotIntegrated \
+            TestEnforceAgentWritesAreComparedWithTheBaseCommit \
+            TestAuditAgentOutOfScopeWriteIsRecorded \
+            TestAgentWithoutPathsWriteIsNotChecked \
+            TestIsolatedShellScopeRootIsTheWorktree \
+            TestGitControlChangeOfAContainedAgentDuringTheHangup \
+            TestHangupKeepsTheWorktreeOfAnUncertainUnit
           require_tests ./internal/worktree \
+            TestBuildViewMergesEachUnitAgainstItsOwnBase \
+            TestIntegrateUsesTheBaseOfTheUnit \
+            TestIntegrateChecksTheRulesAgainstTheBaseOfTheUnit \
+            TestBuildViewConflictWritesNoRef \
+            TestBuildViewTreeIsDeterministic \
+            TestBuildViewNeverOverwritesARefAndRefusesBadInput \
+            TestBuildViewCancelledWritesNoRef \
+            TestBuildViewRefusesAMergeDriver \
+            TestBuildViewRefusesASymbolicRef \
             TestFailedGitRemovalIsFinishedWithoutTouchingAnythingElse \
             TestRemovalThatStaysIncompleteIsReportedAfterBoundedRetries \
             TestRetriedRemovalDeletesNothingThatChanged \

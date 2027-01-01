@@ -21,6 +21,8 @@ import (
 func serviceRepo(t *testing.T) string {
 	t.Helper()
 	src := isoRepo(t)
+	// Git for Windows turns links off in a new repository; isolation refuses that.
+	isoGit(t, src, "config", "--local", "core.symlinks", "true")
 	service := filepath.Join(src, "service")
 	for _, dir := range []string{service, filepath.Join(src, "links")} {
 		if err := os.Mkdir(dir, 0o755); err != nil {
