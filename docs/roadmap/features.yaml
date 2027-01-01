@@ -1764,30 +1764,39 @@ features:
           - "cmd/tarmind/agent_secret_resume_unix_test.go::TestRunsResumeResolvesTheAgentKeyAgain"
           - "cmd/tarmind/agent_secret_resume_unix_test.go::TestServeResumeResolvesTheAgentKeyAgain"
       - id: F3.8-AC11
-        text: "A resumed run searches the work tree files an interrupted node run can have left in a shared workspace before the retry starts: enforce blocks a node on a hit, audit records it, and the search is reported as incomplete when the start commit is unknown, HEAD is not that commit, or the index holds other content."
+        text: "A resumed run searches the work tree files an interrupted node run can have left in a shared workspace before the retry: enforce refuses the resume on a hit or without evidence before anything is written (E_RESUME_SECRET_SEARCH) and blocks the node when such a file appears later, audit records it, and the search is reported as incomplete when the start commit is unknown, HEAD is not that commit, or the index holds other content."
         status: met
-        note: "Rule of ADR-0029 amendment 2026-12-31 (proposed; #722 option A assumed, not confirmed by the owner). Verified on Linux."
+        note: "Rule of ADR-0029 amendment 2026-12-31 (accepted 2027-01-01 by the owner, #722 D1 = A). Verified on Linux."
         evidence:
-          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeBlocksANodeThatWroteItsSecretBeforeItWasKilled"
+          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeRefusesANodeThatWroteItsSecretBeforeItWasKilled"
           - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeInAuditModeRecordsTheLeftSecretAndRunsTheNode"
           - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeRunsANodeWhoseLeftFileNoLongerHoldsTheSecret"
-          - "internal/runtime/resume_leftsecret_test.go::TestResumeBlocksARetryOverAWorkspaceThatHoldsTheSecret"
-          - "internal/runtime/resume_leftsecret_test.go::TestResumeBlocksARetryItCannotSearch"
+          - "internal/runtime/resume_leftsecret_test.go::TestResumeRefusesARetryOverAWorkspaceThatHoldsTheSecret"
+          - "internal/runtime/resume_leftsecret_test.go::TestResumeRefusesARetryItCannotSearch"
           - "internal/runtime/resume_leftsecret_test.go::TestResumeRecordsWhatWasLeftInAuditMode"
           - "internal/runtime/resume_leftsecret_test.go::TestResumeRunsARetryWhoseSearchIsOverABound"
           - "internal/runtime/resume_leftsecret_test.go::TestResumeBlamesEveryRetriedNodeThatHoldsTheValue"
           - "internal/gitstate/uncommitted_test.go::TestUncommittedListsWhatHeadDoesNotHold"
           - "internal/gitstate/uncommitted_test.go::TestUncommittedNeedsAWorkTreeRoot"
           - "internal/domain/secrets/scan_test.go::TestMergeKeepsEveryFindingOnceAndCountsGapsTogether"
-          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeBlocksANodeThatCommittedItsSecretBeforeItWasKilled"
+          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeRefusesANodeThatCommittedItsSecretBeforeItWasKilled"
           - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeReportsAnIncompleteSearchOfWhatOnlyGitHolds"
-          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeBlocksOverAFolderItCannotOpen"
+          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeRefusesOverAFolderItCannotOpen"
+          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeRefusesOverAFileThatHeldTheKeyBeforeTheRun"
+          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeWithholdsAFileNameThatHoldsTheSecret"
+          - "cmd/tarmind/resume_leftsecret_unix_test.go::TestServeRefusesAResumeOverTheSecret"
+          - "cmd/tarmind/secretsearch_unix_test.go::TestWindowSeesAFileThatAppearedAfterTheSearch"
           - "cmd/tarmind/resume_leftsecret_unix_test.go::TestRunsResumeNamesTheFileItCannotRead"
           - "internal/runtime/resume_leftsecret_test.go::TestResumeKeepsAFindingWhenTheWindowFails"
-          - "internal/runtime/resume_leftsecret_test.go::TestResumeRunLimitCoversTheSearch"
-          - "internal/runtime/resume_leftsecret_test.go::TestResumeBlockMessageNamesTheUnreadFile"
+          - "internal/runtime/resume_leftsecret_test.go::TestResumeRunLimitCoversTheSecondLook"
+          - "internal/runtime/resume_leftsecret_test.go::TestResumeBlocksARetryOverAFileThatAppearedAfterTheSearch"
+          - "internal/runtime/resume_leftsecret_test.go::TestResumeSearchesTheWorkTreeOnce"
+          - "internal/runtime/resume_leftsecret_test.go::TestResumeCancelledDuringTheSearchAppendsNothing"
+          - "internal/runtime/resume_leftsecret_test.go::TestResumeRefusalMasksAndQuotesFileNames"
+          - "internal/runtime/resume_leftsecret_test.go::TestResumeRefusalNamesABoundedNumberOfFiles"
           - "internal/runtime/secret_left_internal_test.go::TestSearchLeftSkipsAnIsolatedNode"
-          - "internal/runtime/secret_left_internal_test.go::TestSearchLeftDoesNothingWithALostLog"
+          - "internal/runtime/secret_left_internal_test.go::TestLookAgainDoesNothingWithALostLog"
+          - "internal/runtime/secret_left_internal_test.go::TestSearchLeftRunsUnderTheOwnerOfThePreflight"
           - "internal/runtime/secret_left_internal_test.go::TestClosingAnUnreadWindowKeepsWhatTheSearchFound"
           - "internal/gitstate/uncommitted_test.go::TestUncommittedReportsAFolderItCannotOpen"
           - "internal/gitstate/uncommitted_test.go::TestUncommittedReportsWhatTheFilesDoNotShow"
@@ -1804,7 +1813,7 @@ features:
       - text: "Only the env provider; the OS keychain provider is F3.8b, outside the Phase 3 exit (#724 D1)."
         adr: ADR-0029
         deferred_to: F3.8b
-      - text: "The search before a retry covers the files of the work tree. It is reported as incomplete when the start commit is unknown, HEAD is not that commit, or the index holds other content. The start commit is recorded only for the repository of the graph file."
+      - text: "The search before a retry covers the files of the work tree. It is reported as incomplete when the start commit is unknown, HEAD is not that commit, or the index holds other content. The start commit is recorded only for the repository of the graph file; the owner decided on 2027-01-01 not to record it per node now."
         adr: ADR-0029
         issue: 722
         deferred_to: F3.9
@@ -1812,7 +1821,7 @@ features:
         adr: ADR-0101
         issue: 729
     tasks: [722, 724, 729]
-    note: "done by the owner's decisions in #724: the source roadmap allows env injected at runtime as the first provider, so the keychain provider is F3.8b (D1), and secrets on Codex nodes stay a divergence with #729 and do not block (D2). The resume workspace search of #722 is F3.8-AC11 (ADR-0029 amendment, proposed); committed and staged content stays a divergence."
+    note: "done by the owner's decisions in #724: the source roadmap allows env injected at runtime as the first provider, so the keychain provider is F3.8b (D1), and secrets on Codex nodes stay a divergence with #729 and do not block (D2). The resume workspace search of #722 is F3.8-AC11 (ADR-0029 amendment, accepted 2027-01-01); committed and staged content stays a divergence."
   - id: F3.8b
     name: "Secrets keychain provider"
     kind: derived

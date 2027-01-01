@@ -365,8 +365,10 @@ What Tarmind does:
   is used, with the warning `secrets_not_compared`.
 - Before `runs resume` retries a step with a key in a shared folder, it searches the files there that differ from the
   commit the run started from (the last commit, when the graph file is in another repository), untracked and ignored
-  ones included, for the key. A hit is recorded; in enforce mode the step is blocked and does not start. The hit does
-  not say who wrote the file: remove the key from it and start a new run. The search covers the files of the work
+  ones included, for the key. In audit mode a hit is recorded and the step runs. In enforce mode a hit, or a folder that
+  cannot be searched, refuses the resume before anything is written (`E_RESUME_SECRET_SEARCH`): the run stays interrupted
+  and keeps its accepted work. The refusal names the steps and files and does not say who wrote a file, so a project
+  `.env` with the same key counts too: remove the key from the named files and resume again. The search covers the files of the work
   tree, the most recently modified first, up to 256 files and 32 MiB for the ignored ones and as much for the others; it
   is reported as incomplete when more is there, the start commit is unknown, `HEAD` is not that commit, or the index
   holds other content.
