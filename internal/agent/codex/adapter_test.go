@@ -43,7 +43,7 @@ func fake(t *testing.T, body string) string {
 	t.Helper()
 	testenv.RequireDarwinOrLinux(t, "the Codex adapter")
 	p := filepath.Join(t.TempDir(), "codex")
-	s := "#!/bin/sh\ncase \"$*\" in\n *--version*) echo 'codex-cli 0.163.0-alpha.10.2'; exit;;\n *--help*) echo '" + helpFlags + "'; exit;;\nesac\nwhile [ $# -gt 0 ]; do\n case \"$1\" in --output-last-message) shift; result=$1;; --cd) shift; workspace=$1;; esac\n shift\ndone\ncd \"$workspace\" || exit 9\ncat >/dev/null\n" + body
+	s := "#!/bin/sh\ncase \"$*\" in\n *--version*) echo 'codex-cli 0.163.0-alpha.10.2'; exit;;\n *--help*) echo '" + helpFlags + "'; exit;;\nesac\nargv=$*\nwhile [ $# -gt 0 ]; do\n case \"$1\" in --output-last-message) shift; result=$1;; --cd) shift; workspace=$1;; esac\n shift\ndone\ncd \"$workspace\" || exit 9\ncat >/dev/null\n" + body
 	if e := os.WriteFile(p, []byte(s), 0700); e != nil {
 		t.Fatal(e)
 	}
