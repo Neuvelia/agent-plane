@@ -2,6 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-12-18
+**Amended by:** [ADR-0110](0110-codex-app-server-mode.md) (accepted 2027-01-01, not implemented): an Agent's question has level L3
 
 ## Context
 

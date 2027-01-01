@@ -20,7 +20,7 @@ it and reaches Git only through `gitstate.Run`.
 | Exact leaked-member count and per-thread liveness (Linux `/proc`), lower bound elsewhere | `count_linux.go`, `count_other.go` |
 | Host, process identity, group members (ADR-0083 decision 3) | `identity.go`, `identity_linux.go`, `procfs_linux.go` (mounts, last process id), `identity_darwin.go`, `identity_unix.go`, `identity_other.go` |
 | `ListGroups`: `GroupMembers` for many groups from one reading of the process table (ADR-0083 reports) | `groups.go`, `readGroups` in `identity_linux.go`, `identity_darwin.go` |
-| `Recorder`, `RecordEntry`, `Tracker` and `Tree.Settle`: what an owned-process record is told | `recorder.go`, `proctree.go` |
+| `Recorder`, `RecordEntry`, `Tracker` and `Tree.Settle`: what an owned-process record is told; `Keeper`: who gets a started `Tree` to end it later | `recorder.go`, `proctree.go` |
 | `TerminateRecorded`: stop a group a runner recorded, with proof before every signal (ADR-0083 decision 5) | `recorded_unix.go`, `recorded.go` (`ErrProofLost`), `recorded_other.go` |
 | Refusal of a shifted time namespace by `ReadHost` | `timens_linux.go` |
 | Windows Job Object ownership, CTRL_BREAK request, force, verify | `proctree_windows.go` |

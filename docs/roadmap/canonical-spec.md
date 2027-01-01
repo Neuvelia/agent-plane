@@ -394,6 +394,10 @@ type AgentAdapter interface {
 | collect outputs | the `Execute` result: summary, changed files, artifacts, raw metadata, usage |
 | prepare | not present; adding it needs an ADR |
 
+Capabilities v1 (ADR-0109): `GET /capabilities` carries `streaming`, `structured_output` and `usage_reporting` on
+an `available` agent adapter row. Each is yes, no or unknown (absent). Yes needs a recorded run of the real CLI, no
+needs the adapter's own code; anything else is unknown.
+
 Unknown usage is `nil`, never `0`.
 
 ## 6. Units, retry and blast radius (ADR-0036, ADR-0037)

@@ -62,7 +62,7 @@ feature contract.
 | `F2.9-run-store.md` | Implemented; ADR-0019 |
 | `F2.5-live-map.md` | Implemented; ADR-0019 (accepted) |
 | `F2.5a-desktop-redesign.md` | Implemented (R0-R3); presentation only, no ADR |
-| `F2.1-graph-canvas.md` | Implemented (E1, E2.1-E2.3); ADR-0020, ADR-0021, ADR-0022 (accepted) |
+| `F2.1-graph-canvas.md` | Implemented (E1, E2.1-E2.3), except the question when Windows ends the session (F2.1c, #524: specified only); ADR-0020, ADR-0021, ADR-0022 (accepted) |
 | `F2.2-node-inspector.md` | Implemented through E4.5; ADR-0020, ADR-0021 (accepted) |
 | `F2.3-edge-data-mapping-editor.md` | Accepted for implementation; all slices implemented: E6, E5a.1 (engine operations), E5a.2 (Bindings panel), E5a.3 (graph inputs, outputs, hints), E5b.1 (values reducer, run picker) and E5b.2 (edge inspector); ADR-0020, ADR-0023 (accepted) |
 | `F2.3-E6-recorded-run-values.md` | Implemented (engine slice E6 and desktop switch, opt-in); ADR-0023 (accepted) |

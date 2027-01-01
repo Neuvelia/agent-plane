@@ -47,6 +47,11 @@ to a remote model and has the network. [How to give an agent its key](cli.md#giv
 protected and what is not. The execution policy (F3.9a) refuses some launches and changes, listed in
 `docs/graph-spec.md`; it is not a sandbox either.
 
+On Windows, delivery to a Shell node and masking work the same way. The files a step changed are not searched for its
+secret there: audit mode records that the search was not done, and enforce mode refuses the whole run when a step holds a
+secret, before the secret is read. Output in UTF-16, which some Windows programs print, is not yet masked on any
+system. A search that was not done, or was done in part, does not mean that the files are clean. Which of this is proven on a Windows runner is listed in the [F3.8 spec](features/F3.8-secrets-references.md#windows).
+
 What enforce mode holds differs by node type and platform:
 
 | Permission | Shell node, Linux | Shell node, macOS or Windows | Agent node with `isolation: worktree` (Linux, macOS) |
@@ -124,6 +129,8 @@ manifest are not signed.
 A run store directory that the runner creates gets a `.gitignore` holding `*`, so Git does not offer run history
 for a commit (ADR-0027). A store that already existed, or one placed in an existing directory, gets no such file:
 add the ignore rule yourself. This is not access control: every process running as the user can read the store.
+On Linux and macOS a new store is readable by the user only. On Windows it has the access list of the folder it is created
+in, so choose a folder that is private to you.
 
 ## Terminal output
 
