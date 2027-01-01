@@ -268,6 +268,7 @@ var refusalCases = []refusalCase{
 //
 // roadmap: F3.3-AC2
 func TestResumeRefusalsLeaveLogByteIdentical(t *testing.T) {
+	t.Parallel()
 	for _, c := range refusalCases {
 		t.Run(c.name, func(t *testing.T) {
 			s, work, id := cutRun(t)
@@ -331,6 +332,7 @@ func TestCorruptValueFileIsNeverRecomputed(t *testing.T) {
 
 // Exit codes of a resumed run are those of `run` for the same graph.
 func TestRunsResumeExitCodesMatchRun(t *testing.T) {
+	t.Parallel()
 	testenv.RequireDarwinOrLinux(t, "the graphs use /bin/sh")
 	for name, c := range map[string]struct {
 		script string

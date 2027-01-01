@@ -343,6 +343,7 @@ func TestCLIIsolationFlagValidation(t *testing.T) {
 
 // roadmap: F3.1c-AC1
 func TestCLIGraphWithoutIsolationIsUnchangedByIsolationFlags(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("golden fixtures use POSIX commands")
 	}

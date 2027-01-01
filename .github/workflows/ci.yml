@@ -100,7 +100,7 @@ jobs:
           lane vuln "$(grep -E '(\.go$|^go\.(mod|sum)$|^desktop/package(-lock)?\.json$|^Makefile$|^\.github/)' <<<"$code" || true)"
 
   # The Linux Go evidence is split over runners. The tests of cmd/tarmind are
-  # most of the time and run one after another, so they have their own jobs, in
+  # most of the time and mostly run one after another, so they have their own jobs, in
   # shards (scripts/cli-tests.sh); together the jobs run every test of
   # `make check` and of `go test -race ./...`. This one holds lint and
   # everything outside cmd/tarmind, except the private-localhost proof. Lint runs
@@ -367,14 +367,10 @@ jobs:
         working-directory: desktop
       - name: Electron e2e
         id: e2e
-        continue-on-error: true
         run: xvfb-run -a node e2e/demo.cjs e2e-shots
         working-directory: desktop
-      - name: Report a non-blocking failure
-        if: steps.e2e.outcome == 'failure'
-        run: echo "::warning title=Desktop e2e::Electron e2e failed"
       - name: Upload e2e screenshots
-        if: steps.e2e.outcome == 'failure'
+        if: ${{ failure() && steps.e2e.outcome == 'failure' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-e2e-screenshots
@@ -384,7 +380,7 @@ jobs:
 
   # Every story in a real browser, one runner for each theme. It runs only when
   # the `stories` lane changed: a sidecar-only change cannot alter a story. Not
-  # blocking, like the e2e.
+  # blocking, unlike the e2e.
   desktop-stories:
     name: desktop stories (${{ matrix.theme }})
     needs: detect

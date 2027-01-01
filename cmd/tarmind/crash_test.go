@@ -261,6 +261,7 @@ var childReady = regexp.MustCompile(`child-ready:(\d+)`)
 
 // roadmap: F3.2-AC1
 func TestKillNineAfterNodeFinishedLeavesDurablePrefix(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	command := exec.Command(buildGoldenBinary(t), "run", graphFile(t, crashGraph), "--store-dir", dir, "--watch")
 	stderr, err := command.StderrPipe()

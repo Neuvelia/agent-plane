@@ -149,10 +149,10 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
   const ready = !failed && polledRuns.data !== undefined && polledApprovals.data !== undefined
   const live = ready ? inboxQueue(polledRuns.data!, polledApprovals.data!) : []
   const queue = withDecided(live, heldInQueue(decisions))
-  const hold = useResumeHold(picked)
+  const hold = useResumeHold()
   const listed = hold.queue(queue)
   const visible = filterQueue(listed, filter)
-  const current = hold.current(queue) ?? currentItem(visible, listed, picked, decisions, filter)
+  const current = hold.current(queue, picked, decisions.here) ?? currentItem(visible, listed, picked, decisions, filter)
   // What is shown stays shown: a newer item arriving never swaps the detail under the person's cursor.
   // Not while the lists cannot be read: the queue is incomplete then and must not move the selection.
   // The update only replaces the value this render saw: a click that lands between this render's commit and
@@ -199,7 +199,7 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
               <div key={g} className="inbox-group">
                 <h2 className="inbox-label" id={`inbox-group-${g}`}>{t(`inbox.group.${g}`)}</h2>
                 <ul aria-labelledby={`inbox-group-${g}`}>
-                  {rows.map((i) => <QueueRow key={i.key} item={i} selected={i.key === current?.key} age={age(i.at)} decision={shownDecision(decisions, i.key)} held={!liveKeys.has(i.key)} onPick={() => { hold.release(); setPicked(i.key) }} />)}
+                  {rows.map((i) => <QueueRow key={i.key} item={i} selected={i.key === current?.key} age={age(i.at)} decision={shownDecision(decisions, i.key)} held={!liveKeys.has(i.key)} onPick={() => { if (i.key !== current?.key) hold.release(); setPicked(i.key) }} />)}
                 </ul>
               </div>
             )
@@ -209,7 +209,7 @@ export function Inbox({ initialSelection, onOpenRun, onNewRun, onOpenGraph, onAl
       <div className="inbox-detail" role="region" aria-label={t('inbox.selected')}>
         {current ? (
           <InboxDetail
-            key={current.key}
+            key={hold.detailKey ?? current.key}
             item={current}
             age={age(current.at)}
             focusOnMount={focusKey === current.key}
