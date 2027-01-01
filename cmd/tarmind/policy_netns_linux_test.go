@@ -65,6 +65,7 @@ func networkState(t *testing.T, document cliDocument) events.PolicyPermission {
 //
 // roadmap: F3.9-AC15
 func TestNetworkNamespaceBlocksLoopbackConnect(t *testing.T) {
+	t.Parallel()
 	requireNetworkNamespaces(t)
 	binary := buildGoldenBinary(t)
 	connect := loopbackListener(t)
@@ -98,6 +99,7 @@ func TestNetworkNamespaceBlocksLoopbackConnect(t *testing.T) {
 // A loop producer in its own worktree runs without network like any other
 // Shell step, in each attempt.
 func TestLoopStepInAWorktreeRunsWithoutNetwork(t *testing.T) {
+	t.Parallel()
 	requireNetworkNamespaces(t)
 	f := newShellIsolationFixture(t)
 	script := loopbackListener(t) + " 2>/dev/null || touch offline.txt; echo \"{\\\"ready\\\": $([ $TARMIND_ATTEMPT = 2 ] && echo true || echo false)}\""
@@ -219,6 +221,7 @@ func TestCommandWithoutNetworkThatIgnoresTheStopIsKilled(t *testing.T) {
 //
 // roadmap: F3.9-AC15
 func TestEnforceWithoutNamespacesFailsPreflight(t *testing.T) {
+	t.Parallel()
 	requireNetworkNamespaces(t)
 	testenv.RequireNamespacePowers(t)
 	binary := buildGoldenBinary(t)

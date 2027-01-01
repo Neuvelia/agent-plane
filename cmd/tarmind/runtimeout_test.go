@@ -112,6 +112,7 @@ func runWatchWith(t *testing.T, graph string, args ...string) (int, string) {
 //
 // roadmap: F3.4-AC2
 func TestBuiltBinaryRunTimeoutFlagShortensAndShowsForcedKill(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("the helper children are terminated with Unix process-tree semantics")
 	}

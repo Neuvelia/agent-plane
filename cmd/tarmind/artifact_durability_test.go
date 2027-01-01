@@ -136,6 +136,7 @@ func getServedRun(t *testing.T, base, token, runID string) servedRun {
 // Shell node is streaming into its kept log leaves an interrupted run whose
 // orphan temp file is listed neither by a fresh serve nor by runs show.
 func TestKillNineDuringAKeptShellLogLeavesAnUnlistedTempFile(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "linux" {
 		t.Skip("the kill and lock case is proven on Linux only (F3.5 spec, Platform; ADR-0027 Windows)")
 	}
@@ -178,6 +179,7 @@ func TestKillNineDuringAKeptShellLogLeavesAnUnlistedTempFile(t *testing.T) {
 // F3.5 criterion 14 end to end: the built runs prune removes a run that holds a
 // stored Shell log together with its artifacts/ directory.
 func TestBuiltRunsPruneRemovesARunWithItsStoredLog(t *testing.T) {
+	t.Parallel()
 	testenv.RequireDarwinOrLinux(t, "the graph uses /bin/sh")
 	dir := t.TempDir()
 	binary := builtCLI(t)
