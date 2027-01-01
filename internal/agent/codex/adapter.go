@@ -105,6 +105,7 @@ func (a Adapter) Detect(ctx context.Context) (agent.CapabilityReport, error) {
 	r.Version = &match[1]
 	r.Cancellation = &yes
 	r.Streaming = &yes
+	r.StructuredOutput = &yes
 	r.Workspace = &yes
 	r.UsageReporting = &no
 	return r, nil

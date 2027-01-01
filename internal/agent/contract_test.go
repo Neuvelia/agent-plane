@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/agent"
@@ -118,5 +120,30 @@ func TestMockStartSignalOnlyClosesOnce(t *testing.T) {
 	case <-m.Started:
 	default:
 		t.Fatal("start signal was not sent")
+	}
+}
+
+// Each of the three reported capabilities is yes, no or unknown, and unknown
+// is absent from the JSON rather than false (ADR-0109).
+// roadmap: F1.1-AC3
+func TestCapabilitiesV1AreTriState(t *testing.T) {
+	yes, no := true, false
+	for name, claim := range map[string]*bool{"yes": &yes, "no": &no, "unknown": nil} {
+		data, err := json.Marshal(agent.CapabilityReport{Streaming: claim, StructuredOutput: claim, UsageReporting: claim})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded agent.CapabilityReport
+		if err := json.Unmarshal(data, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual([]*bool{decoded.Streaming, decoded.StructuredOutput, decoded.UsageReporting}, []*bool{claim, claim, claim}) {
+			t.Fatalf("%s: round trip of %s = %+v", name, data, decoded)
+		}
+		for _, field := range []string{`"streaming"`, `"structured_output"`, `"usage_reporting"`} {
+			if strings.Contains(string(data), field) != (claim != nil) {
+				t.Fatalf("%s: %s in %s", name, field, data)
+			}
+		}
 	}
 }

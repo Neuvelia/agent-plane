@@ -126,7 +126,7 @@ func TestFakeExecutionGitEvidenceAndSafeProgress(t *testing.T) {
 	d := repo(t)
 	a := Adapter{Workspaces: testWorkspaces{}, Binary: fake(t, "printf edited >file.txt\n"+emit(recInit, recThink, recText, recReadTU, recReadTR)+editRecords("file.txt")+"printf 'SECRET STDERR' >&2\n"+emit(recResult))}
 	r, e := a.Detect(context.Background())
-	if e != nil || !r.Available || r.Version == nil || *r.Version != "2.1.332" || *r.UsageReporting || !*r.Cancellation || !*r.Streaming || !*r.Workspace || !*r.CorrectionFeedback {
+	if e != nil || !r.Available || r.Version == nil || *r.Version != "2.1.332" || *r.UsageReporting || !*r.Cancellation || r.Streaming != nil || !*r.Workspace || !*r.CorrectionFeedback {
 		t.Fatalf("detect=%+v %v", r, e)
 	}
 	var c collector
