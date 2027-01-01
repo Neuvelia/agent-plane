@@ -76,8 +76,10 @@ func Check(log []events.Event, definition *graph.Definition, plan Plan, limit *t
 	for id, node := range h.nodes {
 		classes[id] = node.class()
 	}
-	want := newPlan(h, classes)
-	want.applyRunLimit(limit)
+	want, err := wantedPlan(h, classes, definition, limit)
+	if err != nil {
+		return Recorded{}, err
+	}
 	if err := matchPlan(plan, want); err != nil {
 		return Recorded{}, fmt.Errorf("the plan does not belong to the log: %w", err)
 	}
@@ -89,6 +91,17 @@ func Check(log []events.Event, definition *graph.Definition, plan Plan, limit *t
 	return recorded, nil
 }
 
+// wantedPlan is what the log, the graph and the run limit give on their own.
+func wantedPlan(h *history, classes map[string]class, definition *graph.Definition, limit *time.Duration) (Plan, error) {
+	bindings, compiled := graph.CompileBindings(definition)
+	if !compiled.Valid() {
+		return Plan{}, errors.New("the graph definition is not valid")
+	}
+	want := newPlan(h, classes)
+	want.applyRunLimit(limit)
+	return want, want.applyUnrecordedOutputs(h, bindings)
+}
+
 // matchPlan compares the classification, the times and the finish of plan with
 // want, what the log and the run limit give.
 func matchPlan(plan, want Plan) error {
@@ -98,7 +111,7 @@ func matchPlan(plan, want Plan) error {
 	if plan.Elapsed != want.Elapsed || !sameDuration(plan.Remaining, want.Remaining) {
 		return errors.New("the elapsed or remaining run time differs")
 	}
-	if !finishAllowed(plan, want) {
+	if !sameFinish(plan.Finish, want.Finish) {
 		return errors.New("the way the run finishes differs")
 	}
 	retried := want.Uncertain
@@ -124,15 +137,10 @@ func sameDuration(a, b *time.Duration) bool {
 	return *a == *b
 }
 
-// finishAllowed reports whether the plan may end the run this way: as the log
-// and the run limit say, or, when they do not decide, by graph outputs that no
-// node is left to produce.
-func finishAllowed(plan, want Plan) bool {
-	if want.Finish.Ends() || !plan.Finish.Ends() {
-		return plan.Finish == want.Finish
-	}
-	allKept := len(want.Pending)+len(want.Uncertain)+len(want.Waiting)+len(want.Settled) == 0
-	return allKept && plan.Finish.State() == run.RunFailed && len(plan.Finish.UnrecordedOutputs()) > 0
+// sameFinish compares the ways two plans end the run.
+func sameFinish(a, b Finish) bool {
+	return a.State() == b.State() && a.CancelReason() == b.CancelReason() &&
+		slices.Equal(a.UnrecordedOutputs(), b.UnrecordedOutputs())
 }
 
 func record(log []events.Event, h *history) Recorded {

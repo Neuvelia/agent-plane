@@ -49,9 +49,10 @@ func (m *runMachine) endUnlogged(ctx context.Context, id string) {
 
 // keepAcceptedOutputs stores the outputs of a node before its succeeded
 // transition, whose node_finished then names them. A value that cannot be stored
-// has no value_ref: the node did its work and stays accepted, and a resume that
-// needs the value is refused (E_RESUME_VALUES_MISSING). The port reports the
-// cause to the operator.
+// has no value_ref: the node did its work and stays accepted. A resume that
+// needs the value for a remaining node is refused (E_RESUME_VALUES_MISSING); one
+// that needs it for a graph output only ends the run as failed (F3.3-Q13). The
+// port reports the cause to the operator.
 func (m *runMachine) keepAcceptedOutputs(id string) {
 	if m.acceptedValues == nil || m.logLost() {
 		return

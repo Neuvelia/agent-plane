@@ -128,7 +128,7 @@ type warningValues struct {
 func (v warningValues) KeepValue(value graph.Value) (string, error) {
 	hash, err := v.values.KeepValue(value)
 	if err != nil {
-		_, _ = fmt.Fprintf(v.warnings, "warning: an accepted value was not stored, so a resume of this run may be refused: %v\n", err)
+		_, _ = fmt.Fprintf(v.warnings, "warning: an accepted value was not stored, so a resume of this run may be refused, or may only end the run as failed: %v\n", err)
 	}
 	return hash, err
 }

@@ -1,6 +1,6 @@
 # ADR-0109 - Capabilities v1: streaming, structured output and usage in GET /capabilities
 
-**Status:** proposed
+**Status:** accepted (owner, 2027-01-01)
 **Date:** 2026-12-31
 **Amends:** [ADR-0025](0025-capability-report.md) (the adapter row, additive within report version 1) and the
 declared capabilities of the adapter specs F1.2b to F1.2g.
@@ -18,7 +18,7 @@ Decided by the owner (ticks on issue 222):
 - D3 = A: no `prepare` phase; MCP stays off.
 - D4 = A: the existing `GET /capabilities` is extended; no new command.
 
-Assumed, not confirmed by the owner: everything below that the three ticks do not say (the meaning of each
+Accepted by the owner on 2027-01-01: everything below that the three ticks do not say (the meaning of each
 capability, the evidence rule, the field names, the report version and the value of each adapter).
 
 ## Decision
