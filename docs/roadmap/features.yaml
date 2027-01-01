@@ -1715,6 +1715,9 @@ features:
           - "internal/runtime/redaction_shapes_test.go::TestResolvedMultiLineSecretIsMaskedInCommonRenderings"
           - "cmd/tarmind/shelllogs_test.go::TestKeepShellLogsNeverStoresARedactedValue"
           - "internal/runtime/shelllog_test.go::TestShellLogsStoreOnlyRedactedBytesAcrossWritesAndTheFinalFlush"
+          - "cmd/tarmind/secret_windows_test.go::TestWindowsMasksWhatCmdAndPowerShellPrint"
+          - "cmd/tarmind/secret_windows_test.go::TestWindowsServeReturnsNoFormOfASecret"
+          - "cmd/tarmind/secret_windows_test.go::TestWindowsKeptShellLogsHoldNoFormOfASecret"
         note: "YAML: a graph holding the resolved value is refused before the store copies it, and a clean graph's stored graph.yaml snapshot holds no form of it. SQLite reads as the JSONL run store (ADR-0027, D11): a Shell node that echoes its env-provider secret leaves no form of it in events.jsonl or graph.yaml. Standard export (F3.7 T5, ADR-0075): the JSON and CSV export of such a run, with and without --record-values and for a failed node, holds no raw, escaped, hex, percent-encoded or Base64 form; a negative control splices the value into the same export documents as a JSON-escaped string, a CSV-quoted cell and Base64 and the scan reports each. Redaction is best effort: a value the runner does not know is not covered (F3.8 requirement 10)."
       - id: F3.8-AC2
         text: "A missing secret_ref gives a readable preflight error."
@@ -2046,6 +2049,8 @@ features:
         text: "A17 (requirement 10, fail closed): a scan window opened for a secret grant or a detected paths.write that cannot be read blocks the node in enforce mode (policy_violation outcome blocked, reason scan_unobserved, a red execution_policy Check Result, failure kind policy_blocked) and is recorded in audit mode (outcome recorded, node outcome unchanged), with the secret check still green secret_scan_unobserved, evidence free of secret values, and a graph with neither policy nor secrets untouched."
         status: met
         evidence:
+          - "cmd/tarmind/secret_windows_test.go::TestWindowsEnforceRefusesAStepWithASecret"
+          - "cmd/tarmind/secret_windows_test.go::TestWindowsAuditRecordsThatTheSearchWasNotDone"
           - "internal/runtime/policy_unobserved_test.go::TestEnforceUnobservedScanBlocksNode"
           - "internal/runtime/policy_unobserved_test.go::TestAuditRecordsUnobservedScan"
           - "internal/runtime/policy_unobserved_test.go::TestUnobservedScanEvidenceHoldsNoSecretValue"
