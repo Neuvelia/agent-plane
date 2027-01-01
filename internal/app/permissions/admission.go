@@ -14,6 +14,11 @@ const (
 	CodeSecretPolicyDenied      = "secret_policy_denied"
 )
 
+// CodeSecretSearchUnobserved is the code of the report warning about a node
+// that holds a secret where nothing can be searched for it (ADR-0029, "secrets
+// on Windows", S5).
+const CodeSecretSearchUnobserved = "secret_search_unobserved"
+
 // Fault is one enforce-mode preflight finding. It names the node, the
 // permission or secret and the remedy; it never carries a value of the graph
 // beyond node IDs and secret names, which both have a closed grammar.
@@ -85,7 +90,7 @@ func nodeFaults(node NodeReport) []Fault {
 		faults = append(faults, Fault{
 			Code: CodeUnenforceable, Node: node.ID, Path: secretEnvPath(node.ID),
 			Message:    fmt.Sprintf("node %q holds a secret and its workspace cannot be checked for it", node.ID),
-			Suggestion: "on Linux or macOS, run the node with its " + directoryKey(node.Type) + " at the root of a Git work tree that has a commit, no submodules and no unresolved merge; a loop step in a clean repository without submodules can use isolation: worktree instead; or use audit mode, which records the gap and does not block. A Git that does not answer in time gives the same finding",
+			Suggestion: searchableSetup(node.Type) + "; or use audit mode, which records the gap and does not block. A Git that does not answer in time gives the same finding",
 		})
 	}
 	if len(node.Secrets) > 0 && !networkDeclared {
@@ -96,6 +101,23 @@ func nodeFaults(node NodeReport) []Fault {
 		})
 	}
 	return faults
+}
+
+// searchableSetup says where a node's changed files can be searched for its
+// secret.
+func searchableSetup(nodeType string) string {
+	return "on Linux or macOS, run the node with its " + directoryKey(nodeType) + " at the root of a Git work tree that has a commit, no submodules and no unresolved merge; a loop step in a clean repository without submodules can use isolation: worktree instead"
+}
+
+// unsearchedWarning says, before the run, that the files a node changes cannot
+// be searched for the secret it holds, and what the mode does about it.
+func unsearchedWarning(node NodeReport, mode string) Warning {
+	effect := "the run records that they were not searched"
+	if mode == events.PolicyModeEnforce {
+		effect = "enforce mode does not start such a run"
+	}
+	return Warning{Code: CodeSecretSearchUnobserved, Message: fmt.Sprintf(
+		"node %q holds a secret and the files it changes cannot be searched for it, so %s. To have them searched: %s", node.ID, effect, searchableSetup(node.Type))}
 }
 
 // directoryKey is the config key of the directory a node works in.
