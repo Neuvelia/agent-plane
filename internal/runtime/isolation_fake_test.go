@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sync"
 
 	"github.com/Neuvelia/tarmind/internal/gitstate"
@@ -75,7 +76,7 @@ func (f *fakeWorkspaces) Create(ctx context.Context, _ runtime.WorkspaceSource, 
 	if f.createErr != nil {
 		return nil, f.createErr
 	}
-	path := f.root + "/wt-" + nodeRunID
+	path := filepath.Join(f.root, "wt-"+nodeRunID)
 	f.mu.Lock()
 	f.created = append(f.created, path)
 	f.mu.Unlock()

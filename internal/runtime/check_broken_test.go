@@ -258,7 +258,7 @@ func TestCancellationWinsOverACheckThatCannotRun(t *testing.T) {
 // integrated.
 // roadmap: F1.4b-AC10
 func TestIsolatedCheckThatCannotRunIntegratesOnlyTheSibling(t *testing.T) {
-	src := isoRepo(t)
+	src := shellRepo(t)
 	before := sourceFingerprint(t, src)
 	broken := checked(isolatedShell(src, "echo x >broken.txt"+accept, 3), src, "exit 127")
 	fine := checked(isolatedShell(src, "echo y >fine.txt"+accept, 3), src, "exit 0")

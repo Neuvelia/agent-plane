@@ -6,8 +6,8 @@ import (
 	"github.com/Neuvelia/tarmind/internal/canonpath"
 )
 
-// committedTestRepo is a committed repository: a.txt, a three-line b.txt and shared.txt.
-func committedTestRepo(t *testing.T) string {
+// isoRepo is a committed repository: a.txt, a three-line b.txt and shared.txt.
+func isoRepo(t *testing.T) string {
 	t.Helper()
 	dir, err := canonpath.Resolve(t.TempDir())
 	if err != nil {
@@ -24,10 +24,9 @@ func committedTestRepo(t *testing.T) string {
 	return dir
 }
 
-// Exercise the real Git fixture on every host, independently of whether
-// the runtime can start an isolated producer there.
+// Every isolation test relies on this fixture, on every host.
 func TestIsolationGitFixtureCreatesACleanCommittedRepository(t *testing.T) {
-	source := committedTestRepo(t)
+	source := isoRepo(t)
 	if status := isoGit(t, source, "status", "--porcelain"); status != "" {
 		t.Fatalf("unexpected changes after commit: %s", status)
 	}

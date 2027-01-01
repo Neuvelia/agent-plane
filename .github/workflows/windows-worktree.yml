@@ -40,6 +40,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: TEMPORARY survey of internal/runtime
+        run: |
+          go test -count=1 -timeout=9m -json ./internal/runtime > survey.jsonl || true
+          jq -r 'select(.Test != null and (.Action == "fail" or .Action == "skip")) | .Action + " " + .Test' survey.jsonl
+          jq -rs '([.[] | select(.Action == "fail") | .Test]) as $f | .[] | select(.Action == "output" and (.Test as $t | $f | index($t))) | .Output' survey.jsonl | grep -v '^$' | head -400
       - name: Check Windows worktree prerequisites (F3.1 W-T5)
         run: |
           set -euo pipefail

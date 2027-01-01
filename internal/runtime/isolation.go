@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -342,14 +342,18 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 	return nil
 }
 
-// Reading drive paths in a trace does not enable Windows execution. Keep
-// the previous preparation boundary until F3.1 W-T3 and W-T4 are complete.
+// validatePreparedWorkspace refuses a worktree or source whose path is not an
+// absolute, clean path of this host. The payload accepts the forms of every
+// host, so that a log can be read anywhere (ADR-0082 section 2a); a process can
+// only be started in a directory of this one.
 func validatePreparedWorkspace(prepared events.WorkspacePreparedPayload) error {
 	if err := prepared.Validate(); err != nil {
 		return err
 	}
-	if !strings.HasPrefix(prepared.Path, "/") || !strings.HasPrefix(prepared.SourceRoot, "/") {
-		return errors.New("worktree isolation on Windows is not supported yet")
+	for _, directory := range []string{prepared.Path, prepared.SourceRoot} {
+		if !filepath.IsAbs(directory) || filepath.Clean(directory) != directory {
+			return errors.New("workspace paths must be absolute and canonical on this system")
+		}
 	}
 	return nil
 }

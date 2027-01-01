@@ -107,7 +107,7 @@ func TestLostLogAtAnAttemptDuringTheHangup(t *testing.T) {
 //
 // roadmap: F3.3-AC1
 func TestHangupJustBeforeTheEndLeavesTheRunOpen(t *testing.T) {
-	source := isoRepo(t)
+	source := shellRepo(t)
 	ctx, hangUp := hangupContext(t)
 	definition := shellUnits(map[string]graph.NodeDefinition{"a": isolatedShell(source, "echo x >'"+source+"/changed.txt'"+accept, 1)})
 	s := runSuspended(t, ctx, definition, shellRunner{agents: compose(newLoopAdapter())}, func(o *runtime.Options) {

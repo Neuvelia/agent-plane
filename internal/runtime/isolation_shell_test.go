@@ -133,7 +133,7 @@ func TestShellIsolationParallelProducersWriteTheSameFileWithoutARace(t *testing.
 		{name: "conflict", files: []string{"shared.txt", "b.txt"}, a: `one\nA\nthree\n`, b: `one\nB\nthree\n`, conflict: true, merged: "one\nA\nthree"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			src := isoRepo(t)
+			src := shellRepo(t)
 			before := sourceFingerprint(t, src)
 			meetA, meetB := rendezvous(t)
 			write := func(content string) string {
@@ -184,7 +184,7 @@ func requireMergeOutcome(t *testing.T, result run.Result, conflict bool) {
 
 // roadmap: F3.1c-AC4, F3.1c-AC6
 func TestShellIsolationRejectedAttemptNeverLeavesItsWorktree(t *testing.T) {
-	src := isoRepo(t)
+	src := shellRepo(t)
 	before := sourceFingerprint(t, src)
 	d := shellUnits(map[string]graph.NodeDefinition{
 		"a": isolatedShell(src, `echo accepted >accepted.txt`+accept, 1),
@@ -211,7 +211,7 @@ func TestShellIsolationRejectedAttemptNeverLeavesItsWorktree(t *testing.T) {
 
 // roadmap: F3.1c-AC7
 func TestShellIsolationRetriesInTheSameWorktree(t *testing.T) {
-	src := isoRepo(t)
+	src := shellRepo(t)
 	script := `pwd -P >>dirs.txt
 if [ "$TARMIND_ATTEMPT" = 1 ]; then echo draft >draft.txt; printf '{"ok":false}'; exit; fi
 rm draft.txt || exit 9
@@ -235,7 +235,7 @@ echo final >result.txt` + accept
 // names it by its absolute path in the source checkout.
 func sourceWithDirectory(t *testing.T) string {
 	t.Helper()
-	src := isoRepo(t)
+	src := shellRepo(t)
 	if err := os.MkdirAll(filepath.Join(src, "sub", "dir"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestShellIsolationRefusesDirectoriesItCannotMap(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(src, "untracked"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	other := isoRepo(t)
+	other := shellRepo(t)
 	shellIn := func(cwd string) *graph.Definition {
 		return shellUnits(map[string]graph.NodeDefinition{"a": isolatedShell(cwd, "true", 1)})
 	}
@@ -370,7 +370,7 @@ func TestShellIsolationSharesOneSourceWithIsolatedAgents(t *testing.T) {
 			t.Fatalf("integrated %s = %q, want %q", path, got, want)
 		}
 	}
-	_, err = runtime.Run(context.Background(), mixed(isoRepo(t)), nil, shellRunner{agents: compose(edits)}, gitOptions(newGitWorkspaces(t), ""))
+	_, err = runtime.Run(context.Background(), mixed(shellRepo(t)), nil, shellRunner{agents: compose(edits)}, gitOptions(newGitWorkspaces(t), ""))
 	if err == nil || !strings.Contains(err.Error(), "share one source") {
 		t.Fatalf("two source repositories: %v", err)
 	}
@@ -386,7 +386,7 @@ func TestShellIsolationIsNotASandbox(t *testing.T) {
 		inSource bool
 	}{{"into the source checkout", true}, {"outside the repository", false}} {
 		t.Run(tc.name, func(t *testing.T) {
-			src := isoRepo(t)
+			src := shellRepo(t)
 			target := filepath.Join(t.TempDir(), "escaped.txt")
 			if tc.inSource {
 				target = filepath.Join(src, "escaped.txt")
@@ -413,7 +413,7 @@ func TestShellIsolationIsNotASandbox(t *testing.T) {
 // An enrolled loop Shell without isolation keeps the shared checkout and gets
 // the F1.7 envelope and accepted-value provenance.
 func TestShellUnitWithoutIsolationSharesTheCheckout(t *testing.T) {
-	src := isoRepo(t)
+	src := shellRepo(t)
 	n := isolatedShell(src, `echo shared >made.txt`+accept, 1)
 	delete(n.Config, "isolation")
 	result := runShells(t, shellUnits(map[string]graph.NodeDefinition{"a": n}), "")

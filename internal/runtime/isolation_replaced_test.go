@@ -46,7 +46,11 @@ func eachReplacement(t *testing.T, test func(t *testing.T, kind, src string)) {
 // and an untracked file that nobody but the user may stage.
 func preciousSource(t *testing.T) string {
 	t.Helper()
-	src := isoRepo(t)
+	return addPrecious(t, shellRepo(t))
+}
+
+func addPrecious(t *testing.T, src string) string {
+	t.Helper()
 	precious := filepath.Join(src, "sub", "dir", "precious")
 	if err := os.MkdirAll(precious, 0o755); err != nil {
 		t.Fatal(err)
@@ -349,7 +353,7 @@ func TestIsolatedProducerFailureWithoutAReplacementIsUnchanged(t *testing.T) {
 
 // Evidence of an attempt that ended before the run was cancelled stays recorded.
 func TestIsolatedAgentCancelledBeforeItsGateKeepsItsEvidence(t *testing.T) {
-	src := preciousSource(t)
+	src := addPrecious(t, isoRepo(t))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	a := newLoopAdapter()

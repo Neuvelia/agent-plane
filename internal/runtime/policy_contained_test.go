@@ -17,6 +17,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"github.com/Neuvelia/tarmind/internal/gitstate"
 	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // An Agent's paths.write (F3.9a T7), with real Git worktrees and a fake
@@ -308,6 +309,7 @@ func TestEnforceAgentWritesAreComparedWithTheBaseCommit(t *testing.T) {
 //
 // roadmap: F3.9-AC1
 func TestFileWrittenByAGreenGateBlocksTheNode(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
 	d, a := oneWriter(t, writtenRepo(t), func(t *testing.T, dir string) { isoWrite(t, dir, "src/in.txt", "changed\n") })
 	d.Nodes["a"] = withTestCommand(d.Nodes["a"], d.Nodes["a"].Config["workspace"].(string), `echo x >gate.txt`)
 	result := runContained(t, d, compose(a), containedOptions(newGitWorkspaces(t), graph.PolicyModeEnforce))

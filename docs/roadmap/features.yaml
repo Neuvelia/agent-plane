@@ -982,6 +982,8 @@ features:
           - "internal/runtime/isolation_git_test.go::TestIsolationRealConflictKeepsTipAndRetainsTheWorktree"
           - "internal/runtime/isolation_git_test.go::TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult"
           - "internal/runtime/isolation_replaced_test.go::TestIsolatedUnitIsNotSnapshottedFromAReplacedDirectory"
+          - "internal/runtime/isolation_link_test.go::TestIsolationRefusesADirectoryReplacedByALink"
+          - "internal/runtime/isolation_link_test.go::TestIsolationGateSeesTheWorktreeAndNotTheSource"
           - "internal/worktree/directory_windows_test.go::TestDirectoryResolvesWindowsJunctionsBeforeCheckingBounds"
           - "internal/worktree/directory_windows_test.go::TestCheckDirectoryRefusesWindowsJunctionReplacements"
           - "internal/worktree/integrate_test.go::TestIntegrateRejectsBadInput"
@@ -1059,7 +1061,7 @@ features:
           - "cmd/tarmind/worktreejobs_wiring_unix_test.go::TestServedRunAndResumeHandTheirJobsToExecutorsAndWorktrees"
           - "internal/runtime/isolation_cleanup_test.go::TestIsolationMountRefusalIsReportedWithAdvice"
           - "cmd/tarmind/worktreejobs_windows_test.go::TestAGrandchildIsEndedAndItsWorktreeRemoved"
-        note: "The port and its composition are tested on Linux with a fake job. The native tests passed on Windows (run 53185815442). It takes effect with W-T4."
+        note: "The port and its composition are tested on Linux with a fake job. The native tests passed on Windows (run 53185815442). W-T4 (#700) lets the engine create worktrees there; no adapter or Shell uses that yet."
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
@@ -1100,7 +1102,7 @@ features:
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); so is ending the process jobs before a removal and each retry (#699); case collisions of W-T3 are not. W-T4 event decoding accepts drive paths (TestWorkspaceEventsRoundTripStrictly). Preparation still refuses Windows execution. W-T5 adds .github/workflows/windows-worktree.yml for native checks of worktree prerequisites."
+      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); so is ending the process jobs before a removal and each retry (#699); case collisions of W-T3 too (#697). Since W-T4 and W-T5 (#700) the engine prepares, checks and integrates isolated units on Windows, proven by .github/workflows/windows-worktree.yml with fake adapters. Users cannot run one there yet: every Agent adapter refuses Windows (ADR-0060), isolated Shells wait for #701 and golden patches are refused. W-T6 is open."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
@@ -1117,7 +1119,7 @@ features:
       - text: "`runs worktrees` exits 2 on Windows. The amendment of 2026-12-31 to ADR-0095 (accepted by the owner 2027-01-01, #702 D1 = A) plans it there after isolated units run (#700, #701) and after the lock file of a live runner (#716), and names the native tests; nothing of it is implemented."
         issue: 702
         adr: ADR-0095
-    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 702, 703, 704]
+    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 700, 702, 703, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."

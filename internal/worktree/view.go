@@ -2,6 +2,7 @@ package worktree
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/gitstate"
@@ -86,7 +87,7 @@ func validateViewInput(src Source, ref string, units []ViewUnit) error {
 	if err := validateRef(ref); err != nil || !strings.Contains(ref, "/views/") {
 		return fail(CodeInvalidInput, "the ref of a view must be a view ref of a run", err)
 	}
-	if !shaPattern.MatchString(src.BaseSHA) || !strings.HasPrefix(src.Root, "/") || len(units) == 0 {
+	if !shaPattern.MatchString(src.BaseSHA) || !filepath.IsAbs(src.Root) || len(units) == 0 {
 		return fail(CodeInvalidInput, "source or units of the view are invalid", nil)
 	}
 	for _, unit := range units {
