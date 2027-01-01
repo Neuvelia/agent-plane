@@ -288,9 +288,10 @@ and with any other reason.
 
 From schema 26 `attempt_finished` may carry `duration_ms`, the attempt's own time (ADR-0093).
 
-Schema 29 (ADR-0107, F3.10a) adds `usage_recorded`: the token counts, cost and currency one Agent call reported,
-all optional, numbers and a currency code only. It names the node run and, in a loop, the attempt, and is written
-for every outcome. An absent member is unknown, never 0. A reader rejects it below schema 29.
+Schema 29 (ADR-0107, F3.10a; accepted by the owner on 2027-01-01, #737 D1 = A) adds `usage_recorded`: the token
+counts, cost and currency one Agent call reported, all optional, numbers and a currency code only. It names the
+node run and, in a loop, the attempt, and is written for every outcome, with no flag. An absent member is unknown,
+never 0. A reader rejects it below schema 29, and a build that knows only schema 28 cannot open such a log.
 
 ## 4. Graph format (ADR-0033)
 
