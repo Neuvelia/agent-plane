@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { displayText } from './editor/valueText'
 import { useI18n } from './i18n'
-import { refusalKey, type ResumeAvailability, type ResumeOutcome, type UncertainStep } from './resumeModel'
+import { STORE_COMMAND_CODES, refusalKey, type ResumeAvailability, type ResumeOutcome, type UncertainQuestion, type UncertainStep } from './resumeModel'
 import { SafeText } from './safeText'
 import { Modal } from './ui/dialogs'
 import { useRunResume, type ResumePhase, type ResumeRequest } from './useRunResume'
@@ -32,7 +32,7 @@ export function RunResume(props: RunResumeProps) {
   const { runId, interrupted, onResumed, onRequest } = props
   const resume = useRunResume(runId, interrupted, onResumed, onRequest)
   const focus = useResumeFocus(resume.phase)
-  const content = body(props, resume.phase, () => resume.send(), focus)
+  const content = body(props, resume.phase, resume.send, focus)
   const outcome = resume.phase.kind === 'answered' ? resume.phase.outcome : undefined
   // The question belongs to the interrupted run; it goes once the run moves on.
   const asking = interrupted && resume.phase.kind === 'answered' && !resume.phase.left && outcome?.kind === 'uncertain' ? outcome : undefined
@@ -43,7 +43,7 @@ export function RunResume(props: RunResumeProps) {
           {content}
         </div>
       )}
-      {asking && <UncertainDialog nodes={asking.nodes} steps={asking.steps} danger={props.look.primary} onClose={resume.dismiss} onConfirm={() => resume.send(asking.nodes)} />}
+      {asking && <UncertainDialog question={asking} changed={resume.phase.kind === 'answered' && resume.phase.changed === true} danger={props.look.primary} onClose={resume.dismiss} onConfirm={() => resume.confirm(asking)} />}
     </>
   )
 }
@@ -162,13 +162,19 @@ function Problem({ outcome }: { outcome: Extract<ResumeOutcome, { kind: 'refused
       <p className="mu run-resume-engine">
         {t('resume.engine')} <SafeText text={outcome.message} />
       </p>
+      {STORE_COMMAND_CODES.includes(outcome.code) && (
+        <p className="mu" data-testid="run-resume-store">
+          {t('resume.store')}
+        </p>
+      )}
     </div>
   )
 }
 
 /** Closing, by Escape, the button or the backdrop, sends nothing; focus starts there. */
-function UncertainDialog({ nodes, steps, danger, onClose, onConfirm }: { nodes: string[]; steps: UncertainStep[]; danger: string; onClose: () => void; onConfirm: () => void }) {
+function UncertainDialog({ question, changed, danger, onClose, onConfirm }: { question: UncertainQuestion; changed: boolean; danger: string; onClose: () => void; onConfirm: () => void }) {
   const { t } = useI18n()
+  const { nodes, steps } = question
   const deletes = steps.some((s) => s.deletesWorktree)
   return (
     <Modal
@@ -183,6 +189,11 @@ function UncertainDialog({ nodes, steps, danger, onClose, onConfirm }: { nodes: 
         </button>
       }
     >
+      {changed && (
+        <p className="err" role="alert" data-testid="resume-confirm-changed">
+          {t('resume.confirm.changed')}
+        </p>
+      )}
       <p className="modal-note">{t('resume.confirm.body')}</p>
       <ul data-testid="resume-confirm-nodes">
         {nodes.map((n) => (
