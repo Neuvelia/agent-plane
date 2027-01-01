@@ -321,26 +321,81 @@ func TestRecordedGraphOutputWithABadFileIsStillRefused(t *testing.T) {
 	}
 }
 
-func TestUnrecordedGraphOutputDoesNotFinishAnUnfinishedRun(t *testing.T) {
-	keptC := func() *logBuilder {
-		return newLog().start("c", "c1").add("c", "c1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)})
-	}
+// lostC is a log in which c succeeded and recorded no value for the graph output
+// that reads it.
+func lostC() *logBuilder {
+	return newLog().start("c", "c1").add("c", "c1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)})
+}
+
+// F3.3-Q13: an accepted node does not run again, so unfinished nodes change
+// nothing about an output that has no recorded value.
+//
+// roadmap: F3.3-AC2
+func TestUnrecordedGraphOutputFinishesAnUnfinishedRun(t *testing.T) {
 	waiting := newLog().succeed("a", "a1").succeed("b", "b1").
 		start("c", "c1").add("c", "c1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)}).
 		succeed("d", "d1").start("review", "r1").ask("review", "r1")
-	cases := map[string]*logBuilder{
-		"pending node":   keptC(),
-		"uncertain node": keptC().start("a", "a1"),
-		"waiting node":   waiting,
-		"skipped node":   keptC().add("a", "a1", events.NodeTerminated, events.NodeTerminatedPayload{Status: string(run.NodeSkipped)}),
+	cases := map[string]struct {
+		log       *logBuilder
+		selection Selection
+	}{
+		"pending node":                   {log: lostC()},
+		"uncertain node":                 {log: lostC().start("a", "a1")},
+		"uncertain node with --retry":    {log: lostC().start("a", "a1"), selection: Selection{Retry: []string{"a"}}},
+		"waiting node":                   {log: waiting},
+		"waiting node with --approve":    {log: waiting, selection: Selection{Approve: []string{"review"}}},
+		"pending node with --reject":     {log: lostC(), selection: Selection{Reject: []string{"review"}}},
+		"ended by an interrupted finish": {log: lostC().add("a", "a1", events.NodeTerminated, events.NodeTerminatedPayload{Status: string(run.NodeSkipped)})},
 	}
-	for name, l := range cases {
+	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			refusal := mustRefuse(t, l, goodFacts(), Selection{}, CodeValuesMissing)
-			if !slices.Contains(refusal.Values, AffectedValue{NodeID: "c", Port: "out"}) {
-				t.Fatalf("values = %+v", refusal.Values)
+			facts := goodFacts()
+			facts.Workspace, facts.ValueFiles = false, nil
+			plan := mustBuild(t, c.log, facts, c.selection)
+			want := []AffectedValue{{NodeID: "c", Port: "out"}}
+			if plan.Finish.State() != run.RunFailed || !reflect.DeepEqual(plan.Finish.UnrecordedOutputs(), want) || len(plan.Retried)+len(plan.Decisions) != 0 {
+				t.Fatalf("plan = %+v", plan)
+			}
+			warned := slices.IndexFunc(plan.Warnings, func(w Warning) bool { return w.Code == WarnOutputUnrecorded })
+			if warned < 0 || !strings.Contains(plan.Warnings[warned].Text, `graph output "c" reads "c.outputs.out"`) {
+				t.Fatalf("warnings = %+v", plan.Warnings)
+			}
+			if _, err := Check(c.log.events, facts.Definition, plan, nil); err != nil {
+				t.Fatal(err)
 			}
 		})
+	}
+}
+
+// A flag that does not apply stays a usage error on a run that is only finished.
+func TestUnrecordedGraphOutputKeepsTheFlagRules(t *testing.T) {
+	_, err := Build(lostC().events, goodFacts(), Selection{Retry: []string{"a"}})
+	var selection *SelectionError
+	if !errors.As(err, &selection) || selection.Flag != "--retry" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// Only a value that was never recorded ends the run: a value that a pending node
+// needs and no graph output reads, and a file that can be restored, refuse.
+func TestOtherLostValuesOfAnUnfinishedRunStillRefuse(t *testing.T) {
+	lostA := newLog().start("a", "a1").add("a", "a1", events.NodeFinished, events.NodeFinishedPayload{Status: string(run.NodeSucceeded)})
+	corrupt, gone := goodFacts(), goodFacts()
+	corrupt.ValueFiles, gone.ValueFiles = allValues(ValueFileCorrupt), allValues(ValueFileMissing)
+	changed := goodFacts()
+	changed.GraphVersion = "other"
+	cases := map[string]struct {
+		log   *logBuilder
+		facts Facts
+		code  Code
+	}{
+		"no entry, read by a pending node only": {lostA, goodFacts(), CodeValuesMissing},
+		"corrupt file":                          {newLog().succeed("c", "c1"), corrupt, CodeValueCorrupt},
+		"missing file":                          {newLog().succeed("c", "c1"), gone, CodeValuesMissing},
+		"changed graph":                         {lostC(), changed, CodeGraphChanged},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) { mustRefuse(t, c.log, c.facts, Selection{}, c.code) })
 	}
 }
 

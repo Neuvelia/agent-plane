@@ -44,6 +44,7 @@ tracking process. Their combined result is `docs/roadmap/canonical-spec.md`.
 | F3.1-Q10 (#324) | Worktree isolation on Windows, accepted in full: short hashed root, Windows-only line-endings rule, no new event schema number, four preflight codes (`case_collision` also on macOS), split W-T1..W-T6 | [ADR-0082](../../adr/0082-workspace-isolation-on-windows.md) (accepted 2026-12-22) |
 | #496 (F3.5a) | The complete output of a check: a new derived entry under F3.5 with an opt-in `test_output` producer, spec first; the F1.5 divergence defers to it (D1=A) | [ADR-0099](../../adr/0099-check-output-artifacts.md) (accepted 2026-12-31, #740: flag, limits, baseline) |
 | Owner request 2026-12-31 (F3.13) | A graph chat is added to Phase 3, although the source roadmap does not list it; the agent proposes, the engine validates, the person applies | [ADR-0102](../../adr/0102-graph-chat-proposes-a-draft.md) (proposed) |
+| F3.3-Q16 (#712) | A node's result is recorded when the node ends (D1 = A); a finished isolated unit that waits for its turn at a crash counts as unfinished and is done again; after a recorded failure a crashed run can only be finished as failed | [ADR-0106](../../adr/0106-record-a-node-result-when-the-node-ends.md) (accepted 2027-01-01) |
 
 New roadmap decisions: create an ADR with `scripts/new-adr.sh <slug>`, then add a
 row here and update `canonical-spec.md` if the decision changes it.

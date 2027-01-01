@@ -45,27 +45,30 @@ func scopeUndeclared(facts producer) []finding {
 	return single(L3, CodeScopeUndeclared, facts.node.ID)
 }
 
-// secretAssigned: a Shell or Agent node has secret_env (L3).
-func secretAssigned(facts producer) []finding {
-	if facts.node.Kind != KindShell && facts.node.Kind != KindAgent || len(facts.node.SecretEnv) == 0 {
+// declaredL3: the node declares what alone makes it L3 (Declared): secret_env,
+// an Agent's environment_refs, or network: on in its policy record.
+func declaredL3(facts producer) []finding {
+	code, declared := declarations(facts.node).Code()
+	if !declared {
 		return nil
 	}
-	return single(L3, CodeSecretAssigned, facts.node.ID)
+	return single(L3, code, facts.node.ID)
 }
 
-// environmentRef: an Agent node has environment_refs (L3).
-func environmentRef(facts producer) []finding {
-	if facts.node.Kind != KindAgent || len(facts.node.EnvironmentRefs) == 0 {
-		return nil
+// declarations reads the declarations of a covered producer.
+func declarations(node Node) Declared {
+	return Declared{
+		SecretEnv:       len(node.SecretEnv) > 0,
+		EnvironmentRefs: node.Kind == KindAgent && len(node.EnvironmentRefs) > 0,
+		NetworkOn:       node.Permissions != nil && node.Permissions.Network,
 	}
-	return single(L3, CodeEnvironmentRef, facts.node.ID)
 }
 
-// permissionDeclared: F3.9 declares network, secrets or writes outside the
-// workspace (L3).
+// permissionDeclared: the policy record assigns secrets or has a write root
+// that could not be held (L3). network: on is declaredL3's row.
 func permissionDeclared(facts producer) []finding {
 	declared := facts.node.Permissions
-	if declared == nil || !declared.Network && !declared.Secrets && !declared.WritesOutsideWorkspace {
+	if declared == nil || !declared.Secrets && !declared.WritesOutsideWorkspace {
 		return nil
 	}
 	return single(L3, CodePermissionDeclared, facts.node.ID)

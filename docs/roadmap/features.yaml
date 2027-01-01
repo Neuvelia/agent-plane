@@ -10,12 +10,6 @@ needs_decision:
   - id: F3.7-Q1
     feature: F3.10
     text: "Decide a usage-bearing event (new event schema version) when the first adapter reports usage. Today usage reaches the log only as a recorded usage output (needs --record-values and a declared usage output) and no production adapter reports it, so F3.10-AC2 is met only conditionally via the F3.7 export (docs/features/F3.7-export.md, ADR-0075)."
-  - id: F3.3-Q13
-    feature: F3.3
-    text: "What happens when a graph output reads a succeeded node without a value_ref entry while another node is unfinished? Today every resume is refused with E_RESUME_VALUES_MISSING although the value cannot be recovered, so the run stays interrupted and is never pruned (docs/features/F3.3-resume-recovery.md, Open points for T4b, point 3)."
-  - id: F3.3-Q16
-    feature: F3.3
-    text: "Should each node result be recorded when its node ends? The owner ticked yes (#712, D1 = A). ADR-0106 (proposed) says how and asks the owner two questions: (1) a finished isolated unit that waits for its turn to be integrated stays uncertain after a crash; (2) once a failure is recorded at once, a crash while a neighbour still works leaves a run that can only be finished as failed, where today both nodes could be retried. Until the ADR is accepted and implemented, results are recorded when the whole batch ends (docs/features/F3.3-resume-recovery.md, FR3, known limit)."
   - id: F3.13-Q1
     feature: F3.13
     text: "Does the graph chat's agent see the repository? (a) no, v1 sends only the graph and the conversation [recommended]; (b) the person may pick a registered repository and the engine adds file names and manifest script names; (c) the agent runs in the repository read-only (docs/features/F3.13-graph-chat.md)."
@@ -1039,6 +1033,17 @@ features:
     evidence:
       - "internal/worktree/representable_test.go::TestRepresentableWindowsPaths"
       - "internal/worktree/representable_test.go::TestPreflightChecksWindowsNamesInTheRecordedTree"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsNameBothPaths"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsFollowTheFoldingOfTheVolume"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsAcceptDistinctPaths"
+      - "internal/worktree/casefold_test.go::TestCaseCollisionsOfDotlessIFollowTheVolume"
+      - "internal/worktree/casefold_test.go::TestTreePathChecksRunInTheOrderOfTheADR"
+      - "internal/worktree/casefold_test.go::TestPreflightAsksTheVolumeOfTheWorktreeRoot"
+      - "internal/worktree/casefold_test.go::TestPreflightReportsACollisionBeforeDirtyStatus"
+      - "internal/worktree/casefold_test.go::TestPreflightRefusesAVolumeThatDoesNotAnswer"
+      - "internal/worktree/casefold_native_test.go::TestPreflightRefusesACaseCollisionOnTheDefaultVolume"
+      - "internal/worktree/casefold_darwin_test.go::TestPreflightGoldenRefusesACaseCollisionOnTheDefaultVolume"
+      - "internal/worktree/casefold_advice_test.go::TestTheAdviceForACollisionKeepsBothContents"
       - "internal/worktree/preflight_test.go::TestPreflightChecksTheRecordedBaseBeforeDirtyStatus"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeRules"
       - "internal/worktree/volume_windows_test.go::TestWindowsVolumeChecksUseExistingCanonicalAncestors"
@@ -1068,7 +1073,10 @@ features:
       - text: "`runs worktrees` removes only what one run store proves; leftovers of runs that were pruned or are in another store are listed and stay. It does not run by itself and has no desktop view (docs/features/F3.1-worktree-cleanup.md). Its tests passed on macOS arm64 at 4e573dd8 (Actions run 52770241381, 2026-12-30)."
         issue: 554
         adr: ADR-0095
-    tasks: [189, 324, 404, 425, 434, 554, 698, 703, 704]
+      - text: "case_collision (#697): every Windows volume counts as case-insensitive, so the per-directory case-sensitivity flag is not read, and a macOS volume that gives no answer about case is refused with worktree_root. Accepted (owner, 2027-01-01, #697 D1 = A; amendment of ADR-0082 section 5)."
+        issue: 697
+        adr: ADR-0082
+    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 703, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
@@ -1128,6 +1136,12 @@ features:
         text: "An uncertain command with a side effect is not replayed automatically."
         status: met
         evidence:
+          - "internal/domain/resume/finish_test.go::TestUnrecordedGraphOutputFinishesAnUnfinishedRun"
+          - "internal/runtime/resume_finish_test.go::TestFinishingResumeOfAnUnfinishedRunForAnUnrecordedOutput"
+          - "cmd/tarmind/resume_output_test.go::TestRunsResumeEndsAnUnfinishedRunWhoseOutputHasNoValue"
+          - "cmd/tarmind/resume_output_test.go::TestRunsResumeDecidesNothingForARunEndedByAnOutput"
+          - "cmd/tarmind/resume_output_test.go::TestResumeAPIEndsAnUnfinishedRunWhoseOutputHasNoValue"
+          - "desktop/test/resumed-unrecorded-output.test.ts::ends the run failed and leaves no step working or waiting"
           - "cmd/tarmind/resume_agent_isolation_unix_test.go::TestResumeRetriesOnlyTheUncertainIsolatedAgent"
           - "cmd/tarmind/resume_cli_test.go::TestResumeRefusalsLeaveLogByteIdentical"
           - "cmd/tarmind/resume_api_test.go::TestResumeAPIMatchesCLIRefusals"
@@ -1167,9 +1181,10 @@ features:
           - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhileAResumeCannotResetTheRef"
     out_of_scope:
       - "Exactly-once side effects are not promised; the goal is explicit recovery semantics."
-    decisions: ["ADR-0070", "ADR-0091"]
+    decisions: ["ADR-0070", "ADR-0091", "ADR-0106"]
     divergences:
-      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16; ADR-0106, proposed, changes that). After a SIGHUP it is kept (ADR-0091)."
+      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16). ADR-0106 (accepted by the owner 2027-01-01, not built) changes that, except for a finished isolated unit that waits for its turn. After a SIGHUP it is kept (ADR-0091)."
+        adr: ADR-0106
         issue: 207
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen)."
         adr: ADR-0083
@@ -1179,8 +1194,8 @@ features:
         deferred_to: F3.3a
       - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
         adr: ADR-0070
-    tasks: [207, 533, 712, 714]
-    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: open owner questions F3.3-Q16 (recording per node) and F3.3-Q13. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
+    tasks: [207, 533, 712, 713, 714]
+    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: F3.3-Q16 (recording per node) is decided (#712, ADR-0106 accepted by the owner 2027-01-01) and not built. F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
   - id: F3.3a
     name: "Resume in the desktop"
     kind: roadmap
@@ -5089,6 +5104,18 @@ features:
           - "internal/runtime/blastradius_permissions_test.go::TestAbandonedRunViolationsRaiseTheResumedLevel"
         issue: 187
         note: "go test -race 2026-12-28 after T5: internal/domain/blastradius, internal/domain/graph, internal/domain/events, internal/runtime, internal/api, internal/store and cmd/tarmind."
+      - id: F3.9d-AC9
+        text: "The policy.human_gate_at threshold and the approval level read network: on as L3 by one rule; an uncovered node at threshold L3 fails validation naming node, reason and fix; a stored run of such a graph is refused on resume with a new-run hint and an unchanged log."
+        status: met
+        evidence:
+          - "internal/domain/graph/human_gate_network_test.go::TestThresholdReadsDeclaredNetworkOnAsL3"
+          - "internal/domain/graph/human_gate_network_test.go::TestThresholdDiagnosticSaysWhyTheNodeIsL3"
+          - "internal/domain/graph/human_gate_network_test.go::TestThresholdCoversANetworkNodeByAHumanNode"
+          - "internal/runtime/blastradius_static_parity_test.go::TestThresholdAndApprovalLevelAgreeOnNetwork"
+          - "cmd/tarmind/resume_stored_graph_test.go::TestResumeOfARunBelowTheNewNetworkThresholdNeedsANewRun"
+          - "internal/domain/blastradius/inherited_test.go::TestInheritedNetworkOnStaysBesideAScopeViolation"
+        issue: 733
+        note: "ADR-0078 amendment 2026-12-31, accepted by the owner on 2027-01-01 (#733, D1 = A)."
     out_of_scope:
       - "A policy language, organization policies, approval chains and roles (F5.9, F6.4)."
       - "Enforcement of permissions and isolation (F3.9a/F3.9b); F3.9d only reports the level."
@@ -5097,8 +5124,8 @@ features:
       - "Semantic blast radius from AST / call graph analysis; more than three levels or a numeric result; a per-node level on the live map."
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
-    tasks: [187, 332, 368, 375]
-    note: "T1 (#332): the decision table in internal/domain/blastradius; T2: static validation of policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): the level computed in the runtime at a Human node and recorded in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; T4 (#375): the desktop shows the recorded level and reasons in the approval panel and the Inbox, without computing; T5 (#187): the permissions and violations recorded by F3.9a are inputs of the level (amendment to ADR-0078 of 2026-12-28); the reason texts in the desktop updated. For the owner to decide: whether policy.human_gate_at should read network: on as L3. The consequence model (L1–L3) and approval according to it, moved from F2.10 (D14, ADR-0071). Spec and ADR-0078 accepted; six decisions accepted by the owner on 2026-12-18. Since F3.9b T9 network: off can be held (applied); a Shell producer still records no changed files, so it stays at least L2."
+    tasks: [187, 332, 368, 375, 733]
+    note: "T1 (#332): the decision table in internal/domain/blastradius; T2: static validation of policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): the level computed in the runtime at a Human node and recorded in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; T4 (#375): the desktop shows the recorded level and reasons in the approval panel and the Inbox, without computing; T5 (#187): the permissions and violations recorded by F3.9a are inputs of the level (amendment to ADR-0078 of 2026-12-28); the reason texts in the desktop updated. policy.human_gate_at reads network: on as L3 (ADR-0078 amendment 2026-12-31, accepted by the owner on 2027-01-01 under #733, D1 = A). The consequence model (L1–L3) and approval according to it, moved from F2.10 (D14, ADR-0071). Spec and ADR-0078 accepted; six decisions accepted by the owner on 2026-12-18. Since F3.9b T9 network: off can be held (applied); a Shell producer still records no changed files, so it stays at least L2."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived

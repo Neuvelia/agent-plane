@@ -1,17 +1,13 @@
 # ADR-0106 - A node's result is recorded when the node ends, not when its batch ends
 
-**Status:** proposed
+**Status:** accepted (owner, 2027-01-01, #712; both questions, see "What the owner decided"). Not implemented
 **Date:** 2026-12-31
 **Feature:** F3.3 (#712, F3.3-Q16; the owner ticked D1 = A: "when the node ends; finished work survives a crash")
-**Amends when accepted:** [ADR-0004](0004-in-memory-scheduler-contract.md) (commit order of a batch),
+**Amends:** [ADR-0004](0004-in-memory-scheduler-contract.md) (commit order of a batch),
 [ADR-0024](0024-workspace-isolation-with-git-worktrees.md) decision 3 (when a unit is integrated, not in which order)
 **Builds on:** [ADR-0015](0015-return-envelope-and-unit-acceptance.md), [ADR-0017](0017-human-node-and-local-approval.md),
 [ADR-0027](0027-durable-run-state.md), [ADR-0070](0070-resume-and-recovery-semantics.md),
 [ADR-0091](0091-hangup-interrupts-a-resumable-run.md)
-
-**Open for the owner:** two questions, see "Questions for the owner". (1) Decision 2 keeps the integration order, so one
-case stays uncertain after a crash: a finished isolated unit whose turn to be integrated has not come. (2) A crash after a
-recorded failure leaves a run that can only be finished as failed. Assumed: option A in both, not confirmed by the owner.
 
 ## Context
 
@@ -144,31 +140,31 @@ one by one) wait until all its nodes have started.
 
 A gap remains between the end of the process and the durable `node_finished`. A crash in it leaves the node uncertain.
 
-## Questions for the owner
+## What the owner decided
+
+Accepted (owner, 2027-01-01, #712).
 
 ### 1. A finished unit that waits for its turn
 
-What happens to a finished isolated unit that waits for a lower node ID, when the run crashes?
+A finished isolated unit that waits for a lower node ID when the run crashes counts as unfinished: it is uncertain, as
+today, and is done again with `--retry`. Shell, Gate, human and shared-workspace Agent nodes, and isolated units whose turn
+has come, are safe. The spec names the limit. It matters most for parallel Agents that change files.
 
-- **A (assumed, conservative):** it is uncertain, as today. Shell, Gate, human and shared-workspace Agent nodes, and
-  isolated units whose turn has come, are safe. The spec names the limit.
-- **B: integrate in completion order.** All finished work is safe at once, but timing decides which of two conflicting
-  units fails, and the commit IDs differ between runs.
-- **C: record the finished unit in an event of its own** (its commit and value hashes) and let a resume integrate it.
-  Nothing is lost and the order stays. It needs an event schema bump, a new class in ADR-0070 decision 3 and an ADR of its
-  own. It can follow A without undoing it.
+Not chosen:
 
-Parallel Agents that change files usually are isolated units, so this limit matters most for them.
+- **Integrate in completion order.** All finished work is safe at once, but timing decides which of two conflicting units
+  fails, and the commit IDs differ between runs.
+- **Record "finished" in an event of its own** (commit and value hashes) and let a resume integrate the unit. Nothing is
+  lost and the order stays. It needs an event schema bump, a new class in ADR-0070 decision 3 and an ADR of its own. It
+  goes to a follow-up issue and can come later without undoing this decision.
 
 ### 2. A crash after a recorded failure
 
-A node fails and its failure is recorded at once. The run crashes while a neighbour still works. Today neither node has an
-end, so both are uncertain and `--retry` can run both again. What may a resume do with the recorded failure?
+A resume can only finish such a run as `failed`, the rule of F3.3-Q9. That is how the live run would have ended. The
+neighbour's unfinished work is lost, and today's chance to retry both nodes is gone.
 
-- **A (assumed):** only finish the run as `failed`, the rule of F3.3-Q9. That is how the live run would have ended, but the
-  neighbour's work is lost and the chance to retry is gone.
-- **B: let `--retry` run the failed node again** when the run crashed before its batch ended. This keeps what is possible
-  today, but changes F3.3-Q9 and needs an amendment of ADR-0070.
+Not chosen: letting `--retry` run the failed node again when the run crashed before its batch ended. It changes F3.3-Q9 and
+needs an amendment of ADR-0070.
 
 ## Alternatives considered
 
@@ -213,14 +209,14 @@ Rejected by the owner.
 ### Negative / trade-offs
 
 - Logs of two equal runs differ in the order between nodes of a round. Tools that compare whole logs must compare per node.
-- A crash after a recorded failure can no longer be turned into a retry (question 2).
+- A crash after a recorded failure can no longer be turned into a retry (owner decision 2).
 - The coordinator records while workers run, so every field that both touch needs a check (`go test -race`).
 - F3.3-Q13 (#713) gets more frequent: a node without a stored value can now be kept beside an unfinished one.
 
 ## Compatibility and migration
 
 Graphs, value files, the launch manifest, the event schema, the API and the CLI are unchanged. There is no switch: two
-recording orders would double the crash matrix. ADR-0004 and ADR-0024 get a dated amendment when this ADR is accepted.
+recording orders would double the crash matrix. ADR-0004 and ADR-0024 point here now; their text is amended with step T6.
 
 ## Validation
 
@@ -254,12 +250,12 @@ Each step is one pull request that passes the checks alone. T1 changes no behavi
 | T3 | Crash proofs, runtime and command. | `TestCrashAtEveryEventBetweenTwoNodeEnds` (cuts after every event; plain, loop and isolated nodes; the ref is at the kept tip or one merge ahead), `TestNodesThatEndedBesideARunningOneAreKept` (`cmd/tarmind`, `kill -9` after `node_finished` is in the log; replaces the pin test), `TestNodeThatEndedBesideAWaitingHumanIsKept`, `TestUnitWaitingForItsTurnIsUncertainAfterACrash`, `TestLogFailureBetweenTwoNodeEnds` (the log fails at every event) |
 | T4 | Stops and findings. | `TestCrashAfterARecordedFailureOnlyFinishesTheRun`, `TestCancelAfterANodeEndedKeepsItsResult`, `TestHangupBetweenTwoNodeEnds`, `TestPolicyBlockIsDurableWhileASiblingRuns`, `TestRefusedIntegrationWithdrawsOnlyItsNode`, `TestScanWindowSeesTheSameNeighborChanges`, `TestLeftoversProtectASiblingAcceptedAfterTheRedCheck`, `TestBlastRadiusIgnoresNodesOfTheSameBatch`, `TestGitGuardIgnoresTheIntegrationOfASibling` |
 | T5 | Desktop timeline: the wait before the next attempt in new logs; old logs as today. | vitest `draws the wait of a recorded red attempt`, `keeps the wait of an older log`; Storybook state `InspectorBatchWait` |
-| T6 | Documents: F0.4 (commit order), F0.6 (timestamp of `node_finished`), F3.1 requirement 12, F3.3 FR3, `docs/architecture.md`, `internal/runtime/AGENTS.md`, amendments of ADR-0004 and ADR-0024, phase exit note of demo D, the registry; F3.3-Q16 leaves `needs_decision`. | `make roadmap` |
+| T6 | Documents: F0.4 (commit order), F0.6 (timestamp of `node_finished`), F3.1 requirement 12, F3.3 FR3, `docs/architecture.md`, `internal/runtime/AGENTS.md`, amendments of ADR-0004 and ADR-0024, phase exit note of demo D, the registry. | `make roadmap` |
 
 **Where other open work touches this:**
 
-- **#713 (F3.3-Q13, resume without an output value)** changes `internal/domain/resume` and `resume_finish.go`. Its case
-  gets more frequent with T2, so it should land before T2. T3 adds a cut where a kept node has no `value_ref`.
+- **#713 (F3.3-Q13, resume without an output value)** is on `main` since 2027-01-01. Its case gets more frequent with T2.
+  T3 adds a cut where a kept node has no `value_ref`.
 - **#737 and #755 (usage of each attempt, ADR-0107)** write their own event from the worker when the call returns, before
   the result is recorded. T1 moves code around it in `batch.go` and `accept.go` only; T2 leaves it before the node's
   `attempt_finished`. The later of the two branches merges. No order rule of either ADR changes.
