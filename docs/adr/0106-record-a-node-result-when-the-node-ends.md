@@ -9,9 +9,9 @@
 [ADR-0027](0027-durable-run-state.md), [ADR-0070](0070-resume-and-recovery-semantics.md),
 [ADR-0091](0091-hangup-interrupts-a-resumable-run.md)
 
-**Open for the owner:** decision 2 keeps the integration order, so one case stays uncertain after a crash: a finished
-isolated unit whose turn to be integrated has not come. See "Question for the owner". Assumed: option A, not confirmed by
-the owner.
+**Open for the owner:** two questions, see "Questions for the owner". (1) Decision 2 keeps the integration order, so one
+case stays uncertain after a crash: a finished isolated unit whose turn to be integrated has not come. (2) A crash after a
+recorded failure leaves a run that can only be finished as failed. Assumed: option A in both, not confirmed by the owner.
 
 ## Context
 
@@ -89,7 +89,9 @@ unchanged. The goldens in `cmd/tarmind/testdata/golden` hold chains without two 
 **Isolated units are integrated in today's order.** A result that would integrate waits for its **turn**: until every
 isolated unit of the same round with a lower node ID has returned its result. Then it is recorded as a whole. A result
 that will not integrate (red, failed, stopped, blocked by the policy or by its scan) is recorded at once and
-gives up its turn. Nodes without isolation never wait. The sequence of `Integrate` calls is therefore the one of today, call by call.
+gives up its turn. A unit that fails while it is being prepared (its worktree, its attempt ID; `runBatchWorkers`) has no
+worker and never returns a result, so it gives up its turn too: only units whose worker was started are waited for.
+Nodes without isolation never wait. The sequence of `Integrate` calls is therefore the one of today, call by call.
 
 Reason: with completion order, timing decided which of two conflicting units fails (four tests failed in the experiment,
 one with `a` instead of `b` as the failed node). That breaks "deterministic result" and ADR-0024.
@@ -142,7 +144,9 @@ one by one) wait until all its nodes have started.
 
 A gap remains between the end of the process and the durable `node_finished`. A crash in it leaves the node uncertain.
 
-## Question for the owner
+## Questions for the owner
+
+### 1. A finished unit that waits for its turn
 
 What happens to a finished isolated unit that waits for a lower node ID, when the run crashes?
 
@@ -155,6 +159,16 @@ What happens to a finished isolated unit that waits for a lower node ID, when th
   own. It can follow A without undoing it.
 
 Parallel Agents that change files usually are isolated units, so this limit matters most for them.
+
+### 2. A crash after a recorded failure
+
+A node fails and its failure is recorded at once. The run crashes while a neighbour still works. Today neither node has an
+end, so both are uncertain and `--retry` can run both again. What may a resume do with the recorded failure?
+
+- **A (assumed):** only finish the run as `failed`, the rule of F3.3-Q9. That is how the live run would have ended, but the
+  neighbour's work is lost and the chance to retry is gone.
+- **B: let `--retry` run the failed node again** when the run crashed before its batch ended. This keeps what is possible
+  today, but changes F3.3-Q9 and needs an amendment of ADR-0070.
 
 ## Alternatives considered
 
@@ -199,7 +213,7 @@ Rejected by the owner.
 ### Negative / trade-offs
 
 - Logs of two equal runs differ in the order between nodes of a round. Tools that compare whole logs must compare per node.
-- A crash after a recorded failure can no longer be turned into a retry.
+- A crash after a recorded failure can no longer be turned into a retry (question 2).
 - The coordinator records while workers run, so every field that both touch needs a check (`go test -race`).
 - F3.3-Q13 (#713) gets more frequent: a node without a stored value can now be kept beside an unfinished one.
 
@@ -236,7 +250,7 @@ Each step is one pull request that passes the checks alone. T1 changes no behavi
 | Step | Content | Tests |
 |---|---|---|
 | T1 | Split `acceptBatchResults` into one function per result and `runBatchWorkers` into start and collect. Still called after the round. | existing suite unchanged |
-| T2 | Record at the end of the node, with the turn of decision 2; release and retries stay after the round. Adapt the tests listed in decision 1 and those that use `awaitEnded`. | `TestResultIsRecordedWhileASiblingRuns`, `TestStartsOfARoundPrecedeItsFirstResult`, `TestRedAttemptIsRecordedAtOnceAndRetriedAfterTheRound`, `TestIsolatedUnitWaitsForItsTurn`, `TestRedUnitGivesUpItsTurn`, `TestResultIsStableWhateverTheOrderOfEnds`, `TestNoWorktreeIsReleasedDuringARound`; all with `-race` |
+| T2 | Record at the end of the node, with the turn of decision 2; release and retries stay after the round. Adapt the tests listed in decision 1 and those that use `awaitEnded`. | `TestResultIsRecordedWhileASiblingRuns`, `TestStartsOfARoundPrecedeItsFirstResult`, `TestRedAttemptIsRecordedAtOnceAndRetriedAfterTheRound`, `TestIsolatedUnitWaitsForItsTurn`, `TestRedUnitGivesUpItsTurn`, `TestUnpreparedUnitGivesUpItsTurn`, `TestResultIsStableWhateverTheOrderOfEnds`, `TestNoWorktreeIsReleasedDuringARound`; all with `-race` |
 | T3 | Crash proofs, runtime and command. | `TestCrashAtEveryEventBetweenTwoNodeEnds` (cuts after every event; plain, loop and isolated nodes; the ref is at the kept tip or one merge ahead), `TestNodesThatEndedBesideARunningOneAreKept` (`cmd/tarmind`, `kill -9` after `node_finished` is in the log; replaces the pin test), `TestNodeThatEndedBesideAWaitingHumanIsKept`, `TestUnitWaitingForItsTurnIsUncertainAfterACrash`, `TestLogFailureBetweenTwoNodeEnds` (the log fails at every event) |
 | T4 | Stops and findings. | `TestCrashAfterARecordedFailureOnlyFinishesTheRun`, `TestCancelAfterANodeEndedKeepsItsResult`, `TestHangupBetweenTwoNodeEnds`, `TestPolicyBlockIsDurableWhileASiblingRuns`, `TestRefusedIntegrationWithdrawsOnlyItsNode`, `TestScanWindowSeesTheSameNeighborChanges`, `TestLeftoversProtectASiblingAcceptedAfterTheRedCheck`, `TestBlastRadiusIgnoresNodesOfTheSameBatch`, `TestGitGuardIgnoresTheIntegrationOfASibling` |
 | T5 | Desktop timeline: the wait before the next attempt in new logs; old logs as today. | vitest `draws the wait of a recorded red attempt`, `keeps the wait of an older log`; Storybook state `InspectorBatchWait` |
