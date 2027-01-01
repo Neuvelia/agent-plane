@@ -1788,6 +1788,9 @@ features:
       - text: "Only the env provider; the OS keychain provider is F3.8b, outside the Phase 3 exit (#724 D1)."
         adr: ADR-0029
         deferred_to: F3.8b
+      - text: "Windows: delivery to Shell nodes and masking work in the code, but only delivery is proven by a regular Windows workflow. Changed files are not searched there: audit records it as unobserved and enforce refuses the whole run. UTF-16 output is not masked yet, on any system. The amendment of 2026-12-31 to ADR-0029 (accepted by the owner 2027-01-01, D1 = A) names the steps and native tests; none is written."
+        adr: ADR-0029
+        issue: 723
       - text: "Agent secret_env covers login keys only (F3.8-AC3 to F3.8-AC10 met with stand-in CLIs; no real CLI was run); the Codex adapter accepts no secret until its spike."
         adr: ADR-0101
         issue: 729
