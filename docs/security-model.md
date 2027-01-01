@@ -61,8 +61,20 @@ What enforce mode holds differs by node type and platform:
 | `network: off` | no network interface (Unix sockets with a file path and vsock stay reachable), or the run or node does not start | not enforceable: the run does not start | not enforceable: the run does not start |
 
 An Agent node with `paths.write` and no `isolation: worktree` does not start in enforce mode. Audit mode blocks none of
-these; on Windows it records `paths.write` and `network: off` as `unobserved`. Stronger limits on Windows are the later
-entry F3.9e, and blocking an Agent's write itself is F3.9g.
+these. Blocking an Agent's write itself is the later entry F3.9g.
+
+**The policy on Windows** is supported for Shell nodes, with these limits. This is about the policy only: Windows itself
+is not a supported platform (see the [README](../README.md)).
+
+- `shell: off` and `commands` are enforced in enforce mode: a refused command never starts. Audit mode only records the
+  refusal. They govern the command the runner starts, not what that command starts: an allowed `cmd.exe` or PowerShell
+  can run any other program.
+- `paths.write` and `network: off` are not enforced. Enforce mode refuses the run before it starts
+  (`policy_unenforceable`). Audit mode runs it and records both as `unobserved`: a write outside the paths is not noticed.
+- Enforce mode refuses a run in which a step holds a secret (see above).
+
+Stronger confinement on Windows is the later entry F3.9e. The
+[F3.9 spec](features/F3.9-execution-policy-v0.md) (section D) lists what is proven on a Windows runner.
 
 The Agent check is per worktree: what one Agent writes into another node's worktree is judged by that node's rules. A
 write anywhere else outside its worktree, Git refs included, is not seen. The `test_command` Gate of an Agent node runs
