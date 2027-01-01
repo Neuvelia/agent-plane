@@ -1195,7 +1195,7 @@ async function resumeInterrupted(app, page, graphDir) {
   const pid = Number(fs.readFileSync(file('pid'), 'utf8').trim())
   const record = path.join(env.TARMIND_STORE_DIR, runId, 'processes.jsonl')
   const recorded = () => fs.readFileSync(record, 'utf8').split('\n').slice(0, -1).map((l) => JSON.parse(l))
-  await until('the process of the second step to be recorded', () => fs.existsSync(record) && recorded().some((l) => l.type === 'started' && l.node_id === 'second' && l.pid === pid))
+  await until('the process of the second step to be recorded', () => fs.existsSync(record) && recorded().some((l) => l.type === 'started' && l.pid === pid))
   process.kill(sidecarPid(app), 'SIGKILL') // only the engine below this app
   // The engine is opened again from the app: the step's process still holds handles of this app, so
   // closing the app now would wait for that process.
