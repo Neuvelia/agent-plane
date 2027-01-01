@@ -7,7 +7,7 @@ so and records what it replaces.
 **Amended:** 2026-12-23 by the owner (#454, three points of O5 confirmed as proposed): `leaked` does not settle an
 entry (decision 4), a shifted time namespace reads `unverifiable` (decision 3), exit 130 after an interrupt
 (decision 5).
-**Amended:** 2026-12-31, proposed (#716; assumed: option A, not confirmed by the owner): on Windows a second lock file
+**Amended:** 2026-12-31, accepted (owner, 2027-01-01, #716 D1 = A): on Windows a second lock file
 says whether the runner of a run is alive. See "Amendment 2026-12-31" at the end. Not implemented.
 **Features:** F3.4 (#190), durable criterion D3
 **Extends:** [ADR-0027](0027-durable-run-state.md) (one more non-authoritative file in the run directory) and
@@ -275,7 +275,7 @@ not announced.
 - **Windows:** no file is written. The Job Object already ends the children with the runner. `runs orphans` says so
   and exits 0. Resume on Windows therefore cannot see a runner that is alive after a log failure. That gap belongs to
   F3.4a and must be closed before resume is offered on Windows, for example with a second lock file that a runner
-  holds until it exits. (The proposed amendment of 2026-12-31 below closes it that way.)
+  holds until it exits. (The amendment of 2026-12-31 below closes it that way.)
 - **Other Unix systems:** a process has no readable identity, so runners and entries are `unverifiable` and
   nothing is signalled.
 
@@ -385,8 +385,12 @@ The owner accepted the recommended option of every question on 2026-12-22: Q1-Q5
 
 ## Amendment 2026-12-31: a live runner on Windows
 
-**Status:** proposed (#716 D1; assumed: option A, not confirmed by the owner). Not implemented. The owner decided on
-2026-12-31 (#742 D1) that resume must work on Windows before Phase 3 ends, so this blocks the exit.
+**Status:** accepted (owner, 2027-01-01, #716 D1 = A). Not implemented. The owner decided on 2026-12-31 (#742 D1) that
+resume must work on Windows before Phase 3 ends, so this blocks the exit. With it the owner accepted:
+
+- a second lock file, held until the process ends (A1, A2), and a missing lock file is refused (A3);
+- a closed console window pauses the run, which can then be resumed; switched on only together with resume (A8, W-R4);
+- a resume of a run history on a network drive is refused (A6).
 
 **Rule:** on Windows a runner holds `<store>/<run_id>/runner.lock` from before the first event until nothing of the run
 can be running in it any more. A resume starts only when it holds that lock itself.
@@ -446,8 +450,7 @@ Checked under `run.lock`, before anything is appended. Every refusal leaves the 
 | missing | unknown: the run is from an older build or another system, or the file was lost | refused with the new `E_RESUME_RUNNER_UNKNOWN`. A resume that only finishes the run proceeds with the warning `record_not_kept` and creates the file |
 | not a regular file, or cannot be opened (denied, or opened without sharing by another program) after 2 s | unknown | refused with the cause; the operator repairs it and tries again. Exit code as for any refusal without a code of its own |
 
-- **Missing is refused, not only warned about** as on Linux (decision 7). It is the stricter choice, and the owner may
-  prefer the warning. On Linux a warning replaces a refusal that a new container would make permanent. On Windows no
+- **Missing is refused, not only warned about** as on Linux (decision 7). It is the stricter choice. On Linux a warning replaces a refusal that a new container would make permanent. On Windows no
   resume was ever offered, so runs without the file lose nothing that worked. They stay `interrupted`.
 - **A copied store.** The copy of an unlocked file is free, so a resume from the copy sees no runner of the original.
   `run.lock` has the same limit. Using one store from two places at once stays unsupported (decision 3).
