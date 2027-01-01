@@ -29,7 +29,7 @@ enforce mode is not run again (decision 3). This replaces a trade-off of the 202
 **Amendment (2026-12-28, owner decision on #533, [ADR-0091](0091-hangup-interrupts-a-resumable-run.md)):** a hangup (SIGHUP) leaves
 a resumable run `interrupted`, with `run_interrupted` in the log; resume ignores that event and classification is
 unchanged.
-**Amendment (2026-12-31, F3.3-Q13, issue #713; proposed, option A assumed and not confirmed by the owner):** a graph
+**Amendment (2026-12-31, F3.3-Q13, accepted by the owner on 2027-01-01, #713 D1 = A):** a graph
 output that reads a succeeded node without a recorded value finishes the run `failed` also while other nodes are
 unfinished (decision 3).
 **Feature:** F3.3 (issue #207)
@@ -129,8 +129,8 @@ automatically (F3.3-AC2). Two facts make this non-trivial:
    has no recorded value. This replaces the refusal of decision 4 for this case.
    Reason: the value cannot be recovered either way, so the run could never
    leave `interrupted`.
-   *Amendment 2026-12-31 (F3.3-Q13, #713; status proposed; assumed: option A,
-   not confirmed by the owner):* the F3.3-Q12 finish also applies when a node is
+   *Amendment 2026-12-31 (F3.3-Q13; accepted by the owner on 2027-01-01, #713
+   D1 = A, cancelled steps without a reason included):* the F3.3-Q12 finish also applies when a node is
    pending, waiting or uncertain. This replaces "so does a log with an
    unfinished node" above. A succeeded node does not run again, so a graph
    output that reads it without a `value_ref` entry can never be produced, and

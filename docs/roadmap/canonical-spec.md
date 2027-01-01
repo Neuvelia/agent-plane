@@ -233,7 +233,7 @@ amendment 2026-12-23, F3.3-Q9 and Q11 = a). Such a resume finishes the run
 `failed` for a failed node, else `cancelled` for a recorded run cancel, else
 `cancelled`/`run_timeout` for a used-up run limit, else `failed`/`graph_output`
 when a graph output reads a succeeded node without a `value_ref` entry, also while
-other nodes are unfinished (F3.3-Q12; F3.3-Q13, proposed).
+other nodes are unfinished (F3.3-Q12, F3.3-Q13).
 
 Schema 22 (ADR-0066 decision 7, F1.6b) adds four optional fields to
 `attempt_started` of a loop that declares `loop.tiers`: `tier` (1-based),
