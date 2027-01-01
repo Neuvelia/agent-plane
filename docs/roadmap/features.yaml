@@ -1093,7 +1093,10 @@ features:
       - text: "case_collision (#697): every Windows volume counts as case-insensitive, so the per-directory case-sensitivity flag is not read, and a macOS volume that gives no answer about case is refused with worktree_root. Accepted (owner, 2027-01-01, #697 D1 = A; amendment of ADR-0082 section 5)."
         issue: 697
         adr: ADR-0082
-    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 703, 704]
+      - text: "`runs worktrees` exits 2 on Windows. The amendment of 2026-12-31 to ADR-0095 (accepted by the owner 2027-01-01, #702 D1 = A) plans it there after isolated units run (#700, #701) and after the lock file of a live runner (#716), and names the native tests; nothing of it is implemented."
+        issue: 702
+        adr: ADR-0095
+    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 702, 703, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
