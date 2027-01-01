@@ -39,16 +39,26 @@ func (v *definitionValidator) validateHumanGateThreshold() {
 		if level < policy.HumanGateAt {
 			continue
 		}
-		v.reportUngated(ungatedNode{id: nodeID, level: level, declared: facts.Declared, threshold: policy.HumanGateAt}, graph.verdict(nodeID))
+		v.reportUngated(ungatedNode{id: nodeID, level: level, declared: facts.Declared, networkOffClears: networkOffClears(facts, policy.HumanGateAt)}, graph.verdict(nodeID))
 	}
 }
 
 // ungatedNode is a node at or above the threshold, as its diagnostic names it.
 type ungatedNode struct {
-	id        string
-	level     blastradius.Level
-	declared  blastradius.Declared
-	threshold blastradius.Level
+	id               string
+	level            blastradius.Level
+	declared         blastradius.Declared
+	networkOffClears bool
+}
+
+// networkOffClears reports a Shell node that is at or above the threshold only
+// because of network: on.
+func networkOffClears(facts blastradius.StaticNode, threshold blastradius.Level) bool {
+	if facts.Kind != blastradius.KindShell || !facts.Declared.NetworkOn {
+		return false
+	}
+	facts.Declared.NetworkOn = false
+	return blastradius.StaticLevel(facts) < threshold
 }
 
 // subject names the node, its level, why it is L3, and the key; never a config
@@ -71,9 +81,13 @@ func (n ungatedNode) subject() string {
 	return fmt.Sprintf("node %s is at %s, at or above policy.human_gate_at,", quotedKey(n.id), level)
 }
 
-// orRaise offers a higher threshold only when one above the node's level
+// alternative offers network: off when that alone takes the node below the
+// threshold, and a higher threshold only when one above the node's level
 // exists.
-func (n ungatedNode) orRaise() string {
+func (n ungatedNode) alternative() string {
+	if n.networkOffClears {
+		return ", or set network: off in its config.policy if it needs no network"
+	}
 	if n.level >= blastradius.L3 {
 		return ""
 	}
@@ -90,7 +104,7 @@ func (v *definitionValidator) reportUngated(node ungatedNode, verdict humanGateV
 			node.subject(), quotedKey(verdict.unwaited.outputID), quotedKey(verdict.unwaited.nodeID)), loc, unwaitedHint(node, verdict.unwaited))
 	case !verdict.human:
 		v.error(humanGateMissingCode, fmt.Sprintf("%s and has no human node downstream", node.subject()), loc,
-			"add a human node that depends on this node's result"+node.orRaise())
+			"add a human node that depends on this node's result"+node.alternative())
 	}
 }
 
@@ -100,10 +114,10 @@ func (v *definitionValidator) reportUngated(node ungatedNode, verdict humanGateV
 func unwaitedHint(node ungatedNode, source graphOutputSource) string {
 	if source.nodeID == node.id {
 		return fmt.Sprintf("take graph output %s from a node that depends on the decision of a human node that depends on this node%s",
-			quotedKey(source.outputID), node.orRaise())
+			quotedKey(source.outputID), node.alternative())
 	}
 	return fmt.Sprintf("make node %s depend on the decision of a human node that depends on this node%s",
-		quotedKey(source.nodeID), node.orRaise())
+		quotedKey(source.nodeID), node.alternative())
 }
 
 // humanGateGraph holds the forward edge dependencies (graph input bindings are

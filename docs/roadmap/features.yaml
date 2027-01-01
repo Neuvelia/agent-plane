@@ -5092,7 +5092,7 @@ features:
           - "cmd/tarmind/resume_stored_graph_test.go::TestResumeOfARunBelowTheNewNetworkThresholdNeedsANewRun"
           - "internal/domain/blastradius/inherited_test.go::TestInheritedNetworkOnStaysBesideAScopeViolation"
         issue: 733
-        note: "ADR-0078 amendment 2026-12-31 (proposed). Assumed: option A of issue 733, not confirmed by the owner."
+        note: "ADR-0078 amendment 2026-12-31, accepted by the owner on 2027-01-01 (#733, D1 = A)."
     out_of_scope:
       - "A policy language, organization policies, approval chains and roles (F5.9, F6.4)."
       - "Enforcement of permissions and isolation (F3.9a/F3.9b); F3.9d only reports the level."
@@ -5102,7 +5102,7 @@ features:
     decisions: ["ADR-0071", "ADR-0078"]
     divergences: []
     tasks: [187, 332, 368, 375, 733]
-    note: "T1 (#332): the decision table in internal/domain/blastradius; T2: static validation of policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): the level computed in the runtime at a Human node and recorded in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; T4 (#375): the desktop shows the recorded level and reasons in the approval panel and the Inbox, without computing; T5 (#187): the permissions and violations recorded by F3.9a are inputs of the level (amendment to ADR-0078 of 2026-12-28); the reason texts in the desktop updated. policy.human_gate_at reads network: on as L3 (issue 733, ADR-0078 amendment 2026-12-31, proposed; not confirmed by the owner). The consequence model (L1–L3) and approval according to it, moved from F2.10 (D14, ADR-0071). Spec and ADR-0078 accepted; six decisions accepted by the owner on 2026-12-18. Since F3.9b T9 network: off can be held (applied); a Shell producer still records no changed files, so it stays at least L2."
+    note: "T1 (#332): the decision table in internal/domain/blastradius; T2: static validation of policy.human_gate_at (E_POLICY_HUMAN_GATE_MISSING); T3 (#368): the level computed in the runtime at a Human node and recorded in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; T4 (#375): the desktop shows the recorded level and reasons in the approval panel and the Inbox, without computing; T5 (#187): the permissions and violations recorded by F3.9a are inputs of the level (amendment to ADR-0078 of 2026-12-28); the reason texts in the desktop updated. policy.human_gate_at reads network: on as L3 (ADR-0078 amendment 2026-12-31, accepted by the owner on 2027-01-01 under #733, D1 = A). The consequence model (L1–L3) and approval according to it, moved from F2.10 (D14, ADR-0071). Spec and ADR-0078 accepted; six decisions accepted by the owner on 2026-12-18. Since F3.9b T9 network: off can be held (applied); a Shell producer still records no changed files, so it stays at least L2."
   - id: F3.9e
     name: "Windows AppContainer / restricted-token confinement"
     kind: derived

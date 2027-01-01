@@ -136,10 +136,10 @@ Implemented as recommended; owners may object in review.
 - Unchanged: validation, the static level (which does not read `network: on`),
   blocking, retries and approvals.
 
-### Amendment 2026-12-31 (network: on in the threshold, proposed)
+### Amendment 2026-12-31 (network: on in the threshold)
 
-**Status of this amendment:** proposed. Assumed: option A of issue 733, not
-confirmed by the owner.
+**Status of this amendment:** accepted by the owner on 2027-01-01
+(#733, D1 = A).
 
 The approval level read `network: on` as L3 and `policy.human_gate_at` did not,
 so one node had two levels. One rule now serves both.

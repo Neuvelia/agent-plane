@@ -47,34 +47,40 @@ func TestThresholdReadsDeclaredNetworkOnAsL3(t *testing.T) {
 	}
 }
 
-// The diagnostic says which node, why it is L3 and what to add, and offers no
-// higher threshold when there is none.
+// The diagnostic says which node, why it is L3 and what to add. It offers no
+// higher threshold when there is none, and network: off only for a Shell node
+// that this alone takes below the threshold.
 //
 // roadmap: F3.9d-AC9
 func TestThresholdDiagnosticSaysWhyTheNodeIsL3(t *testing.T) {
 	secretNetwork := gateNode("shell", NodeConfig{"command": "/bin/true", secretEnvKey: map[string]string{"T": "tok"},
 		policyKey: map[string]any{"network": "on"}})
+	agentOn := gateNode("agent", NodeConfig{"task": "do it", policyKey: map[string]any{"network": "on"}})
+	const addHuman = "add a human node that depends on this node's result"
+	const networkOff = ", or set network: off in its config.policy if it needs no network"
 	cases := map[string]struct {
-		node    NodeDefinition
-		message []string
+		threshold  string
+		node       NodeDefinition
+		message    string
+		suggestion string
 	}{
-		"network": {networkShell("on"), []string{`"build" is at L3 (network: on is declared for it`}},
-		"both":    {secretNetwork, []string{"L3 (it has secret_env and network: on is declared"}},
+		"network":                 {"L3", networkShell("on"), `"build" is at L3 (network: on is declared for it`, addHuman + networkOff},
+		"network at threshold L2": {"L2", networkShell("on"), `"build" is at L3 (network: on is declared for it`, addHuman},
+		"agent network":           {"L3", agentOn, `"build" is at L3 (network: on is declared for it`, addHuman},
+		"both":                    {"L3", secretNetwork, "L3 (it has secret_env and network: on is declared", addHuman},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			definition := thresholdGraph("L3", map[string]NodeDefinition{"build": tc.node})
+			definition := thresholdGraph(tc.threshold, map[string]NodeDefinition{"build": tc.node})
 			for _, d := range Validate(definition).Diagnostics {
 				if d.Code != humanGateMissingCode {
 					continue
 				}
-				for _, part := range tc.message {
-					if !strings.Contains(d.Message, part) {
-						t.Fatalf("message %q lacks %q", d.Message, part)
-					}
+				if !strings.Contains(d.Message, tc.message) {
+					t.Fatalf("message %q lacks %q", d.Message, tc.message)
 				}
-				if d.Suggestion != "add a human node that depends on this node's result" {
-					t.Fatalf("suggestion %q", d.Suggestion)
+				if d.Suggestion != tc.suggestion {
+					t.Fatalf("suggestion %q, want %q", d.Suggestion, tc.suggestion)
 				}
 				return
 			}

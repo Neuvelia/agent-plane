@@ -985,7 +985,8 @@ nodes:
   example with `on_reject: continue`). Otherwise validation reports
   `E_POLICY_HUMAN_GATE_MISSING` at `nodes.<id>`, naming the node, its level, the
   key and, for an output, the output and its source node; the hint is to make the
-  source depend on the Human node's `decision`. Graph input bindings are not
+  source depend on the Human node's `decision`, and for a Shell node that is at the
+  threshold only because of `network: on` it also names `network: off`. Graph input bindings are not
   edges and never count. A Human node before a step does not cover it: in
   `approve -> deploy`, `deploy` needs a Human node that depends on its result.
   Because a node at the threshold cannot wait for a Human node downstream of
