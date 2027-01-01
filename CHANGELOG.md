@@ -7,6 +7,7 @@ each feature is in [docs/roadmap/STATUS.md](docs/roadmap/STATUS.md).
 
 - `runs show` and the desktop run inspector show the input tokens, output tokens and cost of every Agent call,
   with totals per step and, for tokens, per run. Unknown is never shown as 0, and a partial total says so.
+  The Usage section of the inspector appears only when something was reported.
 - The event log records the tokens and cost an agent reports for every attempt, also a rejected or failed one,
   without `--record-values` (`usage_recorded`, event schema 29, ADR-0107), and the run export reads it. An older
   Tarmind cannot read such a log. No installed agent adapter reports usage yet, so real runs show none.

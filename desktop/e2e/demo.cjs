@@ -459,8 +459,11 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"structure
     await page.click('[data-testid="ri-overview"]')
     await page.waitForSelector('[data-testid="event-log"]')
     const trace = [await page.textContent('[data-testid="event-count"]'), await page.textContent('[data-testid="event-log"]')]
+    // roadmap: F3.10a-AC3 (no adapter reports usage yet: the run figures are unknown and the step has no Usage section)
+    assert.match(await page.textContent('[data-testid="run-summary"]'), /Input tokens\s*unknown[\s\S]*Output tokens\s*unknown/)
     await openStep(page, 'work')
     await page.waitForSelector('[data-testid="ri-values"], [data-testid="ri-values-none"]', { timeout: 15000 })
+    assert.equal(await page.locator('[data-testid="ri-usage"]').count(), 0)
     const summary = await page.textContent('[data-testid="node-panel"]')
     await page.click('[data-testid="tab-activity"]')
     const activity = await page.textContent('[data-testid="activity"]')
@@ -2652,8 +2655,8 @@ async function secondStart(previous) {
 
     // R2: run summary, timeline and event log come from the event stream.
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Wall clock/)
-    // roadmap: F3.10a-AC3 (the run summary labels both token figures)
-    assert.match(await page.textContent('[data-testid="run-summary"]'), /Input tokens[\s\S]*Output tokens/)
+    // roadmap: F3.10a-AC3 (both token figures; this graph has no Agent step)
+    assert.match(await page.textContent('[data-testid="run-summary"]'), /Input tokens\s*not applicable[\s\S]*Output tokens\s*not applicable/)
     assert.match(await page.textContent('[data-testid="run-summary"]'), /Retries\s*1/)
     assert.equal(await page.locator('[data-testid="run-timeline"] .tl-row').count(), 3)
     assert.match(await page.textContent('[data-testid="event-log"]'), /approval_requested/)

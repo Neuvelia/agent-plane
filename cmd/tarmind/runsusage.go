@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
@@ -116,6 +117,10 @@ func renderUsage(w io.Writer, report *usage.Report) error {
 		_, err := fmt.Fprintln(w, "usage unknown: the graph of this run cannot be read, so whether it had Agent calls is not known")
 		return err
 	}
+	if !anyReported(report) {
+		_, err := fmt.Fprintln(w, "usage unknown: no Agent call of this run reported any")
+		return err
+	}
 	lines := []string{
 		`usage as each provider's tool reported it, not a bill; "incomplete" means a call with unknown usage is left out`,
 		fmt.Sprintf("  run: input %s, output %s", totalText(report.InputTokens), totalText(report.OutputTokens)),
@@ -128,6 +133,14 @@ func renderUsage(w io.Writer, report *usage.Report) error {
 	}
 	_, err := fmt.Fprintln(w, strings.Join(lines, "\n"))
 	return err
+}
+
+// anyReported tells whether one call at least recorded a number. Without one,
+// a line per call would only repeat unknown.
+func anyReported(report *usage.Report) bool {
+	return slices.ContainsFunc(report.Nodes, func(n usage.NodeUsage) bool {
+		return slices.ContainsFunc(n.Calls, func(c usage.Call) bool { return c.Usage.Known() })
+	})
 }
 
 func callLine(c usage.Call) string {

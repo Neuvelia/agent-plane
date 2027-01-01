@@ -66,6 +66,11 @@ export function readUsage(p: Record<string, unknown>): CallUsage {
   return { inputTokens: tokens(p.input_tokens), outputTokens: tokens(p.output_tokens), cost, currency }
 }
 
+/** Whether a call recorded any number; without one there is nothing to show for it. */
+export function reported(usage: CallUsage | undefined): usage is CallUsage {
+  return usage?.inputTokens !== undefined || usage?.outputTokens !== undefined || usage?.cost !== undefined
+}
+
 function sumTokens(calls: readonly UsageCall[], of: (u: CallUsage) => number | undefined, partial: boolean): TokenTotal {
   const known = calls.flatMap((c) => of(c.usage) ?? [])
   return { total: known.length > 0 ? known.reduce((a, b) => a + b, 0) : undefined, incomplete: partial || known.length < calls.length }
@@ -111,7 +116,7 @@ function callsOf(node: NodeView, loop: boolean): UsageCall[] {
 
 /** The calls that recorded usage, for a node whose graph is not known. */
 function recordedCalls(node: NodeView): UsageCall[] {
-  return [...callsOf(node, true), ...callsOf(node, false)].filter((c) => Object.values(c.usage).some((v) => v !== undefined))
+  return [...callsOf(node, true), ...callsOf(node, false)].filter((c) => reported(c.usage))
 }
 
 function totals(calls: UsageCall[], partial: boolean): NodeUsage {

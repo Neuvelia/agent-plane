@@ -1,11 +1,13 @@
 import { useI18n } from '../i18n'
 import type { NodeView } from '../reducer'
 import type { GraphSummary } from '../types'
-import { nodeUsage, type CallUsage, type UsageCall } from '../usage'
+import { nodeUsage, reported, type CallUsage, type UsageCall } from '../usage'
 import { useUsageWords } from '../usageView'
 import { Section } from './parts'
 
-// The usage of an attempt and of a step in the run inspector (F3.10a).
+// The usage of an attempt and of a step in the run inspector (F3.10a). Neither
+// section is there until something was reported (#758 D1); then what is missing
+// reads as unknown.
 
 /** A total is marked incomplete only when it shows a number or says why it has none. */
 function Incomplete({ show }: { show: boolean }) {
@@ -23,27 +25,27 @@ function Row({ label, value, incomplete = false, testId }: { label: string; valu
   )
 }
 
-/** The usage of one attempt of a loop. */
+/** The usage of one attempt of a loop; absent when the attempt reported none. */
 export function AttemptUsage({ usage }: { usage: CallUsage | undefined }) {
   const { t, tokens, cost } = useUsageWords()
-  const u = usage ?? {}
+  if (!reported(usage)) return null
   return (
     <Section title={t('usage.title')} testId="ri-usage">
       <div className="ri-card">
-        <Row label={t('usage.input')} value={tokens(u.inputTokens)} testId="usage-input" />
-        <Row label={t('usage.output')} value={tokens(u.outputTokens)} testId="usage-output" />
-        <Row label={t('usage.cost')} value={cost(u)} testId="usage-cost" />
+        <Row label={t('usage.input')} value={tokens(usage.inputTokens)} testId="usage-input" />
+        <Row label={t('usage.output')} value={tokens(usage.outputTokens)} testId="usage-output" />
+        <Row label={t('usage.cost')} value={cost(usage)} testId="usage-cost" />
       </div>
       <p className="ri-p small mu">{t('usage.note')}</p>
     </Section>
   )
 }
 
-/** The totals of a node and, with more than one call, each call. Absent for a node without an Agent call. */
+/** The totals of a node and, with more than one call, each call. Absent when no call of the node reported any. */
 export function NodeUsageSection({ node, graph }: { node: NodeView; graph: GraphSummary | null }) {
   const { t, tokens, cost, costTotal } = useUsageWords()
   const usage = nodeUsage(node, graph)
-  if (!usage) return null
+  if (!usage?.calls.some((c) => reported(c.usage))) return null
   const { input, output, cost: total } = usage
   const callName = (c: UsageCall) => `${c.number === undefined ? t('usage.call') : t('usage.attempt', { n: c.number })}${c.earlier ? ` (${t('usage.beforeResume')})` : ''}`
   const notes = [t('usage.note'), (input.incomplete || output.incomplete || total.incomplete) && t('usage.noteIncomplete'), total.notAdded && t('usage.noteNotAdded')].filter(Boolean)

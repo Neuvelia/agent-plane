@@ -2128,7 +2128,7 @@ features:
           - "desktop/test/usage.test.ts::F3.10a-AC3"
           - "desktop/test/usage-view.test.tsx::F3.10a-AC3"
         issue: 758
-        note: "Shown in runs show and the run inspector (both: option A of #758 D1, assumed, not confirmed by the owner). No registered adapter reports usage yet (#738, #756, #757), so a real run shows unknown."
+        note: "Shown in runs show and the run inspector (both: accepted, owner, 2027-01-01, #758 D1 = A). The Usage section of the inspector is hidden until something was reported. No registered adapter reports usage yet (#738, #756, #757), so a real run shows unknown in runs show and the run summary, and no Usage section."
     out_of_scope:
       - "Do not promise an identical cost model across providers."
       - "Budgets and limits on usage (F5.11)."

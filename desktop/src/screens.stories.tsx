@@ -7,7 +7,7 @@ import { nodeView, reduceAll } from './reducer'
 import { overflowing } from './storybook/overflow'
 import { markWelcomeDone } from './capabilities'
 import type { BridgeData, BridgeRun, CancelStory, StreamEnding } from './storybook/bridge'
-import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffUntrustedText, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoBatchWait, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, untrustedFileCount, waitingForHuman } from './storybook/fixtures'
+import { cancelAfter, cancelGraph, cancelRecorded, cancelRunning, cancelStopping, cancelYaml, agentDiffFirstNotRecorded, agentDiffGraph, agentDiffIncomplete, agentDiffApproval, agentDiffTruncatedRedacted, agentDiffUntrustedText, agentDiffWaiting, agentDiffYaml, demoApproveValues, demoGraphOlderEngine, demoValuesAmbiguous, demoValuesNotRecorded, demoValuesTruncatedRedacted, agentProgressGraph, agentProgressOmitted, agentProgressYaml, agentScopeGraph, asRun, agentScopeIndeterminate, agentScopeLongIdentifiers, agentScopeRetry, agentScopeYaml, approvalsOf, demoApprove, demoBatchWait, fixIssueFailed, fixIssueGraph, fixIssueRunning, fixIssueTiers, fixIssueTiersRunning, fixIssueUsage, fixIssueBaselineBroken, fixIssueBaselineRed, fixIssueYaml, demoGraph, demoReject, demoYaml, exhaustedGraph, exhaustedRetries, exhaustedYaml, runningParallel, standaloneGateGraph, standaloneGateRed, standaloneGateYaml, summaryOf, untrustedFileCount, waitingForHuman } from './storybook/fixtures'
 import { Inbox } from './inboxView'
 import { Approvals, RunsList } from './views'
 import { RunInspector } from './inspector/RunInspector'
@@ -133,6 +133,23 @@ export const InspectorAttemptTiers: S = {
 export const InspectorAttemptTiersRunning: S = {
   ...inspectorOf(recorded(fixIssueTiersRunning, 'running', fixIssueGraph, fixIssueYaml, 'open')),
   play: async ({ canvasElement }) => void (await untilSelector(canvasElement, '[data-live="true"] [data-testid="ri-tier"]')),
+}
+// F3.10a: attempt 3 reported only its input tokens; attempt 1 reported nothing, so it has no Usage section.
+const fixIssueWithUsage = recorded(fixIssueUsage, 'failed', fixIssueGraph, fixIssueYaml)
+export const InspectorUsagePartlyReported: S = {
+  ...inspectorOf(fixIssueWithUsage),
+  play: async ({ canvasElement }) => {
+    await expectText(canvasElement, '[data-testid="ri-usage"] [data-testid="usage-input"]', /51,377/)
+    await expectText(canvasElement, '[data-testid="ri-usage"] [data-testid="usage-output"]', /unknown/)
+  },
+}
+export const InspectorUsageNotReported: S = {
+  ...inspectorOf(fixIssueWithUsage),
+  play: async (ctx) => {
+    await openAttempt(1)!(ctx)
+    await expectText(ctx.canvasElement, '[data-testid="ri-told"]', /attempt 2/)
+    if (ctx.canvasElement.querySelector('[data-testid="ri-usage"]')) throw new Error('an attempt that reported nothing has a Usage section')
+  },
 }
 // F1.4c: the check before attempt 1, as it stopped the step and as it let the loop run.
 const openImplement: S['play'] = async ({ canvasElement }) => {

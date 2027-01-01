@@ -23,7 +23,12 @@ func shownUsage(t *testing.T, storeDir, runID string) (string, string) {
 	}
 	_, text, found := strings.Cut(out, `is left out`+"\n")
 	if !found {
-		text = ""
+		// The one line of a run whose calls reported nothing, if it is there.
+		if at := strings.Index(out, "usage unknown:"); at >= 0 {
+			text = out[at:]
+		} else {
+			text = ""
+		}
 	}
 	exit, out, errout = cli(t, "runs", "show", runID, "--store-dir", storeDir, "--json")
 	var doc struct {
@@ -98,11 +103,12 @@ func TestRunsShowSaysUnknownWhenNothingWasReported(t *testing.T) {
 	runID := storeMockRun(t, storeDir, failingUsageGraph, silent, false)
 
 	text, raw := shownUsage(t, storeDir, runID)
-	want := "  run: input unknown, output unknown\n" +
-		"  broken: input unknown, output unknown, cost unknown\n" +
-		"    call: input unknown, output unknown, cost unknown\n"
+	want := "usage unknown: no Agent call of this run reported any\n"
 	if text != want {
 		t.Errorf("text usage =\n%s\nwant\n%s", text, want)
+	}
+	if calls := decodedUsage(t, raw).Nodes[0].Calls; len(calls) != 1 {
+		t.Errorf("json calls = %s", raw)
 	}
 	if strings.Contains(raw, `"total"`) || strings.Contains(raw, `"input_tokens":0`) {
 		t.Errorf("an unknown value became a number: %s", raw)

@@ -98,7 +98,7 @@ fails the node without starting the producer. An optional `golden_patch` must th
 temporary worktree at `HEAD` (Linux and macOS), else the node fails as `golden_broken` or `check_unproven`; since
 event schema 28 `baseline_check` also holds the golden result.
 F3.10a (ADR-0107, event schema 29) records the tokens and cost an adapter reports for every Agent attempt as
-`usage_recorded`, always on; an absent value is unknown, never 0. No registered adapter reports usage yet.
+`usage_recorded`, always on; an absent value is unknown, never 0. `runs show` and the run inspector show it. No registered adapter reports usage yet.
 A Phase 2 vertical slice is also implemented (approval events: event schema 9): F1.6a adds the bounded
 loop to Shell nodes (ADR-0018), F2.10 adds the `human` node and local approval
 events (ADR-0017), F2.9 adds an opt-in JSONL run store with `runs list/show`, and

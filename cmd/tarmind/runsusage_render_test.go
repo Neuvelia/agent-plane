@@ -88,7 +88,7 @@ func TestRunsShowOfAgentNodesThatMadeNoCallIsUnknown(t *testing.T) {
 	t.Parallel()
 	graph := strings.ReplaceAll(failingUsageGraph, "WORKSPACE", quote(t.TempDir()))
 	text, _ := shownRecord(t, store.Record{Graph: []byte(graph)})
-	if !strings.HasSuffix(text, "\n  run: input unknown, output unknown\n") {
+	if text != "usage unknown: no Agent call of this run reported any\n" {
 		t.Errorf("text = %q", text)
 	}
 }

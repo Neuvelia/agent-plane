@@ -22,10 +22,10 @@ describe('usage in the run inspector [F3.10a-AC3]', () => {
     expect(shown).toContain('not a bill')
   })
 
-  it('shows an attempt without usage as unknown, not 0', () => {
-    const shown = text(renderToStaticMarkup(<AttemptUsage usage={undefined} />))
-    expect(shown).toContain('|Input tokens|unknown|Output tokens|unknown|Cost|unknown|')
-    expect(shown).not.toContain('0')
+  it('shows what a partly reported attempt leaves out as unknown, not 0', () => {
+    const view = run([{ usage: { input_tokens: 1200 } }])
+    const shown = text(renderToStaticMarkup(<AttemptUsage usage={view.nodes.work!.attempts[0]!.usage} />))
+    expect(shown).toContain('|Input tokens|1,200|Output tokens|unknown|Cost|unknown|')
   })
 
   it('shows node totals, each call and what is incomplete', () => {
@@ -78,6 +78,22 @@ describe('the inspector detail [F3.10a-AC3]', () => {
     const step = steps(view, graph).find((s) => s.id === 'work')!
     expect(renderToStaticMarkup(<LiveAttempt run={view} step={step} attempt={attempt} kind="agent" />)).toContain('ri-usage')
     expect(attemptMarkup(view, { nodes: [], edges: [] }, 'work', 1)).toContain('ri-usage')
+  })
+
+  it('has no usage section for an attempt or a step that reported nothing', () => {
+    // A report whose every member is out of bounds holds no number either.
+    const view = run([{}, { usage: { input_tokens: -1 } }])
+    expect(attemptMarkup(view, graph, 'work', 1)).not.toContain('ri-usage')
+    expect(attemptMarkup(view, graph, 'work', 2)).not.toContain('ri-usage')
+    expect(stepMarkup(view, graph, 'work')).not.toContain('ri-usage')
+    const step = steps(view, graph).find((s) => s.id === 'work')!
+    expect(renderToStaticMarkup(<LiveAttempt run={view} step={step} attempt={view.nodes.work!.attempts[0]!} kind="agent" />)).not.toContain('ri-usage')
+  })
+
+  it('shows a partly reported attempt with unknown for the rest, a reported 0 included', () => {
+    const view = run([{ usage: { output_tokens: 0 } }, {}])
+    expect(text(attemptMarkup(view, graph, 'work', 1))).toContain('|Input tokens|unknown|Output tokens|0|Cost|unknown|')
+    expect(attemptMarkup(view, graph, 'work', 2)).not.toContain('ri-usage')
   })
 
   it('shows no usage for a step that is not an Agent', () => {
