@@ -259,6 +259,11 @@ the engine is stopped is only saved; the next start uses it.
   directory that `TARMIND_STORE_DIR` names. `runs prune` never removes an
   interrupted run, so its unredacted values stay until someone deletes that
   run's folder.
+- **Links to billing pages (F3.10b, ADR-0108).** Settings -> Agents has one
+  button per provider that opens its billing page in the system browser. The
+  addresses are a closed table in `electron/billing.cjs`; the renderer passes a
+  provider ID and any other value opens nothing. Tarmind reads no balance, sends
+  no key and makes no request for this. The xAI link opens its console.
 - **First start (F2.11, ADR-0025, ADR-0087).** On first launch (no
   `tarmind.welcome.v1` in renderer `localStorage`) the app opens setup over the
   whole window, with no sidebar and no app shortcuts, and never shows it again
