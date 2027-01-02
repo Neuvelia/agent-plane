@@ -537,7 +537,17 @@ func TestRunEmptyGraphAndGraphOutputFailure(t *testing.T) {
 }
 
 func TestRunResultsAndTransitionsAreStable(t *testing.T) {
+	// Results are recorded as they come, so only the order inside a node is fixed
+	// (ADR-0106 decision 1).
+	perNode := func(transitions []run.StateTransition) map[string][]string {
+		steps := map[string][]string{}
+		for _, transition := range transitions {
+			steps[transition.NodeID] = append(steps[transition.NodeID], transition.From+">"+transition.To)
+		}
+		return steps
+	}
 	stable := func(result run.Result) run.Result {
+		result.Transitions = nil
 		result.RunID = ""
 		result.Events = nil // Timestamps and correlation IDs are unique per run.
 		result.Nodes = append([]run.NodeResult(nil), result.Nodes...)
@@ -563,7 +573,7 @@ func TestRunResultsAndTransitionsAreStable(t *testing.T) {
 		}
 		if i == 0 {
 			first = result
-		} else if !reflect.DeepEqual(stable(first), stable(result)) {
+		} else if !reflect.DeepEqual(stable(first), stable(result)) || !reflect.DeepEqual(perNode(first.Transitions), perNode(result.Transitions)) {
 			t.Fatalf("run %d differs: first=%#v next=%#v", i, first, result)
 		}
 	}

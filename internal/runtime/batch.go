@@ -3,7 +3,6 @@ package runtime
 import (
 	"context"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
-	"sort"
 	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -22,20 +21,19 @@ type batchState struct {
 	baselined map[string]bool         // nodes whose check baseline has started
 }
 
-// runBatchWorkers runs every node of batch once and returns the results sorted
-// by node ID. Only workers run concurrently; the coordinator owns every state and
-// output map.
-func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) []completedNode {
-	completed, started := m.startWorkers(ctx, executor, batch, state, redactor)
-	return m.collectResults(completed, started)
+// startedRound is the running workers of one round. Each sends one result.
+type startedRound struct {
+	completed <-chan completedNode
+	ids       []string
 }
 
-// startWorkers starts a worker for each node of batch that can run and ends the
-// nodes that cannot. It returns the channel of the results and how many of them
-// will arrive. Buffering lets all workers return before result collection.
-func (m *runMachine) startWorkers(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) (<-chan completedNode, int) {
+// startWorkers starts a worker for each node of batch that can run, in the order
+// of batch, and ends the nodes that cannot; those have no worker. Only workers run
+// concurrently; the coordinator owns every state and output map. Buffering lets a
+// worker return while the coordinator is busy.
+func (m *runMachine) startWorkers(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) startedRound {
 	completed := make(chan completedNode, len(batch))
-	started := 0
+	started := make([]string, 0, len(batch))
 	for _, id := range batch {
 		if ctx.Err() != nil {
 			break
@@ -57,21 +55,9 @@ func (m *runMachine) startWorkers(ctx context.Context, executor Executor, batch 
 			continue
 		}
 		go func() { completed <- work() }()
-		started++
+		started = append(started, id)
 	}
-	return completed, started
-}
-
-// collectResults waits for the results of all started workers.
-func (m *runMachine) collectResults(completed <-chan completedNode, started int) []completedNode {
-	results := make([]completedNode, 0, started)
-	for range started {
-		result := <-completed
-		m.nodeEnded[result.id] = result.endedAt
-		results = append(results, result)
-	}
-	sort.Slice(results, func(i, j int) bool { return results[i].id < results[j].id })
-	return results
+	return startedRound{completed: completed, ids: started}
 }
 
 // readyToWork reports whether a started node may work: its start is in the log

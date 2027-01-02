@@ -366,7 +366,7 @@ Cons: a secret can be split over two deltas, and redaction works on whole record
 - Graphs and their hashes do not change. Old logs read unchanged. A Tarmind that does not know the new event schema
   refuses a log that uses it (ADR-0027). The number is taken when the work starts: 29 is claimed by ADR-0107.
 - `resume` accepts approval events on an Agent node from the new schema on; before it, they stay an inconsistent log.
-- The loop, Gates and tiers see the same adapter contract. ADR-0106 (accepted, not implemented) does not change this one: an
+- The loop, Gates and tiers see the same adapter contract. ADR-0106 (implemented) does not change this one: an
   attempt that waits has not ended.
 
 ## Acceptance criteria

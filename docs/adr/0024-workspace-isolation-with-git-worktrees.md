@@ -2,7 +2,7 @@
 
 **Status:** accepted (2026-11-16; Codex spike passed, see "Validation"); amended 2026-12-22 (Gate directories, #404; replaced directories, #425; mounts, #434); 2026-12-26 (what the run's Git commands may run and write)
 **Follow-up:** ADR-0077 (F3.1b) changes decisions 3, 4 and 5 for nodes with `workspace_view: integrated` only
-**Follow-up:** ADR-0106 (accepted 2027-01-01, not implemented) changes in decision 3 when a unit is integrated, not in which order
+**Follow-up:** ADR-0106 (accepted 2027-01-01, implemented) changes in decision 3 when a unit is integrated, not in which order
 **Date:** 2026-11-16
 **Feature:** F3.1 (`docs/features/F3.1-workspace-isolation.md`)
 
@@ -72,10 +72,14 @@ limitation, not an error. No opt-out in v1.
 At acceptance the coordinator commits the worktree contents with the base SHA as
 parent and stores it as `refs/agentplane/<run_id>/units/<ref-safe node>`.
 Integration then runs in the coordinator, serially, in the existing
-deterministic acceptance order (sorted node ID per batch), using
+deterministic order (sorted node ID per round of a batch), using
 `git merge-tree --write-tree` of each unit commit onto the current integration
 tip with the base as merge base. The tip is `refs/agentplane/<run_id>/integrated`,
 initially the base SHA.
+
+Amendment (ADR-0106): a result is recorded when its node ends, so an accepted unit
+is integrated while siblings may still work. To keep the order, it waits until
+every isolated unit of the round with a lower node ID has returned its result.
 
 No integration worktree is needed. The runtime never modifies the source branch,
 index or working tree. The only writes into the source repository are linked

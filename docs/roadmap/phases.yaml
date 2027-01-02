@@ -97,8 +97,9 @@ demos:
     evidence:
       - "cmd/tarmind/crash_test.go::TestKillNineAfterNodeFinishedLeavesDurablePrefix"
       - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotRerunSucceededNodes"
+      - "cmd/tarmind/resume_e2e_unix_test.go::TestNodesThatEndedBesideARunningOneAreKept"
       - "cmd/tarmind/resume_e2e_unix_test.go::TestResumeDoesNotReplayUncertainShellNode"
-    note: "A killed runner, resume without repeating recorded work and the --retry decision for an uncertain side effect work from the CLI (Linux). Limitation: a node that finished beside one still running has no recorded end and needs --retry (F3.3-Q16)."
+    note: "A killed runner, resume without repeating recorded work and the --retry decision for an uncertain side effect work from the CLI (Linux). A node that finished beside one still running is kept (ADR-0106). Limitation: a finished isolated unit that waited for its turn to be integrated needs --retry (#807)."
   - id: E
     name: "The cloud does not need the repo"
     text: "A web control plane starts a graph on a local runner, watches metadata and handles approval; repo code and artifacts stay local with sync off."

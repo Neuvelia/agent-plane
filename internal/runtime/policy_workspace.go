@@ -119,30 +119,37 @@ func strayWrites(changed []string, rules scope.Rules, redact func(string) string
 	return stray
 }
 
-// recordWorkspaceScans emits each finished node's scan results before anything
-// else the coordinator derives from the result, so they precede
+// recordWorkspaceScan emits the scan results of a finished node before anything
+// else the coordinator derives from its result, so they precede
 // workspace_integrated and node_finished: the secret_in_workspace Check
 // Result, then the policy facts derived from it, from the changed files or
-// from a window that could not be read. A
-// block it decides is stored on results so that the node fails as
-// policy_blocked.
-func (m *runMachine) recordWorkspaceScans(results []completedNode) {
-	for i := range results {
-		scan := results[i].scan
-		if scan == nil {
-			continue
-		}
-		if scan.secret != nil {
-			m.emitSecretScan(results[i].id, *scan.secret)
-			m.recordSecretViolation(&results[i], *scan.secret)
-		}
-		if len(scan.strayWrites) > 0 {
-			m.recordStrayWrites(results[i].id, scan.strayWrites)
-		}
-		if len(scan.unobserved) > 0 {
-			m.recordUnobservedScan(&results[i], scan.unobserved)
-		}
+// from a window that could not be read. A block it decides is stored on work so
+// that the node fails as policy_blocked.
+func (m *runMachine) recordWorkspaceScan(work *completedNode) {
+	scan := work.scan
+	if scan == nil {
+		return
 	}
+	if scan.secret != nil {
+		m.emitSecretScan(work.id, *scan.secret)
+		m.recordSecretViolation(work, *scan.secret)
+	}
+	if len(scan.strayWrites) > 0 {
+		m.recordStrayWrites(work.id, scan.strayWrites)
+	}
+	if len(scan.unobserved) > 0 {
+		m.recordUnobservedScan(work, scan.unobserved)
+	}
+}
+
+// scanBlocks reports whether recordWorkspaceScan will block the node of work.
+func (m *runMachine) scanBlocks(work completedNode) bool {
+	if work.scan == nil || m.policy[work.id].Mode != events.PolicyModeEnforce {
+		return false
+	}
+	secret := work.scan.secret
+	return len(work.scan.unobserved) > 0 || secret != nil && secret.Verdict == events.CheckRed &&
+		secretViolation(*secret, events.PolicyOutcomeBlocked).Validate() == nil
 }
 
 // recordSecretViolation turns a red secret_in_workspace check into a

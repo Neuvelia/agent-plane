@@ -2,8 +2,8 @@
 
 **Status:** accepted
 **Date:** 2026-10-07
-**Amended by:** [ADR-0106](0106-record-a-node-result-when-the-node-ends.md) (accepted 2027-01-01, not implemented): a result is
-recorded when its node ends, not when the batch ends
+**Amended by:** [ADR-0106](0106-record-a-node-result-when-the-node-ends.md) (accepted 2027-01-01, implemented): a result is
+recorded when its node ends, not when the batch ends. The text below holds the amended rule
 
 ## Context
 
@@ -20,8 +20,9 @@ The later Shell Node, event model, and CLI need a narrow execution boundary.
   sequence. Executor goroutines only return completion values through a
   buffered channel.
 - Eligible nodes are ordered by node ID and dispatched in batches up to one
-  global concurrency limit. A batch is committed in node-ID order before the
-  next batch starts. Zero concurrency defaults to one; negative values fail
+  global concurrency limit. Amended by ADR-0106: each result is recorded when
+  the coordinator receives it, and the whole batch before the next batch starts
+  (originally: the batch was committed in node-ID order). Zero concurrency defaults to one; negative values fail
   preflight.
 - Readiness requires every direct producer to succeed and F0.3 input
   resolution to pass. Graph outputs are materialized from compiled references
@@ -63,7 +64,8 @@ Cons:
 
 ### Positive
 
-- State changes have one owner and a stable, observable order.
+- State changes have one owner. Their order is stable within a node; between nodes
+  that run together it follows their ends (ADR-0106).
 - Existing F0.1-F0.3 graph and binding contracts remain the execution source
   of truth. F0.5 can implement the small executor interface.
 - Tests can prove overlap and dependency barriers using channels.

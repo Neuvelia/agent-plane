@@ -9,7 +9,7 @@ The root `AGENTS.md` still applies. This file adds rules for
 | --- | --- |
 | Run setup and graph/input preflight | `preflight.go`, then `scheduler.go` |
 | Readiness, batch barriers, terminal states | `schedule.go` (the run loop), `scheduler.go`, `state.go`, `result.go` |
-| Worker dispatch and ordered result acceptance | `batch.go` (`startWorkers`, `collectResults`), `accept.go` (`acceptResult`, one result), `accept_attempt.go` (outcome and retry of one attempt) |
+| Worker dispatch; recording of each result when its node ends, and the turn of an isolated unit (ADR-0106) | `batch.go` (`startWorkers`), `record.go` (`recordRound`, `recordResult`, the turns), `accept.go` (`acceptResult`, one result), `accept_attempt.go` (outcome and retry of one attempt) |
 | Bounded attempts, Gate observations, accepted units | `loop.go`, `gate.go`, `unit.go` |
 | Check baseline of a loop before attempt 1 (F1.4c, ADR-0067): a batch round of its own, classification, codes for a check without one; not the F1.8 Git baseline | `check_baseline.go`, called from `batch.go` and `accept.go` |
 | Golden proof after a red baseline (F1.4c, ADR-0067): `GoldenWorkspaces` port, preflight, the temporary worktree owned by the worker and its removal | `golden.go`, called from `preflight.go` and `check_baseline.go` |
@@ -22,10 +22,10 @@ The root `AGENTS.md` still applies. This file adds rules for
 | Result redaction (C4.5): `runMachine.snapshot()` presents redacted copies of `Result.Outputs`, `Nodes[].Outputs` and `Failure.Err` from the same set; accepted outputs and dataflow stay raw; nil without a set | `result_redaction.go` |
 | `SecretResolver` port (one method) for resolving a `secrets.Ref` to a `secrets.Value`, and the optional `SecretReceiver` executor capability | `secret_resolver.go`, `secret_receiver.go` |
 | Delivery (C4.4): `ExecutionObservation.SecretEnv` is read from `runMachine.grants` by `secretEnvFor` in `invoke`, only for the assigned node and only when the invoked node type equals the assigned one, so a loop's embedded Gate (same node ID, type `gate`) never receives values | `secret_grants.go` |
-| Workspace scan (C4.7b, F3.8 requirement 13): `WorkspaceScanner`/`ScanWindow` ports, one window per node run (for a secret grant or a `paths.write` that audit mode records) opened before the first attempt and scanned after the last, in the worker (`runMachine.scanned` wraps `cycle` in `batch.go`); the Check Result is built in the worker, emitted by `recordWorkspaceScans` at the start of `acceptBatchResults` (after `recordPolicyBlocks`, before `workspace_integrated`) and carries no `attempt_id`. The execution policy (F3.9a T6b, ADR-0086) derives `policy_violation` from the same window: a red check is permission `secrets`/`secret_in_workspace`, a window that could not be read is `scan_unobserved`, and stray writes of an audit node whose `paths.write` is detected (Shell, shared Agent) or contained (isolated Agent) are `out_of_scope_write`. Audit records them and changes nothing; enforce blocks the node (`secrets` and `scan_unobserved`) with the red `execution_policy` Check Result and failure kind `policy_blocked`. Paths are redacted before recording; `attemptWillRetry` mirrors the red-check retry rule of `accept_attempt.go`; both take "was this the last attempt" from `endsLoop` in `tiers.go`, the worker on a snapshot (`batchState.forecast`) | `secret_scan.go`, `secret_scan_check.go`, `policy_workspace.go`, `policy_unobserved.go` |
+| Workspace scan (C4.7b, F3.8 requirement 13): `WorkspaceScanner`/`ScanWindow` ports, one window per node run (for a secret grant or a `paths.write` that audit mode records) opened before the first attempt and scanned after the last, in the worker (`runMachine.scanned` wraps `cycle` in `batch.go`); the Check Result is built in the worker, emitted by `recordWorkspaceScan` at the start of `recordResult` (after `recordPolicyBlock`, before `workspace_integrated`) and carries no `attempt_id`. The execution policy (F3.9a T6b, ADR-0086) derives `policy_violation` from the same window: a red check is permission `secrets`/`secret_in_workspace`, a window that could not be read is `scan_unobserved`, and stray writes of an audit node whose `paths.write` is detected (Shell, shared Agent) or contained (isolated Agent) are `out_of_scope_write`. Audit records them and changes nothing; enforce blocks the node (`secrets` and `scan_unobserved`) with the red `execution_policy` Check Result and failure kind `policy_blocked`. Paths are redacted before recording; `attemptWillRetry` mirrors the red-check retry rule of `accept_attempt.go`; both take "was this the last attempt" from `endsLoop` in `tiers.go`, the worker on a snapshot (`batchState.forecast`) | `secret_scan.go`, `secret_scan_check.go`, `policy_workspace.go`, `policy_unobserved.go` |
 | Search of what an interrupted node run left (ADR-0029 amendment 2026-12-31): a resume asks `WorkspaceScanner.SearchWorkTree` for each retried, shared node with a grant as the last check before `run_resumed` (`resume.go` `execute`); enforce returns `resume.RefuseRetries` (`E_RESUME_SECRET_SEARCH`, nothing written), audit merges the findings into the node run's one check (`finishScan`). In enforce mode the node's window opens before the search: `lookAgain` (`schedule.go` `execute`, inside the run limit) reads what changed since, and a hit blocks the node as it would start (`batch.go` `startReady`) | `secret_left.go` |
 | Isolated Agent `paths.write` in enforce mode (F3.9a T7): `WorkspaceManager.Delivered` after each attempt (before the Gate), after every Gate verdict and after a red baseline (`checkContained`, on the worker; not for an abandoned executor or an isolation error), and `IntegrationUnit.Rules` for the authoritative refusal inside `Integrate`, which withdraws the outputs already accepted. A block found after the process ran is the reported failure even beside the attempt's own error (`blockedResult`). A check that cannot read the worktree accepts nothing (`E_WORKSPACE_CHECK`). `Delivered` is a required port method, so that no wrapper can drop it silently | `policy_contained.go`, `loop.go`, `isolation.go` |
-| Launcher enforcement (F3.9a T6a): `launchPlans` derives the enforced (`applied`) and recorded (audit) `shell`/`commands` rules of each Shell node and of each node with a `test_command` Gate in the policy preflight (the Gate of an Agent node is record-only: `gateRecordPlan`); `checkLaunchDelivery` fails an enforce run whose executor does not declare `LaunchEnforcer` for the node type, or for `gate` when the node has a `test_command` Gate, or is not an `ObservedExecutor`; `invoke` hands `ExecutionObservation.Launch` to the executor of the Shell command and of the Gate, in each attempt and in the baseline run; an enforced refusal (`LaunchViolation`) becomes `completedNode.blocked` in the worker and `recordPolicyBlocks` emits `policy_violation` (`blocked`) and the red `execution_policy` Check Result at the start of acceptance, then the node fails as `policy_blocked` (no retry: a refused producer or Gate command ends the loop at once); an audit refusal is emitted at once as `recorded` and changes nothing | `policy_launch.go`, `policy_violation.go` |
+| Launcher enforcement (F3.9a T6a): `launchPlans` derives the enforced (`applied`) and recorded (audit) `shell`/`commands` rules of each Shell node and of each node with a `test_command` Gate in the policy preflight (the Gate of an Agent node is record-only: `gateRecordPlan`); `checkLaunchDelivery` fails an enforce run whose executor does not declare `LaunchEnforcer` for the node type, or for `gate` when the node has a `test_command` Gate, or is not an `ObservedExecutor`; `invoke` hands `ExecutionObservation.Launch` to the executor of the Shell command and of the Gate, in each attempt and in the baseline run; an enforced refusal (`LaunchViolation`) becomes `completedNode.blocked` in the worker and `recordPolicyBlock` emits `policy_violation` (`blocked`) and the red `execution_policy` Check Result at the start of acceptance, then the node fails as `policy_blocked` (no retry: a refused producer or Gate command ends the loop at once); an audit refusal is emitted at once as `recorded` and changes nothing | `policy_launch.go`, `policy_violation.go` |
 | Output check of an Agent node that holds a secret (F3.8 requirement 21, ADR-0101): each successful attempt, in the worker, before the loop's Gate and acceptance; a hit is `agent_output_holds_secret`, names only | `secret_output.go`, called from `loop.go` |
 | Secret preflight (F3.8, ADR-0029): resolves only assigned secrets, once per reference, judges values, builds the run redaction template and `grants`; runs after graph validation and before `unitScopes`/`run_started`; a graph without assignments returns at once | `secret_preflight.go`, called from `preflight.go` |
 | Opt-in recorded run values (ADR-0023) | `values.go`, called from `preflight.go` and `accept.go` |
@@ -46,8 +46,14 @@ The root `AGENTS.md` still applies. This file adds rules for
   emits `run_started`. A normal preflight failure has no run identity or
   execution events.
 - The coordinator owns node/run state, retry state and accepted outputs.
-  Workers return `completedNode` observations. Results are accepted in sorted
-  node-ID order after the current batch finishes; a later batch cannot start
+  Workers return `completedNode` observations. After every worker of a round was
+  started, `recordRound` records each result whole when it arrives, while siblings
+  run (ADR-0106). So nothing it does may assume that the round has ended, and every
+  field that a worker reads too needs a check with `-race`. A result that would be
+  integrated (`wouldIntegrate`) is held until every started isolated unit of the
+  round with a lower ID has returned; a new way for a unit to end without
+  integration must be known there. Retries start, and worktrees are released, after
+  the last result of the round, in node-ID order; a later batch cannot start
   early. Preserve lowest-ID failure selection and the established precedence
   of unrelated failures over concurrent cancellation.
 - For loop producers, only a valid green check publishes candidate outputs.
@@ -118,9 +124,9 @@ The root `AGENTS.md` still applies. This file adds rules for
   Agent or loop Shell; everything is validated in preflight before `run_started`, including a
   single source repository per run. The coordinator alone creates worktrees
   (before the first attempt, serially), snapshots and integrates accepted units
-  in sorted node order after the unit's values are frozen and before the
+  in sorted node order within a round after the unit's values are frozen and before the
   succeeded transition, and releases worktrees of terminal nodes after every
-  batch's acceptance (`releaseIsolated` in `Run`), with a final sweep in
+  round (`releaseIsolated` in `runBatch`), with a final sweep in
   `finish` before `run_finished` for the rest (plan: terminal states plus a
   sweep). Workers receive a deep-copied node whose Agent and Gate
   workspace is the worktree (a Shell `cwd` and the Gate directories of either
@@ -181,6 +187,9 @@ Before changing a contract, read its feature spec and ADR:
   `observation_test.go`, `progress_test.go`.
 - Resumable runs: `resumable_test.go` fails the log at every event in turn;
   `resumable_scan_test.go` does so for a loop with an open scan window.
+- Recording at the end of a node (ADR-0106): `round_record_test.go`, `record_internal_test.go` (the turns); crashes at
+  every event `round_crash_test.go`; stops `round_stop_test.go`; rules over several nodes `round_finding_test.go`. Wait
+  for an event in the log (`failingLog.await`), never for the end of a process.
 - Recorded values: `values_test.go`, `values_loop_test.go`.
 - Views: `view_integration_test.go`, `view_preflight_test.go`, `view_secret_test.go` (real repositories and Shell).
 - Worktree isolation: `isolation_test.go` (fake `WorkspaceManager` in

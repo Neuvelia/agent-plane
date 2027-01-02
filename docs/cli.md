@@ -18,8 +18,10 @@ API (ADR-0060); `tarmind adapters --json` lists the adapter table as names only.
 not offered on Windows yet). The desktop app resumes such a run too (F3.3a): one started with its "Make runs
 resumable" setting.
 
-- **What runs again.** Nodes recorded as succeeded are not run again. Results are recorded when all nodes running
-  together have ended, so a node that finished beside one still running counts as started without a recorded end.
+- **What runs again.** Nodes recorded as succeeded are not run again. A result is recorded when its node
+  ends, also while other nodes still run. One exception: a finished unit with `isolation: worktree` that waits for
+  another unit to be integrated first counts as started without a recorded end. After a recorded failure, a resume can
+  only finish the run as failed.
 - **Uncertain nodes.** A node that started without a recorded end may have had side effects and runs again only with
   `--retry NODE`; without it the command refuses and lists the flags to repeat. A retry is also refused while files
   that the interrupted node changed outside its allowed paths still differ. A node that the execution policy had

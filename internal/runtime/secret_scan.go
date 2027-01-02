@@ -255,23 +255,14 @@ func (m *runMachine) emitSecretScan(id string, check events.GateCheckPayload) {
 	m.appendEvent(events.Event{Type: events.GateCheck, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, Payload: events.CloneGate(check)})
 }
 
-// closeUnscannedWindows is the safety net for the one rule the worker and the
+// closeUnscannedWindow is the safety net for the one rule the worker and the
 // coordinator both apply to decide "another attempt follows" (attemptWillRetry
 // mirrors accept_attempt.go). If they ever disagree, the worker leaves the window open
 // for a retry that never comes. Rather than trust that the two copies stay in
-// step, the coordinator, which makes the final decision, closes every window of
-// a node it is not retrying and records an unobserved scan (reason
-// scan_not_completed) and its policy violations. A cancelled run records nothing, like the worker.
-func (m *runMachine) closeUnscannedWindows(ctx context.Context, results []completedNode, retry []string) {
-	for _, work := range results {
-		if !slices.Contains(retry, work.id) {
-			m.closeUnscannedWindow(ctx, work.id)
-		}
-	}
-}
-
-// closeUnscannedWindow does that for one node the coordinator has ended; it does
-// nothing without an open window.
+// step, the coordinator, which makes the final decision, closes the window of
+// every node it has ended and records an unobserved scan (reason
+// scan_not_completed) and its policy violations. A cancelled run records
+// nothing, like the worker, and neither does a node without an open window.
 func (m *runMachine) closeUnscannedWindow(ctx context.Context, id string) {
 	session := m.scans.take(id)
 	if ctx.Err() != nil {

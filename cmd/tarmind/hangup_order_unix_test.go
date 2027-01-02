@@ -91,10 +91,10 @@ func TestHangupBesideAFailedNodeEndsTheRunAsFailed(t *testing.T) {
 	live := startCommand(t, nil, "run", graphFile(t, doc), "--store-dir", s.Dir, "--resumable")
 	held.await(t, nil)
 	id := onlyRunID(t, s.Dir)
-	awaitEnded(t, s, id, "broken")
+	awaitEvents(t, s, id, events.NodeFinished, 1) // broken
 	live.signal(t, syscall.SIGHUP)
 	live.requireExit(t, exitRun)
-	want := []string{"run_interrupted", "process_terminated held", "node_finished broken failed", "node_finished held cancelled", "run_finished"}
+	want := []string{"run_interrupted", "process_terminated held", "node_finished held cancelled", "run_finished"}
 	if got := afterHangup(t, s, id); !slices.Equal(got, want) {
 		t.Fatalf("after the hangup: %v, want %v", got, want)
 	}

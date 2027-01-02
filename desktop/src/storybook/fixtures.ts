@@ -286,6 +286,15 @@ export function withSlowPeer(events: ApEvent[], waitMs: number): ApEvent[] {
 }
 export const demoBatchWait = withSlowPeer(demoApprove, 5000)
 
+/** ADR-0106: the same run as an engine writes it that records each result at once, so the check and the end of attempt 1 come 5 s before "fast" ends. */
+function recordedAtOnce(events: ApEvent[], waitMs: number): ApEvent[] {
+  const ended = events.findIndex((e) => e.type === 'node_finished' && e.node_id === 'fast')
+  const next = events.findIndex((e, i) => i > ended && e.type === 'attempt_started')
+  const own = events.slice(ended + 1, next).map((e) => ({ ...e, timestamp: new Date(Date.parse(e.timestamp) - waitMs).toISOString() }))
+  return [...events.slice(0, ended), ...own, events[ended]!, ...events.slice(next)].map((e, i) => ({ ...e, sequence: i + 1 }))
+}
+export const demoBatchWaitAtOnce = recordedAtOnce(demoBatchWait, 5000)
+
 /** F1.4c: the recorded loop with a baseline_check before attempt 1 (the recording has no `loop.baseline`). A stopping one ends the run there. */
 export function withBaseline(events: ApEvent[], payload: Record<string, unknown>): ApEvent[] {
   const at = events.findIndex((e) => e.type === 'attempt_started')

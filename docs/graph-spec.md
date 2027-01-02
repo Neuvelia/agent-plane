@@ -1446,7 +1446,8 @@ isolation fails preflight. One worktree per node run is created before its first
 attempt and persists across correction attempts. Only an accepted attempt is
 integrated: its worktree is snapshotted as a commit under
 `refs/tarmind/<run>/units/` and three-way merged onto
-`refs/tarmind/<run>/integrated`, serially in sorted node-ID order. A merge
+`refs/tarmind/<run>/integrated`, serially in sorted node-ID order within a
+round of a batch (ADR-0106). A merge
 conflict never auto-resolves: the run ends `needs_intervention` with the unit's
 outputs still recorded, dependents are skipped, and the conflicting unit's
 worktree is retained under the default policy. The user's branch, index and

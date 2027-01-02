@@ -9,24 +9,6 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 )
 
-// acceptBatchResults runs on the coordinator after worker results are sorted.
-// It returns only nodes eligible for another bounded attempt, the first one
-// after a red baseline included. The policy and scan facts of all results come
-// before the first result is accepted, and the windows that are still open are
-// closed after the last one.
-func (machine *runMachine) acceptBatchResults(ctx context.Context, definition *graph.Definition, results []completedNode, state *batchState) []string {
-	var retry []string
-	machine.recordPolicyBlocks(results)
-	machine.recordWorkspaceScans(results)
-	for _, work := range results {
-		if machine.acceptResult(ctx, definition, work, state) {
-			retry = append(retry, work.id)
-		}
-	}
-	machine.closeUnscannedWindows(ctx, results, retry)
-	return retry
-}
-
 // acceptResult records one worker result and ends its node, or reports that the
 // node gets another attempt. The policy and scan facts of the result are already
 // recorded, and a block they decided is set on work.

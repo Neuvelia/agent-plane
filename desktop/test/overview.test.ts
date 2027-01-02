@@ -8,7 +8,7 @@ import { agentTime, MAX_TIMELINE_COLUMNS, timeline } from '../src/insight'
 import { filterCounts, filterUnavailable, matchingNodes, slowThresholdMs } from '../src/nodeFilter'
 import { outcomeSummary } from '../src/outcome'
 import { MAX_EVENT_ROWS, nodeView, reduceAll, settle, type RunView } from '../src/reducer'
-import { agentScopeGraph, demoBatchWait, demoGraph, exhaustedGraph } from '../src/storybook/fixtures'
+import { agentScopeGraph, demoBatchWait, demoBatchWaitAtOnce, demoGraph, exhaustedGraph } from '../src/storybook/fixtures'
 import type { ApEvent, GraphSummary } from '../src/types'
 import { humanWait, queuedWait, waitSummary } from '../src/waits'
 
@@ -331,6 +331,37 @@ describe('timeline segments', () => {
     expect(offsets(rows.find((r) => r.name === 'b')!)).toEqual([['attempt', 0, 2], ['running', 2, 5], ['attempt', 5, 8]])
   })
 
+  // "loop" is rejected after 1 s beside "peer", which works for 5 s; attempt 2 starts when the batch has ended.
+  // `recordedAt` is when attempt 1 was recorded: at its own end (ADR-0106), or after the batch in an older log.
+  const besideAPeer = (recordedAt: number): ApEvent[] => {
+    const at = (n: number) => ({ ...loop, attempt_id: `a${n}` })
+    const peer = { node_id: 'peer', node_run_id: 'peer-run' }
+    const recorded = ev('attempt_finished', recordedAt, { ...at(1), payload: { outcome: 'rejected', duration_ms: 1000 } })
+    const ended = ev('node_finished', 5, { ...peer, payload: { status: 'succeeded', duration_ms: 5000 } })
+    return stream(ev('run_started', 0), ev('node_started', 0, loop), ev('node_started', 0, peer), ev('attempt_started', 0, { ...at(1), payload: { number: 1, max_attempts: 3 } }),
+      recordedAt < 5 ? [recorded, ended] : [ended, recorded],
+      ev('attempt_started', 5, { ...at(2), payload: { number: 2, max_attempts: 3 } }), ev('attempt_finished', 7, { ...at(2), payload: { outcome: 'accepted', duration_ms: 2000 } }),
+      ev('node_finished', 7, { ...loop, payload: { status: 'succeeded', duration_ms: 3000 } }), ev('run_finished', 7, { payload: { status: 'succeeded' } }))
+  }
+  const loopOf = (events: ApEvent[]) => timeline(reduceAll(events))!.rows.find((r) => r.name === 'loop')!
+  const waited = [['attempt', 0, 1], ['waiting', 1, 5], ['attempt', 5, 7]]
+
+  it('draws the wait of a recorded red attempt [F2.6-AC2]', () => {
+    expect(offsets(loopOf(besideAPeer(1)))).toEqual(waited)
+  })
+
+  it('keeps the wait of an older log', () => {
+    expect(offsets(loopOf(besideAPeer(5)))).toEqual(waited)
+  })
+
+  it('draws the wait of a recorded red attempt while the batch still runs, up to the newest event', () => {
+    const events = besideAPeer(1)
+    const live = [...events.slice(0, events.findIndex((e) => e.type === 'node_finished')), ev('log_chunk', 3, { node_id: 'peer', node_run_id: 'peer-run', payload: { data: '' } })]
+    const row = loopOf(live.map((e, i) => ({ ...e, sequence: i + 1 })))
+    expect(offsets(row)).toEqual([['attempt', 0, 1], ['waiting', 1, 3]])
+    expect(row.segments.map((s) => s.provisional)).toEqual([false, true])
+  })
+
   it('draws a wait and a running gap from 100 ms on, not at 99 ms', () => {
     const kinds = (gap: number, peers: number[]) => loopRow(1000, gap, peers).segments.map((s) => s.kind)
     expect([kinds(99, [1099]), kinds(100, [1100])]).toEqual([['attempt'], ['attempt', 'waiting']])
@@ -353,7 +384,7 @@ describe('timeline segments', () => {
 
   it('shows a wait on the recorded demo only while "fast" really ran on', () => {
     const waits = (events: ApEvent[]) => timeline(reduceAll(events))!.rows.map((r) => [r.name, r.segments.filter((s) => s.kind === 'waiting').length])
-    expect(waits(demoBatchWait)).toEqual([['fast', 0], ['flaky', 1], ['approve', 0], ['apply', 0]])
+    for (const events of [demoBatchWait, demoBatchWaitAtOnce]) expect(waits(events)).toEqual([['fast', 0], ['flaky', 1], ['approve', 0], ['apply', 0]])
     const quick = demoBatchWait.map((e) => (e.type === 'node_finished' && e.node_id === 'fast' ? { ...e, payload: { ...e.payload, duration_ms: 1 } } : e))
     expect(waits(quick).every(([, n]) => n === 0)).toBe(true)
   })

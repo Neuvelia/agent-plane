@@ -975,6 +975,7 @@ features:
         evidence:
           - "internal/runtime/isolation_git_test.go::TestIsolationParallelSameFileHasNoRace"
           - "internal/worktree/manager_test.go::TestCreateMakesDetachedLinkedWorktreeAtBase"
+          - "internal/runtime/round_finding_test.go::TestGitGuardIgnoresTheIntegrationOfASibling"
       - id: F3.1-AC2
         text: "An attempt that was not accepted does not reach the main workspace."
         status: met
@@ -1172,7 +1173,11 @@ features:
           - "cmd/tarmind/hangup_unix_test.go::TestHangupInterruptsAResumableRun"
           - "cmd/tarmind/hangup_order_unix_test.go::TestHangupKeepsTheWorktreeAndRefsOfAStoppedUnit"
           - "internal/runtime/suspend_race_test.go::TestHangupJustBeforeTheEndLeavesTheRunOpen"
-        note: "Met for nodes whose result is recorded: the test chains them (earlier batches). A node that finished beside one still running has no recorded end, is uncertain and with --retry executes a second time (F3.3-Q16; cmd/tarmind/resume_e2e_unix_test.go::TestNodesThatEndedBesideARunningOneAreUncertain)."
+          - "internal/runtime/round_record_test.go::TestResultIsRecordedWhileASiblingRuns"
+          - "internal/runtime/round_crash_test.go::TestCrashAtEveryEventBetweenTwoNodeEnds"
+          - "internal/runtime/round_crash_test.go::TestNodeThatEndedBesideAWaitingHumanIsKept"
+          - "cmd/tarmind/resume_e2e_unix_test.go::TestNodesThatEndedBesideARunningOneAreKept"
+        note: "A node that finished beside one still running is kept too (ADR-0106). Exception: a finished isolated unit that waited for its turn to be integrated is uncertain and with --retry executes a second time (#807)."
       - id: F3.3-AC2
         text: "An uncertain command with a side effect is not replayed automatically."
         status: met
@@ -1220,13 +1225,23 @@ features:
           - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupDuringTheWorkspaceScan"
           - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupBetweenASecretAndItsScan"
           - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupWhileAResumeCannotResetTheRef"
+          - "internal/runtime/round_finding_test.go::TestPolicyBlockIsDurableWhileASiblingRuns"
+          - "internal/runtime/round_finding_test.go::TestLeftoversProtectASiblingAcceptedAfterTheRedCheck"
+          - "internal/runtime/round_stop_test.go::TestCrashAfterARecordedFailureOnlyFinishesTheRun"
+          - "internal/runtime/round_stop_test.go::TestHangupBetweenTwoNodeEnds"
+          - "internal/runtime/round_stop_test.go::TestHangupWhileAUnitWaitsForItsTurn"
+          - "internal/runtime/round_crash_test.go::TestCrashAtEveryEventBetweenTwoNodeEnds"
+          - "internal/runtime/round_crash_test.go::TestLogFailureBetweenTwoNodeEnds"
+          - "internal/runtime/round_crash_test.go::TestUnitWaitingForItsTurnIsUncertainAfterACrash"
+          - "internal/runtime/round_crash_test.go::TestKeptNodeWithoutAValueBesideAnUnfinishedOneEndsTheRun"
+          - "cmd/tarmind/resume_e2e_unix_test.go::TestNodesThatEndedBesideARunningOneAreKept"
     out_of_scope:
       - "Exactly-once side effects are not promised; the goal is explicit recovery semantics."
     decisions: ["ADR-0070", "ADR-0091", "ADR-0106"]
     divergences:
-      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16). ADR-0106 (accepted by the owner 2027-01-01; only step T1, which changes no behavior, is built) changes that, except for a finished isolated unit that waits for its turn. After a SIGHUP it is kept (ADR-0091)."
+      - text: "A finished isolated unit that waits for a unit with a lower node ID to return has no recorded end: after a crash it is uncertain, and --retry does its work again (owner decision 2027-01-01, #712, ADR-0106). Every other result is recorded when its node ends."
         adr: ADR-0106
-        issue: 207
+        issue: 807
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen). The amendment of 2026-12-31 to ADR-0083 (accepted by the owner 2027-01-01, #716 D1 = A) plans a second lock file and names the native tests; nothing of it is implemented."
         adr: ADR-0083
         deferred_to: F3.4a
@@ -1236,7 +1251,7 @@ features:
       - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
         adr: ADR-0070
     tasks: [207, 533, 712, 713, 714, 716]
-    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: F3.3-Q16 (recording per node) is decided (#712, ADR-0106 accepted by the owner 2027-01-01) and not built, except step T1, a split of the code without a change of behavior. F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
+    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: F3.3-Q16 is built (#712, ADR-0106, 2027-01-02): a result is recorded when its node ends; limits: a finished isolated unit that waits for its turn is uncertain after a crash (#807), and after a recorded failure a crashed run can only be finished as failed. F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
   - id: F3.3a
     name: "Resume in the desktop"
     kind: roadmap
@@ -1496,6 +1511,8 @@ features:
           - "internal/runtime/suspend_scan_test.go::TestPlainCancelAroundTheScanIsUnchanged"
           - "internal/runtime/suspend_reset_test.go::TestFailedResetEndsLiveDelivery"
           - "cmd/tarmind/hangupwait_test.go::TestOnlyATerminalDelaysTheEndOfServe"
+          - "internal/runtime/round_stop_test.go::TestHangupBetweenTwoNodeEnds"
+          - "internal/runtime/round_stop_test.go::TestHangupWhileAUnitWaitsForItsTurn"
         issue: 190
     out_of_scope:
       - "Advanced quota scheduling later."
@@ -1931,6 +1948,7 @@ features:
           - "internal/adapter/confine/confine_linux_test.go::TestLandlockHelperRejectsTamperedArgv"
           - "internal/adapter/confine/terminal_linux_test.go::TestConfinedStepCannotTypeIntoTheTerminal"
           - "internal/adapter/confine/terminal_linux_test.go::TestStepWithoutControllingTerminalCannotTypeIntoIt"
+          - "internal/runtime/round_finding_test.go::TestRefusedIntegrationWithdrawsOnlyItsNode"
         note: "Wording by the ADR-0029 amendment 2026-12-31 (#730, D1 = A). Shell: on Linux with Landlock the kernel refuses the write (ADR-0094); where it cannot be held, enforce refuses in preflight (policy_unenforceable, exit 3, no events). Agent: without isolation: worktree enforce refuses in preflight; with it, a change outside paths.write does not reach the integration ref and the node ends policy_blocked. Limits: a worktree is not a sandbox and the check is per worktree, not per writer. A write by absolute path outside the node's own worktree is not blocked; into another node's worktree it is judged by that node's rules and integrated if they allow it. Blocking the write itself is F3.9g."
       - id: F3.9-AC2
         text: "The UI shows requested permissions before the run."
@@ -2022,6 +2040,8 @@ features:
           - "internal/runtime/suspend_scan_test.go::TestBlockedRejectedAttemptDuringTheHangupStillFails"
           - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupDuringTheWorkspaceScan"
           - "cmd/tarmind/hangup_stop_unix_test.go::TestHangupBetweenASecretAndItsScan"
+          - "internal/runtime/round_finding_test.go::TestPolicyBlockIsDurableWhileASiblingRuns"
+          - "internal/runtime/round_finding_test.go::TestScanWindowSeesTheSameNeighborChanges"
         issue: 414
         note: "Spec criterion A4 (F3.9a T6b; #414 decisions 3 and 4 = A, ADR-0029 amendment). Enforce: a blocked policy_violation of the new permission value secrets (reason secret_in_workspace, evidence the redacted paths), a red execution_policy Check Result and failure kind policy_blocked (CLI exit 4); the trace reads the red secret_in_workspace result (reason secret_found_in_workspace), the violation, the policy check, node_finished. Audit: a recorded violation, outcome unchanged. Attribution keeps the F3.8 rule: every grant holder whose window saw the value is blocked, including a bystander in a shared workspace (documented over-blocking); a node with isolation: worktree is attributed exactly and integrated, and an isolated unit blocked for its own leak publishes no Return Envelope and is not integrated."
       - id: F3.9-AC10
@@ -5219,6 +5239,7 @@ features:
           - "internal/api/approvals_blastradius_test.go::TestApprovalsListCarriesTheBlastRadiusWhenComputed"
           - "internal/store/read_test.go::TestSchemaFixturesRoundTrip"
           - "desktop/test/blast-radius.test.tsx::F3.9d-AC3"
+          - "internal/runtime/round_finding_test.go::TestBlastRadiusIgnoresNodesOfTheSameBatch"
         issue: 375
         note: "T3 (#368): the engine computes the level and records it in approval_requested (event schema 20), run.ApprovalRequest and GET /approvals; a stream older than schema 20 decodes without the field. T4 (#375): the approval panel and the Inbox show \"not computed\" for a stream older than schema 20 and for a request without the field."
       - id: F3.9d-AC4
