@@ -345,7 +345,8 @@ func (m *runMachine) prepareIsolated(ctx context.Context, id string) error {
 // validatePreparedWorkspace refuses a worktree or source whose path is not an
 // absolute, clean path of this host. The payload accepts the forms of every
 // host, so that a log can be read anywhere (ADR-0082 section 2a); a process can
-// only be started in a directory of this one.
+// only be started in a directory of this one. The check is lexical: links, short
+// names and letter case are resolved by the workspace manager.
 func validatePreparedWorkspace(prepared events.WorkspacePreparedPayload) error {
 	if err := prepared.Validate(); err != nil {
 		return err
