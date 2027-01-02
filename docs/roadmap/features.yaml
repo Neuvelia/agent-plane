@@ -1865,7 +1865,7 @@ features:
         adr: ADR-0029
         issue: 722
         deferred_to: F3.9
-      - text: "Windows: delivery to Shell nodes and masking work in the code, but only delivery is proven by a regular Windows workflow. Changed files are not searched there: audit records it as unobserved and enforce refuses the whole run. UTF-16 output is not masked yet, on any system. The amendment of 2026-12-31 to ADR-0029 (accepted by the owner 2027-01-01, D1 = A) names the steps and native tests; W-S3 (F3.8-AC12) is done and W-S4 (a private new store directory) is written, but has not run on Windows yet."
+      - text: "Windows: delivery to Shell nodes and masking work in the code, but only delivery is proven by a regular Windows workflow. Changed files are not searched there: audit records it as unobserved and enforce refuses the whole run. UTF-16 output is not masked yet, on any system. The amendment of 2026-12-31 to ADR-0029 (accepted by the owner 2027-01-01, D1 = A) names the steps and native tests; W-S3 (F3.8-AC12) and W-S4 (a private new store directory, windows-store.yml run 53283906109, 2027-01-02) are done."
         adr: ADR-0029
         issue: 723
       - text: "Agent secret_env covers login keys only (F3.8-AC3 to F3.8-AC10 met with stand-in CLIs; no real CLI was run); the Codex adapter accepts no secret until its spike."
