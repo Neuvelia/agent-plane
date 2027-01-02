@@ -50,7 +50,8 @@ protected and what is not. The execution policy (F3.9a) refuses some launches an
 On Windows, delivery to a Shell node and masking work the same way. The files a step changed are not searched for its
 secret there: audit mode records that the search was not done, and enforce mode refuses the whole run when a step holds a
 secret, before the secret is read. Output in UTF-16, which some Windows programs print, is not yet masked on any
-system. A search that was not done, or was done in part, does not mean that the files are clean. Which of this is proven on a Windows runner is listed in the [F3.8 spec](features/F3.8-secrets-references.md#windows).
+system. A search that was not done, or was done in part, does not mean that the files are clean: the command line and the
+desktop say "not searched for secrets" or "searched in part", and the permissions report warns before the run. Which of this is proven on a Windows runner is listed in the [F3.8 spec](features/F3.8-secrets-references.md#windows).
 
 What enforce mode holds differs by node type and platform:
 

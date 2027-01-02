@@ -65,7 +65,7 @@ func unavailableEvidence(reason string, omitted uint64) events.GateEvidence {
 }
 
 func unobservedCheck(observation scanObservation, reason string) events.GateCheckPayload {
-	return secretCheck(observation, events.CheckGreen, "secret_scan_unobserved", []events.GateEvidence{unavailableEvidence(reason, 0)})
+	return secretCheck(observation, events.CheckGreen, events.ReasonSecretScanUnobserved, []events.GateEvidence{unavailableEvidence(reason, 0)})
 }
 
 func unobservedReason(err error) string {
@@ -84,7 +84,7 @@ func incompleteCheck(observation scanObservation) events.GateCheckPayload {
 	for _, gap := range observation.report.Gaps {
 		evidence = append(evidence, unavailableEvidence(string(gap.Reason), gap.Count))
 	}
-	return secretCheck(observation, events.CheckGreen, "secret_scan_incomplete", evidence)
+	return secretCheck(observation, events.CheckGreen, events.ReasonSecretScanIncomplete, evidence)
 }
 
 // foundCheck keeps as many findings as fit the payload budget and counts the
