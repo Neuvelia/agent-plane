@@ -473,7 +473,7 @@ W-S3 is the same on every system: `TestASearchThatWasNotDoneIsNotShownAsPassed` 
 
 ### Results of W-S1 and W-S2
 
-Run 53211051146 of the workflow "Windows secrets" (2027-01-01) passed every test named for these two steps, so the
+Run 53281659862 of the workflow "Windows secrets" (2027-01-02) passed every test named for these two steps, so the
 statements marked **[assumed]** in S3, S4 and S5 with one of those tests are now **[test]**. No product code changed.
 
 ### Sources
