@@ -12,8 +12,9 @@ import (
 
 const worktreesName = "runs worktrees"
 
-// errWorktreesPlatform: worktree isolation runs on Linux and macOS only.
-var errWorktreesPlatform = errors.New("runs worktrees is not supported on this platform: workspace isolation (F3.1) runs on Linux and macOS only")
+// errWorktreesPlatform: isolated Shell units also run on Windows, but nothing
+// there proves yet what this command may delete (#702).
+var errWorktreesPlatform = errors.New("runs worktrees is not supported on this platform: it runs on Linux and macOS only")
 
 // cliWorktrees is the `worktrees` object of `runs worktrees --json`.
 type cliWorktrees struct {

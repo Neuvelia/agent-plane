@@ -556,6 +556,6 @@ Gate and Human nodes are not isolated, Agent task text must not ask the
 agent to stage or commit (Codex's sandbox cannot write the worktree index),
 untracked and ignored source files are absent from worktrees, leftover
 worktrees and refs are removed only on request (`runs worktrees`, ADR-0095),
-and the feature supports Linux and macOS only.
+and on Windows only loop Shell units are isolated (ADR-0082, #701).
 Readers accept every earlier schema and older streams contain none of these facts. See
 ADR-0024.

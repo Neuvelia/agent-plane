@@ -73,3 +73,10 @@ func TestCheckDirectoryRefusesWindowsJunctionReplacements(t *testing.T) {
 		})
 	}
 }
+
+// Isolated Shell units do not bring the worktrees of golden patches with them:
+// those stay refused on Windows.
+func TestPreflightGoldenIsRefusedOnWindows(t *testing.T) {
+	_, err := PreflightGolden(t.Context(), newSource(t), filepath.Join(t.TempDir(), "wt"))
+	wantCode(t, err, CodePlatform)
+}

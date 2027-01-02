@@ -75,3 +75,16 @@ func TestAGrandchildIsEndedAndItsWorktreeRemoved(t *testing.T) {
 		t.Fatalf("the worktree is left: %v", err)
 	}
 }
+
+// The same through `tarmind run`: a process that an isolated Shell leaves in its
+// worktree is ended, and the accepted worktree is removed.
+//
+// roadmap: F3.1-AC9, F3.1c-AC10
+func TestCLIProcessLeftByAnIsolatedShellDoesNotKeepItsWorktree(t *testing.T) {
+	f := newUnitsFixture(t)
+	doc, stdout, exit := f.run(t, "[a]", unit("a", f.cwd, unitCommand("leave"), unitCommand("pass"), 1), "[]")
+	if exit != exitOK || doc.Isolation == nil || len(doc.Isolation.Retained) != 0 {
+		t.Fatalf("exit %d: %s", exit, stdout)
+	}
+	f.requireNoWorktree(t)
+}

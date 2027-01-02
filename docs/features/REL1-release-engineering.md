@@ -144,7 +144,7 @@ These follow ADR-0030 and need no ADR of their own.
     what the workflow does, how to roll back by deleting a draft).
 11. **Truthful limits.** The release notes template and the install docs state the
     current limits: nodes share one workspace unless a loop Agent or loop Shell unit
-    opts in to `isolation: worktree` (F3.1, F3.1c; Linux and macOS; not a sandbox);
+    opts in to `isolation: worktree` (F3.1, F3.1c; Linux and macOS, on Windows loop Shell units only; not a sandbox);
     an interrupted run can be resumed only if it was started with `--resumable`
     (F3.3; Linux and macOS; in the app with "Make runs resumable", F3.3a); unsigned builds; supported platforms.
 

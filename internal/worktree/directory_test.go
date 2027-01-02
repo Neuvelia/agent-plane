@@ -127,15 +127,14 @@ func TestRepositoryOfARelativeDirectoryIsTheRunnersOwn(t *testing.T) {
 }
 
 // roadmap: F3.1c-AC10
-func TestShellIsolationIsRefusedOutsideLinuxAndDarwin(t *testing.T) {
-	for _, goos := range []string{"linux", "darwin"} {
+func TestShellIsolationIsRefusedOnOtherSystems(t *testing.T) {
+	for _, goos := range []string{"linux", "darwin", "windows"} {
 		if err := requireShellPlatform(goos); err != nil {
 			t.Fatalf("%s refused: %v", goos, err)
 		}
 	}
-	for _, goos := range []string{"windows", "freebsd"} {
-		if refused := wantCode(t, requireShellPlatform(goos), CodePlatform); !strings.Contains(refused.Message, "Darwin or Linux") {
-			t.Fatalf("%s: message %q", goos, refused.Message)
-		}
+	refused := wantCode(t, requireShellPlatform("freebsd"), CodePlatform)
+	if !strings.Contains(refused.Message, "Darwin, Linux or Windows, not freebsd") {
+		t.Fatalf("message %q", refused.Message)
 	}
 }

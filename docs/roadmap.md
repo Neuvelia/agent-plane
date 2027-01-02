@@ -108,7 +108,7 @@ Exit: a run can stop and resume after restart, parallel nodes use isolated
 workspaces, trace/artifacts are durable, and secrets and permissions have an
 explicit model. F3.1 (implemented, opt-in per node) establishes
 file-level isolation that F1.7 does not promise; it is not a sandbox (F3.9),
-downstream nodes see upstream files only with the opt-in `workspace_view: integrated` (F3.1b), and only loop Shell nodes listed in `units` can be isolated besides Agents (F3.1c, ADR-0041). F2.3b JSON field selection is implemented (ADR-0040). Proposed follow-up with a named ID: F3.9c requested permissions UI (ADR-0039). Design F3.8 and F3.9 together so secret resolution never bypasses
+downstream nodes see upstream files only with the opt-in `workspace_view: integrated` (F3.1b), and only loop Shell nodes listed in `units` can be isolated besides Agents (F3.1c, ADR-0041; the only isolation on Windows, #701). F2.3b JSON field selection is implemented (ADR-0040). Proposed follow-up with a named ID: F3.9c requested permissions UI (ADR-0039). Design F3.8 and F3.9 together so secret resolution never bypasses
 the execution policy.
 
 ## Phase 4 - Connected Control Plane

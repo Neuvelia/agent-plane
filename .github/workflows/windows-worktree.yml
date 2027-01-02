@@ -13,6 +13,8 @@ on:
       - 'internal/gitlocate/**'
       - 'internal/proctree/**'
       - 'internal/runtime/**'
+      - 'internal/shell/**'
+      - 'internal/gate/**'
       - 'internal/domain/events/**'
       - 'go.mod'
       - 'go.sum'
@@ -57,7 +59,12 @@ jobs:
             ' "$@" < results.jsonl
           }
           require_tests ./cmd/tarmind \
-            TestCLIShellIsolationRefusesUnsupportedPlatformBeforeRepositoryLookup \
+            TestCLIIsolatedShellUnitsEditTheSameFileInParallel \
+            TestCLIRejectedShellAttemptDoesNotReachTheSource \
+            TestCLIShellUnitIsStoppedAtALinkToTheSource \
+            TestCLIFilesBehindALinkOutOfTheWorktreeAreNotDelivered \
+            TestCLIShellUnitWithACwdOutsideTheSourceIsRefused \
+            TestCLIProcessLeftByAnIsolatedShellDoesNotKeepItsWorktree \
             TestAGrandchildIsEndedAndItsWorktreeRemoved \
             TestAStuckJobKeepsTheWorktreeOfARun \
             TestWorktreeJobsEndOnlyTheTreesOfTheDirectory
@@ -190,6 +197,12 @@ jobs:
             TestShortDirectoryNameIsFixedLengthAndDependsOnBothIDs \
             TestCheckPathLengthCountsTheWholePathInUTF16Units \
             TestPreflightComparesCanonicalWindowsPaths \
+            TestRepositoryFindsTheWorktreeThatHoldsTheDirectory \
+            TestRepositoryOfARelativeDirectoryIsTheRunnersOwn \
+            TestDirectoryMapsOnlyDirectoriesOfTheBaseCommit \
+            TestDirectoryRefusesASiblingThatSharesTheRootPrefix \
+            TestShellIsolationIsRefusedOnOtherSystems \
+            TestPreflightGoldenIsRefusedOnWindows \
             TestDirectoryResolvesWindowsJunctionsBeforeCheckingBounds \
             TestCheckDirectoryRefusesWindowsJunctionReplacements \
             TestWindowsSymlinkConfigUsesControlledGitAndBaseModes \
