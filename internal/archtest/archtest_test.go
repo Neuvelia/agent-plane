@@ -59,6 +59,7 @@ var legacyLayers = map[string]layer{
 	"internal/gitlocate":         layerNeutral, // resolves the git executable; shared by adapters and runtime
 	"internal/yamlguard":         layerNeutral, // YAML text checks before the library; stdlib only, shared by the YAML adapters
 	"internal/canonpath":         layerNeutral, // canonical form of an existing path; shared by adapters and delivery
+	"internal/privatedir":        layerNeutral, // directories only the current user can use; stdlib and golang.org/x/sys only, shared by store and worktree
 	"internal/fields":            layerNeutral, // config field descriptors shared by domain, adapters and delivery
 	"internal/fields/fieldstest": layerNeutral,
 	"internal/proctree":          layerNeutral, // owns child process trees; stdlib and golang.org/x/sys/unix only, shared by every process-running adapter

@@ -142,8 +142,13 @@ manifest are not signed.
 A run store directory that the runner creates gets a `.gitignore` holding `*`, so Git does not offer run history
 for a commit (ADR-0027). A store that already existed, or one placed in an existing directory, gets no such file:
 add the ignore rule yourself. This is not access control: every process running as the user can read the store.
-On Linux and macOS a new store is readable by the user only. On Windows it has the access list of the folder it is created
-in, so choose a folder that is private to you.
+On Linux and macOS a new store is readable by the user only. On Windows it is created readable by the user, the system and
+administrators only. It holds only on a volume that keeps access
+rights, such as NTFS or ReFS: on FAT32 or exFAT the store is open to everyone who can use the drive, without a warning. A
+file server that does not know your account can refuse to create the store; create the folder yourself first, readable
+only by you. A store folder that already exists, including one an
+earlier version created, keeps its access rights: on Windows those are often the ones of the folder it lies in, so choose
+a folder that is private to you.
 
 ## Terminal output
 
