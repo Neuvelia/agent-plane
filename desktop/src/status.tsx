@@ -1,7 +1,8 @@
 import { useI18n } from './i18n'
 import type { MessageKey } from './i18n'
 import { Pill, type Tone } from './ui/primitives'
-import type { NodeStatus, RunStatus } from './reducer'
+import type { CheckView, NodeStatus, RunStatus } from './reducer'
+import { unfinishedSearch } from './secretSearch'
 
 export { Pill }
 
@@ -55,9 +56,11 @@ export function RunPill({ status }: { status: string }) {
   )
 }
 
-export function VerdictPill({ verdict }: { verdict: string }) {
+export function VerdictPill({ check }: { check: CheckView }) {
   const { t } = useI18n()
-  const [key, tone] = GATE[verdict] ?? (['status.gate.unknown', 'n'] as [MessageKey, Tone])
+  const search = unfinishedSearch(check)
+  if (search) return <Pill tone="n">{t(search)}</Pill>
+  const [key, tone] = GATE[check.verdict] ?? (['status.gate.unknown', 'n'] as [MessageKey, Tone])
   return <Pill tone={tone}>{t(key)}</Pill>
 }
 

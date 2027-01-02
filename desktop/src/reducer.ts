@@ -4,6 +4,8 @@ import { readAttemptTier, type AttemptTierView } from './attemptTier'
 import { readBaselineCheck, type BaselineCheckView } from './baselineCheck'
 import { readBlastRadius, type BlastRadiusView } from './blastRadius'
 import { readUsage, type CallUsage } from './usage'
+import type { MessageKey } from './i18n'
+import { unfinishedSearch } from './secretSearch'
 import type { ApEvent } from './types'
 
 // All run state shown by the UI is a pure function of the event stream. No
@@ -216,6 +218,8 @@ export interface EventSummary {
   type: string
   node?: string
   detail?: string
+  /** A sentence to show in place of `detail`. */
+  detailKey?: MessageKey
   kind?: EventKind
 }
 
@@ -556,6 +560,7 @@ function summarize(event: ApEvent): EventSummary | null {
   switch (event.type) {
     case 'gate_check':
       row.detail = str(p.verdict) || undefined
+      row.detailKey = unfinishedSearch({ kind: str(p.kind), verdict: str(p.verdict), reason: str(p.reason) })
       if (p.verdict === 'red') row.kind = 'failed'
       break
     case 'baseline_check': {
