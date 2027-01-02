@@ -99,19 +99,32 @@ function othersWorkedUntil(run: RunView, self: NodeView, { from, to }: Interval,
   return Math.max(from, ...work.filter((w) => w.from < to && w.to > from).map((w) => Math.min(w.to, to)))
 }
 
+/**
+ * Until when the node may have waited after attempt `a`. A rejected attempt waits for the next one,
+ * which starts when the whole batch has ended, so that wait lies after attempt_finished. In an older
+ * log attempt_finished itself was recorded then, and the next attempt followed it at once.
+ */
+function waitLimit(a: Attempt, next: Attempt | undefined, open: number | undefined): number | undefined {
+  const recorded = eventTimeMs(a.finishedAt)
+  if (recorded === undefined || a.outcome !== 'rejected' || a.nodeRunLost) return recorded
+  return Math.max(recorded, (next ? eventTimeMs(next.startedAt) : open) ?? recorded)
+}
+
 function pieces(run: RunView, n: NodeView, nodeStart: number, nodeEnd: number, endMs: number, provisional: boolean): Piece[] {
   const out: Piece[] = []
-  for (const a of n.attempts) {
+  for (const [i, a] of n.attempts.entries()) {
     const from = eventTimeMs(a.startedAt)
     if (from === undefined) continue
-    // attempt_finished is recorded after the whole batch; the attempt ended when its own time did. What
-    // lies between is a wait only while another node worked; the rest is left to `gaps`, as running.
-    const recorded = eventTimeMs(a.finishedAt)
+    // The attempt ended when its own time did. What lies between that and the limit is a wait only
+    // while another node worked; the rest is left to `gaps`, as running.
     const to = attemptEnd(a, from, nodeEnd)
     out.push({ kind: 'attempt', from, to, attempt: a.number, outcome: a.outcome, provisional: a.finishedAt === undefined && provisional })
-    if (recorded === undefined || recorded - to < MIN_WAIT_MS) continue
-    const waited = othersWorkedUntil(run, n, { from: to, to: recorded }, endMs)
-    if (waited - to >= MIN_WAIT_MS) out.push({ kind: 'waiting', from: to, to: waited, provisional: false })
+    const next = n.attempts[i + 1]
+    const limit = waitLimit(a, next, provisional ? nodeEnd : undefined)
+    if (limit === undefined || limit - to < MIN_WAIT_MS) continue
+    const waited = othersWorkedUntil(run, n, { from: to, to: limit }, endMs)
+    if (waited - to < MIN_WAIT_MS) continue
+    out.push({ kind: 'waiting', from: to, to: waited, provisional: provisional && next === undefined && waited === nodeEnd })
   }
   const asked = eventTimeMs(n.approvalRequestedAt)
   if (asked !== undefined) {
