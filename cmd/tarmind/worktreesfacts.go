@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/Neuvelia/tarmind/internal/app/cleanup"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
@@ -43,8 +44,9 @@ type worktreeCleaner struct {
 	// surveyed repository.
 	same map[string]bool
 	runs map[string]runInStore
-	// names maps a worktree directory name to its node run.
-	names map[string]nodeRunRef
+	// names maps a worktree directory name to its node run, or to every one of
+	// them when node runs of the store share the name.
+	names map[string][]nodeRunRef
 	// locked holds the runs whose lock this cleaner holds.
 	locked map[string]func() error
 	// removing is a test hook: runs right before an item is removed.
@@ -53,7 +55,7 @@ type worktreeCleaner struct {
 
 func newWorktreeCleaner(runStore store.Store, repo string) *worktreeCleaner {
 	return &worktreeCleaner{store: runStore, reporter: newProcessReporter(runStore), repo: repo,
-		runs: map[string]runInStore{}, names: map[string]nodeRunRef{}, locked: map[string]func() error{}}
+		runs: map[string]runInStore{}, names: map[string][]nodeRunRef{}, locked: map[string]func() error{}}
 }
 
 // errRepository marks a --repo that cannot be surveyed.
@@ -96,7 +98,10 @@ func (c *worktreeCleaner) loadRun(ctx context.Context, runID string) {
 	for nodeRunID := range loaded.record.NodeRuns {
 		for _, golden := range []bool{false, true} {
 			owner := nodeRunRef{runID, nodeRunID, golden}
-			c.names[worktree.DirectoryName(runID, owner.directoryID())] = owner
+			name := worktree.DirectoryName(runID, owner.directoryID())
+			if !slices.Contains(c.names[name], owner) { // a run is read more than once
+				c.names[name] = append(c.names[name], owner)
+			}
 		}
 	}
 }

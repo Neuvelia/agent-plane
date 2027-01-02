@@ -43,7 +43,7 @@ func (c *worktreeCleaner) worktreeTargets(ctx context.Context) []worktree.Listed
 	seen := map[string]bool{}
 	for _, w := range c.survey.Worktrees {
 		if strings.HasPrefix(filepath.Base(w.Path), worktree.DirectoryPrefix) {
-			targets, seen[w.Path] = append(targets, w), true
+			targets, seen[comparablePath(w.Path)] = append(targets, w), true
 		}
 	}
 	for _, run := range c.runs {
@@ -51,13 +51,22 @@ func (c *worktreeCleaner) worktreeTargets(ctx context.Context) []worktree.Listed
 			continue
 		}
 		for _, path := range run.record.Paths {
-			if _, err := os.Lstat(path); err == nil && !seen[path] {
-				targets, seen[path] = append(targets, worktree.Listed{Path: path}), true
+			if _, err := os.Lstat(path); err == nil && !seen[comparablePath(path)] {
+				targets, seen[comparablePath(path)] = append(targets, worktree.Listed{Path: path}), true
 			}
 		}
 	}
 	slices.SortFunc(targets, func(a, b worktree.Listed) int { return strings.Compare(a.Path, b.Path) })
 	return targets
+}
+
+// comparablePath is the form in which two spellings of a directory are equal, or the
+// path itself when it cannot be resolved.
+func comparablePath(path string) string {
+	if canonical, err := worktree.CanonicalPath(path); err == nil {
+		return canonical
+	}
+	return path
 }
 
 func (c *worktreeCleaner) sameRepository(ctx context.Context, sourceRoot string) bool {

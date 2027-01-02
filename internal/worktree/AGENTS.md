@@ -21,6 +21,8 @@ sandbox.
 | The temporary worktree of a golden patch: its preflight and `ApplyPatch` (F1.4c) | `golden.go` |
 | The `.git` file and metadata links `Remove` compares with what was stored | `links.go` |
 | Taking over a worktree of an earlier process (F3.3 T6) | `adopt.go` |
+| Which registration in the source repository is that of a directory, and the comparison of paths (ADR-0095 B1) | `registration.go` |
+| Windows removal of an adopted worktree: directory first, registration last (ADR-0095 B3) | `adoptedremoval.go` |
 | The port that ends processes before a removal (ADR-0082 section 4) | `processes.go` |
 | Integration and unit refs at resume: reading, locks, compare-and-swap reset | `resume.go` |
 | Mounts inside a worktree or its Git directory, checked by `Remove` (#434) | `mounts.go`; mount table in `mounts_linux.go`, `mounts_darwin.go` |
@@ -92,6 +94,14 @@ sandbox.
   mount and link checks also precede the targeted removal. Never
   follow a link, never `git worktree prune`; the only other Git command is a
   `worktree remove` of that path while Git still lists it.
+- An adopted worktree on Windows goes the other way round (`adoptedremoval.go`): the
+  directory with the same confined removal and checks, then its registration, so that
+  a removal that was stopped can still be proven. It deletes only the directory whose
+  identity `Adopt` remembered, and drops a registration only when it is unlocked and
+  unchanged, Git lists no second one at the path, and nothing is there in the same root.
+  Git deletes at the path it has stored, so keep the check of that path last, directly
+  before Git. It does not close the race: a directory that appears there while Git runs
+  can be deleted (ADR-0095, implementation note). Without its registration the directory is kept.
 - `Remove` refuses a worktree with a mount in it, over its root or in its
   `.git/worktrees/<id>` (as recorded by `Create`), and one whose mounts cannot be
   listed: Git deletes both directories through a mount. Keep `refuseMounts`
@@ -158,6 +168,8 @@ Read `docs/features/F3.1-workspace-isolation.md`,
 - Root permissions, create, hooks, hostile IDs, snapshot, removal and the
   `gitstate` linked-worktree check: `manager_test.go`.
 - Replaced directories, roots and `.git` files: `replaced_test.go`.
+- The removal order of adopted worktrees: `adoptedremoval_test.go` on every system (it sets `directoryFirst`),
+  `adoptedremoval_windows_test.go` with a locked file and other spellings of a path.
 - Mounts: `mounts_test.go` through the `mountPoints` seam, `mounts_linux_test.go`
   for the parser and real bind mounts, `mounts_darwin_test.go` for real disk
   images. Mount only throwaway directories, through `testenv.BindMount` or

@@ -51,9 +51,12 @@ func (m *Manager) Contents(ctx context.Context, h *Handle, commit string) (Conte
 		return Contents{}, fail(CodeInvalidInput, "not a full commit id", nil)
 	}
 	// Before anything reads the files with Git, which leaves some of them out.
-	special, err := walkTree(h.path)
-	if err != nil {
-		return Contents{}, err
+	special := false
+	if !h.missing {
+		var err error
+		if special, err = walkTree(h.path); err != nil {
+			return Contents{}, err
+		}
 	}
 	r, err := newReading(ctx, h)
 	if err != nil {
@@ -89,7 +92,11 @@ func (r *reading) git(index string, args ...string) ([]byte, error) {
 	options := inspectionOptions().WithIndexFile(index).WithObjectDirectory(objects)
 	options.Timeout = mutateTimeout
 	all := append([]string{"--git-dir=" + r.h.metadata, "--work-tree=" + r.h.path}, args...)
-	res, err := inspect(r.ctx, r.h.path, options, all...)
+	dir := r.h.path
+	if r.h.missing {
+		dir = r.h.metadata
+	}
+	res, err := inspect(r.ctx, dir, options, all...)
 	if err != nil {
 		return res.Stdout, fail(CodeSnapshot, "git could not inspect the worktree", err)
 	}
@@ -157,6 +164,10 @@ func unfamiliar(metadata string) ([]string, error) {
 // files stages the worktree on top of commit and reports what differs, and what
 // the ignore rules leave out.
 func (r *reading) files(c *Contents, commit string) error {
+	if r.h.missing {
+		c.Deleted = true // index says that a removal explains it
+		return nil
+	}
 	index := filepath.Join(r.scratch, "files")
 	if _, err := r.git(index, "read-tree", commit); err != nil {
 		return err

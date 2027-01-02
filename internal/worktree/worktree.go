@@ -39,6 +39,9 @@ type Manager struct {
 	// backoff waits before a retry of a failed removal; nil means no retries
 	// (removalRetry). Tests replace it.
 	backoff func(context.Context) error
+	// directoryFirst makes Adopt choose the order of removeAdopted. Only Windows
+	// does; tests set it.
+	directoryFirst bool
 
 	mu   sync.Mutex
 	live map[*Handle]struct{}
@@ -68,6 +71,15 @@ type Handle struct {
 	// restorePointer marks an adopted directory whose removal was cut off after
 	// .git was deleted: Git removes it only with that file.
 	restorePointer bool
+	// before is set for an adopted worktree whose registration is removed last
+	// (removeAdopted): the worktree root and the directory as Adopt found them.
+	before *identities
+	// missing marks one of these whose directory is gone and whose registration
+	// is left.
+	missing bool
+	// registeredAs is the directory as the metadata of an adopted worktree
+	// writes it.
+	registeredAs string
 }
 
 // Path returns the absolute canonical worktree directory.
@@ -105,7 +117,7 @@ func newManager(root string, probe func(string) error) (*Manager, error) {
 			return nil, linkProbeError(errors.Join(err, setup.rollback()))
 		}
 	}
-	return &Manager{root: real, mountPoints: readMountPoints, backoff: removalRetry(runtime.GOOS), live: map[*Handle]struct{}{}, registry: &sync.Mutex{}}, nil
+	return &Manager{root: real, mountPoints: readMountPoints, backoff: removalRetry(runtime.GOOS), directoryFirst: runtime.GOOS == "windows", live: map[*Handle]struct{}{}, registry: &sync.Mutex{}}, nil
 }
 
 // ensureRoot creates a missing root private to the user and rejects a root that is
@@ -159,10 +171,15 @@ func (m *Manager) Create(ctx context.Context, src Source, runID, nodeRunID strin
 		return nil, m.discard(ctx, src, path, err)
 	}
 	h.runID, h.nodeRunID = runID, nodeRunID
+	m.track(h)
+	return h, nil
+}
+
+// track lets Remove accept h.
+func (m *Manager) track(h *Handle) {
 	m.mu.Lock()
 	m.live[h] = struct{}{}
 	m.mu.Unlock()
-	return h, nil
 }
 
 // addEmpty registers the worktree without writing its files, unless the source

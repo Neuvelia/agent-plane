@@ -15,9 +15,9 @@ import (
 // judgeWorktree observes one worktree directory and decides about it.
 func (c *worktreeCleaner) judgeWorktree(ctx context.Context, listed worktree.Listed) (cliWorktreeItem, removal) {
 	item := cliWorktreeItem{Kind: kindWorktree, Path: listed.Path}
-	owner, named := c.names[filepath.Base(listed.Path)]
-	if !named {
-		return verdictOn(item, cleanup.Keep(cleanup.RunUnknown, "no readable run of this store records a node run with this directory name")), nil
+	owner, verdict, ok := c.ownerOf(listed.Path)
+	if !ok {
+		return verdictOn(item, verdict), nil
 	}
 	run, verdict, ok := c.ofRun(ctx, &item, owner.runID)
 	node := run.record.NodeRuns[owner.nodeRunID]
@@ -48,6 +48,18 @@ func (c *worktreeCleaner) judgeWorktree(ctx context.Context, listed worktree.Lis
 	return verdictOn(item, verdict), found.remove
 }
 
+// ownerOf finds the one node run whose worktree has the name of path. A name
+// that two of them have proves neither.
+func (c *worktreeCleaner) ownerOf(path string) (nodeRunRef, cleanup.Verdict, bool) {
+	switch owners := c.names[filepath.Base(path)]; len(owners) {
+	case 0:
+		return nodeRunRef{}, cleanup.Keep(cleanup.RunUnknown, "no readable run of this store records a node run with this directory name"), false
+	case 1:
+		return owners[0], cleanup.Verdict{}, true
+	}
+	return nodeRunRef{}, cleanup.Keep(cleanup.NotProven, "more than one node run of this store has this directory name; check what it holds before you remove it"), false
+}
+
 // goldenNotRecorded is the verdict on the worktree of a golden proof whose run
 // recorded no source repository: its name belongs to the run, which proves
 // nothing about where it came from.
@@ -57,9 +69,9 @@ var goldenNotRecorded = cleanup.Keep(cleanup.NotProven, "it has the name of the 
 // or, when none was recorded, lies where the run made its worktrees.
 func expectedPlace(record cleanup.Record, node cleanup.NodeRun, path string) bool {
 	if node.Path != "" {
-		return node.Path == path
+		return worktree.SamePath(node.Path, path)
 	}
-	return slices.ContainsFunc(record.Paths, func(other string) bool { return filepath.Dir(other) == filepath.Dir(path) })
+	return slices.ContainsFunc(record.Paths, func(other string) bool { return worktree.SamePath(filepath.Dir(other), filepath.Dir(path)) })
 }
 
 // adopted is a worktree proven to be the run's own.
@@ -86,7 +98,7 @@ func adopt(ctx context.Context, run runInStore, owner nodeRunRef, path string) (
 		return adopted{}, cleanup.Keep(cleanup.NotProven, err.Error()), false
 	case handle == nil:
 		return adopted{}, missing, false
-	case handle.Path() != path:
+	case !worktree.SamePath(handle.Path(), path):
 		return adopted{}, cleanup.Keep(cleanup.Moved, "it is not where the run recorded its worktrees"), false
 	}
 	return adopted{manager, handle}, cleanup.Verdict{}, true

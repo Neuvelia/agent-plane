@@ -1004,6 +1004,8 @@ features:
           - "internal/app/cleanup/record_test.go::TestRecordHoldsEveryCommitAndPathTheLogRecords"
           - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesRemovesALeftoverGoldenWorktreeOnlyWhenAsked"
           - "cmd/tarmind/worktreesgolden_unix_test.go::TestWorktreesKeepsALeftoverGoldenWorktreeThatItsRunCannotProve"
+          - "cmd/tarmind/worktreesnames_unix_test.go::TestWorktreesKeepsADirectoryNameOfTwoNodeRuns"
+          - "cmd/tarmind/worktreesnames_unix_test.go::TestWorktreesComparesCanonicalPaths"
       - id: F3.1-AC5
         text: "A worktree with changes or commits held nowhere else, and a ref whose commit no ref outside refs/tarmind contains, are removed only with `--include-unintegrated`."
         status: met
@@ -1021,6 +1023,8 @@ features:
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsAWorktreeThatIsNotAsTheRunLeftIt"
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesLeavesTheUsersOwnAlone"
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesKeepsARefThatIsNotAsTheRunWroteIt"
+          - "internal/worktree/adoptedguard_test.go::TestNoDirectoryIsDeletedThroughARepointedLink"
+          - "internal/worktree/adoptedguard_test.go::TestAdoptedRemovalKeepsADirectoryWithoutItsRegistration"
       - id: F3.1-AC7
         text: "Each removal repeats the checks under the run lock and has its own result; a failure gives a non-zero exit and the next call reports what is there."
         status: met
@@ -1030,6 +1034,10 @@ features:
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesReportsARemovalThatFails"
           - "cmd/tarmind/worktreesguard_unix_test.go::TestWorktreesFinishesARemovalThatWasCutOff"
           - "internal/store/lockrun_test.go::TestLockRunKeepsOtherWritersOut"
+          - "internal/worktree/adoptedremoval_test.go::TestAdoptedWorktreeLosesItsRegistrationLast"
+          - "internal/worktree/adoptedremoval_test.go::TestAdoptedRemovalThatFailsIsFinishedByTheNextCall"
+          - "internal/worktree/adoptedremoval_test.go::TestAdoptDropsTheRegistrationOfAnEmptyLeftover"
+          - "internal/worktree/adoptedremoval_test.go::TestAdoptDropsTheRegistrationOfAMissingDirectory"
       - id: F3.1-AC8
         text: "Where worktree isolation is not supported the command says so and does nothing."
         status: met
@@ -1114,7 +1122,7 @@ features:
       - text: "case_collision (#697): every Windows volume counts as case-insensitive, so the per-directory case-sensitivity flag is not read, and a macOS volume that gives no answer about case is refused with worktree_root. Accepted (owner, 2027-01-01, #697 D1 = A; amendment of ADR-0082 section 5)."
         issue: 697
         adr: ADR-0082
-      - text: "`runs worktrees` exits 2 on Windows. The amendment of 2026-12-31 to ADR-0095 (accepted by the owner 2027-01-01, #702 D1 = A) plans it there after isolated units run (#700, #701) and after the lock file of a live runner (#716), and names the native tests; nothing of it is implemented."
+      - text: "`runs worktrees` exits 2 on Windows. The amendment of 2026-12-31 to ADR-0095 (accepted by the owner 2027-01-01, #702 D1 = A) plans it there after isolated units run (#700, #701) and after the lock file of a live runner (#716), and names the native tests. Step W-C1 is implemented: an adopted worktree on Windows loses its directory first and its registration last, paths are compared in canonical form, and a directory name of two node runs is kept. Its native tests (internal/worktree/adoptedremoval_windows_test.go) have not run on Windows yet; W-C2 to W-C4 are open."
         issue: 702
         adr: ADR-0095
     tasks: [189, 324, 404, 425, 434, 554, 697, 698, 702, 703, 704]

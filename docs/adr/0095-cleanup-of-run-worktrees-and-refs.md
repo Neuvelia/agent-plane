@@ -113,7 +113,8 @@ The tests of F3.1-AC3 to F3.1-AC8 use temporary repositories and real stored run
 
 ## Amendment 2026-12-31: `runs worktrees` on Windows
 
-**Status:** accepted (owner, 2027-01-01, #702 D1 = A). Not implemented. The owner decided on 2026-12-31 (#742 D1) that
+**Status:** accepted (owner, 2027-01-01, #702 D1 = A). Step W-C1 of the plan is implemented (`internal/worktree`); W-C2
+to W-C4 are not, so the command is still refused on Windows. The owner decided on 2026-12-31 (#742 D1) that
 worktree isolation must work on Windows before Phase 3 ends. With it the owner accepted:
 
 - the command exists on Windows once isolated units run there;
@@ -236,6 +237,29 @@ A live run's own removal on Windows gets the same order, directory first and reg
 later change to ADR-0082 section 4, made after #699. A locked file in a live run then leaves something that this command can
 still prove and remove. Until that change, a live run keeps the old order.
 
+### Implementation note (W-C1)
+
+- `Adopt` remembers the identity of the root and of the directory, and the removal refuses any other directory. If the
+  directory disappears before the removal has deleted anything, it was moved, and its registration is kept.
+- Before the registration is dropped, Git must list exactly one worktree at that path, the registration must be unlocked
+  and unchanged, and nothing may be at the place of the directory. Git is given the spelling that it has stored, because
+  it cannot resolve a directory that is gone. For the same reason a missing directory that Git knows by an 8.3 name of its
+  last part is not proven; `directory_missing` stays.
+- Git deletes at the path that it has stored, whatever path it is given. When that path goes through a link, the link can
+  be changed. So directly before Git runs, the stored path must still resolve to the place of the worktree, and nothing
+  may be there. Two short windows are left, because Git looks at the stored path twice:
+  - Between this check and Git's first look. If a directory is there at that look, Git goes on only when its `.git` file
+    names this registration, as in a copy of the worktree, and then deletes it. It refuses any other directory.
+  - Between Git's first and second look, inside the one Git process. Nothing at the path is accepted at the first look,
+    and no `.git` file is read. With `--force`, Git then deletes whatever directory is there at the second look,
+    recursively and without checking its `.git` file.
+
+  Both were observed with Git 2.43.0 on Linux. Git for Windows was not examined. The checks here cannot close either
+  window.
+- `Adopt` returns the handle of a missing directory, and `Contents` reports its commits. `adopt` in
+  `cmd/tarmind/worktreesjudge.go` does not ask yet: a missing directory stays `directory_missing` and kept until W-C4.
+- The canonical comparison and the rule for two node runs with one name apply on every system.
+
 ### Alternatives considered
 
 - **B of #702: keep refusing and document manual cleanup.** No work. But the user would have to judge by hand what holds
@@ -263,7 +287,7 @@ still prove and remove. Until that change, a live run keeps the old order.
 | W-C1 | `internal/worktree`: the order for adopted worktrees; canonical comparison; two node runs with one name | #699 (PR #799), whose root checks the new order must keep |
 | W-C2 | `internal/worktree`: line endings and file mode of the comparison; junctions, mounted volumes and named streams in the walk | - |
 | W-C3 | `runner.lock` in the facts and during removal | W-R1 and W-R2 of ADR-0083 |
-| W-C4 | Lift the refusal; CLI help, `docs/cli.md`, the spec | W-C1 to W-C3 green on Windows, #699, #700, #701 |
+| W-C4 | Lift the refusal; `adopt` in `cmd/tarmind/worktreesjudge.go` asks for the registration of a missing directory, so that `directory_missing` can be `removable` (B3, B5); CLI help, `docs/cli.md`, the spec | W-C1 to W-C3 green on Windows, #699, #700, #701 |
 
 ### Tests that must pass on a Windows runner
 

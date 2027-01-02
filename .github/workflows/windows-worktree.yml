@@ -128,3 +128,29 @@ jobs:
             TestPreflightAsksTheVolumeOfTheWorktreeRoot \
             TestPreflightReportsACollisionBeforeDirtyStatus \
             TestPreflightRefusesAVolumeThatDoesNotAnswer
+          require_tests ./internal/worktree \
+            TestWindowsAdoptedWorktreeLosesItsRegistrationLast \
+            TestWindowsAdoptFinishesARemovalThatALockedFileStopped \
+            TestWindowsAdoptDropsTheRegistrationOfAnEmptyLeftover \
+            TestWindowsAdoptDropsTheRegistrationOfAMissingDirectory \
+            TestWindowsAdoptMatchesOtherSpellingsOfThePath \
+            TestAdoptedWorktreeLosesItsRegistrationLast \
+            TestALiveWorktreeIsRemovedByGitFirst \
+            TestAdoptedRemovalThatFailsIsFinishedByTheNextCall \
+            TestAdoptedRemovalIsRetried \
+            TestAdoptedRemovalDeletesNothingThatChanged \
+            TestAdoptedRemovalKeepsTheDirectoryOfAReplacedRoot \
+            TestNoRegistrationIsDroppedOnceTheRootWasReplaced \
+            TestNoRegistrationIsDroppedOnceSomethingChanged \
+            TestAdoptKeepsARegistrationItCannotProve \
+            TestAdoptRemovesAnEmptyLeftoverWithoutARegistration \
+            TestFirstLeftNamesAnEntryWithoutFollowingALink \
+            TestSamePathComparesCanonicalForms \
+            TestContentsOfAMissingDirectoryAreItsCommits \
+            TestNoDirectoryIsDeletedThroughARepointedLink \
+            TestGitRefusesAStrangersDirectoryInTheLastWindow \
+            TestAdoptedRemovalKeepsADirectoryWithoutItsRegistration \
+            TestCancelledAdoptedRemovalDeletesNothing \
+            TestNoRegistrationIsDroppedOnceAnotherOneTookItsPlace \
+            TestAdoptKeepsTheRegistrationWhileTheRecordedDirectoryIsElsewhere \
+            TestAMissingDirectoryIsNotConfusedWithItsNamesake
