@@ -61,7 +61,7 @@ func childEnvironment(t *testing.T, path string) map[string]int {
 	names := map[string]int{}
 	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
 		name, value, _ := strings.Cut(line, "=")
-		names[name] = len(value)
+		names[name] = len(strings.TrimSuffix(value, "\r")) // cmd.exe ends a line with CRLF
 	}
 	return names
 }

@@ -307,8 +307,8 @@ item 4 applies in audit mode.
 
 ## Amendment 2026-12-31: secrets on Windows (#723, accepted)
 
-Status: **accepted (owner, 2027-01-01, #723 D1 = A)**. Steps W-S3 and W-S4 are done; for the other steps see the plan below. With it the owner
-accepted:
+Status: **accepted (owner, 2027-01-01, #723 D1 = A)**. Steps W-S1, W-S2 (see "Results of W-S1 and W-S2"), W-S3 and W-S4
+are done; W-S5 is not. With it the owner accepted:
 
 - secrets are handed over and masked, files are not searched, and enforce refuses the whole run (S2, S5);
 - no surface shows a green tick when the search was not done or was done only in part, on every system (S5);
@@ -459,8 +459,8 @@ them hold, the search stays unobserved.
 
 | Step | Change | Depends on |
 | --- | --- | --- |
-| W-S1 | Native tests of delivery and masking, and the required list of a Windows workflow | - |
-| W-S2 | Native tests of the enforce refusal and of the audit record | - |
+| W-S1 (done) | Native tests of delivery and masking, and the required list of a Windows workflow | - |
+| W-S2 (done) | Native tests of the enforce refusal and of the audit record | - |
 | W-S3 (done) | The words of S5 in the CLI, the desktop and the permissions report | - |
 | W-S4 (done) | A private store directory on Windows | - |
 | W-S5 | Mask UTF-16 output, on every system | W-S1 |
@@ -479,6 +479,11 @@ Tests that must pass on a Windows runner, where a skip counts as a failure:
 
 W-S3 is the same on every system: `TestASearchThatWasNotDoneIsNotShownAsPassed` and
 `TestPermissionsWarnWhereASecretCannotBeSearchedFor` (`cmd/tarmind`), and vitest cases for both reasons in the desktop.
+
+### Results of W-S1 and W-S2
+
+Run 53281659862 of the workflow "Windows secrets" (2027-01-02) passed every test named for these two steps, so the
+statements marked **[assumed]** in S3, S4 and S5 with one of those tests are now **[test]**. No product code changed.
 
 ### Sources
 
