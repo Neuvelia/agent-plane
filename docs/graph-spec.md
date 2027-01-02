@@ -832,7 +832,9 @@ refuses the run with 422 and writes no store entry). Enforced today: Shell
 `shell` and `commands` (the launcher, F3.9a T6a), Shell `paths.write` on Linux
 with Landlock (`prevented`, F3.9b T8, below), Shell `network: off` on Linux where an
 ordinary user can create namespaces (`prevented`, F3.9b T9, below) and Agent `paths.write` under
-`isolation: worktree` (`contained`, F3.9a T7). Refused: Shell `paths.write` that the kernel cannot hold exactly, Agent `paths.write` without
+`isolation: worktree` (`contained`, F3.9a T7). On Windows only Shell `shell` and `commands` are
+enforced; a Shell `paths.write` or `network: off` is refused there, and audit mode records both as
+`unobserved` ([security model](security-model.md)). Refused: Shell `paths.write` that the kernel cannot hold exactly, Agent `paths.write` without
 `isolation: worktree`, and Agent `network`, `shell` and `commands`. A node holding a secret in
 enforce must declare `network` (`policy_secret_network_undeclared`) and work
 where Git can show what it changed: a `cwd` at the root of a Git work tree with

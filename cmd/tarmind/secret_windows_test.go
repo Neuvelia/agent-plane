@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Neuvelia/tarmind/internal/app/permissions"
 	"github.com/Neuvelia/tarmind/internal/domain/events"
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
@@ -234,10 +235,10 @@ func requireWindowsSecretRefusal(t *testing.T, answer string) {
 	}
 }
 
-// Audit mode runs the node and records that its files were not searched, also
-// when it changed none: never as clean and never as a finding.
+// Audit mode runs the node, records and says that its files were not searched,
+// also when it changed none: never as clean and never as a finding.
 //
-// roadmap: F3.9-AC12
+// roadmap: F3.8-AC12, F3.9-AC12
 func TestWindowsAuditRecordsThatTheSearchWasNotDone(t *testing.T) {
 	for name, script := range map[string]string{"a file holds the secret": "echo %GH_TOKEN%>leak.txt", "nothing changed": "ver"} {
 		t.Run(name, func(t *testing.T) {
@@ -251,11 +252,16 @@ func TestWindowsAuditRecordsThatTheSearchWasNotDone(t *testing.T) {
 				t.Fatalf("the node left no file with its secret: %v", err)
 			}
 			checks := secretChecks(t, store)
-			if len(checks) != 1 || checks[0].Verdict != events.CheckGreen || checks[0].Reason != "secret_scan_unobserved" ||
+			if len(checks) != 1 || checks[0].Verdict != events.CheckGreen || checks[0].Reason != events.ReasonSecretScanUnobserved ||
 				len(checks[0].Evidence) != 1 || checks[0].Evidence[0].Reference == nil || checks[0].Evidence[0].Reference.Reason != "git_evidence_unavailable" {
 				t.Errorf("secret checks = %+v, want one secret_scan_unobserved without Git evidence", checks)
 			}
 			requireUnobservedSecretViolation(t, store)
+			for _, want := range []string{permissions.CodeSecretSearchUnobserved, "w gate secret_in_workspace: not searched for secrets"} {
+				if !strings.Contains(stdout+stderr, want) {
+					t.Errorf("the run does not say %q: %s %s", want, stdout, stderr)
+				}
+			}
 		})
 	}
 }
