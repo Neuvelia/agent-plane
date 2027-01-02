@@ -272,9 +272,10 @@ not a SIGTERM.
   secret. In `enforce` a node with a secret needs a `cwd` at the root of a Git work tree with a commit, or
   `isolation: worktree`; otherwise, and always on Windows, the run is refused before it starts. On Windows `enforce`
   also refuses a run that declares `paths.write` or `network: off`; see [the security model](security-model.md). In
-  `audit` a node with a secret runs: the permissions report warns first (`secret_search_unobserved`), and its
-  `secret_in_workspace` check says `not searched for secrets`, or `searched in part` when a limit or an unreadable file
-  left gaps. See [graph-spec](graph-spec.md).
+  `audit` a node with a secret runs. Where its files cannot be searched (neither of these, or Windows), the permissions
+  report warns first (`secret_search_unobserved`) and its `secret_in_workspace` check says `not searched for secrets`.
+  Elsewhere there is no such warning; the check says `searched in part` when a limit or an unreadable file left gaps,
+  and `not searched for secrets` when the search itself fails. See [graph-spec](graph-spec.md).
 - `--record-diffs` (`run`, `serve`; off by default) records bounded, redacted file diffs of each attempt of Agent
   loop nodes as `attempt_diff` events. See [F2.8](features/F2.8-attempt-compare.md).
 - `--worktree-root ABSOLUTE_PATH` (`run`, `serve`) is where the worktrees of `isolation: worktree` nodes and
