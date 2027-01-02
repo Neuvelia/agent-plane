@@ -221,7 +221,7 @@ type completedNode struct {
 	// read, so nothing is known about its workspace.
 	unscanned bool
 	// endedAt is the clock reading taken by the worker as it returned: the end
-	// of the node's duration_ms, however long the batch keeps the result.
+	// of the node's duration_ms, however long the result waits to be recorded.
 	endedAt time.Time
 	// scan is what the node run's scan window found, set by the worker after
 	// the final attempt and recorded by the coordinator.

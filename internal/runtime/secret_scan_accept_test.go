@@ -11,20 +11,19 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
-// This pins the wiring: acceptBatchResults itself must close the window of a
+// This pins the wiring: acceptResult itself must close the window of a
 // node it finishes. The worker result carries no scan (the worker expected a
 // retry), the node fails, and the coordinator records the unobserved scan after
 // node_finished. The disagreement cannot be produced through runtime.Run with
 // the public ports, so the coordinator is driven directly.
-func TestAcceptBatchResultsClosesWindowOfFinishedNode(t *testing.T) {
+func TestAcceptResultClosesWindowOfFinishedNode(t *testing.T) {
 	m, emitted := scanTestMachine()
 	m.nodes["a"].State = run.NodeRunning
 	m.nodeStarted = map[string]time.Time{"a": {}}
 	m.scans.store("a", scanSession{window: noopWindow{}, permissions: []string{events.PolicyPermissionSecrets}})
 	definition := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Type: "shell"}}}
-	retry := m.acceptBatchResults(context.Background(), definition, []completedNode{{id: "a", err: errors.New("boom")}}, &batchState{})
-	if len(retry) != 0 {
-		t.Fatalf("retry = %v, want none", retry)
+	if m.acceptResult(context.Background(), definition, completedNode{id: "a", err: errors.New("boom")}, &batchState{}) {
+		t.Fatal("the failed node was offered another attempt")
 	}
 	finished, scanned := -1, -1
 	for i, e := range *emitted {
@@ -40,5 +39,21 @@ func TestAcceptBatchResultsClosesWindowOfFinishedNode(t *testing.T) {
 	}
 	if finished < 0 || scanned < finished {
 		t.Fatalf("node_finished at %d, scan at %d, want the scan result after node_finished", finished, scanned)
+	}
+}
+
+func TestAcceptResultLeavesTheWindowOfARetriedNodeOpen(t *testing.T) {
+	m, emitted := scanTestMachine()
+	m.scans.store("a", scanSession{window: noopWindow{}, permissions: []string{events.PolicyPermissionSecrets}})
+	definition := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Type: "shell"}}}
+	red := completedNode{id: "a", loopBaseline: &baselineOutcome{}} // attempt 1 follows
+	if !m.acceptResult(context.Background(), definition, red, &batchState{}) {
+		t.Fatal("the node was not offered its attempt")
+	}
+	if got := secretScanReasons(emitted); len(got) != 0 {
+		t.Fatalf("reasons = %v, want none while an attempt follows", got)
+	}
+	if _, open := m.scans.lookup("a"); !open {
+		t.Error("the window must stay open for the attempt")
 	}
 }

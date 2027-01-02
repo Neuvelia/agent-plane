@@ -46,7 +46,7 @@ func secretScanReasons(emitted *[]events.Event) []string {
 func TestOpenScanWindowOfFinishedNodeIsRecordedUnobserved(t *testing.T) {
 	m, emitted := scanTestMachine()
 	m.scans.store("a", scanSession{window: noopWindow{}, permissions: []string{events.PolicyPermissionSecrets}})
-	m.closeUnscannedWindows(context.Background(), []completedNode{{id: "a"}}, nil)
+	m.closeUnscannedWindow(context.Background(), "a")
 	if got := secretScanReasons(emitted); len(got) != 1 || got[0] != "secret_scan_unobserved" {
 		t.Fatalf("reasons = %v, want one secret_scan_unobserved", got)
 	}
@@ -55,24 +55,12 @@ func TestOpenScanWindowOfFinishedNodeIsRecordedUnobserved(t *testing.T) {
 	}
 }
 
-func TestOpenScanWindowOfRetriedNodeStaysOpen(t *testing.T) {
-	m, emitted := scanTestMachine()
-	m.scans.store("a", scanSession{window: noopWindow{}})
-	m.closeUnscannedWindows(context.Background(), []completedNode{{id: "a"}}, []string{"a"})
-	if got := secretScanReasons(emitted); len(got) != 0 {
-		t.Fatalf("reasons = %v, want none while a retry follows", got)
-	}
-	if _, open := m.scans.lookup("a"); !open {
-		t.Error("the window must stay open for the retry")
-	}
-}
-
 // A window opened only to detect writes (F3.9a T6b) belongs to a node without
 // a grant, which never gets a secret_in_workspace result.
 func TestOpenWriteOnlyWindowIsClosedWithoutASecretResult(t *testing.T) {
 	m, emitted := scanTestMachine()
 	m.scans.store("a", scanSession{window: noopWindow{}})
-	m.closeUnscannedWindows(context.Background(), []completedNode{{id: "a"}}, nil)
+	m.closeUnscannedWindow(context.Background(), "a")
 	if got := secretScanReasons(emitted); len(got) != 0 {
 		t.Fatalf("reasons = %v, want none for a node without a grant", got)
 	}
@@ -86,7 +74,7 @@ func TestOpenScanWindowIsDroppedSilentlyOnCancellation(t *testing.T) {
 	m.scans.store("a", scanSession{window: noopWindow{}, permissions: []string{events.PolicyPermissionSecrets}})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	m.closeUnscannedWindows(ctx, []completedNode{{id: "a"}}, nil)
+	m.closeUnscannedWindow(ctx, "a")
 	if got := secretScanReasons(emitted); len(got) != 0 {
 		t.Fatalf("reasons = %v, want none after cancellation", got)
 	}
@@ -120,7 +108,7 @@ func TestOpenScanWindowOfFinishedNodeIsAPolicyViolation(t *testing.T) {
 			if tc.permissions != nil {
 				m.scans.store("a", scanSession{window: noopWindow{}, permissions: tc.permissions})
 			}
-			m.closeUnscannedWindows(context.Background(), []completedNode{{id: "a"}}, nil)
+			m.closeUnscannedWindow(context.Background(), "a")
 			if got := unobservedViolations(t, emitted); !slices.Equal(got, tc.want) {
 				t.Errorf("violations = %q, want %q", got, tc.want)
 			}

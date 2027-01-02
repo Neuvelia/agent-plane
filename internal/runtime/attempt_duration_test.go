@@ -19,8 +19,8 @@ import (
 )
 
 // F0.6 (ADR-0093): attempt_finished.duration_ms is the attempt's own time, from
-// attempt_started to the return of its worker, although the results of a batch
-// are recorded together (#534).
+// attempt_started to the return of its worker, whenever the result is recorded
+// (#534).
 
 func attemptFinishes(result run.Result) []events.AttemptFinishedPayload {
 	var got []events.AttemptFinishedPayload

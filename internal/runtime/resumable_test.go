@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Neuvelia/tarmind/internal/adapter/system"
 	"github.com/Neuvelia/tarmind/internal/adapter/yamlgraph"
@@ -26,6 +28,7 @@ type failingLog struct {
 	mu       sync.Mutex
 	failAt   int
 	accepted []events.Event
+	arrived  chan struct{} // closed by the next accepted event; nil without a waiter
 }
 
 func (l *failingLog) persist(e events.Event) error {
@@ -35,7 +38,41 @@ func (l *failingLog) persist(e events.Event) error {
 		return errLogClosed
 	}
 	l.accepted = append(l.accepted, e)
+	if l.arrived != nil {
+		close(l.arrived)
+		l.arrived = nil
+	}
 	return nil
+}
+
+// await returns once the log holds an event of kind for node id (any node when
+// empty). The guard only ends a test whose event never comes.
+func (l *failingLog) await(t *testing.T, kind events.Type, id string) {
+	t.Helper()
+	guard := time.After(20 * time.Second)
+	for l.count(kind, id) == 0 {
+		select {
+		case <-l.next(kind, id):
+		case <-guard:
+			t.Errorf("no %s of %q was recorded", kind, id)
+			return
+		}
+	}
+}
+
+// next is closed by the next event, or at once when the awaited one is there.
+func (l *failingLog) next(kind events.Type, id string) <-chan struct{} {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if slices.ContainsFunc(l.accepted, func(e events.Event) bool { return e.Type == kind && (id == "" || e.NodeID == id) }) {
+		there := make(chan struct{})
+		close(there)
+		return there
+	}
+	if l.arrived == nil {
+		l.arrived = make(chan struct{})
+	}
+	return l.arrived
 }
 
 func (l *failingLog) count(kind events.Type, id string) int {
@@ -50,12 +87,13 @@ func (l *failingLog) count(kind events.Type, id string) int {
 	return n
 }
 
-// keptValues records what the run stores and how many events were durable then.
+// keptValues records what the run stores. late lists the values of nodes, named
+// by their value, whose node_finished was durable before.
 type keptValues struct {
 	log    *failingLog
 	refuse bool
 	texts  []string
-	seen   []int
+	late   []string
 }
 
 func (k *keptValues) KeepValue(value graph.Value) (string, error) {
@@ -64,7 +102,9 @@ func (k *keptValues) KeepValue(value graph.Value) (string, error) {
 	}
 	text, _ := value.AsString()
 	k.texts = append(k.texts, text)
-	k.seen = append(k.seen, k.log.count(events.NodeFinished, ""))
+	if k.log.count(events.NodeFinished, text) != 0 {
+		k.late = append(k.late, text)
+	}
 	return hashOf(text), nil
 }
 
@@ -186,8 +226,9 @@ func TestAcceptedOutputsAreKeptBeforeTheirNodeFinishes(t *testing.T) {
 	if _, err := runtime.Run(context.Background(), resumableChain(), nil, &startRecorder{log: log}, resumableOptions(log, values)); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(values.texts, []string{"a", "c", "b"}) || !reflect.DeepEqual(values.seen, []int{0, 1, 2}) {
-		t.Fatalf("kept %v when %v nodes had finished", values.texts, values.seen)
+	slices.Sort(values.texts)
+	if !slices.Equal(values.texts, []string{"a", "b", "c"}) || len(values.late) != 0 {
+		t.Fatalf("kept %v, after the end of their node: %v", values.texts, values.late)
 	}
 	want := map[string]map[string]string{"a": {"value": hashOf("a")}, "b": {"value": hashOf("b")}, "c": {"value": hashOf("c")}}
 	if got := finishedRefs(log.accepted); !reflect.DeepEqual(got, want) {

@@ -283,16 +283,14 @@ type eventScope struct {
 	attemptID events.AttemptID
 }
 
-// recordPolicyBlocks emits, for each blocked node run of the batch, its
+// recordPolicyBlock emits, for a blocked node run, its
 // policy_violation (with the attempt, when the node loops) and then its red
 // execution_policy Check Result, before anything else the coordinator derives
 // from the result, so the trace reads policy_evaluated -> policy_violation ->
 // gate_check -> node_finished (criterion A13).
-func (m *runMachine) recordPolicyBlocks(results []completedNode) {
-	for _, work := range results {
-		if work.blocked != nil {
-			m.emitPolicyBlock(work.id, work.attemptID, *work.blocked)
-		}
+func (m *runMachine) recordPolicyBlock(work completedNode) {
+	if work.blocked != nil {
+		m.emitPolicyBlock(work.id, work.attemptID, *work.blocked)
 	}
 }
 

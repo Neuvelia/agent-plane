@@ -92,7 +92,7 @@ func TestHangupRightAfterTheLastCheckStartsNothing(t *testing.T) {
 			t.Error("the node was executed")
 			return nil, nil
 		})
-		m.runBatchWorkers(context.Background(), exec, []string{"a"}, &batchState{}, nil)
+		m.startRound(context.Background(), exec, []string{"a"}, &batchState{}, nil)
 		assertHeldBack(t, m, *recorded, run.NodeReady)
 	})
 }

@@ -117,9 +117,9 @@ func (s schedule) runBatch(ctx context.Context, batch []string) {
 	m := s.machine
 	state := newBatchState()
 	for len(batch) > 0 {
-		results := m.runBatchWorkers(ctx, s.executor, batch, &state, s.prepared.redactionTemplate)
-		retry := m.acceptBatchResults(ctx, s.definition, results, &state)
-		m.releaseIsolated(ctx)
+		round := m.startRound(ctx, s.executor, batch, &state, s.prepared.redactionTemplate)
+		retry := m.recordRound(ctx, s.definition, round, &state)
+		m.releaseIsolated(ctx) // after the round: no worktree goes while a sibling works
 		if m.anyFailed() || ctx.Err() != nil {
 			for _, id := range retry {
 				m.stopNode(id)

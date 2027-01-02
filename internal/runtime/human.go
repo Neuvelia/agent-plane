@@ -144,7 +144,7 @@ func (m *runMachine) recordDecision(request run.ApprovalRequest, decision run.De
 // humanNode runs on a worker like any node. The node stays "running" for the
 // scheduler; waiting is the interval between approval_requested and
 // approval_decided. The batch barrier is unchanged, so nodes that share its
-// batch keep running while this one waits.
+// batch keep running, and their results are recorded, while this one waits.
 func (m *runMachine) humanNode(ctx context.Context, id string, n graph.NodeDefinition, in map[string]graph.Value, r *logRedactor) completedNode {
 	done := func(out map[string]graph.Value, err error) completedNode {
 		return completedNode{id: id, outputs: out, err: err}

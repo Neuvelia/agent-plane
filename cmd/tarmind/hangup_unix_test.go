@@ -155,7 +155,7 @@ func startPair(t *testing.T, flags ...string) hungPair {
 	p.liveCommand = startCommand(t, nil, append([]string{"run", graphFile(t, doc), "--store-dir", p.s.Dir, "--max-concurrency", "4"}, flags...)...)
 	p.pid = p.held.await(t, nil)
 	p.id = onlyRunID(t, p.s.Dir)
-	awaitEnded(t, p.s, p.id, "ended")
+	awaitEvents(t, p.s, p.id, events.NodeFinished, 1) // ended
 	return p
 }
 
@@ -169,7 +169,7 @@ func TestHangupInterruptsAResumableRun(t *testing.T) {
 	if testenv.ProcessAlive(p.pid) {
 		t.Errorf("process %d is still alive", p.pid)
 	}
-	requireHungUp(t, p.s, p.id, "process_terminated held", "node_finished ended succeeded")
+	requireHungUp(t, p.s, p.id, "process_terminated held")
 	if command := "tarmind runs resume " + p.id + " --store-dir " + p.s.Dir; !strings.Contains(p.stderr.String(), "Run interrupted (hangup)\n") || !strings.Contains(p.stderr.String(), command) {
 		t.Errorf("stderr: %s", p.stderr)
 	}

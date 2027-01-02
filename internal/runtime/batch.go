@@ -3,7 +3,6 @@ package runtime
 import (
 	"context"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
-	"sort"
 	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
@@ -22,11 +21,21 @@ type batchState struct {
 	baselined map[string]bool         // nodes whose check baseline has started
 }
 
-func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) []completedNode {
+// startedRound is the running workers of one round. Each sends one result.
+type startedRound struct {
+	completed chan completedNode
+	ids       []string
+}
+
+// startRound starts the workers of one round in the order of batch. A node that
+// cannot start has reached its terminal state and has no worker.
+//
+//nolint:gocognit,gocyclo,funlen // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
+func (m *runMachine) startRound(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) startedRound {
 	// Only workers run concurrently; the coordinator owns every state and
-	// output map. Buffering lets all workers return before result collection.
+	// output map. Buffering lets a worker return while the coordinator is busy.
 	completed := make(chan completedNode, len(batch))
-	started := 0
+	started := make([]string, 0, len(batch))
 	for _, id := range batch {
 		if ctx.Err() != nil {
 			break
@@ -60,7 +69,7 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 			go func() {
 				completed <- m.stamped(m.scanned(nodeCtx, request, func() completedNode { return m.runBaseline(nodeCtx, executor, request, resolved) }))
 			}()
-			started++
+			started = append(started, id)
 			continue
 		}
 		if l := m.definition.Nodes[id].Loop; l != nil {
@@ -98,16 +107,9 @@ func (m *runMachine) runBatchWorkers(ctx context.Context, executor Executor, bat
 				return m.cycle(nodeCtx, executor, request, resolved, aid, number, feedback, baseline, carried)
 			}))
 		}(id)
-		started++
+		started = append(started, id)
 	}
-	results := make([]completedNode, 0, started)
-	for range started {
-		result := <-completed
-		m.nodeEnded[result.id] = result.endedAt
-		results = append(results, result)
-	}
-	sort.Slice(results, func(i, j int) bool { return results[i].id < results[j].id })
-	return results
+	return startedRound{completed: completed, ids: started}
 }
 
 // endUnstartedAttempt fails a running node whose next attempt could not begin

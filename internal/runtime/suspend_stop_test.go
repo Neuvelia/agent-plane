@@ -113,41 +113,38 @@ func TestExecutorIgnoringTheHangupLeavesTheNodeUncertain(t *testing.T) {
 //
 // roadmap: F3.4-AC1, F3.3-AC2
 func TestLogFailureDuringTheStop(t *testing.T) {
-	attempt := func(failAt int) (suspendedRun, []string) {
-		ctx, hangUp := hangupContext(t)
-		executor, ended := &scripted{}, make(chan struct{})
-		executor.hook = func(ctx context.Context, id string) error {
-			if id == "a" {
-				close(ended)
-				return nil
+	for name, before := range map[string]bool{"a recorded before": true, "a received after": false} {
+		t.Run(name, func(t *testing.T) {
+			attempt := func(failAt int) (suspendedRun, []string) {
+				ctx, hangUp := hangupContext(t)
+				log := &failingLog{failAt: failAt}
+				hook := endsAround(t, log, hangUp, before)
+				executor := &scripted{hook: func(ctx context.Context, id string) error {
+					if err := hook(ctx, id); err != nil {
+						return leakedStop{err}
+					}
+					return nil
+				}}
+				s := runSuspendedOn(t, ctx, log, resumableChain(), executor, nil)
+				return s, executor.sortedCalls()
 			}
-			<-ended
-			hangUp()
-			<-ctx.Done()
-			return leakedStop{ctx.Err()}
-		}
-		s := runSuspended(t, ctx, resumableChain(), executor, func(o *runtime.Options) {
-			log := &failingLog{failAt: failAt}
-			o.Persist = log.persist
-			o.AcceptedValues = &keptValues{log: log}
+			complete, _ := attempt(0)
+			first := slices.IndexFunc(complete.result.Events, func(e events.Event) bool { return e.Type == events.RunInterrupted }) + 1
+			if first == 0 || len(complete.result.Events) < first+1 {
+				t.Fatalf("complete run: %v", kinds(complete.result.Events))
+			}
+			for failAt := first; failAt <= len(complete.result.Events); failAt++ {
+				s, calls := attempt(failAt)
+				if s.result.PersistError == nil || s.result.State != run.RunInterrupted || !slices.Equal(calls, []string{"a", "c"}) {
+					t.Errorf("failAt %d: run %s, persist %v, executed %v", failAt, s.result.State, s.result.PersistError, calls)
+				}
+				for _, e := range s.result.Events {
+					if e.Type == events.RunFinished || e.Type == events.NodeFinished && e.NodeID == "c" {
+						t.Errorf("failAt %d: %v", failAt, kinds(s.result.Events))
+					}
+				}
+			}
 		})
-		return s, executor.sortedCalls()
-	}
-	complete, _ := attempt(0)
-	first := slices.IndexFunc(complete.result.Events, func(e events.Event) bool { return e.Type == events.RunInterrupted }) + 1
-	if first == 0 || len(complete.result.Events) < first+2 {
-		t.Fatalf("complete run: %v", kinds(complete.result.Events))
-	}
-	for failAt := first; failAt <= len(complete.result.Events); failAt++ {
-		s, calls := attempt(failAt)
-		if s.result.PersistError == nil || s.result.State != run.RunInterrupted || !slices.Equal(calls, []string{"a", "c"}) {
-			t.Errorf("failAt %d: run %s, persist %v, executed %v", failAt, s.result.State, s.result.PersistError, calls)
-		}
-		for _, e := range s.result.Events {
-			if e.Type == events.RunFinished || e.Type == events.NodeFinished && e.NodeID == "c" {
-				t.Errorf("failAt %d: %v", failAt, kinds(s.result.Events))
-			}
-		}
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -172,7 +173,7 @@ func TestUnitsBarrierScopedRetryAndExhaustion(t *testing.T) {
 				}
 			}
 			accepted := map[string]events.ReturnEnvelopePayload{}
-			var aGreen, cRed uint64
+			var lastGreen, cRetried uint64 // of a, b and d, and the second attempt of c
 			checks := map[events.AttemptID]uint64{}
 			envelopes := map[events.AttemptID]uint64{}
 			for _, ev := range r.Events {
@@ -187,17 +188,17 @@ func TestUnitsBarrierScopedRetryAndExhaustion(t *testing.T) {
 							t.Fatal("second accepted unit")
 						}
 						accepted[ev.NodeID] = p
-						if ev.NodeID == "a" {
-							aGreen = ev.Sequence
+						if slices.Contains([]string{"a", "b", "d"}, ev.NodeID) {
+							lastGreen = ev.Sequence
 						}
-					}
-					if ev.NodeID == "c" && p.Verdict == "red" && cRed == 0 {
-						cRed = ev.Sequence
 					}
 					linked := events.AttemptCheckResults(r.Events, r.RunID, ev.NodeRunID, ev.AttemptID)
 					if len(linked) != 1 || !reflect.DeepEqual(linked[0].Evidence, p.Evidence) || linked[0].Reason != p.Reason || linked[0].Verdict != p.Verdict {
 						t.Fatal("envelope check disagreement")
 					}
+				}
+				if p, ok := ev.Payload.(events.AttemptStartedPayload); ok && ev.NodeID == "c" && p.Number == 2 {
+					cRetried = ev.Sequence
 				}
 				if ev.Type == events.AttemptFinished {
 					if checks[ev.AttemptID] >= envelopes[ev.AttemptID] || envelopes[ev.AttemptID] >= ev.Sequence || envelopes[ev.AttemptID] == 0 {
@@ -205,8 +206,8 @@ func TestUnitsBarrierScopedRetryAndExhaustion(t *testing.T) {
 					}
 				}
 			}
-			if aGreen == 0 || aGreen >= cRed {
-				t.Fatal("A was not accepted before C rejection")
+			if lastGreen == 0 || (budget != 1) != (cRetried > lastGreen) {
+				t.Fatalf("the siblings were accepted by event %d, C tried again at %d", lastGreen, cRetried)
 			}
 			for _, n := range r.Nodes {
 				if n.NodeID == "a" || n.NodeID == "b" || n.NodeID == "d" {

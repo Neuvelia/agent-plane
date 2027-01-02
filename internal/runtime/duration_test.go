@@ -18,7 +18,7 @@ import (
 )
 
 // F0.6: duration_ms is the node's own time, from node_started to the return of
-// its worker, although the results of a batch are recorded together (#511).
+// its worker, also when its result waits to be recorded (#511).
 
 // watchedClock is a hand-moved clock that reports its next reading.
 type watchedClock struct {
@@ -128,20 +128,23 @@ func (f blockingExecutor) ExecuteNode(ctx context.Context, id string, _ graph.No
 }
 
 func TestNodeDurationIsTheNodesOwnTime(t *testing.T) {
-	p := newParallelRun("fast", "slow")
+	p, log := newParallelRun("fast", "slow"), &failingLog{}
+	p.options.Persist = log.persist
 	p.start(t, context.Background(), twoShells(), blockingExecutor(func(_ context.Context, id string) error {
 		p.block(id)
 		return nil
 	}))
 	p.clock.advance(2 * time.Second)
+	ended := p.clock.handClock.Now()
 	p.clock.finish(t, p.releases["fast"])
+	log.await(t, events.NodeFinished, "fast")
 	p.clock.advance(5 * time.Second)
 	close(p.releases["slow"])
 	result := <-p.done
 	wantNode(t, result, "fast", "succeeded", 2*time.Second)
 	wantNode(t, result, "slow", "succeeded", 7*time.Second)
-	// The timestamp stays the moment of recording: after the whole batch.
-	if _, at := nodeFinish(t, result, "fast"); !at.Equal(p.clock.handClock.Now()) {
+	// The timestamp is the moment of recording: when the node ended (ADR-0106).
+	if _, at := nodeFinish(t, result, "fast"); !at.Equal(ended) {
 		t.Errorf("fast recorded at %s", at)
 	}
 }

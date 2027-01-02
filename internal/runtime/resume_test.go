@@ -105,7 +105,14 @@ func baseOptions(log *failingLog, values runtime.AcceptedValues) runtime.Options
 // first event of kind for node, as if the process had died there.
 func interrupt(t *testing.T, definition *graph.Definition, inputs map[string]graph.Value, executor runtime.Executor, kind events.Type, node string) crashed {
 	t.Helper()
-	log, values := &failingLog{}, &valueShelf{}
+	return interruptOn(t, &failingLog{}, definition, inputs, executor, kind, node)
+}
+
+// interruptOn is interrupt with the run's log, for an executor that waits for
+// its events.
+func interruptOn(t *testing.T, log *failingLog, definition *graph.Definition, inputs map[string]graph.Value, executor runtime.Executor, kind events.Type, node string) crashed {
+	t.Helper()
+	values := &valueShelf{}
 	if _, err := runtime.Run(context.Background(), definition, inputs, executor, baseOptions(log, values)); err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +323,14 @@ func TestResumeRunsIndependentNodesConcurrently(t *testing.T) {
 	definition := resumeGraph()
 	definition.Edges = definition.Edges[:1]
 	definition.Nodes["d"] = graph.NodeDefinition{Type: "shell", Outputs: definition.Nodes["c"].Outputs}
-	c := interrupt(t, definition, jobInput(), &scripted{}, events.NodeFinished, "a")
+	log := &failingLog{}
+	aFirst := &scripted{hook: func(_ context.Context, id string) error {
+		if id == "c" {
+			log.await(t, events.NodeFinished, "a")
+		}
+		return nil
+	}}
+	c := interruptOn(t, log, definition, jobInput(), aFirst, events.NodeFinished, "a")
 	var arrived sync.WaitGroup
 	arrived.Add(2)
 	both := make(chan struct{})
