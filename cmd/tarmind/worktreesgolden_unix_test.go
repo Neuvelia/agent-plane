@@ -10,11 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/app/cleanup"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
+	"github.com/Neuvelia/tarmind/internal/store"
 )
 
 // F1.4c with ADR-0095: the temporary worktree of a golden proof that a killed
@@ -25,12 +25,11 @@ import (
 // with the patch from the second proof on.
 func killDuringGoldenProof(t *testing.T, f cleanupFixture, isolated bool) (runID string, args []string) {
 	t.Helper()
-	dir := t.TempDir()
-	ready, hold, marker := filepath.Join(dir, "ready"), filepath.Join(dir, "hold"), filepath.Join(dir, "marker")
-	must(t, syscall.Mkfifo(ready, 0o600), syscall.Mkfifo(hold, 0o600))
+	dir, h := t.TempDir(), newHold(t)
+	marker := filepath.Join(dir, "marker")
 	patch := filepath.Join(dir, "golden.diff")
 	writeText(t, patch, goldenDone)
-	check := fmt.Sprintf("test -f done || exit 1; test -f %[1]s && exit 0; : >%[1]s; echo go >%[2]s; cat %[3]s", marker, ready, hold)
+	check := fmt.Sprintf("test -f done || exit 1; test -f %[1]s && exit 0; : >%[1]s; %[2]s", marker, h.script())
 	graph := baselineGraph(t, f.source, check)
 	text, err := os.ReadFile(graph)
 	must(t, err)
@@ -42,18 +41,14 @@ func killDuringGoldenProof(t *testing.T, f cleanupFixture, isolated bool) (runID
 	must(t, os.WriteFile(graph, text, 0o600))
 	args = []string{"run", graph, "--resumable", "--input", "task=fix", "--store-dir", f.store, "--worktree-root", f.root, "--json"}
 	child := startCrashChild(t, "TestCrashHelperProcess", "cli", true, args...)
-	openFIFO(t, ready, os.O_RDONLY)
-	openFIFO(t, hold, os.O_WRONLY) // closing it at the end lets the check end
+	pid := h.await(t, nil)
+	runID = onlyRunID(t, f.store)
+	// The check speaks before its runner has recorded its pid. A runner killed in
+	// between leaves an unidentified process (ADR-0083), which nothing can end and
+	// which keeps the worktree for good.
+	awaitRecorded(t, store.Store{Dir: f.store}, runID, pid)
 	child.kill()
-	entries, err := os.ReadDir(f.store)
-	must(t, err)
-	for _, entry := range entries {
-		if entry.IsDir() {
-			return entry.Name(), args
-		}
-	}
-	t.Fatal("no run in the store")
-	return "", nil
+	return runID, args
 }
 
 func goldenItem(t *testing.T, report cliWorktrees) cliWorktreeItem {
