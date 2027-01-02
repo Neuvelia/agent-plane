@@ -98,6 +98,8 @@ export interface BridgeData {
   recordingLoadFails?: boolean
   /** Saving the recording preference fails as when user data cannot be written. */
   recordingSaveFails?: boolean
+  /** The system browser cannot be opened for a billing page (F3.10b). */
+  billingFails?: boolean
   /** Saving the recording preference rejects, as when the main process does not answer. */
   recordingSaveThrows?: boolean
   /** F2.11 capability routes: the report both routes answer, an HTTP failure, or a check that never answers. */
@@ -344,6 +346,7 @@ export function createBridge(input: BridgeData): Window['tarmind'] {
       data.recording = { ...current, enabled: s.enabled, redactEnv: [...s.redactEnv], diffs: s.diffs, shellLogs: s.shellLogs, resumable: s.resumable }
       return { ok: true, settings: structuredClone(data.recording) }
     },
+    openBillingPage: async () => !data.billingFails,
     exportRun: async (runId, format) => ({ ok: true, name: `run-${runId}.${format}` }),
     readArtifact: async (runId, artifactId) => {
       const r = data.runs.find((x) => x.summary.run_id === runId)
