@@ -131,7 +131,9 @@ func linkPath(target, link string) error {
 	if goruntime.GOOS != "windows" {
 		return os.Symlink(target, link)
 	}
-	if out, err := exec.Command("cmd", "/d", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+	// A Shell node has no PATH unless its graph gives it one.
+	shell := filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "cmd.exe")
+	if out, err := exec.Command(shell, "/d", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
 		return fmt.Errorf("mklink: %w: %s", err, out)
 	}
 	return nil
@@ -338,7 +340,7 @@ func TestCLIShellUnitIsStoppedAtALinkToTheSource(t *testing.T) {
 			f := newUnitsFixture(t)
 			swap := unitCommand("swap", tc.up, filepath.Join(f.source, tc.target))
 			doc, stdout, exit := f.run(t, "[a]", unit("a", f.cwd, swap, unitCommand("pass"), 2), "[]")
-			if exit != exitRun || !strings.Contains(stdout, "E_WORKSPACE_REPLACED") || strings.Contains(stdout, `"gate_check"`) {
+			if exit != exitRun || !strings.Contains(stdout, "E_WORKSPACE_REPLACED") || strings.Contains(stdout, `"gate_check"`) || strings.Contains(stdout, "exit status") {
 				t.Fatalf("exit %d: %s", exit, stdout)
 			}
 			if doc.Isolation == nil || len(doc.Isolation.Units) != 0 || len(doc.Isolation.Retained) != 1 {
@@ -361,14 +363,19 @@ func TestCLIFilesBehindALinkOutOfTheWorktreeAreNotDelivered(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, stdout, exit := f.run(t, "[a]", unit("a", f.cwd, unitCommand("link", outside), unitCommand("pass"), 1), "[]")
-	t.Logf("exit %d", exit)
 	if objects := pathGit(t, f.source, "rev-list", "--objects", "--all"); strings.Contains(objects, "secret.txt") {
 		t.Fatalf("delivered objects:\n%s\n%s", objects, stdout)
 	}
-	// Git for Windows follows a junction, so that snapshot is refused. Elsewhere
+	if strings.Contains(stdout, "exit status") {
+		t.Fatalf("the unit could not make the link: %s", stdout)
+	}
+	// Git for Windows follows a junction, so the snapshot is refused. Elsewhere
 	// the link itself is committed.
-	if wantRefusal := goruntime.GOOS == "windows"; (exit != exitOK) != wantRefusal {
-		t.Fatalf("exit %d, want a refusal: %v; %s", exit, wantRefusal, stdout)
+	if goruntime.GOOS != "windows" && exit != exitOK {
+		t.Fatalf("exit %d: %s", exit, stdout)
+	}
+	if goruntime.GOOS == "windows" && (exit != exitRun || !strings.Contains(stdout, "files behind a directory junction")) {
+		t.Fatalf("exit %d, want a refused snapshot: %s", exit, stdout)
 	}
 	if text, err := os.ReadFile(filepath.Join(outside, "secret.txt")); err != nil || string(text) != "secret\n" {
 		t.Fatalf("the file outside is %q, %v", text, err)
