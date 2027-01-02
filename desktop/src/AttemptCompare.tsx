@@ -202,7 +202,7 @@ export function AttemptCompare({ run, node, kind, from, to, onChange }: { run: R
   }
   const unknown = t('compare.unknown')
   const notChecked = <span className="mu">{t('compare.notChecked')}</span>
-  const verdict = (s: CompareSide) => (s.check ? <VerdictPill verdict={s.check.verdict} /> : notChecked)
+  const verdict = (s: CompareSide) => (s.check ? <VerdictPill check={s.check} /> : notChecked)
   const reason = (s: CompareSide) => (s.check ? <span data-testid="cmp-reason"><Breakable text={s.check.reason} /></span> : notChecked)
   const evidence = (s: CompareSide) => (s.check ? s.check.evidence.length ? <EvidenceList check={s.check} /> : <span className="mu">{t('compare.noEvidence')}</span> : notChecked)
   const feedbackCell = (s: CompareSide) => (s.feedbackFrom === undefined ? t('compare.feedbackNone') : s.feedbackFrom === 0 ? t('compare.feedbackMissingShort') : t('compare.feedbackFrom', { n: s.feedbackFrom }))

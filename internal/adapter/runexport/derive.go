@@ -1,6 +1,10 @@
 package runexport
 
-import "unicode/utf8"
+import (
+	"unicode/utf8"
+
+	"github.com/Neuvelia/tarmind/internal/domain/events"
+)
 
 // MaxReasonCodeBytes bounds Attempt reason codes (F3.7 requirement 4).
 const MaxReasonCodeBytes = 256
@@ -17,6 +21,16 @@ func (a Attempt) named() (Check, bool) {
 	}
 	for _, c := range a.Checks {
 		if c.CheckID == a.CheckID {
+			return c, true
+		}
+	}
+	return Check{}, false
+}
+
+// unfinishedSearch returns the attached secret search that was not finished.
+func (a Attempt) unfinishedSearch() (Check, bool) {
+	for _, c := range a.Checks {
+		if events.IsUnfinishedSecretSearch(events.CheckKind(c.Kind), c.Reason) {
 			return c, true
 		}
 	}
@@ -43,7 +57,9 @@ func (a Attempt) Verdict() string {
 // ReasonCode is the reason of the check Verdict uses, else the node's
 // failure kind (never for an attempt of an abandoned node run), else empty. It
 // is empty when the check is green and the node succeeded, and is cut at
-// MaxReasonCodeBytes on a UTF-8 boundary.
+// MaxReasonCodeBytes on a UTF-8 boundary. Where it would be empty beside a green
+// verdict that rests on an unfinished secret search, it is the reason of that
+// search (ADR-0029, "secrets on Windows", S5); a failure kind is never replaced.
 func (n Node) ReasonCode(a Attempt) string {
 	reason := n.FailureKind
 	if a.abandoned {
@@ -53,6 +69,8 @@ func (n Node) ReasonCode(a Attempt) string {
 		if c.Verdict == verdictGreen && n.Status == "succeeded" {
 			return ""
 		}
+		reason = c.Reason
+	} else if c, ok := a.unfinishedSearch(); ok && reason == "" && a.Verdict() == verdictGreen {
 		reason = c.Reason
 	}
 	return cutUTF8(reason, MaxReasonCodeBytes)

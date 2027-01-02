@@ -508,6 +508,8 @@ func TestBuildLegacyGateCheckAndCancelledRun(t *testing.T) {
 func TestVerdictAndReasonCodeFollowTheNamedCheck(t *testing.T) {
 	green := runexport.Check{CheckID: "g", Verdict: "green", Reason: "ok"}
 	red := runexport.Check{CheckID: "r", Verdict: "red", Reason: "secret in workspace"}
+	unsearched := runexport.Check{CheckID: "secret_in_workspace", Kind: "secret_in_workspace", Verdict: "green", Reason: "secret_scan_unobserved"}
+	partly := runexport.Check{CheckID: "secret_in_workspace", Kind: "secret_in_workspace", Verdict: "green", Reason: "secret_scan_incomplete"}
 	long := string(bytes.Repeat([]byte("é"), 200))
 	for _, tc := range []struct {
 		name            string
@@ -519,6 +521,11 @@ func TestVerdictAndReasonCodeFollowTheNamedCheck(t *testing.T) {
 		{"named red gives its reason", runexport.Node{Status: "failed", FailureKind: "gate"}, runexport.Attempt{CheckID: "r", Checks: []runexport.Check{green, red}}, "red", "secret in workspace"},
 		{"no named check, any red", runexport.Node{Status: "failed", FailureKind: "gate"}, runexport.Attempt{Checks: []runexport.Check{green, red}}, "red", "gate"},
 		{"no named check, only green", runexport.Node{Status: "succeeded"}, runexport.Attempt{Checks: []runexport.Check{green}}, "green", ""},
+		{"a succeeded step whose secret search was not done", runexport.Node{Status: "succeeded"}, runexport.Attempt{Checks: []runexport.Check{unsearched}}, "green", "secret_scan_unobserved"},
+		{"a succeeded step whose secret search was done in part", runexport.Node{Status: "succeeded"}, runexport.Attempt{Checks: []runexport.Check{partly}}, "green", "secret_scan_incomplete"},
+		{"a failed step whose secret search was not done keeps its failure kind", runexport.Node{Status: "failed", FailureKind: "exit_code"}, runexport.Attempt{Checks: []runexport.Check{unsearched}}, "green", "exit_code"},
+		{"a red check beside it keeps the failure kind", runexport.Node{Status: "failed", FailureKind: "policy_blocked"}, runexport.Attempt{Checks: []runexport.Check{unsearched, red}}, "red", "policy_blocked"},
+		{"a named check keeps its own reason rule", runexport.Node{Status: "succeeded"}, runexport.Attempt{CheckID: "g", Checks: []runexport.Check{green, unsearched}}, "green", ""},
 		{"no checks", runexport.Node{Status: "failed", FailureKind: "exit_code"}, runexport.Attempt{}, "", "exit_code"},
 		{"named check missing", runexport.Node{Status: "succeeded"}, runexport.Attempt{CheckID: "x", Checks: []runexport.Check{green}}, "green", ""},
 		{"reason cut on a rune boundary", runexport.Node{Status: "failed"}, runexport.Attempt{CheckID: "r", Checks: []runexport.Check{{CheckID: "r", Verdict: "red", Reason: long}}}, "red", long[:256]},
