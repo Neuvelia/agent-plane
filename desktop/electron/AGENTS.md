@@ -24,6 +24,7 @@ spec before changing an IPC or API boundary.
 | "Default max concurrency" (F2.5i): `execution.json`, the logical-core bound, the `--max-concurrency` argument and the save through the restart gate | `execution.cjs` |
 | Stored artifact read for the renderer (`ap:readArtifact`, F3.5): ids validated, own `Range`, 1 MiB cap | `artifacts.cjs` |
 | Run export to a file (`ap:exportRun`, F3.7c, ADR-0100): ids validated, the native save dialog, atomic 0600 write, run store refused | `runExport.cjs` |
+| Links to the providers' billing pages (`ap:openBillingPage`, F3.10b, ADR-0108): the closed address table and the only `shell.openExternal` | `billing.cjs` |
 | Which agent program paths count as absolute (Go's rule, also on Windows) | `absolutePath.cjs` |
 | `agents.json` load/validate/save and the engine's adapter table (`adapters --json`) (F2.14) | `agents.cjs` |
 | Provider catalogue names stripped when the table read fails (F2.14, pinned by a Go test) | `knownProviderEnv.json` |
@@ -131,6 +132,11 @@ spec before changing an IPC or API boundary.
   the engine's bytes through a temporary file (0600) and a rename, refusing a
   target inside the run store by directory identity. The renderer passes no
   path and gets back only the file's base name, or a message without a path.
+- A provider's billing page (F3.10b, ADR-0108) opens in the system browser through
+  `ap:openBillingPage(provider)`: an ID of the closed table in `billing.cjs`; any
+  other value opens nothing. It is the only use of `shell.openExternal`. Never
+  accept an address, or add one from a setting, graph, run or engine answer.
+  Window opening and navigation stay blocked. Main requests none of the addresses.
 - Agent adapters (F2.14, ADR-0060, ADR-0062). `agents.json` in user data is
   `{"version":1,"adapters":{"<id>":{"path","model","env"}}}`: `path` absolute
   (Go's rule), no NUL, at most 4096 characters; `model` only on a row with an

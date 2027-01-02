@@ -307,6 +307,9 @@ export type ExecutionSaveResult =
   | { ok: true; applied: 'pending'; reason: 'busy' | 'runs_active' | 'unknown' | 'stopped'; settings: ExecutionSettings }
   | { ok: false; code: ExecutionSaveRefusal }
 
+/** The providers of main's billing table (`electron/billing.cjs`, ADR-0108). */
+export type BillingProvider = 'openrouter' | 'deepseek' | 'xai' | 'anthropic' | 'openai' | 'gemini'
+
 export type EngineStateName = 'running' | 'starting' | 'stopped'
 
 declare global {
@@ -337,6 +340,8 @@ declare global {
       readArtifact: (runId: string, artifactId: string) => Promise<ArtifactRead>
       /** Saves one run as export format v1 (F3.7c): main asks for the file and writes it. */
       exportRun: (runId: string, format: ExportFormat) => Promise<RunExportResult>
+      /** Opens the provider's billing page in the system browser (F3.10b); false when nothing was opened. */
+      openBillingPage: (provider: BillingProvider) => Promise<boolean>
       agentSettings: () => Promise<AgentSettings>
       chooseAgentBinary: (id: string) => Promise<AgentChangeResult>
       /** Main finds the agent on PATH, the person confirms it in a native dialog (ADR-0088). */

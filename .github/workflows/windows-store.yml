@@ -12,6 +12,7 @@ on:
       - 'internal/shell/**'
       - 'internal/proctree/**'
       - 'internal/store/**'
+      - 'internal/privatedir/**'
       - 'go.mod'
       - 'go.sum'
 
@@ -51,7 +52,8 @@ jobs:
               if $missing == [] then true else error("Missing passes: " + ($missing | join(", "))) end
             ' "$@" < results.jsonl
           }
-          go test -count=1 -timeout=5m -json ./internal/store | tee results.jsonl
+          # Who can read a new store (F3.8, ADR-0029 step W-S4).
+          go test -count=1 -timeout=5m -json ./internal/store ./internal/privatedir | tee results.jsonl
           require_passes \
             TestRoundTripPreservesEventsAndGraph \
             TestInjectedFsyncFailureStopsTheRunAndLeavesAReadablePrefix \
@@ -65,7 +67,13 @@ jobs:
             TestPruneNeverRemovesALockedCorruptOrUnsupportedRun \
             TestPruneReportsAndSkipsARunWhoseLogIsHeldOpen \
             TestPruneRemovesARunOnceItsLogIsNoLongerHeldOpen \
-            TestListFiveThousandRunsMeetsTheBudget
+            TestListFiveThousandRunsMeetsTheBudget \
+            TestWindowsNewStoreIsPrivate \
+            TestWindowsExistingStoreKeepsItsAccessList \
+            TestMkdirAllCreatesAPrivateDirectoryAndKeepsAnExistingOne \
+            TestMkdirAllRefusesAPathThatCannotBeADirectory \
+            TestMkdirReportsAnExistingDirectoryAndAMissingParent \
+            TestWindowsARefusedOwnerSaysWhatToDo
 
           crash=TestKillNineAfterNodeFinishedLeavesDurablePrefix
           stream=TestNoStreamedNonProgressEventIsMissingFromDiskAfterKill

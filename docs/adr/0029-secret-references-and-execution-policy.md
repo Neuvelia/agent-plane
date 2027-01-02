@@ -307,7 +307,7 @@ item 4 applies in audit mode.
 
 ## Amendment 2026-12-31: secrets on Windows (#723, accepted)
 
-Status: **accepted (owner, 2027-01-01, #723 D1 = A)**. Step W-S3 is done; for the other steps see the plan below. With it the owner
+Status: **accepted (owner, 2027-01-01, #723 D1 = A)**. Steps W-S3 and W-S4 are done; for the other steps see the plan below. With it the owner
 accepted:
 
 - secrets are handed over and masked, files are not searched, and enforce refuses the whole run (S2, S5);
@@ -431,10 +431,19 @@ them hold, the search stays unobserved.
 - The modes 0700 and 0600 are Unix modes. On Windows, Go creates a directory without a security descriptor **[code]**, and
   it then inherits the access list of its parent **[doc 4]**. The desktop keeps its store in the user's application data
   folder **[code]**. With `--store-dir`, the person chooses the folder, and the documentation says to choose a private one.
-- Planned (W-S4): a store directory that Tarmind creates on Windows gets the access list of a worktree root, the current
-  user, SYSTEM and Administrators only (`internal/worktree/root_windows.go`, **[test]**
-  `TestNewManagerCreatesAPrivateWindowsRoot`). An existing directory is not changed.
-  `TestWindowsNewStoreIsPrivate`, `TestWindowsExistingStoreKeepsItsAccessList`.
+- Done (W-S4): a store directory that Tarmind creates on Windows gets the access list of a worktree root, the current
+  user, SYSTEM and Administrators only, and the current user as owner **[code]** (`internal/privatedir`, shared with the
+  worktree root, **[test]** `TestNewManagerCreatesAPrivateWindowsRoot`). It is created with that list, so it is never
+  open in between, and what is created in it inherits the list. Missing parents are ordinary folders that inherit from
+  theirs. An existing directory is not changed, also when the path leads through a link, or when another process creates
+  it meanwhile **[code]**. Proven on a Windows runner (`windows-store.yml`,
+  run 53283906109, 2027-01-02): `TestWindowsNewStoreIsPrivate`,
+  `TestWindowsExistingStoreKeepsItsAccessList`.
+- **Only where the volume keeps access rights**, such as NTFS and ReFS. FAT32 and exFAT have none: a new store there is open
+  to everyone who can use the drive, and Tarmind does not say so. **[assumed]**, no test.
+- **Network share.** A file server that does not know the local account can refuse it as owner **[assumed]**, no test.
+  Creating the store then fails; it is never created open instead. The way out, which the error names **[code]**
+  (`TestWindowsARefusedOwnerSaysWhatToDo`), is to create the folder yourself first: an existing one is left alone.
 
 ### Alternatives considered
 
@@ -453,7 +462,7 @@ them hold, the search stays unobserved.
 | W-S1 | Native tests of delivery and masking, and the required list of a Windows workflow | - |
 | W-S2 | Native tests of the enforce refusal and of the audit record | - |
 | W-S3 (done) | The words of S5 in the CLI, the desktop and the permissions report | - |
-| W-S4 | A private store directory on Windows | - |
+| W-S4 (done) | A private store directory on Windows | - |
 | W-S5 | Mask UTF-16 output, on every system | W-S1 |
 
 Tests that must pass on a Windows runner, where a skip counts as a failure:

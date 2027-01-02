@@ -8,6 +8,7 @@ on:
       - 'cmd/tarmind/**'
       - 'internal/worktree/**'
       - 'internal/canonpath/**'
+      - 'internal/privatedir/**'
       - 'internal/gitstate/**'
       - 'internal/gitlocate/**'
       - 'internal/proctree/**'
