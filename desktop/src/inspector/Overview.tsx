@@ -26,7 +26,7 @@ function EventsCard({ run }: { run: RunView }) {
     time: clockTime(e.timestamp),
     type: e.type,
     node: e.node,
-    detail: e.detail,
+    detail: e.detailKey ? t(e.detailKey) : e.detail,
     tone: e.kind === 'failed' ? 'x' : e.kind === 'human' ? 'w' : e.kind === 'retried' ? 'b' : undefined,
   }))
   return (

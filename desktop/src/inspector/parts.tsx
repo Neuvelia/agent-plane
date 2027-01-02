@@ -7,7 +7,8 @@ import { filesModel } from '../nodeDetail'
 import { NODE_NOT_OBSERVED, NOT_OBSERVED } from '../nodeDetailView'
 import { scopeOf } from '../compare'
 import type { Attempt, DiffFileView, CheckView, Evidence, NodeView, RunView } from '../reducer'
-import { Check, Cross } from './glyphs'
+import { unfinishedSearch } from '../secretSearch'
+import { Check, Cross, Ring } from './glyphs'
 
 // Building blocks of the detail column (F2.5g). Every value is untrusted run
 // data rendered as text: no HTML, no links built from values.
@@ -205,10 +206,51 @@ function ScopeRows({ check }: { check: CheckView }) {
   )
 }
 
+/** How long the check took and what it recorded. */
+function CheckFacts({ check }: { check: CheckView }) {
+  const { t } = useI18n()
+  return (
+    <>
+      <KeyRow label={t('ri.check.took')} testId="check-duration">
+        {t('ri.check.ms', { v: check.durationMs })}
+      </KeyRow>
+      {check.evidence.map((e, i) => (
+        <EvidenceItem key={i} evidence={e} />
+      ))}
+    </>
+  )
+}
+
+/** A secret search that was not done or not finished: its own words, no success mark, and no "checked" inputs. */
+function UnfinishedSearchCard({ check, words }: { check: CheckView; words: string }) {
+  const { t } = useI18n()
+  return (
+    <div className="ri-card" data-testid="ri-check">
+      <div className="ri-row">
+        <span className="ri-glyph" aria-hidden="true">
+          <Ring />
+        </span>
+        <b className="v" data-testid="ri-check-words">
+          {words}
+        </b>
+        <span className="mono mu" data-testid="check-kind">
+          <SafeText text={check.kind} />
+        </span>
+      </div>
+      <KeyRow label={t('ri.check.reason')} testId="ri-check-reason">
+        <SafeText text={check.reason} />
+      </KeyRow>
+      <CheckFacts check={check} />
+    </div>
+  )
+}
+
 /** The check's verdict, reason, duration, evidence and scope, in one card. */
 export function CheckCard({ check }: { check: CheckView }) {
   const { t } = useI18n()
   const red = check.verdict === 'red'
+  const search = unfinishedSearch(check)
+  if (search) return <UnfinishedSearchCard check={check} words={t(search)} />
   return (
     <div className="ri-card" data-testid="ri-check">
       <div className="ri-row">
@@ -222,12 +264,7 @@ export function CheckCard({ check }: { check: CheckView }) {
           <SafeText text={check.kind} />
         </span>
       </div>
-      <KeyRow label={t('ri.check.took')} testId="check-duration">
-        {t('ri.check.ms', { v: check.durationMs })}
-      </KeyRow>
-      {check.evidence.map((e, i) => (
-        <EvidenceItem key={i} evidence={e} />
-      ))}
+      <CheckFacts check={check} />
       <ScopeRows check={check} />
       {check.checkedInputs.length > 0 && (
         <KeyRow label={t('ri.check.inputs')} testId="check-inputs">
