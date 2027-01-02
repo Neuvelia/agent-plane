@@ -497,6 +497,10 @@ instead of failing on an unknown field.
   had started may follow. Readers reject it below 25.
 - **`attempt_finished.duration_ms` (F0.6, schema 26, ADR-0093).** The attempt's own
   time, without the wait for its batch. Readers reject it below 26.
+- **Moment of recording (F0.4, ADR-0106, no schema change).** The coordinator records a
+  result when its node ends, while siblings of the batch still run, so the log keeps it
+  after a crash. The order of events between nodes that run together depends on timing;
+  the order within a node, and the integration order of isolated units, do not.
 - **`usage_recorded` (F3.10a, schema 29, ADR-0107).** What one Agent call reported it used, written when the call
   returns, for every outcome. Numbers and a currency code only; an absent member is unknown. Readers reject it
   below 29.
@@ -550,7 +554,8 @@ patch text comes from the pure `internal/domain/diff` package. Capture
 (`internal/adapter/attemptdiff`), redaction and budgets are implemented behind `--record-diffs`. Readers of schemas 1-11 decode
 unchanged, and a schema 11 stream containing `attempt_diff` is invalid.
 
-Known limits of F3.1: downstream isolated nodes do not see upstream file changes
+A finished isolated unit has no recorded end while it waits for a unit with a lower
+node ID to return (ADR-0106 decision 2). Known limits of F3.1: downstream isolated nodes do not see upstream file changes
 (every unit starts from the run's base commit and data flows through ports), standalone Shell,
 Gate and Human nodes are not isolated, Agent task text must not ask the
 agent to stage or commit (Codex's sandbox cannot write the worktree index),

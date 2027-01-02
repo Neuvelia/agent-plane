@@ -1,6 +1,6 @@
 # ADR-0106 - A node's result is recorded when the node ends, not when its batch ends
 
-**Status:** accepted (owner, 2027-01-01, #712; both questions, see "What the owner decided"). Not implemented
+**Status:** accepted (owner, 2027-01-01, #712; both questions, see "What the owner decided"). Implemented (F3.3, #712)
 **Date:** 2026-12-31
 **Feature:** F3.3 (#712, F3.3-Q16; the owner ticked D1 = A: "when the node ends; finished work survives a crash")
 **Amends:** [ADR-0004](0004-in-memory-scheduler-contract.md) (commit order of a batch),
@@ -216,7 +216,7 @@ Rejected by the owner.
 ## Compatibility and migration
 
 Graphs, value files, the launch manifest, the event schema, the API and the CLI are unchanged. There is no switch: two
-recording orders would double the crash matrix. ADR-0004 and ADR-0024 point here now; their text is amended with step T6.
+recording orders would double the crash matrix. ADR-0004 and ADR-0024 are amended.
 
 ## Validation
 
@@ -241,7 +241,7 @@ in four modes:
 
 ## Plan
 
-Each step is one pull request that passes the checks alone. T1 changes no behavior.
+Planned as one pull request per step; T1-T6 were delivered together in one (#712). T1 changes no behavior.
 
 | Step | Content | Tests |
 |---|---|---|

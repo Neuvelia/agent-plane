@@ -100,7 +100,7 @@ Two details of our own code matter here:
 
 - ADR-0083 finds leftover processes on this machine. It cannot find a remote task. A similar private record is the
   model.
-- ADR-0106 (accepted 2027-01-01, not implemented, [#782](https://github.com/Neuvelia/agent-plane/pull/782)) records a result when the node ends. Remote tasks are long, so without it a crash beside a
+- ADR-0106 (accepted 2027-01-01, implemented with #712, [#782](https://github.com/Neuvelia/agent-plane/pull/782)) records a result when the node ends. Remote tasks are long, so without it a crash beside a
   slower node would lose a finished remote answer.
 
 ## Evidence
@@ -234,4 +234,4 @@ Accepted (owner, 2027-01-01, #228):
 - Pages were read partly through a summarising tool. The specification text, `go.mod`, the package files and the release
   dates were read directly from the repositories on GitHub.
 - "Not found" means two web searches, not a check with each vendor.
-- ADR-0107 ([#794](https://github.com/Neuvelia/agent-plane/pull/794)) is proposed; its text can still change. ADR-0106 ([#782](https://github.com/Neuvelia/agent-plane/pull/782)) is accepted and not implemented.
+- ADR-0107 ([#794](https://github.com/Neuvelia/agent-plane/pull/794)) is proposed; its text can still change. ADR-0106 ([#782](https://github.com/Neuvelia/agent-plane/pull/782)) is accepted and implemented (#712).
