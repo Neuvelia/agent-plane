@@ -1,6 +1,6 @@
 # ADR-0082 - Workspace isolation (Git worktrees) on Windows
 
-**Status:** accepted in full (owner, 2026-12-22, F3.1-Q10); implementation in progress (tasks W-T1..W-T6 in the F3.1 spec; open: the Shell refusal of W-T4, #701, and W-T6). It
+**Status:** accepted in full (owner, 2026-12-22, F3.1-Q10); implementation in progress (tasks W-T1..W-T6 in the F3.1 spec; W-T4 is done since #701, where isolated Shell units run on Windows; open: W-T6). It
 details owner decision D2 = B of [#324](https://github.com/Neuvelia/agent-plane/issues/324) ("make worktree isolation
 work on Windows, a scope change of F3.1, recorded in an ADR"). Accepted with F3.1-Q10: the short default root with
 hashed directory names (section 3), the Windows-only line-endings rule (1a), no new event schema number (2a), the four

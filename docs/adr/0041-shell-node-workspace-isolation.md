@@ -1,6 +1,7 @@
 # ADR-0041 - Workspace isolation for Shell nodes
 
-**Status:** accepted (owner, 2026-12-22, #189 D1 = A: extend ADR-0024 to loop Shell units, option B below); amended 2026-12-22 (replaced directories, #425)
+**Status:** accepted (owner, 2026-12-22, #189 D1 = A: extend ADR-0024 to loop Shell units, option B below); amended 2026-12-22 (replaced directories, #425);
+also on Windows since #701 (ADR-0082 W-T4; owner, 2027-01-01, D1 = A)
 **Date:** 2026-11-26
 **Feature:** F3.1c (`docs/features/F3.1c-shell-workspace-isolation.md`); extends ADR-0024 (Agent scope) and amends ADR-0015 (`units` accepts loop Shell nodes)
 **Closes:** issue #189 (owner decision Q17: a gap until an ADR decides; decided by D1 = A)
@@ -105,8 +106,9 @@ Out of scope: F3.9 and later.
 
 ### Negative / trade-offs
 
-- Windows: F3.1c follows the platform rules of F3.1. Worktree isolation is Linux and macOS only until ADR-0082
-  (accepted 2026-12-22, supersedes the earlier wording here) is implemented.
+- Windows: F3.1c follows the platform rules of F3.1. ADR-0082 (accepted 2026-12-22,
+  supersedes the earlier wording here) decides them, and loop Shell units run there since #701. `runs resume`,
+  `runs worktrees` and golden patches do not; the F3.1 spec, "Windows", lists the limits.
 - Users must understand two caveats: not a sandbox, and standalone consumers do not see integrated files.
 
 ## Compatibility and migration

@@ -1061,7 +1061,8 @@ features:
           - "cmd/tarmind/worktreejobs_wiring_unix_test.go::TestServedRunAndResumeHandTheirJobsToExecutorsAndWorktrees"
           - "internal/runtime/isolation_cleanup_test.go::TestIsolationMountRefusalIsReportedWithAdvice"
           - "cmd/tarmind/worktreejobs_windows_test.go::TestAGrandchildIsEndedAndItsWorktreeRemoved"
-        note: "The port and its composition are tested on Linux with a fake job. The native tests passed on Windows (run 53185815442). W-T4 (#700) lets the engine create worktrees there; no adapter or Shell uses that yet."
+          - "cmd/tarmind/worktreejobs_windows_test.go::TestCLIProcessLeftByAnIsolatedShellDoesNotKeepItsWorktree"
+        note: "The port and its composition are tested on Linux with a fake job. The native tests passed on Windows (run 53185815442). Since #701 isolated Shell units create worktrees there; the CLI test passed on Windows in run 53287939235."
     out_of_scope:
       - "Advanced semantic merge/rebase may stay manual."
     decisions: ["ADR-0024", "ADR-0082", "ADR-0095"]
@@ -1102,7 +1103,7 @@ features:
         adr: ADR-0024
       - text: "Shell isolation only for producers with a loop in `units` (F3.1c); standalone Shell, Gate and Human have no isolation."
         adr: ADR-0041
-      - text: "Linux and macOS only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); so is ending the process jobs before a removal and each retry (#699); case collisions of W-T3 too (#697). Since W-T4 and W-T5 (#700) the engine prepares, checks and integrates isolated units on Windows, proven by .github/workflows/windows-worktree.yml with fake adapters. Users cannot run one there yet: every Agent adapter refuses Windows (ADR-0060), isolated Shells wait for #701 and golden patches are refused. W-T6 is open."
+      - text: "Linux and macOS, on Windows loop Shell units only; Windows is accepted in ADR-0082 and implemented by tasks W-T1..W-T6 (done: W-T1 and W-T2, that is canonical paths, a root directory with an ACL and a path limit, and line endings). The bounded removal retries of W-T3 after a failed Git removal are implemented (#698); so is ending the process jobs before a removal and each retry (#699); case collisions of W-T3 too (#697). Since W-T4 and W-T5 (#700) the engine prepares, checks and integrates isolated units on Windows, proven by .github/workflows/windows-worktree.yml with fake adapters. Since #701 loop Shell units (F3.1c), and Shells with a view of them (F3.1b), run there. Every Agent adapter still refuses Windows (ADR-0060), golden patches are refused, and `runs worktrees` and `runs resume` do not run there. W-T6 is open."
         issue: 324
       - text: "The directory of an isolated Agent's embedded Gate must be a directory of the base commit (symlinks resolved in preflight, #404); replacing the mapped directory, its parent, the worktree root or the .git file during a run ends the node with the operational error E_WORKSPACE_REPLACED (#425). Still open until F3.9: a symlinked file in the directory, absolute paths, a process left behind that replaces the directory after the check, changed Git metadata in .git/worktrees/<id> of the source (for example the index as a symlink to the index of the source) and a write through a mount inside the worktree."
         adr: ADR-0024
@@ -1116,10 +1117,10 @@ features:
       - text: "case_collision (#697): every Windows volume counts as case-insensitive, so the per-directory case-sensitivity flag is not read, and a macOS volume that gives no answer about case is refused with worktree_root. Accepted (owner, 2027-01-01, #697 D1 = A; amendment of ADR-0082 section 5)."
         issue: 697
         adr: ADR-0082
-      - text: "`runs worktrees` exits 2 on Windows. The amendment of 2026-12-31 to ADR-0095 (accepted by the owner 2027-01-01, #702 D1 = A) plans it there after isolated units run (#700, #701) and after the lock file of a live runner (#716), and names the native tests; nothing of it is implemented."
+      - text: "`runs worktrees` exits 2 on Windows. The amendment of 2026-12-31 to ADR-0095 (accepted by the owner 2027-01-01, #702 D1 = A) plans it there after isolated units run (#700 and #701, done) and after the lock file of a live runner (#716), and names the native tests; nothing of it is implemented."
         issue: 702
         adr: ADR-0095
-    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 700, 702, 703, 704]
+    tasks: [189, 324, 404, 425, 434, 554, 697, 698, 700, 701, 702, 703, 704]
   - id: F3.2
     name: "Durable Run State / Append-only Event Store"
     note: "BenchmarkList5000 on Windows x64 (Actions run 52798935650) measured one warm listing in 606.403 ms with valid snapshots and 58,091.054 ms with 5,000 repairs. See the F3.2 benchmark."
@@ -4660,16 +4661,17 @@ features:
           - "internal/runtime/view_preflight_test.go::TestViewPreflightRefusesEveryNodeThatCannotHaveOne"
           - "internal/runtime/view_preflight_test.go::TestViewPreflightNeedsAViewBuilder"
       - id: F3.1b-AC13
-        text: "Works on the platforms supported by F3.1 (Linux and macOS; Windows once ADR-0082 is implemented) and adds no platform rule of its own."
+        text: "Works on the platforms supported by F3.1 (Linux and macOS; Windows as far as ADR-0082 is implemented) and adds no platform rule of its own."
         status: met
         evidence:
           - "internal/runtime/view_integration_test.go::TestViewShellSeesBothUpstreamWritersAndItsWritesAreDiscarded"
-        note: "check (macos-arm64) passed on 4e573dd8 (Actions run 52770241381, 2026-12-30) and on c9def9f7 (run 52944048673, 2026-12-31), with internal/runtime, internal/worktree and cmd/tarmind ok; no view test has a skip that applies to macOS, and the two Landlock and network namespace tests (AC7) are built on Linux only. Windows stays with ADR-0082 (#324). No platform rule was added; a view needs an isolated upstream unit, so the F3.1 refusals apply."
-    out_of_scope: ["Isolation and enrolment in units of Shell producers with a loop (F3.1c)", "Sandbox and enforcement of a read-only view, policy (F3.9)", "Windows (ADR-0082)", "runs prune of refs and worktrees (F3.1 follow-up)", "File views for Human nodes (owner decision 2026-12-29)", "Resume of a graph with views (refused with E_RESUME_WORKSPACE_VIEW)", "Applying the result to the user's branch or working tree"]
+          - "cmd/tarmind/isolation_units_test.go::TestCLIIsolatedShellUnitsEditTheSameFileInParallel"
+        note: "check (macos-arm64) passed on 4e573dd8 (Actions run 52770241381, 2026-12-30) and on c9def9f7 (run 52944048673, 2026-12-31), with internal/runtime, internal/worktree and cmd/tarmind ok; no view test has a skip that applies to macOS, and the two Landlock and network namespace tests (AC7) are built on Linux only. On Windows a Shell with a view of two isolated Shell units passed in run 53287939235 (#701); a command Gate with a view was not run there. No platform rule was added; a view needs an isolated upstream unit, so the F3.1 refusals apply."
+    out_of_scope: ["Isolation and enrolment in units of Shell producers with a loop (F3.1c)", "Sandbox and enforcement of a read-only view, policy (F3.9)", "runs prune of refs and worktrees (F3.1 follow-up)", "File views for Human nodes (owner decision 2026-12-29)", "Resume of a graph with views (refused with E_RESUME_WORKSPACE_VIEW)", "Applying the result to the user's branch or working tree"]
     decisions: ["ADR-0024", "ADR-0077"]
     divergences: []
     tasks: [705]
-    note: "Base = run base + accepted upstream units (ADR-0024, decision 5), opt-in with workspace_view: integrated; no views for Human nodes and no filesystem read-only (owner decisions 2026-12-29; ADR-0077 accepted 2026-12-31). A graph with views cannot be resumed; a Shell with a loop cannot have a view. Verified on Linux and macOS (AC13); Windows is ADR-0082 (#324)."
+    note: "Base = run base + accepted upstream units (ADR-0024, decision 5), opt-in with workspace_view: integrated; no views for Human nodes and no filesystem read-only (owner decisions 2026-12-29; ADR-0077 accepted 2026-12-31). A graph with views cannot be resumed; a Shell with a loop cannot have a view. Verified on Linux and macOS, on Windows for a Shell (AC13, #701)."
   - id: F3.1c
     name: "Workspace isolation for Shell loop producers"
     kind: derived
@@ -4700,11 +4702,13 @@ features:
         evidence:
           - "internal/runtime/isolation_shell_test.go::TestShellIsolationParallelProducersWriteTheSameFileWithoutARace"
           - "cmd/tarmind/isolation_shell_test.go::TestCLIShellIsolationConflictExitsFourAndRetainsTheWorktree"
+          - "cmd/tarmind/isolation_units_test.go::TestCLIIsolatedShellUnitsEditTheSameFileInParallel"
       - id: F3.1c-AC4
         text: "A rejected Shell attempt's files are absent from the integrated ref and the source checkout (asserted on the filesystem)."
         status: met
         evidence:
           - "internal/runtime/isolation_shell_test.go::TestShellIsolationRejectedAttemptNeverLeavesItsWorktree"
+          - "cmd/tarmind/isolation_units_test.go::TestCLIRejectedShellAttemptDoesNotReachTheSource"
         note: "Proven for a unit that is never accepted. As for Agents (F1.6, ADR-0024), files an earlier attempt left in the worktree are integrated when a later attempt is accepted without removing them."
       - id: F3.1c-AC5
         text: "A relative `cwd` of `sub/dir` runs in `<worktree>/sub/dir`; a `cwd` outside the repository fails preflight."
@@ -4739,13 +4743,19 @@ features:
           - "internal/runtime/isolation_shell_test.go::TestShellIsolationIsNotASandbox"
         note: "The evidence is the ADR-0024 source guard (source_workspace_changed): the F1.8 changed_files_scope Gate needs an Agent producer. A write outside every repository is not reported."
       - id: F3.1c-AC10
-        text: "The platforms are those of F3.1 (ADR-0082): Linux and macOS; Windows fails preflight with a message of its own until the rest of task W-T4 (#701) lifts the refusal."
+        text: "The platforms are those of F3.1 (ADR-0082): Linux, macOS and, since #701, Windows. Any other system fails preflight with a message of its own."
         status: met
         evidence:
-          - "internal/worktree/directory_test.go::TestShellIsolationIsRefusedOutsideLinuxAndDarwin"
-          - "cmd/tarmind/isolation_platform_test.go::TestCLIShellIsolationRefusesUnsupportedPlatformBeforeRepositoryLookup"
+          - "internal/worktree/directory_test.go::TestShellIsolationIsRefusedOnOtherSystems"
+          - "cmd/tarmind/isolation_units_test.go::TestCLIIsolatedShellUnitsEditTheSameFileInParallel"
+          - "cmd/tarmind/isolation_units_test.go::TestCLIRejectedShellAttemptDoesNotReachTheSource"
+          - "cmd/tarmind/isolation_units_test.go::TestCLIShellUnitIsStoppedAtALinkToTheSource"
+          - "cmd/tarmind/isolation_units_test.go::TestCLIFilesBehindALinkOutOfTheWorktreeAreNotDelivered"
+          - "cmd/tarmind/isolation_units_test.go::TestCLIShellUnitWithACwdOutsideTheSourceIsRefused"
+          - "cmd/tarmind/worktreejobs_windows_test.go::TestCLIProcessLeftByAnIsolatedShellDoesNotKeepItsWorktree"
+          - ".github/workflows/windows-worktree.yml"
         issue: 324
-        note: "Windows worktree job 163566180118 passed at 52731f2f, proving Shell isolation is refused before Git lookup and execution. Isolated Shells stay disabled on Windows until #701, what is left of W-T4 (#324). Linux and macOS are tested: CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)."
+        note: "#701 (owner, 2027-01-01, D1 = A) lifted the Windows refusal; windows-worktree.yml requires these tests, and they passed in run 53287939235 at 0f0b447e. The F3.1 spec, section Windows, lists what does not work there. Linux and macOS: CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)."
       - id: F3.1c-AC11
         text: "`go test -race` passes for every package touched, with the existing Windows/git failures unchanged from baseline."
         status: met
@@ -4753,11 +4763,11 @@ features:
           - ".github/workflows/ci.yml"
           - "internal/runtime/isolation_shell_test.go::TestShellIsolationParallelProducersWriteTheSameFileWithoutARace"
         note: "CI runs go test -race ./...; race passed locally on Linux on 2026-12-22 for every touched package."
-    out_of_scope: ["Standalone Shell, Gate and Human isolation", "Downstream file views (F3.1b)", "Sandboxing (F3.9)", "Windows support (#324)", "workspaces list"]
+    out_of_scope: ["Standalone Shell, Gate and Human isolation", "Downstream file views (F3.1b)", "Sandboxing (F3.9)", "workspaces list"]
     decisions: ["ADR-0024", "ADR-0041", "ADR-0015"]
     divergences: []
-    tasks: [189, 425]
-    note: "ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux and macOS (CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)); the Windows preflight refusal passed in run 52838596480 at 52731f2f. Isolated Shells stay disabled on Windows until #701, what is left of W-T4 (#324)."
+    tasks: [189, 425, 701]
+    note: "ADR-0041 accepted (owner, 2026-12-22, #189 D1 = A). Also enrolls loop Shell nodes in `units`. Implemented and tested on Linux and macOS (CI job `check (macos-arm64)` passed on commit 560bd9ea (2026-12-22)); on Windows since #701 (run 53287939235)."
   - id: F3.9a
     name: "Execution policy: graph surface, preflight, launcher checks and Git detection"
     kind: derived

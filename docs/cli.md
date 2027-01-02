@@ -281,7 +281,7 @@ not a SIGTERM.
   the temporary ones of `golden_patch` are created; the default is under the user cache directory.
 - `--retain-worktrees never|failed|always` (`run`, `serve`; default `failed`) says which worktrees stay after a
   node ends. `failed` removes those of accepted and integrated units. A run always keeps its Git refs;
-  `runs worktrees --remove` removes what is left later.
+  `runs worktrees --remove` removes what is left later (not on Windows: use `git worktree remove --force <path>`).
 - `runs list` lists the stored runs, newest first. If a given `--store-dir` does not exist or is empty text, it warns on
   stderr (also with `--json`); the list is empty and the exit code stays 0.
 - `runs show RUN_ID` prints the events of a stored run and, for a graph with Agent nodes, the usage each call

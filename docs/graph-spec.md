@@ -1459,7 +1459,13 @@ observes the source checkout before `run_started` and again before
 `run_finished` and emits `source_workspace_changed` (sorted, bounded paths, or
 `indeterminate: true` if the inspection could not complete); it is a diagnostic
 and never fails the run. Agent task text must not ask the agent to stage or
-commit, because the worktree index lives outside the sandbox's writable root. Linux and macOS only.
+commit, because the worktree index lives outside the sandbox's writable root.
+
+Platforms: Linux and macOS. On Windows only loop Shell units can be isolated (#701), and a Shell without `loop` can read a
+view of them; an Agent is refused there, and so is a `golden_patch`. On Windows a junction counts as a symlink in the
+rules below, and a unit that leaves files behind a junction anywhere in its worktree fails instead of being integrated.
+What else does not work there is listed in the
+[F3.1 spec](features/F3.1-workspace-isolation.md#windows).
 
 The embedded Gate's `cwd` (`command`, `test_command`) or `workspace`
 (`changed_files_scope`) is moved to the same directory of the node's worktree
