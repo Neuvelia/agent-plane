@@ -14,7 +14,7 @@ export function Spinner({ size = 16 }) {
   return <Icon name="running" size={size} color="var(--brand)" className="ri-spin" />
 }
 
-function Ring({ stroke = 'var(--muted)' }) {
+export function Ring({ stroke = 'var(--muted)' }) {
   return <Icon name="idle" color={stroke} />
 }
 
