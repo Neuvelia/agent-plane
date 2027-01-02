@@ -5035,6 +5035,7 @@ features:
         evidence:
           - "internal/runtime/check_confinement_test.go::TestGraphWithoutConfinementIsNotProbed"
           - "internal/gate/confinement_test.go::TestCheckWithoutConfinementAsksForNone"
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionUnchangedWhenConfinementAbsent"
       - id: F3.9f-AC7
         text: "In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held."
         status: met
@@ -5065,7 +5066,9 @@ features:
           - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
       - id: F3.9f-AC9
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
-        status: met
+        status: open
+        issue: 736
+        note: "The first half is met, and so is the second with the launcher whose capability is withheld. On a default Ubuntu 24.04 the run is refused in preflight instead of started (CI runs 52985273960 and 53208110374)."
         evidence:
           - "cmd/tarmind/check_host_linux_test.go::TestRequiredCheckOnThisLinuxHost"
           - "internal/runtime/check_policy_test.go::TestMissingLocalhostOfAPolicyWarnsForTheNetworkOnly"
@@ -5118,9 +5121,11 @@ features:
     out_of_scope:
       - "Configurable profiles, macOS and Windows, seccomp, resource limits, confinement of Shell and Agent producers (F3.9)."
     decisions: ["ADR-0068", "ADR-0094", "ADR-0096"]
-    divergences: []
-    tasks: [205]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8). Recorded 2026-12-31 (#736): CI run https://github.com/Neuvelia/agent-plane/actions/runs/52985273960 (87dff2d2) passed both T6 proofs, restricted on Ubuntu 24.04 (preflight refusal) and private localhost on Ubuntu 26.04 (spec, implementation notes, T6); every criterion is met and the change to done is left to the owner."
+    divergences:
+      - text: "On a default Ubuntu 24.04 (AppArmor restricts user namespaces) confinement: required is refused in preflight (exec: permission denied). Requirement 4, AC9 and the ADR-0068 amendment (owner decision 5) say that a machine without a private localhost starts the run and says localhost: unavailable. The owner has not decided which one changes."
+        issue: 736
+    tasks: [205, 736]
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8). Recorded 2026-12-31 (#736): CI run https://github.com/Neuvelia/agent-plane/actions/runs/52985273960 (87dff2d2) passed both T6 proofs, restricted on Ubuntu 24.04 (preflight refusal) and private localhost on Ubuntu 26.04 (spec, implementation notes, T6); both passed again on 1bf8e57b (run 53208110374). Not done: AC9 is open (#736)."
   - id: F0.1a
     name: "Import agentctl YAML v1 graphs"
     kind: derived
