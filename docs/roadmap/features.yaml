@@ -1227,7 +1227,7 @@ features:
       - "Exactly-once side effects are not promised; the goal is explicit recovery semantics."
     decisions: ["ADR-0070", "ADR-0091", "ADR-0106"]
     divergences:
-      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16). ADR-0106 (accepted by the owner 2027-01-01, not built) changes that, except for a finished isolated unit that waits for its turn. After a SIGHUP it is kept (ADR-0091)."
+      - text: "The results of nodes running at the same time are recorded only after the whole batch: after a crash a finished node beside a running one is uncertain (F3.3-Q16). ADR-0106 (accepted by the owner 2027-01-01; only step T1, which changes no behavior, is built) changes that, except for a finished isolated unit that waits for its turn. After a SIGHUP it is kept (ADR-0091)."
         adr: ADR-0106
         issue: 207
       - text: "Linux and macOS only; there is no resume on Windows (no process record, so a live runner cannot be seen). The amendment of 2026-12-31 to ADR-0083 (accepted by the owner 2027-01-01, #716 D1 = A) plans a second lock file and names the native tests; nothing of it is implemented."
@@ -1239,7 +1239,7 @@ features:
       - text: "Resume through the command covers isolated Shell units and isolated Agent units with a stand-in Codex CLI. A real agent CLI has not been tried."
         adr: ADR-0070
     tasks: [207, 533, 712, 713, 714, 716]
-    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: F3.3-Q16 (recording per node) is decided (#712, ADR-0106 accepted by the owner 2027-01-01) and not built. F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
+    note: "State as of 2026-12-25 (#207, ADR-0070 with amendments up to 2026-12-27; history of tasks T0-T9 in the spec). Works on Linux and macOS: run and serve --resumable record values and the resume.json manifest outside the log; tarmind runs resume and POST /runs/{id}/resume resume an interrupted run under the same ID (run_resumed, value_ref, schema 21), with typed E_RESUME_* refusals before any write, --retry, --approve/--reject, also for isolation: worktree units, with durable cancellation and run time limit (F3.4 D2, D4). Amendment to ADR-0070 of 2026-12-26: the store of a --resumable run lies outside the workspace of every Agent node without isolation (store_in_workspace, E_RESUME_STORE_IN_WORKSPACE), runs resume starts only the binaries given by its own --<id>-bin flags, also checks the stored graph.yaml and names the decisions taken over from the log. Owner decision 2026-12-27 (amendment to ADR-0070): an uncertain node whose last node run has a recorded red execution_policy or secret_in_workspace result from enforce mode is not run again (E_RESUME_POLICY_BLOCKED, also with --retry); records from audit mode block nothing. T8: end-to-end evidence on killed processes (tests run on Linux, macOS is left to CI; no changes in production code). Status in_progress: F3.3-Q16 (recording per node) is decided (#712, ADR-0106 accepted by the owner 2027-01-01) and not built, except step T1, a split of the code without a change of behavior. F3.3-Q13 (#713, amendment to ADR-0070 of 2026-12-31, accepted by the owner on 2027-01-01, D1 = A, cancelled steps without a reason): a graph output without a recorded value ends the run failed (graph_output) also while other nodes are unfinished. Owner decision 2026-12-31 (#714): points 1 and 4 of Open points for T4b stay as implemented (an attempt without a recorded end is recorded as cancelled, also with a green check; a resume that only finishes a run has no preflight). Missing: Windows (F3.4a), a trial with a real agent CLI. The control in the desktop is F3.3a (ADR-0097)."
   - id: F3.3a
     name: "Resume in the desktop"
     kind: roadmap
@@ -5047,6 +5047,7 @@ features:
         evidence:
           - "internal/runtime/check_confinement_test.go::TestGraphWithoutConfinementIsNotProbed"
           - "internal/gate/confinement_test.go::TestCheckWithoutConfinementAsksForNone"
+          - "internal/adapter/yamlgraph/hashpin_test.go::TestSemanticVersionUnchangedWhenConfinementAbsent"
       - id: F3.9f-AC7
         text: "In enforce mode a Shell loop with paths.write, network: off and a test_command Gate runs and its Gate is held to both; in audit mode nothing is held."
         status: met
@@ -5077,7 +5078,9 @@ features:
           - "internal/runtime/check_confinement_test.go::TestUnconfinedBaselineIsNoBrokenCheck"
       - id: F3.9f-AC9
         text: "A check reaches a server it started itself where a private localhost can be made; elsewhere the run starts and says localhost: unavailable."
-        status: met
+        status: open
+        issue: 736
+        note: "The first half is met, and so is the second with the launcher whose capability is withheld. On a default Ubuntu 24.04 the run is refused in preflight instead of started (CI runs 52985273960 and 53208110374)."
         evidence:
           - "cmd/tarmind/check_host_linux_test.go::TestRequiredCheckOnThisLinuxHost"
           - "internal/runtime/check_policy_test.go::TestMissingLocalhostOfAPolicyWarnsForTheNetworkOnly"
@@ -5130,9 +5133,11 @@ features:
     out_of_scope:
       - "Configurable profiles, macOS and Windows, seccomp, resource limits, confinement of Shell and Agent producers (F3.9)."
     decisions: ["ADR-0068", "ADR-0094", "ADR-0096"]
-    divergences: []
-    tasks: [205]
-    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8). Recorded 2026-12-31 (#736): CI run https://github.com/Neuvelia/agent-plane/actions/runs/52985273960 (87dff2d2) passed both T6 proofs, restricted on Ubuntu 24.04 (preflight refusal) and private localhost on Ubuntu 26.04 (spec, implementation notes, T6); every criterion is met and the change to done is left to the owner."
+    divergences:
+      - text: "On a default Ubuntu 24.04 (AppArmor restricts user namespaces) confinement: required is refused in preflight (exec: permission denied). Requirement 4, AC9 and the ADR-0068 amendment (owner decision 5) say that a machine without a private localhost starts the run and says localhost: unavailable. The owner has not decided which one changes."
+        issue: 736
+    tasks: [205, 736]
+    note: "From the adoption analysis vs agent-control-plane; spec (draft) and ADR-0068 accepted by the owner on 2026-12-21 (PR #208); extends the launcher of F3.9b (internal/adapter/confine). Plan revised 2026-12-30 (tasks T1-T6 in the spec); the ADR-0068 amendment of that date was accepted by the owner on 2026-12-31; the owner answered its four questions on 2026-12-30 (spec, Owner decisions 5-8). Recorded 2026-12-31 (#736): CI run https://github.com/Neuvelia/agent-plane/actions/runs/52985273960 (87dff2d2) passed both T6 proofs, restricted on Ubuntu 24.04 (preflight refusal) and private localhost on Ubuntu 26.04 (spec, implementation notes, T6); both passed again on 1bf8e57b (run 53208110374). Not done: AC9 is open (#736)."
   - id: F0.1a
     name: "Import agentctl YAML v1 graphs"
     kind: derived

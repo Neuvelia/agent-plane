@@ -96,6 +96,14 @@ of a fixed list of credential locations below `HOME`. Where these limits cannot 
 A check that neither asks for them nor belongs to a Shell node with an enforced `paths.write` or `network: off` runs
 with the runner's rights. `confinement: required` confines the check only, not the Agent that wrote the code.
 
+Some distributions restrict the user namespaces these limits need. Ubuntu 24.04 does so by default through AppArmor
+(`kernel.apparmor_restrict_unprivileged_userns = 1`). Measured there on a GitHub runner on 2026-12-31, the limits were
+accepted but the check's command could not be executed (`exec: permission denied`), so preflight refuses the run with
+`E_CONFINEMENT_UNAVAILABLE` before anything starts. The likely cause is the AppArmor profile that Ubuntu puts such a
+process under; which of its rules refuses the command is not known. Only a change of the system's AppArmor policy by an
+administrator could allow it. That setting protects the whole machine: Tarmind never changes it, and turning it off is not
+recommended as a default. An AppArmor profile for Tarmind alone has not been tried.
+
 Unix sockets with a file path and sockets outside network namespaces (vsock) stay reachable under these limits.
 Nothing that is not named above is confined: commands still read every other file the user can read (under
 `confinement: required`, the credential list excepted), reach the network unless it is taken away as above, signal the
