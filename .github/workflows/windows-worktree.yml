@@ -13,6 +13,7 @@ on:
       - 'internal/gitlocate/**'
       - 'internal/proctree/**'
       - 'internal/runtime/**'
+      - 'internal/domain/events/**'
       - 'go.mod'
       - 'go.sum'
 
@@ -41,7 +42,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Check Windows worktree prerequisites (F3.1 W-T5)
+      - name: Check worktree isolation on Windows (F3.1 W-T4, W-T5)
         run: |
           set -euo pipefail
           require_tests() {
@@ -64,8 +65,104 @@ jobs:
             TestResolveGivesEveryNameOfADirectoryOneForm \
             TestWithoutPrefixAcceptsOnlyDriveAndSharePaths
           require_tests ./internal/runtime \
-            TestIsolationGitFixtureCreatesACleanCommittedRepository
+            TestNoAttemptDiffWithoutOption \
+            TestAttemptDiffEventOrderAndAttribution \
+            TestAttemptDiffNeverAltersLoopSemantics \
+            TestAttemptDiffForcedRealGitFailure \
+            TestAttemptDiffSecretNeverInAnyEventOrPersistedLine \
+            TestAttemptDiffSkippedWhenProducerErrors \
+            TestAttemptDiffSkippedWhenContextCancelled \
+            TestAttemptDiffOnlyForLoopAgentProducers \
+            TestAttemptDiffOpenFailureIsPreflightErrorBeforeRunStarted \
+            TestAttemptDiffSessionClosedOnEveryExitPath \
+            TestAttemptDiffUnderConcurrentLoopNodes \
+            TestAttemptDiffIsolatedWorktreeOrderAndCleanBase \
+            TestShellStrayWriteWithoutEvidenceReadsL3 \
+            TestUnreadPathsWriteScanIsAMissingFact \
+            TestIsolatedAgentOfABuildWithoutTheIntegrationCheckOverstatesToL3 \
+            TestIsolationHungCleanupIsBoundedAndReported \
+            TestIsolationMountRefusalIsReportedWithAdvice \
+            TestIsolationUnitCommitOmitsFilesALaterAttemptRemoved \
+            TestIsolationRetainPoliciesLeaveTheDocumentedDirectoriesOnDisk \
+            TestIsolationPathsThatAreNotCanonicalOnThisSystemStopBeforeAnAttempt \
+            TestIsolatedAgentCommandGateComparesFilesThroughASymlink \
+            TestIsolatedAgentScopeGateObservesTheWorktreeThroughASymlinkToTheRoot \
+            TestIsolatedAgentGateDirectoriesThatCannotBeMappedAreRefused \
+            TestIsolationFailuresNotAboutADirectoryKeepTheGeneralSuggestion \
+            TestIsolatedAgentGateDirectoryMustBeAbsoluteAndClean \
+            TestIsolatedAgentGateDirectoryNeedsDirectorySupport \
+            TestIsolationParallelSameFileHasNoRace \
+            TestIsolationSourceCheckoutIsUntouchedAndRefsHoldTheResult \
+            TestIsolationScopedRetryProtectsAcceptedSiblingFiles \
+            TestIsolationIntegrationDeterministic \
+            TestIsolationRealConflictKeepsTipAndRetainsTheWorktree \
+            TestIsolationDirtySourceFailsPreflight \
+            TestIsolationChangedFilesScopeChecksOnlyItsOwnWorktree \
+            TestIsolationLineEndingsReachIsolatedNodesOnly \
+            TestIsolationRefusesADirectoryReplacedByALink \
+            TestIsolationGateSeesTheWorktreeAndNotTheSource \
+            TestPlacementMovesGateDirectoriesToTheSamePlaceInTheWorktree \
+            TestIsolatedAgentCancelledBeforeItsGateKeepsItsEvidence \
+            TestIsolationGitFixtureCreatesACleanCommittedRepository \
+            TestShellIsolationRequiresAnEnrolledLoop \
+            TestIsolationPreflightFailsBeforeRunStarted \
+            TestIsolationPreflightCallsManagerOncePerDistinctSource \
+            TestIsolationAbsentNeverTouchesTheManager \
+            TestIsolationAbsentPreservesTheSemanticHash \
+            TestIsolationSchedulesIsolatedNodesConcurrently \
+            TestIsolationReportsNoScopeConflictBetweenIsolatedNodes \
+            TestIsolationWorktreePersistsAcrossAttempts \
+            TestIsolationCreateFailureIsAnOperationalErrorAndSiblingsContinue \
+            TestIsolationEventOrder \
+            TestIsolationIntegratesInSortedNodeOrderWhateverFinishesFirst \
+            TestIsolationExhaustedUnitProducesNoRef \
+            TestIsolationOperationalFailureDoesNotRewriteAcceptedValues \
+            TestIsolationConflictNeedsInterventionKeepsAcceptedValues \
+            TestIsolationConflictWithoutPathsIsAnOperationalError \
+            TestIsolationMalformedManagerResultFailsTheNodeInsteadOfPanicking \
+            TestIsolationRetentionTable \
+            TestIsolationCleanupFailureDoesNotChangeStatus \
+            TestIsolationCancellationReleasesAfterProcessEnds \
+            TestIsolationResultReportsRefsCommitsAndRetainedPaths \
+            TestIsolationResultAbsentWithoutIsolation \
+            TestIsolationCancelledDuringCreateLeavesNoRunningNode \
+            TestIntegrateRefusalWithdrawsAcceptedOutputs \
+            TestUnreadableChangesFailTheNode \
+            TestCancellationDuringTheChangeCheckStaysCancellation \
+            TestFailedAttemptIsStillHeldToPathsWrite \
+            TestUnreadableChangesAfterAGreenGatePublishNothing \
+            TestContainedViolationEvidenceHoldsNoRedactedValue \
+            TestFailedAttemptReportsThePolicy \
+            TestTimedOutAttemptWithAStrayFileIsBlocked \
+            TestTimedOutAttemptThatCannotBeCheckedIsNotRetried \
+            TestAbandonedExecutorIsNotInspected \
+            TestReplacedWorktreeKeepsItsOwnError \
+            TestNestedRepositoryFailsTheNodeWithItsReason \
+            TestIntegrateRefusalAfterASiblingRenameSaysSo \
+            TestResumeRefusesARunCutAfterAContainedViolation \
+            TestResumeCutBeforeAnIntegrateRefusalIsRefusedAgain \
+            TestHangupLeftoverIsNotIntegratedByTheResumedRun \
+            TestEnforceAgentPathsWriteRequiresIsolation \
+            TestIsolatedAgentOutOfScopeWriteIsNotIntegrated \
+            TestEnforceAgentWritesAreComparedWithTheBaseCommit \
+            TestAuditAgentOutOfScopeWriteIsRecorded \
+            TestAgentWithoutPathsWriteIsNotChecked \
+            TestIsolatedShellScopeRootIsTheWorktree \
+            TestGitControlChangeOfAContainedAgentDuringTheHangup \
+            TestHangupKeepsTheWorktreeOfAnUncertainUnit \
+            TestSourceGuardIndeterminateDoesNotFailRun \
+            TestViewPreflightNeedsAViewBuilder \
+            TestAnIsolatedUnitRecordsUsage
           require_tests ./internal/worktree \
+            TestBuildViewMergesEachUnitAgainstItsOwnBase \
+            TestIntegrateUsesTheBaseOfTheUnit \
+            TestIntegrateChecksTheRulesAgainstTheBaseOfTheUnit \
+            TestBuildViewConflictWritesNoRef \
+            TestBuildViewTreeIsDeterministic \
+            TestBuildViewNeverOverwritesARefAndRefusesBadInput \
+            TestBuildViewCancelledWritesNoRef \
+            TestBuildViewRefusesAMergeDriver \
+            TestBuildViewRefusesASymbolicRef \
             TestFailedGitRemovalIsFinishedWithoutTouchingAnythingElse \
             TestRemovalThatStaysIncompleteIsReportedAfterBoundedRetries \
             TestRetriedRemovalDeletesNothingThatChanged \

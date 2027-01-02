@@ -14,6 +14,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/domain/secrets"
 	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // The permission inputs of the approval level (F3.9d T5): facts recorded in
@@ -185,6 +186,9 @@ func humanAfter(d *graph.Definition) *graph.Definition {
 func TestRecordedStrayWriteOfAnAgentReadsL3(t *testing.T) {
 	for name, byGate := range map[string]bool{"the agent wrote": false, "the loop Gate wrote": true} {
 		t.Run(name, func(t *testing.T) {
+			if byGate {
+				testenv.RequireExecutable(t, "/bin/sh")
+			}
 			d, a := oneWriter(t, writtenRepo(t), func(t *testing.T, dir string) {
 				if !byGate {
 					isoWrite(t, dir, "stray.txt", "x\n")

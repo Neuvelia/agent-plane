@@ -13,6 +13,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // How a node run ends when its paths.write check meets a Gate verdict, a
@@ -41,6 +42,7 @@ const reportingGate = `echo r >report.txt; grep -q changed src/in.txt`
 
 func gatedWriter(t *testing.T, script string, edit func(t *testing.T, dir string)) (*graph.Definition, *loopAdapter) {
 	t.Helper()
+	testenv.RequireExecutable(t, "/bin/sh")
 	d, a := oneWriter(t, writtenRepo(t), edit)
 	d.Nodes["a"] = withTestCommand(d.Nodes["a"], d.Nodes["a"].Config["workspace"].(string), script)
 	return d, a

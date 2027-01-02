@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -84,7 +85,7 @@ func TestViewPreflightRefusesEveryNodeThatCannotHaveOne(t *testing.T) {
 // consumer on the source.
 // roadmap: F3.1b-AC12
 func TestViewPreflightNeedsAViewBuilder(t *testing.T) {
-	d := unitGraph("/nonexistent-source", []string{"a", "d"}, "a", "d")
+	d := unitGraph(filepath.Join(t.TempDir(), "nonexistent"), []string{"a", "d"}, "a", "d")
 	n := d.Nodes["d"]
 	n.Config["workspace_view"] = "integrated"
 	n.Inputs = map[string]graph.PortDefinition{"from_a": {Type: graph.ValueTypeJSON, Required: true}}

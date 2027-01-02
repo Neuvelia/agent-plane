@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
@@ -17,6 +18,7 @@ func isolatedAgent(gateKey, gateDir string) graph.NodeDefinition {
 // of #198). How preflight finds that place, and what it refuses, is covered
 // with real repositories in isolation_gate_dir_test.go.
 func TestPlacementMovesGateDirectoriesToTheSamePlaceInTheWorktree(t *testing.T) {
+	worktree := filepath.FromSlash("/wt")
 	for _, tc := range []struct{ key, dir, relative, want string }{
 		{"workspace", "/src", ".", "/wt"},
 		{"cwd", "/src", ".", "/wt"},
@@ -25,8 +27,8 @@ func TestPlacementMovesGateDirectoriesToTheSamePlaceInTheWorktree(t *testing.T) 
 	} {
 		node := isolatedAgent(tc.key, tc.dir)
 		placement := nodePlacement{key: "workspace", producer: ".", gate: map[string]string{tc.key: tc.relative}}
-		got := placement.apply(node, "/wt")
-		if got.Config["workspace"] != "/wt" || got.Loop.Gate.Config[tc.key] != tc.want {
+		got := placement.apply(node, worktree)
+		if got.Config["workspace"] != worktree || got.Loop.Gate.Config[tc.key] != filepath.FromSlash(tc.want) {
 			t.Fatalf("%s=%s: agent=%v gate=%v, want gate %s", tc.key, tc.dir, got.Config, got.Loop.Gate.Config, tc.want)
 		}
 		if node.Config["workspace"] != "/src" || node.Loop.Gate.Config[tc.key] != tc.dir {

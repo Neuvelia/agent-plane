@@ -339,6 +339,7 @@ func goldenHeldLoop(t *testing.T, nodeDir, checkDir string) (d *graph.Definition
 //
 // roadmap: F3.9f-AC8, F3.9f-AC10
 func TestGoldenProofThatCannotBeHeldBlocksTheNode(t *testing.T) {
+	testenv.RequireDarwinOrLinux(t, "a golden proof")
 	d, _, manager := goldenHeldLoop(t, ".", ".")
 	c := &confining{localhost: true, startErr: errors.New("the helper refused"), failFrom: 2}
 	var sink []events.Event

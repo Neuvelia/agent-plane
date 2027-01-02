@@ -19,11 +19,10 @@ import (
 	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
-// viewRepo is isoRepo for the tests here, which all need a POSIX shell.
+// viewRepo is shellRepo for the tests here, which all need a POSIX shell.
 func viewRepo(t *testing.T) string {
 	t.Helper()
-	testenv.RequireExecutable(t, "/bin/sh")
-	return isoRepo(t)
+	return shellRepo(t)
 }
 
 // writerNode is an isolated loop Shell that runs script and is accepted.

@@ -16,7 +16,7 @@ import (
 // how many integrations the ref holds.
 func runIsolatedPair(t *testing.T, failAt int) (log *failingLog, checks, integrations int) {
 	t.Helper()
-	src := isoRepo(t)
+	src := shellRepo(t)
 	marker := filepath.Join(t.TempDir(), "checks")
 	nodes := map[string]graph.NodeDefinition{}
 	for _, id := range []string{"a", "b"} {

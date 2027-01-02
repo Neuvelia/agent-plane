@@ -27,7 +27,7 @@ func runIsolatedBaseline(t *testing.T, d *graph.Definition) run.Result {
 
 // roadmap: F1.4c-AC3
 func TestIsolatedBaselineRunsInTheFreshWorktree(t *testing.T) {
-	src := isoRepo(t)
+	src := shellRepo(t)
 	before := sourceFingerprint(t, src)
 	result := runIsolatedBaseline(t, isolatedBaseline(src, "pwd -P; test -f made.txt"))
 	requireSucceeded(t, result)
@@ -44,7 +44,7 @@ func TestIsolatedBaselineRunsInTheFreshWorktree(t *testing.T) {
 // integration delivers the whole worktree, but the attempt's diff does not claim
 // them, because it is taken after the baseline.
 func TestIsolatedBaselineResidueIsIntegratedButNotAttributedToTheAttempt(t *testing.T) {
-	src := isoRepo(t)
+	src := shellRepo(t)
 	before := sourceFingerprint(t, src)
 	a, _ := editAdapter(t, func(t *testing.T, in agent.AgentExecutionInput, _ int) bool {
 		if isoRead(t, in.Workspace, "residue.txt") != "x\n" {
@@ -83,7 +83,7 @@ func TestIsolatedBaselineResidueIsIntegratedButNotAttributedToTheAttempt(t *test
 }
 
 func TestIsolatedBaselineIgnoredFilesAreNotIntegrated(t *testing.T) {
-	src := isoRepo(t)
+	src := shellRepo(t)
 	isoWrite(t, src, ".gitignore", "cache/\n")
 	isoGit(t, src, "add", ".")
 	isoGit(t, src, "commit", "-qm", "ignore")
@@ -95,7 +95,7 @@ func TestIsolatedBaselineIgnoredFilesAreNotIntegrated(t *testing.T) {
 }
 
 func TestIsolatedGreenBaselineReleasesTheWorktree(t *testing.T) {
-	src := isoRepo(t)
+	src := shellRepo(t)
 	result := runIsolatedBaseline(t, isolatedBaseline(src, "exit 0"))
 	requireStopped(t, result, "a", run.FailureBaselineGreen)
 	path := preparedPath(t, result)

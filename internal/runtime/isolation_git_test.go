@@ -135,12 +135,12 @@ func isoRead(t *testing.T, dir, name string) string {
 	return string(b)
 }
 
-// Keep the runtime suites that formerly required Unix Git on their supported
-// platforms until F3.1 W-T4 enables isolation. Git itself is portable.
-func isoRepo(t *testing.T) string {
+// shellRepo is isoRepo for a test whose producer or check is a /bin/sh script.
+// It skips where there is no /bin/sh (Windows) and fails on Linux and macOS.
+func shellRepo(t *testing.T) string {
 	t.Helper()
-	testenv.SkipOnWindows(t, "runtime workspace isolation requires F3.1 W-T4 on Windows")
-	return committedTestRepo(t)
+	testenv.RequireExecutable(t, "/bin/sh")
+	return isoRepo(t)
 }
 
 func newGitWorkspaces(t *testing.T) *gitWorkspaces {

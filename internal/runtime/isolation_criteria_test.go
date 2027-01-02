@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
+	goruntime "runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -25,7 +27,7 @@ func TestIsolationUnitCommitOmitsFilesALaterAttemptRemoved(t *testing.T) {
 	d.Nodes["a"].Loop.MaxAttempts = 3
 	a, count := editAdapter(t, func(t *testing.T, in agent.AgentExecutionInput, attempt int) bool {
 		exists := func(name string) bool {
-			_, err := os.Stat(in.Workspace + "/" + name)
+			_, err := os.Stat(filepath.Join(in.Workspace, name))
 			return err == nil
 		}
 		switch attempt {
@@ -43,7 +45,7 @@ func TestIsolationUnitCommitOmitsFilesALaterAttemptRemoved(t *testing.T) {
 				t.Errorf("attempt 3 must see the files of attempts 1 and 2")
 			}
 			for _, name := range []string{"scratch1.txt", "scratch2.txt"} {
-				if err := os.Remove(in.Workspace + "/" + name); err != nil {
+				if err := os.Remove(filepath.Join(in.Workspace, name)); err != nil {
 					t.Errorf("removing %s: %v", name, err)
 				}
 			}
@@ -138,37 +140,55 @@ func TestIsolationRetainPoliciesLeaveTheDocumentedDirectoriesOnDisk(t *testing.T
 	}
 }
 
-type drivePathWorkspaces struct {
+// pathWorkspaces is a manager that reports scripted directories.
+type pathWorkspaces struct {
 	*fakeWorkspaces
 	source, path string
 }
 
-func (w drivePathWorkspaces) Preflight(context.Context, string) (runtime.WorkspaceSource, error) {
+func (w pathWorkspaces) Preflight(context.Context, string) (runtime.WorkspaceSource, error) {
 	return runtime.WorkspaceSource{Root: w.source, BaseSHA: fakeBaseSHA}, nil
 }
 
-func (w drivePathWorkspaces) Create(context.Context, runtime.WorkspaceSource, string, string) (runtime.Workspace, error) {
+func (w pathWorkspaces) Create(context.Context, runtime.WorkspaceSource, string, string) (runtime.Workspace, error) {
 	return &fakeHandle{path: w.path}, nil
 }
 
-// ADR-0082 §2a only widens the event contract. The previous preparation
-// refusal must hold for either drive path until Windows isolation is ready.
-func TestIsolationDrivePathsStillStopBeforeAnAttempt(t *testing.T) {
-	for _, test := range []struct{ source, path string }{
-		{`D:\repo`, "/cache/wt"},
-		{"/repo", `C:\cache\wt`},
+// An event may hold the path forms of every system (ADR-0082 section 2a), but
+// an attempt starts only in an absolute, canonical directory of this one.
+func TestIsolationPathsThatAreNotCanonicalOnThisSystemStopBeforeAnAttempt(t *testing.T) {
+	own, separator := filepath.Join(t.TempDir(), "wt"), string(filepath.Separator)
+	otherSystem := `C:\cache\wt`
+	if goruntime.GOOS == "windows" {
+		otherSystem = "/cache/wt"
+	}
+	for name, bad := range map[string]string{
+		"of another system":     otherSystem,
+		"relative":              "wt",
+		"drive-relative":        `C:wt`,
+		"rooted without drive":  `\cache\wt`,
+		"network share":         `\\server\share\wt`,
+		"extended-length":       `\\?\C:\cache\wt`,
+		"forward-slash drive":   "C:/cache/wt",
+		"parent traversal":      own + separator + ".." + separator + "wt",
+		"trailing separator":    own + separator,
+		"with a line separator": own + "\n",
 	} {
-		workspaces := drivePathWorkspaces{&fakeWorkspaces{}, test.source, test.path}
-		adapter := newLoopAdapter()
-		result, err := runtime.Run(t.Context(), isolatedLoop(t.TempDir()), nil, compose(adapter), isolationOptions(workspaces))
-		if err != nil || result.State != run.RunFailed || result.Failure == nil || result.Failure.Kind != run.FailureExecutor {
-			t.Fatalf("%+v: err=%v state=%s failure=%+v", test, err, result.State, result.Failure)
-		}
-		if len(adapter.calls) != 0 || len(eventsOf(result, events.WorkspacePrepared)) != 0 {
-			t.Fatalf("%+v: Windows isolation was enabled", test)
-		}
-		if len(workspaces.removed) != 1 || workspaces.removed[0] != test.path {
-			t.Fatalf("%+v: cleanup removed %v", test, workspaces.removed)
+		for _, test := range []struct{ source, path string }{{bad, own}, {own, bad}} {
+			t.Run(name+map[bool]string{true: " source", false: " worktree"}[test.source == bad], func(t *testing.T) {
+				workspaces := pathWorkspaces{&fakeWorkspaces{}, test.source, test.path}
+				adapter := newLoopAdapter()
+				result, err := runtime.Run(t.Context(), isolatedLoop(t.TempDir()), nil, compose(adapter), isolationOptions(workspaces))
+				if err != nil || result.State != run.RunFailed || result.Failure == nil || result.Failure.Kind != run.FailureExecutor {
+					t.Fatalf("err=%v state=%s failure=%+v", err, result.State, result.Failure)
+				}
+				if len(adapter.calls) != 0 || len(eventsOf(result, events.WorkspacePrepared)) != 0 {
+					t.Fatal("an attempt started or the worktree was recorded")
+				}
+				if len(workspaces.removed) != 1 || workspaces.removed[0] != test.path {
+					t.Fatalf("cleanup removed %q", workspaces.removed)
+				}
+			})
 		}
 	}
 }

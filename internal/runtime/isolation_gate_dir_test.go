@@ -13,6 +13,7 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/graph"
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 	"github.com/Neuvelia/tarmind/internal/runtime"
+	"github.com/Neuvelia/tarmind/internal/testenv"
 )
 
 // serviceRepo is a committed repository with service/f and tracked symlinks to
@@ -20,6 +21,8 @@ import (
 func serviceRepo(t *testing.T) string {
 	t.Helper()
 	src := isoRepo(t)
+	// Git for Windows turns links off in a new repository; isolation refuses that.
+	isoGit(t, src, "config", "--local", "core.symlinks", "true")
 	service := filepath.Join(src, "service")
 	for _, dir := range []string{service, filepath.Join(src, "links")} {
 		if err := os.Mkdir(dir, 0o755); err != nil {
@@ -93,6 +96,7 @@ func onlyCheck(t *testing.T, result run.Result) events.CheckResult {
 // The Agent changes service/f only in its worktree. However the Gate names that
 // directory, it must run in the worktree's copy and see the change.
 func TestIsolatedAgentGateSeesTheCandidateThroughSymlinks(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
 	for _, name := range []string{"service", "absolute", "relative", "chain", "links/absolute", "self/service"} {
 		for _, parent := range []string{"canonical root", "symlinked parent"} {
 			t.Run(name+" from the "+parent, func(t *testing.T) {
@@ -123,6 +127,7 @@ func TestIsolatedAgentGateSeesTheCandidateThroughSymlinks(t *testing.T) {
 // The other direction of #404: the source still passes the check, so a Gate
 // that ran there would accept a bad candidate.
 func TestIsolatedAgentGateRejectsABadCandidateThroughASymlink(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
 	src := serviceRepo(t)
 	d := testCommandAgent(src, filepath.Join(src, "absolute"), `test "$(cat f)" = base`)
 	result := runAgents(t, d, compose(serviceEditor(t, "broken\n")))
@@ -169,6 +174,7 @@ func TestIsolatedAgentScopeGateObservesTheWorktreeThroughASymlinkToTheRoot(t *te
 
 // Every tier of a ladder is checked in the same mapped directory.
 func TestIsolatedAgentGateSeesTheCandidateOnEveryTier(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
 	src := serviceRepo(t)
 	d := testCommandAgent(src, filepath.Join(src, "absolute"), `pwd -P; test "$(cat f)" = strong`)
 	n := d.Nodes["a"]
@@ -262,6 +268,7 @@ func TestIsolationFailuresNotAboutADirectoryKeepTheGeneralSuggestion(t *testing.
 // Both remedies of the suggestion, for a package the Agent creates: the check
 // is red, not an operational error, until the package is there, and then green.
 func TestIsolatedAgentGateReachesADirectoryTheAgentCreates(t *testing.T) {
+	testenv.RequireExecutable(t, "/bin/sh")
 	for name, tc := range map[string]struct {
 		committed   bool
 		cwd, script string

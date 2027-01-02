@@ -63,7 +63,7 @@ func TestIsolationLineEndingsReachTheCheckBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src, manager := isoRepo(t), newGitWorkspaces(t)
+	src, manager := shellRepo(t), newGitWorkspaces(t)
 	var seen []string // one node, so executions never overlap
 	runner := lineEndingRunner{shellRunner: shellRunner{agents: compose(newLoopAdapter())}, dir: t.TempDir(), seen: &seen}
 	result := runBaselined(t, context.Background(), isolatedBaseline(src, "test -f made.txt"), runner, gitOptions(withLineEndings{manager, settings}, ""))
