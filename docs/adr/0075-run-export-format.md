@@ -77,7 +77,7 @@ accepted on 2026-12-31 (#740 D9 = A).
    export of a run that was never resumed is unchanged. The changed order, status, duration and attachment
    touch only resumed runs; `runs resume` ships together with this rule, so no earlier export of one exists.
 
-   *Amendment 2027-01-01 (unfinished secret search, F3.8, #723; proposed, awaiting the owner):* a `reason_code` cell
+   *Amendment 2027-01-01 (unfinished secret search, F3.8, #723; accepted, owner, 2027-01-02):* a `reason_code` cell
    that was empty beside a `green` verdict can now hold the reason of a secret search that was not done
    (`secret_scan_unobserved`) or was done only in part (`secret_scan_incomplete`), following ADR-0029, "secrets on
    Windows", S5. A `failure_kind` is never replaced. This changes the value of an existing cell, also when an older run
@@ -163,7 +163,7 @@ Cons:
 No change to graphs, events, storage or existing commands; `runs export` is new. Old logs export with fewer
 facts (for example no attempts before schema 6, no repo context before schema 15). Future export versions
 coexist with v1 by `export_schema_version`; v1 output for a given run changes only by additive fields
-(resumed runs: see the decision 5 amendment of 2026-12-27; an empty `reason_code`: see the one of 2027-01-01, proposed).
+(resumed runs: see the decision 5 amendment of 2026-12-27; an empty `reason_code`: see the one of 2027-01-01).
 
 ## Validation
 
