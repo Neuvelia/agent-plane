@@ -1867,7 +1867,7 @@ features:
         adr: ADR-0029
         issue: 722
         deferred_to: F3.9
-      - text: "Windows: delivery to Shell nodes and masking work in the code, but only delivery is proven by a regular Windows workflow. Changed files are not searched there: audit records it as unobserved and enforce refuses the whole run. UTF-16 output is not masked yet, on any system. The amendment of 2026-12-31 to ADR-0029 (accepted by the owner 2027-01-01, D1 = A) names the steps and native tests; W-S3 (F3.8-AC12) is done."
+      - text: "Windows: delivery to Shell nodes and masking work in the code, but only delivery is proven by a regular Windows workflow. Changed files are not searched there: audit records it as unobserved and enforce refuses the whole run. UTF-16 output is not masked yet, on any system. The amendment of 2026-12-31 to ADR-0029 (accepted by the owner 2027-01-01, D1 = A) names the steps and native tests; W-S3 (F3.8-AC12) and W-S4 (a private new store directory, windows-store.yml run 53283906109, 2027-01-02) are done."
         adr: ADR-0029
         issue: 723
       - text: "Agent secret_env covers login keys only (F3.8-AC3 to F3.8-AC10 met with stand-in CLIs; no real CLI was run); the Codex adapter accepts no secret until its spike."
@@ -2226,19 +2226,26 @@ features:
     parent: F3.10
     phase: 3
     priority: P2
-    status: not_started
+    status: in_progress
     owner_package: ui
     depends_on: []
     acceptance:
       - id: F3.10b-AC1
         text: "The desktop offers a link to the billing page of each known provider. It opens only on a click, and only a fixed https address from a closed table."
         status: open
-        evidence: []
+        evidence:
+          - "desktop/test/billing.test.ts::F3.10b-AC1"
+          - "desktop/test/settings-billing.test.tsx::F3.10b-AC1"
+          - "desktop/test/engine-main.test.ts::F3.10b-AC1"
         issue: 759
+        note: "Built. Open until two addresses are settled (ADR-0108, Addresses): OpenAI's comes from an API error text quoted by a third party and no OpenAI documentation page confirms it, and xAI documents no address of its billing page, so that link opens its console."
       - id: F3.10b-AC2
         text: "Tarmind shows no balance, reads no provider key for this and makes no request."
-        status: open
-        evidence: []
+        status: met
+        evidence:
+          - "desktop/test/billing.test.ts::F3.10b-AC2"
+          - "desktop/test/settings-billing.test.tsx::F3.10b-AC2"
+          - "desktop/test/engine-main.test.ts::F3.10b-AC2"
         issue: 759
     out_of_scope:
       - "Reading or showing a balance (ADR-0108, rejected option B)."
@@ -6089,14 +6096,14 @@ features:
           - "scripts/release/notes_unsigned_test.go::TestReleaseNotesUnsigned"
           - "cmd/tarmind/install_doc_test.go::TestInstallPageExampleRuns"
           - "scripts/release/notes_architecture_test.go::TestReleaseNotesArchitecture"
-          - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTables"
+          - "scripts/release/notes_tables_test.go::TestReleaseNotesDownloadTable"
           - "scripts/release/notes_versions_test.go::TestReleaseNotesVersions"
           - "scripts/release/public_claims_test.go::TestPublicReleaseClaims"
           - "scripts/release/notes_availability_test.go::TestReleaseNotesAvailability"
           - "scripts/release/notes_test.go::TestDesktopNotesRequireVerifiedFiles"
           - "scripts/release/notes_test.go::TestDesktopNotesRefusePartialInventory"
           - "scripts/release/notes_verify_test.go::TestReleaseNotesVerificationLink"
-        note: "Desktop release notes can be previewed with verified files. Workflow integration remains open (#612, #613). Instructions written on 2026-12-30 in docs/install.md, linked from the top of the README, for v0.1.0-alpha.1 before it exists. Cannot be met until files are published: the download links, gh attestation verify, the .deb installation and the macOS approval steps have not been tried on released files. The checksum, unpack, per-user install, self-check and first-run steps were run on Linux amd64 with locally built archives, and the first-graph steps of the desktop app from a checkout. README, release texts and package metadata call Tarmind source-available and claim no Windows support (read on 2026-12-30); TestPublicReleaseClaims checks wording in the README, install guide, release notes and archive READMEs."
+        note: "Desktop release notes can be previewed with verified files, in one platform table for the archives and installers (#613). Workflow integration remains open (#612). Instructions written on 2026-12-30 in docs/install.md, linked from the top of the README, for v0.1.0-alpha.1 before it exists. Cannot be met until files are published: the download links, gh attestation verify, the .deb installation and the macOS approval steps have not been tried on released files. The checksum, unpack, per-user install, self-check and first-run steps were run on Linux amd64 with locally built archives, and the first-graph steps of the desktop app from a checkout. README, release texts and package metadata call Tarmind source-available and claim no Windows support (read on 2026-12-30); TestPublicReleaseClaims checks wording in the README, install guide, release notes and archive READMEs."
     out_of_scope: []
     decisions: ["ADR-0030", "ADR-0092", "ADR-0098"]
     divergences: []

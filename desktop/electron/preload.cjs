@@ -81,6 +81,9 @@ contextBridge.exposeInMainWorld('tarmind', {
   // Save one run as export format v1 (F3.7c): main reads it, opens the save
   // dialog and writes the file; no path or token passes here.
   exportRun: (runId, format) => ipcRenderer.invoke('ap:exportRun', runId, format),
+  // Open a provider's billing page in the system browser (F3.10b): an ID only;
+  // main holds the addresses.
+  openBillingPage: (provider) => ipcRenderer.invoke('ap:openBillingPage', provider),
   // Settings, Agents (F2.14): rows are addressed by adapter id. The binary is
   // chosen in main's native dialog; no method takes or returns a path or an
   // environment value, only base names, names and set/not-set flags.

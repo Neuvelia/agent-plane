@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/Neuvelia/tarmind/internal/canonpath"
+	"github.com/Neuvelia/tarmind/internal/privatedir"
 )
 
 // OpenManager completes read-only source preflight (ADR-0082 §5). Multiple
@@ -61,7 +62,7 @@ type createdDirectory struct {
 	info os.FileInfo
 }
 
-func (s *rootSetup) createPrivate(path string) error { return s.create(path, makePrivateRoot) }
+func (s *rootSetup) createPrivate(path string) error { return s.create(path, privatedir.Mkdir) }
 
 func (s *rootSetup) create(path string, mkdir func(string) error) error {
 	err := mkdir(path)

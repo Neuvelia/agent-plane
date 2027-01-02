@@ -51,6 +51,8 @@ interface Main {
   dir: string
   /** What the fake engine was sent, and what the page was told, in order. */
   log: unknown[][]
+  /** What the system browser was asked to open. */
+  opened: string[]
   /** Set, a request for a graph grant waits for it. */
   gate: { grants?: () => Promise<void> }
   /** The page was replaced. */
@@ -71,6 +73,7 @@ function loadMain({ holdCatalogue = false } = {}): Main {
   const engines: Engine[] = []
   const sent: string[] = []
   const log: unknown[][] = []
+  const opened: string[] = []
   const contents = new Map<string, () => void>()
   let grants = 0
   const gate: Main['gate'] = {}
@@ -105,6 +108,7 @@ function loadMain({ holdCatalogue = false } = {}): Main {
     dialog: { showErrorBox: vi.fn(), showOpenDialog: async () => ({ canceled: false, filePaths: [join(dir, 'a.yaml')] }), showMessageBox: async () => ({ response: 1 }) },
     ipcMain: { handle: (name: string, fn: (...a: unknown[]) => unknown) => void handlers.set(name, fn), on: () => undefined },
     nativeTheme: { shouldUseDarkColors: false },
+    shell: { openExternal: async (address: string) => void opened.push(address) },
   }
   const childProcess = {
     spawn: (_file: string, args: string[]) => {
@@ -151,6 +155,7 @@ function loadMain({ holdCatalogue = false } = {}): Main {
     releaseCatalogue: () => release(),
     dir,
     log,
+    opened,
     gate,
     navigate: () => contents.get('did-navigate')!(),
   }
@@ -165,6 +170,22 @@ const died = async (main: Main) => {
   main.engines.at(-1)!.exit(2)
   await vi.waitFor(async () => expect(await main.invoke('ap:engineState')).toBe('stopped'))
 }
+
+describe('a billing page through the IPC of Electron main (F3.10b)', () => {
+  it('opens the fixed address of a known ID and nothing for an address [F3.10b-AC1]', async () => {
+    const main = loadMain()
+    expect(await main.invoke('ap:openBillingPage', 'anthropic')).toBe(true)
+    expect(await main.invoke('ap:openBillingPage', 'https://platform.claude.com/spending/billing')).toBe(false)
+    expect(main.opened).toEqual(['https://platform.claude.com/spending/billing'])
+  })
+  it('sends the engine nothing [F3.10b-AC2]', async () => {
+    const main = loadMain()
+    await started(main)
+    const before = main.log.length
+    await main.invoke('ap:openBillingPage', 'openai')
+    expect(main.log.slice(before)).toEqual([])
+  })
+})
 
 describe('a setting saved during the first start', () => {
   it.each([
