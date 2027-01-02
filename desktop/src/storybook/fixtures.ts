@@ -175,6 +175,37 @@ function withUntrustedText(e: ApEvent): ApEvent {
 /** All attempts together: the recorded first attempt adds outside.go (outside too) and src/a.go. */
 export const untrustedFileCount = untrustedFiles.length + 2
 export const agentDiffUntrustedText = agentDiffWaiting.map(withUntrustedText)
+/**
+ * demo-vertical with the workspace check the engine records for a step that holds a secret
+ * (internal/runtime/secret_scan_check.go): before the end of "fast", with no attempt ID. The
+ * verdict is green although the search was not done, or was done in part.
+ */
+export const withSecretSearch = (events: ApEvent[], reason: string, unavailable: string): ApEvent[] =>
+  events
+    .flatMap((e) =>
+      e.type === 'node_finished' && e.node_id === 'fast'
+        ? [
+            {
+              ...e,
+              type: 'gate_check',
+              payload: {
+                check_result_version: 1,
+                scope: { checked_inputs: ['changed_files'] },
+                duration_ns: 0,
+                check_id: 'secret_in_workspace',
+                kind: 'secret_in_workspace',
+                verdict: 'green',
+                reason,
+                evidence: [{ kind: 'secret_in_workspace', source: 'secret_in_workspace', reference: { kind: 'diff', state: 'unavailable', reason: unavailable } }],
+              },
+            },
+            e,
+          ]
+        : [e],
+    )
+    .map((e, i) => ({ ...e, sequence: i + 1 }))
+export const secretsNotSearched = withSecretSearch(demoApprove, 'secret_scan_unobserved', 'git_evidence_unavailable')
+export const secretsSearchedInPart = withSecretSearch(demoApprove, 'secret_scan_incomplete', 'file_too_large')
 export const runningParallel = until(demoApprove, (e) => e.type === 'attempt_started' && e.sequence > 6)
 
 export function summaryOf(events: ApEvent[], status: string): RunSummary {

@@ -307,7 +307,7 @@ item 4 applies in audit mode.
 
 ## Amendment 2026-12-31: secrets on Windows (#723, accepted)
 
-Status: **accepted (owner, 2027-01-01, #723 D1 = A)**. The tests and changes it names are not written. With it the owner
+Status: **accepted (owner, 2027-01-01, #723 D1 = A)**. Step W-S3 is done; for the other steps see the plan below. With it the owner
 accepted:
 
 - secrets are handed over and masked, files are not searched, and enforce refuses the whole run (S2, S5);
@@ -398,9 +398,12 @@ The F3.8 spec said that no F3.8 test had run on Windows. That is out of date:
 - **Words.** The check keeps its verdict `green` in the event, because only a finding is red and no schema changes. No
   surface may show that verdict alone. For `secret_scan_unobserved` it says "not searched for secrets", and for
   `secret_scan_incomplete` "searched in part", without a success mark: the CLI, `runs show`, the desktop, and the export
-  through its reason. This holds on every system.
+  through its reason. This holds on every system. Done (W-S3).
+  *Exception (accepted, owner, 2027-01-02):* the CSV row of a failed step keeps its failure kind in
+  `reason_code` and shows plain `green` for such a search. The JSON export has both facts.
 - **Before the run.** For a node that holds a secret where nothing can be searched, the permissions report gives the
-  warning `secret_search_unobserved`. A person reads it before the run starts, also in the desktop.
+  warning `secret_search_unobserved`. A person reads it before the run starts, also in the desktop. Done (W-S3), in
+  both policy modes.
 - A resume that is offered on Windows later follows the same rules.
 
 ### S6. What a search on Windows must keep, if it is built
@@ -449,7 +452,7 @@ them hold, the search stays unobserved.
 | --- | --- | --- |
 | W-S1 | Native tests of delivery and masking, and the required list of a Windows workflow | - |
 | W-S2 | Native tests of the enforce refusal and of the audit record | - |
-| W-S3 | The words of S5 in the CLI, the desktop and the permissions report | - |
+| W-S3 (done) | The words of S5 in the CLI, the desktop and the permissions report | - |
 | W-S4 | A private store directory on Windows | - |
 | W-S5 | Mask UTF-16 output, on every system | W-S1 |
 

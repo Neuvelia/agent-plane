@@ -18,7 +18,8 @@ import { acceptedNodes, activeNode, failureText, lastAttempt, nodeRows, stopNode
 import type { MessageKey } from './i18n'
 import { useI18n } from './i18n'
 import { formatDuration } from './insight'
-import { nodeView, type RunView } from './reducer'
+import { nodeView, type CheckView, type RunView } from './reducer'
+import { unfinishedSearch } from './secretSearch'
 import { LoadingState } from './states'
 import { ApprovalPill } from './status'
 import type { GraphSummary } from './types'
@@ -83,7 +84,15 @@ function headline(item: InboxItem, run: RunView, t: T): { title: string; lede: s
   return { title: t('inbox.head.failedAt', { graph, node: stopped.id }), lede }
 }
 
-const verdictGlyph = (verdict: string): GlyphKind => (verdict === 'green' ? 'ok' : verdict === 'red' ? 'bad' : 'idle')
+const verdictGlyph = (check: CheckView): GlyphKind => (unfinishedSearch(check) ? 'idle' : check.verdict === 'green' ? 'ok' : check.verdict === 'red' ? 'bad' : 'idle')
+
+/** The recorded reason of a check, led by the words for a secret search that was not finished. */
+function CheckReason({ check }: { check?: CheckView }) {
+  const { t } = useI18n()
+  if (!check) return <>{t('approval.context.noCheck')}</>
+  const search = unfinishedSearch(check)
+  return <SafeText text={search ? `${t(search)} · ${check.reason}` : check.reason} />
+}
 
 /**
  * What the gate depends on (F2.10 approval context): the recorded blast radius as GET /approvals
@@ -128,8 +137,8 @@ function ApprovalBody({ item, run, graph }: { item: InboxItem; run: RunView; gra
         <Section title={t('inbox.sec.evidence')} testId="inbox-evidence">
           <ul className="inbox-lines">
             {upstream.map((u) => (
-              <Line key={u.nodeId} glyph={<Glyph kind={u.check ? verdictGlyph(u.check.verdict) : 'idle'} />} name={u.check ? <SafeText text={`${u.nodeId} · ${u.check.checkId}`} /> : u.nodeId}>
-                <span className="inbox-line-value mu"><SafeText text={u.check ? u.check.reason : t('approval.context.noCheck')} /></span>
+              <Line key={u.nodeId} glyph={<Glyph kind={u.check ? verdictGlyph(u.check) : 'idle'} />} name={u.check ? <SafeText text={`${u.nodeId} · ${u.check.checkId}`} /> : u.nodeId}>
+                <span className="inbox-line-value mu"><CheckReason check={u.check} /></span>
               </Line>
             ))}
           </ul>
