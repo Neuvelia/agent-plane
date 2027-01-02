@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Neuvelia/tarmind/internal/domain/events"
+	"github.com/Neuvelia/tarmind/internal/privatedir"
 )
 
 const (
@@ -95,7 +96,7 @@ func (s Store) ops() fsOps {
 
 type osFS struct{}
 
-func (osFS) MkdirAll(path string) error { return os.MkdirAll(path, dirMode) }
+func (osFS) MkdirAll(path string) error { return privatedir.MkdirAll(path) }
 func (osFS) Mkdir(path string) error    { return os.Mkdir(path, dirMode) }
 func (osFS) SyncDir(path string) error  { return syncDir(path) }
 
