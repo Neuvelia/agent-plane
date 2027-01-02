@@ -3,10 +3,8 @@
 package worktree
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -21,39 +19,6 @@ const DefaultRootLeaf = "wt"
 const maxPathUnits = windows.MAX_PATH - 1
 
 func directoryName(runID, nodeRunID string) string { return shortDirectoryName(runID, nodeRunID) }
-
-// createRoot creates root owned by the current user, with a protected ACL for
-// that user, SYSTEM and Administrators only. The owner is explicit because an
-// elevated process would otherwise create it owned by Administrators.
-func createRoot(root string) error {
-	if err := os.MkdirAll(filepath.Dir(root), 0o700); err != nil {
-		return err
-	}
-	if err := makePrivateRoot(root); err != nil && !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
-		return err
-	}
-	return nil
-}
-
-// makePrivateRoot preserves the already-exists error so probe cleanup never
-// records a directory created by another process.
-func makePrivateRoot(root string) error {
-	user, err := currentUser()
-	if err != nil {
-		return err
-	}
-	descriptor, err := windows.SecurityDescriptorFromString(fmt.Sprintf("O:%[1]sD:P(A;OICI;FA;;;%[1]s)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", user))
-	if err != nil {
-		return err
-	}
-	name, err := windows.UTF16PtrFromString(root)
-	if err != nil {
-		return err
-	}
-	attributes := windows.SecurityAttributes{SecurityDescriptor: descriptor}
-	attributes.Length = uint32(unsafe.Sizeof(attributes))
-	return windows.CreateDirectory(name, &attributes)
-}
 
 // verifyPrivate refuses a root that another user owns or that its ACL opens to
 // anyone but the current user, SYSTEM and Administrators.

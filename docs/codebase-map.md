@@ -44,6 +44,7 @@ durable contract.
 | `internal/shell` | Shell node process execution and configuration; `Request`/`Run` carry the granted `secret_env` values and require a grant for every configured variable (F3.8) | `executor.go`, `request.go`, `secret_env.go` |
 | `internal/gate` | Deterministic, read-only checks | `executor.go`, `config.go` |
 | `internal/canonpath` | Canonical form of an existing path on every OS: symlinks, and on Windows junctions, short names and letter case (ADR-0082 section 2) | `canonpath.go`, `resolve_windows.go` |
+| `internal/privatedir` | Creates a directory only the current user can use: mode 0700, on Windows an owner and a protected access list; for the run store and the worktree root (ADR-0029, ADR-0082) | `privatedir.go`, `mkdir_windows.go` |
 | `internal/yamlguard` | Checks of YAML text that run on the bytes before the YAML library: no `%TAG` directive (ADR-0001) | `directive.go` |
 | `internal/gitlocate` | Resolution of the Git binary shared by the engine and the capability report | `gitlocate.go` |
 | `internal/proctree` | Neutral process-tree ownership: start a child in its own Unix process group or Windows Job Object, terminate by request, grace, force, verify; liveness is judged per thread; reads process identities and offers a recorder for owned processes, implemented by `internal/store`, wired by `cmd/tarmind` and classified by `internal/app/orphans`; `TerminateRecorded` stops a recorded group for `runs orphans --terminate` (ADR-0028, ADR-0059, ADR-0083; Windows ownership is F3.4a, Shell only so far) | `proctree.go`, `proctree_unix.go`, `proctree_windows.go`, `policy.go`, `identity.go`, `groups.go`, `recorder.go`, `recorded_unix.go` |
@@ -65,7 +66,7 @@ packages only):
 
 | Importer | In-repository imports |
 | --- | --- |
-| `canonpath`, `fields`, `gitlocate`, `version` | none |
+| `canonpath`, `fields`, `gitlocate`, `privatedir`, `version` | none |
 | `domain/graph` | `domain/blastradius`, `domain/scope`, `domain/secrets`, `fields` |
 | `domain/blastradius` | `domain/events`, `domain/scope` |
 | `domain/secrets` | none |
@@ -78,11 +79,11 @@ packages only):
 | `adapter/yamlgraph` | `domain/graph`, `yamlguard` |
 | `adapter/yamlgraph/edit` | `adapter/yamlgraph`, `domain/graph`, `fields`, `yamlguard` |
 | `adapter/system`, `app/trace` | `domain/events` |
-| `store` | `domain/events`, `proctree` |
+| `store` | `domain/events`, `privatedir`, `proctree` |
 | `app/diagnostics` | `domain/events`, `domain/run` |
 | `app/orphans` | `domain/resume` |
 | `gitstate` | `canonpath`, `domain/graph`, `domain/resume`, `domain/scope`, `gitlocate` |
-| `worktree` | `canonpath`, `gitstate` |
+| `worktree` | `canonpath`, `gitstate`, `privatedir` |
 | `adapter/attemptdiff` | `domain/diff`, `domain/events`, `gitstate` |
 | `capability` | `agent`, `gitlocate` |
 | `runtime` | `app/trace`, `domain/events`, `domain/graph`, `domain/run`, `domain/secrets`, `gitlocate`, `gitstate` |

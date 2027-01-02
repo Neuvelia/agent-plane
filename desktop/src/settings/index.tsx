@@ -6,6 +6,7 @@ import { useI18n } from '../i18n'
 import { Icon, type IconName } from '../ui/icons'
 import { AboutPane } from './about'
 import { AgentsPane } from './agents'
+import { BillingLinks } from './billing'
 import { EngineGroup, ExecutionGroup, GeneralGroup } from './groups'
 import { SoonTag } from './parts'
 import { ToastStack } from '../ui/toast'
@@ -139,7 +140,12 @@ export function Settings({ onPaneChange, visit = 0, lost = false, initialGroup, 
         {active === 'recording' && <RecordingGroup recording={recording} />}
         {active === 'execution' && <ExecutionGroup view={engine.view} execution={execution} />}
         {active === 'engine' && <EngineGroup view={engine.view} lost={lost} />}
-        {active === 'agents' && <AgentsPane {...agentProps} />}
+        {active === 'agents' && (
+          <>
+            <AgentsPane {...agentProps} />
+            <BillingLinks />
+          </>
+        )}
         {active === 'about' && <AboutPane view={engine.view} lost={lost} />}
       </div>
       <ToastStack toasts={recording.toasts} onDismiss={recording.dismissToast} />

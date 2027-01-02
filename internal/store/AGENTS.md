@@ -182,6 +182,8 @@ the root policy.
 
 - File layout, permissions, IDs, exclusive creation, sync order and fault
   latching: `store_test.go`.
+- Who can read a new store on Windows, and that an existing one is not changed:
+  `storedir_windows_test.go` (`internal/privatedir` creates the directory).
 - Round trip, incomplete/corrupt logs, ordering and list behavior:
   `store_test.go`. Snapshot trust, damage, rewrite and the 5,000-run budget:
   `snapshot_test.go`, `list_bench_test.go`. Retention selection, safety rules

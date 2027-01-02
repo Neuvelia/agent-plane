@@ -1,5 +1,5 @@
 'use strict'
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron')
 const { claimSingleInstance } = require('./singleInstance.cjs')
 
 // First of all: a second start on this user-data directory must not read or
@@ -35,6 +35,7 @@ const { createRepositories } = require('./repositories.cjs')
 const { createRecordingSettings } = require('./recording.cjs')
 const { createArtifactReader } = require('./artifacts.cjs')
 const { createRunExporter } = require('./runExport.cjs')
+const { createBillingLinks } = require('./billing.cjs')
 const { streamErrorReason } = require('./streamEnd.cjs')
 const { createLeaveGuard, revealWindow } = require('./leaveGuard.cjs')
 const { ICON_FILES, windowIcon } = require('./appIcon.cjs')
@@ -331,6 +332,10 @@ const runExporter = createRunExporter({
   storeDir,
 })
 ipcMain.handle('ap:exportRun', (_e, runId, format) => runExporter.save(runId, format))
+
+// Provider billing pages (F3.10b, ADR-0108): an ID in, a fixed address to the system browser.
+const billing = createBillingLinks({ openExternal: (address) => shell.openExternal(address) })
+ipcMain.handle('ap:openBillingPage', (_e, provider) => billing.open(provider))
 // Settings, Agents (F2.14): ids, names and booleans cross the bridge; a binary
 // path only enters from a native dialog (chosen, or found on PATH and confirmed,
 // ADR-0088) and no environment value leaves main.

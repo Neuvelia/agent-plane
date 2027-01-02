@@ -15,6 +15,7 @@ import (
 
 	"github.com/Neuvelia/tarmind/internal/canonpath"
 	"github.com/Neuvelia/tarmind/internal/gitstate"
+	"github.com/Neuvelia/tarmind/internal/privatedir"
 )
 
 const (
@@ -85,7 +86,7 @@ func newManager(root string, probe func(string) error) (*Manager, error) {
 	}
 	root = filepath.Clean(root)
 	var setup rootSetup
-	create := createRoot
+	create := privatedir.MkdirAll
 	if probe != nil {
 		create = setup.createPrivate
 	}

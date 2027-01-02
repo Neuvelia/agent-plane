@@ -106,7 +106,8 @@ sandbox.
   (`[A-Za-z0-9-]{1,64}`), never from graph-controlled text. Refuse an existing
   or symlinked target. The root is created 0700 and an existing root must be a
   real, non-group/other-accessible directory. On Windows the mode is an owner
-  and an access list instead (`root_windows.go`), the directory name is a hash
+  and an access list instead (created by `internal/privatedir`, checked in
+  `root_windows.go`), the directory name is a hash
   of the same IDs (`names.go`), and Preflight refuses a base tree whose longest
   path does not fit `MAX_PATH` below the root.
 - Resolve paths with `canonpath.Resolve`, never `filepath.EvalSymlinks`, which
