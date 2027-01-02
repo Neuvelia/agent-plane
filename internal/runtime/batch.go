@@ -23,17 +23,15 @@ type batchState struct {
 
 // startedRound is the running workers of one round. Each sends one result.
 type startedRound struct {
-	completed chan completedNode
+	completed <-chan completedNode
 	ids       []string
 }
 
-// startRound starts the workers of one round in the order of batch. A node that
-// cannot start has reached its terminal state and has no worker.
-//
-//nolint:gocognit,gocyclo,funlen // legacy size, split in stage 3c of docs/audits/2026-11-16-clean-architecture-refactor-plan.md
-func (m *runMachine) startRound(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) startedRound {
-	// Only workers run concurrently; the coordinator owns every state and
-	// output map. Buffering lets a worker return while the coordinator is busy.
+// startWorkers starts a worker for each node of batch that can run, in the order
+// of batch, and ends the nodes that cannot; those have no worker. Only workers run
+// concurrently; the coordinator owns every state and output map. Buffering lets a
+// worker return while the coordinator is busy.
+func (m *runMachine) startWorkers(ctx context.Context, executor Executor, batch []string, state *batchState, redactor *logRedactor) startedRound {
 	completed := make(chan completedNode, len(batch))
 	started := make([]string, 0, len(batch))
 	for _, id := range batch {
@@ -49,67 +47,97 @@ func (m *runMachine) startRound(ctx context.Context, executor Executor, batch []
 				continue
 			}
 		}
-		if m.logLost() {
-			m.endUnlogged(ctx, id)
+		if !m.readyToWork(ctx, id) {
 			continue
 		}
-		if m.needsWorktree(id) {
-			if e := m.prepareIsolated(ctx, id); e != nil {
-				m.endUnprepared(ctx, id, e)
-				continue
-			}
-			if m.logLost() { // workspace_prepared is not in the log
-				m.endUnlogged(ctx, id)
-				continue
-			}
-		}
-		if state.takeBaseline(id, m.definition.Nodes[id].Loop) {
-			request, resolved := m.workOf(id, state, redactor), m.resolved[id]
-			nodeCtx := m.gitContext(ctx, request)
-			go func() {
-				completed <- m.stamped(m.scanned(nodeCtx, request, func() completedNode { return m.runBaseline(nodeCtx, executor, request, resolved) }))
-			}()
-			started = append(started, id)
+		work := m.nextWork(ctx, executor, id, state, redactor)
+		if work == nil {
 			continue
 		}
-		if l := m.definition.Nodes[id].Loop; l != nil {
-			aid, e := m.attemptIDs.NewAttemptID()
-			if e != nil {
-				m.endUnstartedAttempt(ctx, id, e)
-				continue
-			}
-			if m.units[id] != nil {
-				if e := m.units.begin(id, aid); e != nil {
-					m.endUnstartedAttempt(ctx, id, e)
-					continue
-				}
-			}
-			state.attempts[id] = aid
-			begin := events.Event{Type: events.AttemptStarted, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: state.startAttempt(id, l)}
-			if !m.unlessSuspended(func() { state.started[id] = m.appendEvent(begin).Timestamp }) {
-				continue
-			}
-			m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: attemptInput(m.definition.Nodes[id], m.resolved[id], state.feedbacks[id], redactor)})
-			if m.logLost() {
-				m.appendEvent(events.Event{Type: events.AttemptFinished, NodeID: id, NodeRunID: m.nodes[id].NodeRunID, AttemptID: aid, Payload: events.AttemptFinishedPayload{Outcome: "execution_error", DurationMS: new(int64)}}) // no worker ran it
-				m.endUnlogged(ctx, id)
-				continue
-			}
-		}
-		request, resolved := m.workOf(id, state, redactor), m.resolved[id]
-		nodeCtx := m.gitContext(ctx, request)
-		aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
-		if loop := m.definition.Nodes[id].Loop; loop != nil {
-			request.endsLoop = state.forecast(id, loop)
-		}
-		go func(id string) {
-			completed <- m.stamped(m.scanned(nodeCtx, request, func() completedNode {
-				return m.cycle(nodeCtx, executor, request, resolved, aid, number, feedback, baseline, carried)
-			}))
-		}(id)
+		go func() { completed <- work() }()
 		started = append(started, id)
 	}
 	return startedRound{completed: completed, ids: started}
+}
+
+// readyToWork reports whether a started node may work: its start is in the log
+// and its worktree, if it needs one, exists. Otherwise it ends the node.
+func (m *runMachine) readyToWork(ctx context.Context, id string) bool {
+	if m.logLost() {
+		m.endUnlogged(ctx, id)
+		return false
+	}
+	if !m.needsWorktree(id) {
+		return true
+	}
+	if e := m.prepareIsolated(ctx, id); e != nil {
+		m.endUnprepared(ctx, id, e)
+		return false
+	}
+	if m.logLost() { // workspace_prepared is not in the log
+		m.endUnlogged(ctx, id)
+		return false
+	}
+	return true
+}
+
+// nextWork returns what the worker of a running node does next: the check
+// baseline of its loop, its next attempt or its only execution. It is nil when
+// the attempt could not begin. The coordinator reads all shared state here; the
+// returned function runs on the worker.
+func (m *runMachine) nextWork(ctx context.Context, executor Executor, id string, state *batchState, redactor *logRedactor) func() completedNode {
+	loop := m.definition.Nodes[id].Loop
+	if state.takeBaseline(id, loop) {
+		request, resolved := m.workOf(id, state, redactor), m.resolved[id]
+		nodeCtx := m.gitContext(ctx, request)
+		return func() completedNode {
+			return m.stamped(m.scanned(nodeCtx, request, func() completedNode { return m.runBaseline(nodeCtx, executor, request, resolved) }))
+		}
+	}
+	if loop != nil && !m.beginAttempt(ctx, id, state, redactor) {
+		return nil
+	}
+	request, resolved := m.workOf(id, state, redactor), m.resolved[id]
+	nodeCtx := m.gitContext(ctx, request)
+	aid, feedback, baseline, number, carried := state.attempts[id], state.feedbacks[id], state.baselines[id], state.numbers[id], state.diffs[id]
+	if loop != nil {
+		request.endsLoop = state.forecast(id, loop)
+	}
+	return func() completedNode {
+		return m.stamped(m.scanned(nodeCtx, request, func() completedNode {
+			return m.cycle(nodeCtx, executor, request, resolved, aid, number, feedback, baseline, carried)
+		}))
+	}
+}
+
+// beginAttempt opens the next attempt of a running loop node and records its
+// start and input. It reports false when no worker may run the attempt: the node
+// has ended, or a hangup suspended the run.
+func (m *runMachine) beginAttempt(ctx context.Context, id string, state *batchState, redactor *logRedactor) bool {
+	node, nodeRunID := m.definition.Nodes[id], m.nodes[id].NodeRunID
+	aid, e := m.attemptIDs.NewAttemptID()
+	if e != nil {
+		m.endUnstartedAttempt(ctx, id, e)
+		return false
+	}
+	if m.units[id] != nil {
+		if e := m.units.begin(id, aid); e != nil {
+			m.endUnstartedAttempt(ctx, id, e)
+			return false
+		}
+	}
+	state.attempts[id] = aid
+	begin := events.Event{Type: events.AttemptStarted, NodeID: id, NodeRunID: nodeRunID, AttemptID: aid, Payload: state.startAttempt(id, node.Loop)}
+	if !m.unlessSuspended(func() { state.started[id] = m.appendEvent(begin).Timestamp }) {
+		return false
+	}
+	m.appendEvent(events.Event{Type: events.AttemptInput, NodeID: id, NodeRunID: nodeRunID, AttemptID: aid, Payload: attemptInput(node, m.resolved[id], state.feedbacks[id], redactor)})
+	if m.logLost() {
+		m.appendEvent(events.Event{Type: events.AttemptFinished, NodeID: id, NodeRunID: nodeRunID, AttemptID: aid, Payload: events.AttemptFinishedPayload{Outcome: attemptExecutionError, DurationMS: new(int64)}}) // no worker ran it
+		m.endUnlogged(ctx, id)
+		return false
+	}
+	return true
 }
 
 // endUnstartedAttempt fails a running node whose next attempt could not begin

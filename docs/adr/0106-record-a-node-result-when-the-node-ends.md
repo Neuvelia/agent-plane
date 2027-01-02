@@ -241,7 +241,7 @@ in four modes:
 
 ## Plan
 
-Planned as one pull request per step; T1-T6 were delivered together in one (#712). T1 changes no behavior.
+Planned as one pull request per step; T1 was delivered first (#827), T2-T6 together in one (#712). T1 changes no behavior.
 
 | Step | Content | Tests |
 |---|---|---|

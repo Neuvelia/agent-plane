@@ -1094,6 +1094,11 @@ of a fixed list of credential locations below `HOME`. Where the limits cannot be
 `E_CONFINEMENT_UNAVAILABLE` and nothing starts; a start that cannot be confined fails the node with
 `E_CONFINEMENT_FAILED` (`policy_blocked` where an enforced policy holds the check too), without a verdict or a further
 attempt. The Check Result reason ends with the limits in force.
+
+A default Ubuntu 24.04 refuses `confinement: required` in preflight: its AppArmor policy restricts user namespaces
+(`kernel.apparmor_restrict_unprivileged_userns = 1`), and the check's command could not be executed under the limits
+(`exec: permission denied`, measured on a GitHub runner, 2026-12-31). The [security model](security-model.md) says more.
+
 It is not a sandbox; the [feature spec](features/F3.9f-check-confinement.md) lists what it does not protect. The key
 enters the semantic hash only when present.
 

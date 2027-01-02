@@ -11,18 +11,18 @@ import (
 	"github.com/Neuvelia/tarmind/internal/domain/run"
 )
 
-// This pins the wiring: acceptResult itself must close the window of a
+// This pins the wiring: recordResult itself must close the window of a
 // node it finishes. The worker result carries no scan (the worker expected a
 // retry), the node fails, and the coordinator records the unobserved scan after
 // node_finished. The disagreement cannot be produced through runtime.Run with
 // the public ports, so the coordinator is driven directly.
-func TestAcceptResultClosesWindowOfFinishedNode(t *testing.T) {
+func TestRecordResultClosesWindowOfFinishedNode(t *testing.T) {
 	m, emitted := scanTestMachine()
 	m.nodes["a"].State = run.NodeRunning
 	m.nodeStarted = map[string]time.Time{"a": {}}
 	m.scans.store("a", scanSession{window: noopWindow{}, permissions: []string{events.PolicyPermissionSecrets}})
 	definition := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Type: "shell"}}}
-	if m.acceptResult(context.Background(), definition, completedNode{id: "a", err: errors.New("boom")}, &batchState{}) {
+	if m.recordResult(context.Background(), definition, completedNode{id: "a", err: errors.New("boom")}, &batchState{}) {
 		t.Fatal("the failed node was offered another attempt")
 	}
 	finished, scanned := -1, -1
@@ -42,12 +42,12 @@ func TestAcceptResultClosesWindowOfFinishedNode(t *testing.T) {
 	}
 }
 
-func TestAcceptResultLeavesTheWindowOfARetriedNodeOpen(t *testing.T) {
+func TestRecordResultLeavesTheWindowOfARetriedNodeOpen(t *testing.T) {
 	m, emitted := scanTestMachine()
 	m.scans.store("a", scanSession{window: noopWindow{}, permissions: []string{events.PolicyPermissionSecrets}})
 	definition := &graph.Definition{Nodes: map[string]graph.NodeDefinition{"a": {Type: "shell"}}}
 	red := completedNode{id: "a", loopBaseline: &baselineOutcome{}} // attempt 1 follows
-	if !m.acceptResult(context.Background(), definition, red, &batchState{}) {
+	if !m.recordResult(context.Background(), definition, red, &batchState{}) {
 		t.Fatal("the node was not offered its attempt")
 	}
 	if got := secretScanReasons(emitted); len(got) != 0 {

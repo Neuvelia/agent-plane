@@ -20,13 +20,27 @@ func (m *runMachine) recordRound(ctx context.Context, definition *graph.Definiti
 		work := <-round.completed
 		m.nodeEnded[work.id] = work.endedAt
 		for _, next := range turns.release(work, m.wouldIntegrate(ctx, work)) {
-			if m.acceptResult(ctx, definition, next, state) {
+			if m.recordResult(ctx, definition, next, state) {
 				retry = append(retry, next.id)
 			}
 		}
 	}
 	slices.Sort(retry)
 	return retry
+}
+
+// recordResult records the policy and scan facts of one result, accepts it, and
+// closes the scan window of a node that gets no other attempt, with no fact of
+// another node in between. A block that the facts decide is set on the same work
+// that is then accepted. It reports whether the node gets another attempt.
+func (m *runMachine) recordResult(ctx context.Context, definition *graph.Definition, work completedNode, state *batchState) bool {
+	m.recordPolicyBlock(work)
+	m.recordWorkspaceScan(&work)
+	if m.acceptResult(ctx, definition, work, state) {
+		return true
+	}
+	m.closeUnscannedWindow(ctx, work.id)
+	return false
 }
 
 // integrationTurns keeps the integration order of a round that of its node IDs,
