@@ -28,7 +28,8 @@ type textValues struct {
 	Prerelease bool
 	Archive    string
 	MacOS      bool
-	Installers []installer
+	Downloads  []download
+	Desktop    bool
 }
 
 func writeReadme(path string, release version, platform target) error {
@@ -43,33 +44,46 @@ func writeReadme(path string, release version, platform target) error {
 	return os.WriteFile(path, []byte(text.String()), regularFileMode)
 }
 
+// writeNotes lists the CLI archives only, and checks no files.
 func writeNotes(out io.Writer, release version) error {
-	return notesTemplate.Execute(out, textValues{Version: release, Prerelease: release.prerelease()})
+	return notesTemplate.Execute(out, textValues{
+		Version: release, Prerelease: release.prerelease(), Downloads: downloads(release),
+	})
 }
 
-type installer struct {
-	Platform string
-	Name     string
+// download is one platform row of the table in the release notes.
+type download struct {
+	Platform  string
+	Archive   string
+	Installer string
 }
 
+func downloads(release version) []download {
+	archive := func(system, arch string) string {
+		return target{system, arch}.archiveName(release) + ".tar.gz"
+	}
+	return []download{
+		{"Linux, x86-64", archive("linux", "amd64"), "tarmind-desktop-" + string(release) + "-linux-amd64.deb"},
+		{"Linux, ARM64", archive("linux", "arm64"), "tarmind-desktop-" + string(release) + "-linux-arm64.deb"},
+		{"macOS, Apple silicon", archive("darwin", "arm64"), "Tarmind-" + string(release) + "-arm64.dmg"},
+		{"macOS, Intel", archive("darwin", "amd64"), "Tarmind-" + string(release) + "-x64.dmg"},
+	}
+}
+
+// writeDesktopNotes adds the installers, after checking that the directory holds
+// exactly the files the table names.
 func writeDesktopNotes(out io.Writer, release version, directory string) error {
-	installers := []installer{
-		{"Linux, x86-64", "tarmind-desktop-" + string(release) + "-linux-amd64.deb"},
-		{"Linux, ARM64", "tarmind-desktop-" + string(release) + "-linux-arm64.deb"},
-		{"macOS, Apple silicon", "Tarmind-" + string(release) + "-arm64.dmg"},
-		{"macOS, Intel", "Tarmind-" + string(release) + "-x64.dmg"},
-	}
+	rows := downloads(release)
 	var names []string
-	for _, file := range installers {
-		names = append(names, file.Name)
-	}
-	for _, platform := range targets {
-		names = append(names, platform.archiveName(release)+".tar.gz")
+	for _, row := range rows {
+		names = append(names, row.Archive, row.Installer)
 	}
 	if err := verifyInventory(directory, names); err != nil {
 		return err
 	}
-	return notesTemplate.Execute(out, textValues{Version: release, Prerelease: release.prerelease(), Installers: installers})
+	return notesTemplate.Execute(out, textValues{
+		Version: release, Prerelease: release.prerelease(), Downloads: rows, Desktop: true,
+	})
 }
 
 // verifyInventory uses only the expected names when opening files. The combined
