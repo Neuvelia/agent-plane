@@ -13,7 +13,7 @@ func (m *Manager) CheckTree(h *Handle) error {
 	if err := m.requireLive(h); err != nil {
 		return err
 	}
-	if h.empty {
+	if h.empty || h.missing {
 		return nil
 	}
 	if err := m.refuseMounts(h); err != nil {

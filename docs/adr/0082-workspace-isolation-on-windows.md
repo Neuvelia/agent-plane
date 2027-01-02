@@ -143,7 +143,7 @@ a base tree whose longest tracked path does not fit (`path_too_long`).
   is gone, and only if `git worktree list --porcelain` still lists that path, a targeted
   `git worktree remove --force <path>` drops its registration (it exits 0 for a registered worktree whose directory is
   missing).
-- (Decided by the owner on 2027-01-01, #702, not implemented: for a worktree adopted from an earlier process the order is
+- (Decided by the owner on 2027-01-01, #702, implemented in `internal/worktree` as W-C1: for a worktree adopted from an earlier process the order is
   reversed, first the confined removal and then the targeted Git removal; ADR-0095, "Amendment 2026-12-31", B3. A live
   run's own removal follows later, as a change to this section after #699.)
 - `git worktree prune` is never used: it is repository-wide and would deregister the user's own worktrees whose

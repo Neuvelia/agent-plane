@@ -52,30 +52,47 @@ type identities struct{ root, worktree fs.FileInfo }
 // never used, because it would deregister the user's own worktrees whose
 // directories are absent.
 func (m *Manager) finishRemoval(ctx context.Context, h *Handle, created identities, cause error) error {
-	left := cause
+	left := m.retryRemoval(ctx, h, created, cause)
+	if left == nil || isRefusal(left) {
+		return left
+	}
+	return fail(CodeRemove, "git could not remove the worktree, and retrying did not remove all of it; delete what is left of the directory by hand", errors.Join(cause, left))
+}
+
+// retryRemoval tries again after a failed attempt, a bounded number of times,
+// and returns what is still in the way.
+func (m *Manager) retryRemoval(ctx context.Context, h *Handle, created identities, left error) error {
 	for range removalAttempts {
 		if err := m.backoff(ctx); err != nil {
-			left = err
-			break
+			return err
 		}
 		// What Git or an attempt left may still be in use by a job.
 		if err := m.endProcesses(ctx, h); err != nil {
 			return err
 		}
-		if left = m.removeDirectory(h, created); left == nil {
-			left = h.deregister(ctx, func() error { return m.requireRemovable(h, created.root) })
-			if !isRefusal(left) {
-				break
-			}
-		}
-		if isRefusal(left) {
-			return left // no later attempt may delete this either
+		var final bool
+		if final, left = m.removeOnce(ctx, h, created); final {
+			break
 		}
 	}
-	if left == nil {
-		return nil
+	return left
+}
+
+// removeOnce removes the directory and then its registration. final says that
+// another attempt would not help: nothing is left, a check forbids it, or the
+// directory is gone and only Git failed.
+func (m *Manager) removeOnce(ctx context.Context, h *Handle, created identities) (final bool, left error) {
+	if h.before != nil && ctx.Err() != nil {
+		return true, ctx.Err()
 	}
-	return fail(CodeRemove, "git could not remove the worktree, and retrying did not remove all of it; delete what is left of the directory by hand", errors.Join(cause, left))
+	if err := m.removeDirectory(h, created); err != nil {
+		return isRefusal(err), err
+	}
+	if h.before != nil {
+		h.missing = true
+		return true, m.dropRegistration(ctx, h)
+	}
+	return true, h.deregister(ctx, func() error { return m.requireRemovable(h, created.root) })
 }
 
 // requireSameRoot refuses a worktree root that is not the directory Git ran in:
@@ -146,11 +163,11 @@ func (m *Manager) openRoot(created fs.FileInfo) (*os.Root, error) {
 }
 
 func rootReplaced(cause error) error {
-	return fail(CodeReplaced, "the worktree root was replaced during the removal; nothing more was deleted, and the worktree may still exist elsewhere. Inspect the root yourself", cause)
+	return fail(CodeReplaced, "the worktree root was replaced during the removal; nothing is deleted below another one, and the worktree may still exist elsewhere. Inspect the root yourself", cause)
 }
 
 func worktreeReplaced(cause error) error {
-	return fail(CodeReplaced, "the worktree directory is no longer the one that was created; nothing more was deleted", cause)
+	return fail(CodeReplaced, "the worktree directory is no longer the one that was created; nothing is deleted while that is so", cause)
 }
 
 // requireUnchanged repeats the checks made before Git ran: a process may have
@@ -172,6 +189,9 @@ func (m *Manager) requireUnchanged(h *Handle, created fs.FileInfo) error {
 // requireSameRegistration refuses a locked worktree and one whose .git file or
 // Git directory changed.
 func (h *Handle) requireSameRegistration() error {
+	if err := h.requireRegistration(); err != nil {
+		return err
+	}
 	if err := h.requireUnlocked(); err != nil {
 		return err
 	}
@@ -198,7 +218,7 @@ func (h *Handle) requireUnlocked() error {
 	case h.initializing && strings.TrimSpace(string(reason)) == initializingLock:
 		return nil
 	}
-	return fail(CodeRemove, "the worktree is locked (git worktree unlock releases it); nothing was deleted", nil)
+	return fail(CodeRemove, "the worktree is locked (git worktree unlock releases it); nothing is deleted while that is so", nil)
 }
 
 // identify returns the directory at path, with what os.SameFile compares read
@@ -215,25 +235,13 @@ func identify(path string) fs.FileInfo {
 // one, with a removal that names that directory alone, after check allows it.
 func (h *Handle) deregister(ctx context.Context, check func() error) error {
 	ctx = h.src.context(ctx)
-	res, err := inspect(ctx, h.src.Root, inspectionOptions(), "worktree", "list", "--porcelain", "-z")
-	if err != nil {
+	listed, err := h.listedAt(ctx)
+	if err != nil || len(listed) == 0 {
 		return err
 	}
-	for _, record := range strings.Split(string(res.Stdout), "\x00\x00") {
-		listed := listedOf(record).Path
-		// Resolve only a namesake: another worktree may be on a dead drive.
-		if filepath.Base(listed) != filepath.Base(h.path) {
-			continue
-		}
-		// The directory is gone, so only its parent can be resolved.
-		if parent, err := canonpath.Resolve(filepath.Dir(listed)); err != nil || parent != filepath.Dir(h.path) {
-			continue
-		}
-		if err := check(); err != nil {
-			return err
-		}
-		_, err = gitstate.Run(ctx, h.src.Root, h.src.mutating(), h.removeArgs()...)
+	if err := check(); err != nil {
 		return err
 	}
-	return nil
+	_, err = gitstate.Run(ctx, h.src.Root, h.src.mutating(), h.removeArgs(h.path)...)
+	return err
 }

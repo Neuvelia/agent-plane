@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/Neuvelia/tarmind/internal/canonpath"
-	"github.com/Neuvelia/tarmind/internal/gitstate"
 )
 
 // Abandoned names the worktree of a node run of an earlier process. The IDs and
@@ -41,7 +40,7 @@ func Inspect(ctx context.Context, root string, src Source, abandoned Abandoned) 
 // inspect is Inspect with the manager of the root.
 func (m *Manager) inspect(ctx context.Context, src Source, abandoned Abandoned) string {
 	h, err := m.Adopt(ctx, src, abandoned)
-	if h == nil || err != nil || m.refuseMounts(h) != nil {
+	if h == nil || err != nil || h.missing || m.refuseMounts(h) != nil {
 		return ""
 	}
 	return h.path
@@ -64,7 +63,8 @@ func Named(path string) *Handle { return &Handle{path: path} }
 // Adopt gives the manager the worktree an earlier process of the run left, so
 // that Remove can delete it (F3.3 FR6). It reads and changes nothing.
 //
-// It returns nil and no error when nothing is there. It returns a handle and no
+// It returns nil and no error when nothing is there; on Windows a registration
+// that is left without its directory is something (adoptMissing). It returns a handle and no
 // error only for what is provably the run's own: the directory named after the
 // two IDs below this root, a real directory, and the metadata in the source
 // repository, which must carry the name of the node run and name the directory
@@ -87,7 +87,7 @@ func (m *Manager) Adopt(ctx context.Context, src Source, abandoned Abandoned) (*
 	}
 	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return elsewhere(path, abandoned)
+		return m.adoptMissing(src.context(ctx), h, abandoned)
 	}
 	if err != nil {
 		return h, notProven("the worktree directory cannot be inspected", err)
@@ -95,12 +95,15 @@ func (m *Manager) Adopt(ctx context.Context, src Source, abandoned Abandoned) (*
 	if canonpath.IsLink(info.Mode()) || !info.IsDir() || redirected(path) {
 		return h, notProven("the worktree directory was replaced with a link or a file", nil)
 	}
+	if m.directoryFirst {
+		if err := m.remember(h); err != nil {
+			return h, err
+		}
+	}
 	if err := h.prove(src.context(ctx)); err != nil {
 		return h, err
 	}
-	m.mu.Lock()
-	m.live[h] = struct{}{}
-	m.mu.Unlock()
+	m.track(h)
 	return h, nil
 }
 
@@ -138,102 +141,37 @@ func (h *Handle) prove(ctx context.Context) error {
 }
 
 // proveWithoutPointer accepts an empty directory, and one that still has files
-// while the metadata of its node run names it: a removal that was cut off.
+// while the metadata of its node run names it: a removal that was cut off. When
+// the registration goes last, an empty directory can have one too.
 func (h *Handle) proveWithoutPointer(ctx context.Context) error {
 	entries, err := os.ReadDir(h.path)
 	if err != nil {
 		return notProven("the directory cannot be listed", err)
 	}
-	if len(entries) == 0 {
+	if len(entries) == 0 && h.before == nil {
 		h.empty = true
 		return nil
 	}
-	metadata, err := h.registration(ctx)
+	found, err := h.registrations(ctx)
 	if err != nil {
 		return err
 	}
-	h.pointer, h.metadata = []byte("gitdir: "+filepath.ToSlash(metadata)+"\n"), metadata
+	if len(entries) == 0 && len(found) == 0 {
+		h.empty = true
+		return nil
+	}
+	return h.proveByMetadata(found)
+}
+
+// proveByMetadata takes the metadata that names the directory as the proof for
+// what has no .git file to name the metadata.
+func (h *Handle) proveByMetadata(found []string) error {
+	if len(found) != 1 {
+		return notProven("it has no .git file, and the source repository has no single worktree of this node run that names it", nil)
+	}
+	h.pointer, h.metadata = []byte("gitdir: "+filepath.ToSlash(found[0])+"\n"), found[0]
 	h.restorePointer = true
 	return h.readAdopted()
-}
-
-// registration is the only metadata directory of the node run in the source
-// repository that names the directory.
-func (h *Handle) registration(ctx context.Context) (string, error) {
-	const why = "the directory has files and no .git file, and the source repository has no single worktree of this node run that names it"
-	worktrees, err := worktreesDir(ctx, h.src.Root)
-	if err != nil {
-		return "", err
-	}
-	entries, err := os.ReadDir(worktrees)
-	if err != nil {
-		return "", notProven(why, err)
-	}
-	var found []string
-	for _, e := range entries {
-		metadata := filepath.Join(worktrees, e.Name())
-		if e.IsDir() && namedAfter(e.Name(), filepath.Base(h.path)) && registers(metadata, h.path) {
-			found = append(found, metadata)
-		}
-	}
-	if len(found) != 1 {
-		return "", notProven(why, nil)
-	}
-	return found[0], nil
-}
-
-// worktreesDir holds the metadata of the linked worktrees of the source.
-func worktreesDir(ctx context.Context, sourceRoot string) (string, error) {
-	res, err := gitstate.Run(ctx, sourceRoot, gitstate.OfflineOptions(), "rev-parse", "--path-format=absolute", "--git-common-dir")
-	if err != nil {
-		return "", notProven("the source repository cannot be read", err)
-	}
-	common, err := canonpath.Resolve(strings.TrimSuffix(string(res.Stdout), "\n"))
-	if err != nil {
-		return "", notProven("the Git directory of the source repository cannot be found", err)
-	}
-	return filepath.Join(common, "worktrees"), nil
-}
-
-// checkRegistration requires metadata to be a worktree directory of the source
-// repository that carries the name of the node run and names path back.
-func checkRegistration(ctx context.Context, sourceRoot, path, metadata string) error {
-	worktrees, err := worktreesDir(ctx, sourceRoot)
-	if err != nil {
-		return err
-	}
-	if filepath.Dir(metadata) != worktrees {
-		return notProven("the .git file does not name a worktree of the source repository", nil)
-	}
-	if !namedAfter(filepath.Base(metadata), filepath.Base(path)) {
-		return notProven("the metadata that the .git file names does not carry the name of the node run", nil)
-	}
-	if !registers(metadata, path) {
-		return notProven("the source repository registers another directory for this worktree", nil)
-	}
-	return nil
-}
-
-// namedAfter reports whether name is what Git calls the metadata of a worktree
-// in the directory dir: that name, with digits appended when it was taken.
-func namedAfter(name, dir string) bool {
-	rest, found := strings.CutPrefix(name, dir)
-	return found && strings.Trim(rest, "0123456789") == ""
-}
-
-// registers reports whether metadata names the .git file of the directory path,
-// which need not exist.
-func registers(metadata, path string) bool {
-	back, err := readSmall(filepath.Join(metadata, "gitdir"))
-	if err != nil {
-		return false
-	}
-	name := filepath.FromSlash(strings.TrimRight(string(back), "\r\n"))
-	if !filepath.IsAbs(name) {
-		name = filepath.Join(metadata, name)
-	}
-	dir, err := canonpath.Resolve(filepath.Dir(name))
-	return err == nil && dir == path && filepath.Base(name) == gitPointer
 }
 
 // readAdopted records the links Remove compares, then accepts the lock.
@@ -243,6 +181,10 @@ func (h *Handle) readAdopted() error {
 		return notProven("the Git directory of the worktree cannot be read", err)
 	}
 	h.links = links
+	// Every caller has proven that the metadata names the directory.
+	if h.registeredAs, err = registeredDirectory(h.metadata); err != nil {
+		return notProven("the Git directory of the worktree cannot be read", err)
+	}
 	return h.readLock()
 }
 

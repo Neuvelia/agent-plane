@@ -59,12 +59,12 @@ func unlistedReason(err error) string {
 func (m *Manager) refuseMounts(h *Handle) error {
 	inside, err := m.mountsIn(h)
 	if err != nil {
-		return fail(CodeMountTable, "cannot tell whether something is mounted inside the worktree, because "+unlistedReason(err)+"; nothing was deleted. "+unlistedAdvice+deleteAdvice, err)
+		return fail(CodeMountTable, "cannot tell whether something is mounted inside the worktree, because "+unlistedReason(err)+"; nothing is deleted while that is so. "+unlistedAdvice+deleteAdvice, err)
 	}
 	if len(inside) == 0 {
 		return nil
 	}
-	return fail(CodeMounted, "something is mounted inside the worktree or its Git directory, at "+nameMounts(inside)+", and deleting the worktree would delete the files behind it; nothing was deleted. "+unmountAdvice+deleteAdvice, nil)
+	return fail(CodeMounted, "something is mounted inside the worktree or its Git directory, at "+nameMounts(inside)+", and deleting the worktree would delete the files behind it; nothing is deleted while that is so. "+unmountAdvice+deleteAdvice, nil)
 }
 
 // mountsIn lists the mounts in the two directories that Git deletes.

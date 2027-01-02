@@ -70,5 +70,5 @@ func (h *Handle) checkPointer() error {
 }
 
 func changedLinks(cause error) error {
-	return fail(CodeReplaced, "the worktree's .git file or its Git directory in the source repository is not as it was created; nothing was deleted. Inspect both yourself, and do not delete the worktree with git worktree remove --force: that can delete files elsewhere", cause)
+	return fail(CodeReplaced, "the worktree's .git file or its Git directory in the source repository is not as it was created; nothing is deleted while that is so. Inspect both yourself, and do not delete the worktree with git worktree remove --force: that can delete files elsewhere", cause)
 }
