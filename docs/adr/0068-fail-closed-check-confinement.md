@@ -149,7 +149,9 @@ fail-closed preflight error.
   recorded run on Ubuntu 24.04.
 
 **Recorded 2027-01-01** (#736): both proofs passed again with the same outcomes on commit `1bf8e57b`, CI run
-[53208110374](https://github.com/Neuvelia/agent-plane/actions/runs/53208110374).
+[53208110374](https://github.com/Neuvelia/agent-plane/actions/runs/53208110374). The refusal on Ubuntu 24.04 is not what
+the amendment below expects of a machine without a private localhost (the run starts and says so). Open until the owner
+decides (#736).
 
 ## Amendment 2026-12-30: one mechanism for reading, a private localhost, and the policy entry
 

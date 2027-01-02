@@ -91,3 +91,21 @@ func TestSemanticVersionChangesOnlyWithADeclaredBaseline(t *testing.T) {
 		t.Fatal("a declared baseline does not change the semantic version")
 	}
 }
+
+// The version of a loop with a test_command Gate and no confinement was
+// recorded with a build of 02f9d46c, before that key existed.
+//
+// roadmap: F3.9f-AC6
+func TestSemanticVersionUnchangedWhenConfinementAbsent(t *testing.T) {
+	definition := pinnedLoopDefinition()
+	definition.Nodes["work"].Loop.Gate.Config = graph.NodeConfig{"check_id": "tests", "kind": "test_command", "input": "candidate",
+		"command": "go", "args": []any{"test", "./..."}, "cwd": "/work", "side_effects": "workspace_writes"}
+	got, err := yamlgraph.SemanticVersion(definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "sha256-v0:4aba8ae9b20b85f0a14ef6a83f7e1f6417a45a1aba74116489fc7bf87c10d520"
+	if got != want {
+		t.Fatalf("version = %s, want %s", got, want)
+	}
+}
