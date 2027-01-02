@@ -38,6 +38,20 @@ func (f *fakeTree) Terminate(_ context.Context, policy proctree.Policy) (proctre
 	return proctree.Outcome{}, nil
 }
 
+// pathGit runs Git from PATH, so on every system, without the configuration of
+// the user or the machine.
+func pathGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	git := exec.Command("git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
+	git.Dir = dir
+	git.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+	out, err := git.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
 // jobRepo creates a committed repository with Git from PATH, on every system.
 func jobRepo(t *testing.T) string {
 	t.Helper()
@@ -45,14 +59,8 @@ func jobRepo(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"init", "-q"}, {"commit", "-q", "--allow-empty", "-m", "base"}} {
-		git := exec.Command("git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
-		git.Dir = dir
-		git.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
-		if out, err := git.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v: %s", args, err, out)
-		}
-	}
+	pathGit(t, dir, "init", "-q")
+	pathGit(t, dir, "commit", "-q", "--allow-empty", "-m", "base")
 	return dir
 }
 

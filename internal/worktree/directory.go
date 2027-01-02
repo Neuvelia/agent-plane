@@ -83,11 +83,12 @@ func Directory(ctx context.Context, src Source, cwd string) (string, error) {
 // argument, here a path the commit does not hold.
 const gitFatal = 128
 
-// requireShellPlatform refuses Shell isolation where F3.1 worktrees are not
-// supported. An Agent is already refused there by its adapter.
+// requireShellPlatform refuses Shell isolation on a system F3.1 worktrees are
+// not proven on. Windows is one of the supported systems since ADR-0082 W-T4.
 func requireShellPlatform(goos string) error {
-	if goos == "linux" || goos == "darwin" {
+	switch goos {
+	case "linux", "darwin", "windows":
 		return nil
 	}
-	return fail(CodePlatform, fmt.Sprintf("workspace isolation of Shell nodes requires Darwin or Linux, not %s", goos), nil)
+	return fail(CodePlatform, fmt.Sprintf("workspace isolation of Shell nodes requires Darwin, Linux or Windows, not %s", goos), nil)
 }
