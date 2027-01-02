@@ -143,6 +143,42 @@ func TestAdmitRefusesASecretWhoseWorkspaceCannotBeScanned(t *testing.T) {
 	}
 }
 
+// The report warns in both modes about the node whose secret nothing can be
+// searched for, and not about a node that a resume keeps: it gets no secret.
+//
+// roadmap: F3.8-AC12
+func TestReportWarnsAboutASecretThatCannotBeSearchedFor(t *testing.T) {
+	const document = "schema_version: 0\nid: s\ninputs: {}\nsecrets: {tok: {secret_ref: env/TOK}}\nnodes:\n" +
+		"  holder: {type: agent, config: {adapter: claude, workspace: /w, task: t, secret_env: {ANTHROPIC_API_KEY: tok}}}\n" +
+		"  plain: {type: shell, config: {command: /bin/true}}\nedges: []\noutputs: {}\n"
+	searchable := Machine{Facts: Facts{GitEvidence: true}, WorkTrees: map[string]bool{"holder": true}}
+	for name, tc := range map[string]struct {
+		mode    graph.PolicyMode
+		machine Machine
+		warned  bool
+	}{
+		"audit":      {graph.PolicyModeAudit, Machine{}, true},
+		"enforce":    {graph.PolicyModeEnforce, Machine{}, true},
+		"searchable": {graph.PolicyModeAudit, searchable, false},
+		"kept":       {graph.PolicyModeAudit, Machine{Idle: []string{"holder"}}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			report, err := BuildForRunner(parse(t, document), tc.mode, tc.machine)
+			if err != nil {
+				t.Fatal(err)
+			}
+			holder, plain := report.Nodes[0], report.Nodes[1]
+			if warned := len(holder.Warnings) == 1 && holder.Warnings[0].Code == CodeSecretSearchUnobserved && strings.Contains(holder.Warnings[0].Message, "its workspace at the root") &&
+				strings.Contains(holder.Warnings[0].Message, "A Git that does not answer in time gives the same warning"); warned != tc.warned {
+				t.Errorf("warnings of the holder = %v, want warned %t", holder.Warnings, tc.warned)
+			}
+			if len(plain.Warnings) != 0 {
+				t.Errorf("warnings of a node without a secret = %v", plain.Warnings)
+			}
+		})
+	}
+}
+
 // An Agent's secret follows the same rules as a Shell step's; the report lists
 // it by name and the remedy names the Agent's own directory key.
 //

@@ -150,12 +150,18 @@ this order:
 | 4 | `attempt` | |
 | 5 | `status` | as the JSON attempt `status` |
 | 6 | `verdict` | verdict of the check named by `attempt_finished.check_id`; otherwise `red` if any attached check is red, else `green` if any is attached, else empty |
-| 7 | `reason_code` | reason of that check, else the node `failure_kind`, else empty; empty when the check is green and the node succeeded; cut at 256 bytes on a UTF-8 boundary, including the guard's leading `'` |
+| 7 | `reason_code` | reason of that check, else the node `failure_kind`, else empty; empty when the check is green and the node succeeded, except beside a secret search that was not finished (see below); cut at 256 bytes on a UTF-8 boundary, including the guard's leading `'` |
 | 8 | `duration_ms` | empty when unknown |
 | 9 | `human_decision` | `approved`, `rejected` or empty |
 | 10 | `usage_input_tokens` | empty when unknown |
 | 11 | `usage_output_tokens` | empty when unknown |
 | 12 | `usage_cost` | empty when unknown |
+
+A secret search that was not done, or only in part, is `green` because nothing was found. When no check is named by
+`attempt_finished.check_id`, the `verdict` is `green` and `reason_code` would be empty, `reason_code` has the reason of
+that search: `secret_scan_unobserved` (not done) or `secret_scan_incomplete` (done in part). A `failure_kind` is never
+replaced, so the row of a failed step can show `green` without that reason; the JSON export has both, in
+`failure_kind` and `checks`.
 
 `model_name`, the currency and the run `reason` have no CSV column. The owner decided on 2026-12-19 (F3.7-Q2, ADR-0075 decision 3
 amendment) that v1 has 12 columns without `usage_currency`: read a cost's currency from the JSON export's

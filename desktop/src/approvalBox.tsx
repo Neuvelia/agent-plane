@@ -35,7 +35,7 @@ function ApprovalContext({ items, onOpenNode }: { items: UpstreamContext[]; onOp
             <span className="mu">{t('approval.context.check')}:</span>
             {u.check ? (
               <>
-                <VerdictPill verdict={u.check.verdict} />
+                <VerdictPill check={u.check} />
                 <span className="mono"><SafeText text={u.check.checkId} /></span>
                 <span className="mu"><SafeText text={u.check.reason} /></span>
               </>

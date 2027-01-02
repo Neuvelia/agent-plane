@@ -37,20 +37,21 @@ type NodeReport struct {
 	Type        string       `json:"type"`
 	Permissions []Permission `json:"permissions"`
 	Secrets     []string     `json:"secrets"`
-	// Warnings are audit-mode preflight findings that block nothing; absent
+	// Warnings are preflight findings that block nothing by themselves; absent
 	// when there is none, so a report without one is unchanged.
 	Warnings []Warning `json:"warnings,omitempty"`
 	// Check is what the node's test_command Gate is held to; absent for a node
 	// whose check nothing asks to confine (F3.9f requirement 12).
 	Check *Check `json:"check,omitempty"`
 	// secretsUnobserved is true for a node holding a secret whose workspace this
-	// machine cannot scan for it (F3.8 requirement 13). Only Admit reads it; it
-	// is not part of the report contract.
+	// machine cannot scan for it (F3.8 requirement 13). Admit reads it and the
+	// report shows it as a warning; the field is not part of the report contract.
 	secretsUnobserved bool
 }
 
-// Warning is one audit-mode preflight finding of a node. Its message names the
-// node and the permission and never quotes a path or a value.
+// Warning is one preflight finding of a node: an audit-mode finding about its
+// paths.write, or in any mode a secret that nothing can be searched for. Its
+// message names the node and never quotes a path or a value.
 type Warning struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
@@ -93,6 +94,9 @@ func BuildForRunner(definition *graph.Definition, runner graph.PolicyMode, machi
 		}
 		node.Secrets = secretNames(grants[id])
 		node.secretsUnobserved = len(node.Secrets) > 0 && !machine.observes(id) && !slices.Contains(machine.Idle, id)
+		if node.secretsUnobserved {
+			node.Warnings = append(node.Warnings, unsearchedWarning(node, mode))
+		}
 		report.Nodes = append(report.Nodes, node)
 	}
 	return report, nil
