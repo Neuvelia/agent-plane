@@ -1,6 +1,7 @@
 # ADR-0106 - A node's result is recorded when the node ends, not when its batch ends
 
-**Status:** accepted (owner, 2027-01-01, #712; both questions, see "What the owner decided"). Not implemented
+**Status:** accepted (owner, 2027-01-01, #712; both questions, see "What the owner decided"). Plan step T1 is
+implemented (no change of behavior); T2-T6 are not
 **Date:** 2026-12-31
 **Feature:** F3.3 (#712, F3.3-Q16; the owner ticked D1 = A: "when the node ends; finished work survives a crash")
 **Amends:** [ADR-0004](0004-in-memory-scheduler-contract.md) (commit order of a batch),
@@ -245,7 +246,7 @@ Each step is one pull request that passes the checks alone. T1 changes no behavi
 
 | Step | Content | Tests |
 |---|---|---|
-| T1 | Split `acceptBatchResults` into one function per result and `runBatchWorkers` into start and collect. Still called after the round. | existing suite unchanged |
+| T1 | Split `acceptBatchResults` into one function per result and `runBatchWorkers` into start and collect. Still called after the round. **Done.** | existing suite unchanged |
 | T2 | Record at the end of the node, with the turn of decision 2; release and retries stay after the round. Adapt the tests listed in decision 1 and those that use `awaitEnded`. | `TestResultIsRecordedWhileASiblingRuns`, `TestStartsOfARoundPrecedeItsFirstResult`, `TestRedAttemptIsRecordedAtOnceAndRetriedAfterTheRound`, `TestIsolatedUnitWaitsForItsTurn`, `TestRedUnitGivesUpItsTurn`, `TestUnpreparedUnitGivesUpItsTurn`, `TestResultIsStableWhateverTheOrderOfEnds`, `TestNoWorktreeIsReleasedDuringARound`; all with `-race` |
 | T3 | Crash proofs, runtime and command. | `TestCrashAtEveryEventBetweenTwoNodeEnds` (cuts after every event; plain, loop and isolated nodes; the ref is at the kept tip or one merge ahead), `TestNodesThatEndedBesideARunningOneAreKept` (`cmd/tarmind`, `kill -9` after `node_finished` is in the log; replaces the pin test), `TestNodeThatEndedBesideAWaitingHumanIsKept`, `TestUnitWaitingForItsTurnIsUncertainAfterACrash`, `TestLogFailureBetweenTwoNodeEnds` (the log fails at every event) |
 | T4 | Stops and findings. | `TestCrashAfterARecordedFailureOnlyFinishesTheRun`, `TestCancelAfterANodeEndedKeepsItsResult`, `TestHangupBetweenTwoNodeEnds`, `TestPolicyBlockIsDurableWhileASiblingRuns`, `TestRefusedIntegrationWithdrawsOnlyItsNode`, `TestScanWindowSeesTheSameNeighborChanges`, `TestLeftoversProtectASiblingAcceptedAfterTheRedCheck`, `TestBlastRadiusIgnoresNodesOfTheSameBatch`, `TestGitGuardIgnoresTheIntegrationOfASibling` |

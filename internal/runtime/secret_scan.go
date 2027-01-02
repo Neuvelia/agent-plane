@@ -240,7 +240,7 @@ func (m *runMachine) observe(ctx context.Context, session scanSession, targets [
 	return observation
 }
 
-// attemptWillRetry mirrors the rule acceptBatchResults applies to a red, valid
+// attemptWillRetry mirrors the rule judgeAttempt applies to a red, valid
 // check; whether the loop has an attempt left is the same decision (endsLoop).
 func attemptWillRetry(ctx context.Context, request nodeWork, work completedNode) bool {
 	if work.loopBaseline != nil {
@@ -257,7 +257,7 @@ func (m *runMachine) emitSecretScan(id string, check events.GateCheckPayload) {
 
 // closeUnscannedWindows is the safety net for the one rule the worker and the
 // coordinator both apply to decide "another attempt follows" (attemptWillRetry
-// mirrors accept.go). If they ever disagree, the worker leaves the window open
+// mirrors accept_attempt.go). If they ever disagree, the worker leaves the window open
 // for a retry that never comes. Rather than trust that the two copies stay in
 // step, the coordinator, which makes the final decision, closes every window of
 // a node it is not retrying and records an unobserved scan (reason
